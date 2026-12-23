@@ -9,3 +9,6 @@ b1a6ca94f0560998c82328743d9f10cac6daeb20
 
 # style: format scripts, CMake files and benchmarks
 eafa8a5c5f9ee274235f4b20698c98726d7898d6
+
+# style: format the CMake files with cmake-format
+b5a641915945ae34098d3480837f2914fe80b0ed
