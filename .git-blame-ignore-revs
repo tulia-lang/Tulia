@@ -3,3 +3,6 @@
 
 # style: format all C++ code
 6c42834ac481f78468bcd81886234a770facb474
+
+# Blank lines between definitions and between the steps of long functions
+b1a6ca94f0560998c82328743d9f10cac6daeb20
