@@ -80,7 +80,7 @@ int32_t slang_rt_os_connect_v4(int32_t fd, uint32_t ip_be, uint32_t port) {
 
 int64_t slang_rt_os_sendto_v4(int32_t fd, const uint8_t* buf, int64_t len, uint32_t ip_be,
                               uint32_t port) {
-  const size_t wanted = static_cast<size_t>(len > 0 ? len : 0);
+  const auto wanted = static_cast<size_t>(len > 0 ? len : 0);
   const slang::rt::fault::WriteAction action = slang::rt::fault::check_write(wanted);
   if (action == slang::rt::fault::WriteAction::Fail)
     return -ENOSPC;
