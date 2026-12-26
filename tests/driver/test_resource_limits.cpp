@@ -539,10 +539,14 @@ fun main() {
     match process.start(["true"]) {
         Ok(child) => {
             var c = move child;
-            _ = c.wait();
+            match c.wait() {
+                Ok(_) => {},
+                Err(_) => { process.exit(2); },
+            }
         },
         Err(_) => {},
     }
+    _ = process.run(["true"]);
 })SL",
                                            true);
   exhaust_fault_kind(exe, dir.path,
@@ -558,15 +562,24 @@ fun main() {
 TEST_CASE("Process spawn failure returns Err cleanly without leaks", "[runtime][limits]") {
   const TempDir dir("slang_fault_process");
   const fs::path exe = build_fault_program(dir.path, R"SL(import std.process;
-fun main() {
+fun main() -> i32 {
     match process.start(["true"]) {
         Ok(child) => {
             var c = move child;
-            _ = c.wait();
+            match c.wait() {
+                Ok(_) => {},
+                Err(_) => { return 2; },
+            }
         },
         Err(_) => {},
     }
-    _ = process.run(["true"]);
+    match process.run(["true"]) {
+        Ok(out) => {
+            if not out.status.is_success() { return 3; }
+        },
+        Err(_) => {},
+    }
+    return 0;
 })SL",
                                            true);
   exhaust_fault_kind(exe, dir.path,
