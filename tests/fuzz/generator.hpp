@@ -4,6 +4,8 @@
 #ifndef SLANG_TESTS_FUZZ_GENERATOR_HPP
 #define SLANG_TESTS_FUZZ_GENERATOR_HPP
 
+#include "tally.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -42,11 +44,30 @@ private:
   std::size_t at_ = 0;
 };
 
+/// @brief A generated two-module project (`lib.sl` and `main.sl`).
+struct MultiModuleProgram {
+  std::string lib;  ///< Library module source (`lib.sl`).
+  std::string main; ///< Entry module source (`main.sl`).
+};
+
+/// @brief Returns a construct-coverage tally for `generate_program()` with every entry at zero.
+/// @return Initialized tally covering every generated language construct and oracle.
+[[nodiscard]] Tally empty_program_tally();
+
 /// @brief Makes a program that the compiler must accept, that ends after a bounded number of steps,
 ///        does not trap, and prints the same however it is optimized.
 /// @param choices Decides what is in it.
+/// @param tally Optional construct-coverage tally incremented for each generated construct.
 /// @return Its source.
-[[nodiscard]] std::string generate_program(Choices& choices);
+[[nodiscard]] std::string generate_program(Choices& choices, Tally* tally = nullptr);
+
+/// @brief Makes a valid two-module project exercising cross-module generics, coroutines, and
+///        private suspending helpers.
+/// @param choices Decides what is in it.
+/// @param tally Optional construct-coverage tally incremented for generated constructs.
+/// @return The library and entry module sources.
+[[nodiscard]] MultiModuleProgram generate_multi_module_program(Choices& choices,
+                                                               Tally* tally = nullptr);
 
 } // namespace slang::fuzz
 
