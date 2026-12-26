@@ -119,6 +119,27 @@ if(SIMPLE_LANG_ENABLE_TESTING)
     # The cache's settings are internal to the driver.
     target_include_directories(test_driver PRIVATE ${PROJECT_SOURCE_DIR}/lib/driver)
     slang_add_test(
+        test_resource_limits
+        USES_LLVM
+        SOURCES driver/test_resource_limits.cpp
+        LIBRARIES slang_driver
+    )
+    add_dependencies(test_resource_limits slang_rt_fault slang_bigint)
+    target_compile_definitions(
+        test_resource_limits
+        PRIVATE
+            SLANG_SOURCE_STD_DIR="${PROJECT_SOURCE_DIR}/std"
+            SLANG_FAULT_RT_ARCHIVE="$<TARGET_FILE:slang_rt_fault>"
+            SLANG_BIGINT_ARCHIVE="$<TARGET_FILE:slang_bigint>"
+    )
+    if(TARGET slang_rt_fault_asan)
+        add_dependencies(test_resource_limits slang_rt_fault_asan)
+        target_compile_definitions(
+            test_resource_limits
+            PRIVATE SLANG_FAULT_ASAN_RT_ARCHIVE="$<TARGET_FILE:slang_rt_fault_asan>"
+        )
+    endif()
+    slang_add_test(
         test_llvm_smoke
         USES_LLVM
         SOURCES codegen/test_llvm_smoke.cpp

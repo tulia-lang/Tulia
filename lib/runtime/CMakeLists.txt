@@ -1,5 +1,6 @@
 set(sources
     aligned_memory.cpp
+    fault_inject.cpp
     rt_panic.cpp
     rt_format.cpp
     rt_output.cpp
@@ -129,3 +130,25 @@ endif()
 slang_add_runtime_variant(slang_rt_malloc8)
 target_link_libraries(slang_rt_malloc8 PRIVATE slang_compiler_options)
 target_compile_definitions(slang_rt_malloc8 PUBLIC SLANG_MALLOC_ALIGN=8)
+
+# Deterministic fault-injection runtimes for resource-exhaustion tests. Normal runtimes do not
+# define SLANG_RT_FAULT_INJECT and carry zero overhead.
+slang_add_runtime_variant(slang_rt_fault)
+target_link_libraries(slang_rt_fault PRIVATE slang_base_options)
+target_compile_definitions(slang_rt_fault PRIVATE SLANG_RT_FAULT_INJECT=1)
+if(TARGET slang_rt_asan)
+    slang_add_runtime_variant(slang_rt_fault_asan)
+    target_link_libraries(slang_rt_fault_asan PRIVATE slang_base_options)
+    target_compile_definitions(
+        slang_rt_fault_asan
+        PRIVATE
+            SLANG_RT_FAULT_INJECT=1
+            SLANG_SANITIZED_RUNTIME
+            SLANG_REGION_BLOCKS_ON_HEAP=1
+            SLANG_RT_BUILT_WITH=slang_rt_built_with_asan
+    )
+    target_compile_options(
+        slang_rt_fault_asan
+        PRIVATE -fsanitize=address -g1 -O1 -fno-omit-frame-pointer
+    )
+endif()

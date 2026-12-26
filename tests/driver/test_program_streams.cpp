@@ -119,8 +119,12 @@ fun main() {
                         "(SLANG_WORKERS=2 SLANG_MAX_THREADS=3 ./program)") == 0);
 }
 
-#if !SLANG_HAS_ASAN // it needs terabytes of addresses, and has a message of its own
 TEST_CASE("A bigint that finds no memory stops the program with its code", "[driver][streams]") {
+#if SLANG_HAS_ASAN
+  WARN("SKIP: AddressSanitizer reserves multi-TB virtual address space, incompatible with "
+       "ulimit -v (covered in non-ASan GCC and Release builds)");
+  return;
+#else
   // Each number takes 128 MiB.
   CHECK(run_std_program("slang_streams_memory", R"SL(import std.collections;
 fun main() {
@@ -129,5 +133,5 @@ fun main() {
     println(numbers.len());
 })SL",
                         "(ulimit -v 1500000; ./program 2> err; grep -q RT0003 err)") == 0);
-}
 #endif
+}

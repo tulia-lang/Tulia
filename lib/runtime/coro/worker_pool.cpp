@@ -11,7 +11,7 @@
 
 #include <algorithm>
 #include <cassert>
-#include <string>
+#include <cstdio>
 
 namespace slang::rt {
 
@@ -222,12 +222,13 @@ bool WorkerPool::has_all_threads() const {
 }
 
 void WorkerPool::start_searching_worker() {
-  const auto stop_program = [](const std::string& reason) {
-    slang_rt_panic("RT0003", reason.c_str());
-  };
-  if (has_all_threads())
-    stop_program("exceeded SLANG_MAX_THREADS (" + std::to_string(limits_.most_threads) +
-                 "): that many threads are in blocking calls");
+  if (has_all_threads()) {
+    char reason[192];
+    std::snprintf(reason, sizeof reason,
+                  "exceeded SLANG_MAX_THREADS (%zu): that many threads are in blocking calls",
+                  limits_.most_threads);
+    slang_rt_panic("RT0003", reason);
+  }
   workers_.push_back(std::make_unique<Worker>(scheduler_, workers_.size()));
   Worker& worker = *workers_.back();
   worker.has_own_thread = true;
@@ -235,9 +236,12 @@ void WorkerPool::start_searching_worker() {
   // Under the lock, so that stop() finds every thread started.
   const bool started = worker.thread.start(
       [](void* self) { static_cast<Worker*>(self)->run_thread(); }, &worker, limits_.stack_bytes);
-  if (!started)
-    stop_program("the system cannot start another thread; " + std::to_string(workers_.size() - 1) +
-                 " run already");
+  if (!started) {
+    char reason[160];
+    std::snprintf(reason, sizeof reason, "the system cannot start another thread; %zu run already",
+                  workers_.size() - 1);
+    slang_rt_panic("RT0003", reason);
+  }
 }
 
 void WorkerPool::stop() {

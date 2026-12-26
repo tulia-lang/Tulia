@@ -3,6 +3,8 @@
 
 #include "rt_format.hpp"
 
+#include "fault_inject.hpp"
+
 #include "slang/runtime/rt_panic.h"
 #include "slang/runtime/rt_profile.h"
 #include "slang/runtime/rt_region.h"
@@ -316,6 +318,8 @@ void slang_rt_string_grow(SlangString* out, uint64_t min_cap) {
     slang_rt_panic("RT0003", "out of memory: the text is too long");
   if (out->region == nullptr) {
     slang_rt_profile_record_alloc(cap);
+    if (slang::rt::fault::should_fail(slang::rt::fault::Kind::Memory))
+      slang_rt_panic("RT0003", "out of memory growing a String");
     // NOLINTNEXTLINE(bugprone-suspicious-realloc-usage): without memory the program ends
     out->data = static_cast<char*>(std::realloc(out->data, cap));
     if (out->data == nullptr)

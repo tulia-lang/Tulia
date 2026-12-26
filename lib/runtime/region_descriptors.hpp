@@ -4,6 +4,7 @@
 #define SLANG_RUNTIME_REGION_DESCRIPTORS_HPP
 
 #include "coro/race_view.hpp"
+#include "fault_inject.hpp"
 
 #include "slang/runtime/rt_region.h"
 
@@ -42,6 +43,8 @@ public:
   void take(std::vector<SlangRegionHeader*>& out, size_t n) {
     std::scoped_lock lock(mu_);
     if (free_list_.empty()) {
+      if (fault::should_fail(fault::Kind::Memory))
+        return;
       constexpr size_t kSlotsPerPage = 64;
       auto* page =
           static_cast<SlangRegionHeader*>(std::calloc(kSlotsPerPage, sizeof(SlangRegionHeader)));

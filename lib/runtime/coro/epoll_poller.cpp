@@ -1,6 +1,7 @@
 /// @file
 /// @brief The Poller for Linux: one `epoll` descriptor, and an `eventfd` for wake().
 
+#include "../fault_inject.hpp"
 #include "poller.hpp"
 #include "sync_layer.hpp"
 #include "timer_heap.hpp"
@@ -10,13 +11,13 @@
 #include <algorithm>
 #include <array>
 #include <cerrno>
+#include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <linux/time_types.h>
-#include <string>
 #include <sys/epoll.h>
 #include <sys/eventfd.h>
 #include <sys/syscall.h>
-#include <system_error>
 #include <unistd.h>
 
 namespace slang::rt {
@@ -27,9 +28,10 @@ constexpr std::int64_t kNanosPerSecond = 1'000'000'000;
 constexpr std::int64_t kNanosPerMilli = 1'000'000;
 
 [[noreturn]] void stop_program(const char* what) {
-  const std::string reason = std::string("the system cannot watch descriptors: ") + what + ": " +
-                             std::generic_category().message(errno);
-  slang_rt_panic("RT0003", reason.c_str());
+  char reason[256];
+  std::snprintf(reason, sizeof reason, "the system cannot watch descriptors: %s: %s", what,
+                std::strerror(errno));
+  slang_rt_panic("RT0003", reason);
   std::abort(); // not reached
 }
 
@@ -100,9 +102,17 @@ struct Poller::System {
 };
 
 Poller::Poller() : system_(std::make_unique<System>()) {
+  if (fault::should_fail(fault::Kind::Fd)) {
+    errno = EMFILE;
+    stop_program("epoll_create1");
+  }
   system_->epoll = ::epoll_create1(EPOLL_CLOEXEC);
   if (system_->epoll < 0)
     stop_program("epoll_create1");
+  if (fault::should_fail(fault::Kind::Fd)) {
+    errno = EMFILE;
+    stop_program("eventfd");
+  }
   system_->wake_event = ::eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
   if (system_->wake_event < 0)
     stop_program("eventfd");
@@ -110,6 +120,10 @@ Poller::Poller() : system_(std::make_unique<System>()) {
   epoll_event event{};
   event.events = EPOLLIN;
   event.data.ptr = nullptr;
+  if (fault::should_fail(fault::Kind::Fd)) {
+    errno = ENOMEM;
+    stop_program("epoll_ctl");
+  }
   if (::epoll_ctl(system_->epoll, EPOLL_CTL_ADD, system_->wake_event, &event) != 0)
     stop_program("epoll_ctl");
 }
@@ -120,6 +134,8 @@ Poller::~Poller() {
 }
 
 int Poller::watch(int fd, Descriptor& descriptor) {
+  if (fault::should_fail(fault::Kind::Fd))
+    return ENOMEM;
   epoll_event event{};
   event.events = EPOLLIN | EPOLLOUT | EPOLLRDHUP | EPOLLET;
   event.data.ptr = &descriptor;

@@ -3,6 +3,8 @@
 
 #include "program_start.hpp"
 
+#include "fault_inject.hpp"
+
 #include "slang/runtime/rt_panic.h"
 
 #include <cerrno>
@@ -18,7 +20,7 @@ namespace {
 
 void open_standard_streams() noexcept {
   for (const int stream : {STDIN_FILENO, STDOUT_FILENO, STDERR_FILENO})
-    if (::fcntl(stream, F_GETFD) < 0 && errno == EBADF)
+    if (::fcntl(stream, F_GETFD) < 0 && errno == EBADF && !fault::should_fail(fault::Kind::Fd))
       (void)::open("/dev/null", O_RDWR); // gets the lowest free number, which is this one
 }
 
@@ -33,6 +35,11 @@ void stop_without_memory() {
 void prepare_process() noexcept {
   open_standard_streams();
   (void)std::signal(SIGPIPE, SIG_IGN);
+#if defined(SIGXFSZ)
+  // Hitting RLIMIT_FSIZE should return EFBIG to write() so std.fs reports Err and stdout reports
+  // RT0018, rather than killing the process with SIGXFSZ.
+  (void)std::signal(SIGXFSZ, SIG_IGN);
+#endif
   std::set_new_handler(stop_without_memory);
 }
 

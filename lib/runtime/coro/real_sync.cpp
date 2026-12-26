@@ -3,6 +3,8 @@
 
 #include "real_sync.hpp"
 
+#include "../fault_inject.hpp"
+
 #include <algorithm>
 #include <memory>
 
@@ -27,6 +29,8 @@ void* run_thread(void* raw) {
 } // namespace
 
 bool Thread::start(Entry entry, void* argument, std::size_t stack_bytes) {
+  if (fault::should_fail(fault::Kind::Thread))
+    return false;
   auto start = std::make_unique<StartArguments>(entry, argument);
   pthread_attr_t attributes;
   if (::pthread_attr_init(&attributes) != 0)

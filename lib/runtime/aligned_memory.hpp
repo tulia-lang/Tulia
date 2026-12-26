@@ -11,6 +11,7 @@
 #ifndef SLANG_RUNTIME_ALIGNED_MEMORY_HPP
 #define SLANG_RUNTIME_ALIGNED_MEMORY_HPP
 
+#include "fault_inject.hpp"
 #include "target_constants.hpp"
 
 #include <cstddef>
@@ -72,6 +73,8 @@ namespace slang::rt {
 /// @param align A power of two.
 /// @return Block, or null when there is no memory left.
 [[nodiscard]] inline void* allocate_aligned(std::size_t bytes, std::size_t align) noexcept {
+  if (fault::should_fail(fault::Kind::Memory))
+    return nullptr;
   return malloc_suffices(bytes, align) ? std::malloc(bytes) : allocate_overaligned(bytes, align);
 }
 
@@ -80,6 +83,8 @@ namespace slang::rt {
 /// @param align A power of two.
 /// @return Block, or null when there is no memory left.
 [[nodiscard]] inline void* allocate_zeroed(std::size_t bytes, std::size_t align) noexcept {
+  if (fault::should_fail(fault::Kind::Memory))
+    return nullptr;
   // New pages of the system are zero already, which only `calloc` knows.
   return malloc_suffices(bytes, align) ? std::calloc(1, bytes)
                                        : allocate_zeroed_overaligned(bytes, align);
@@ -96,6 +101,8 @@ namespace slang::rt {
 /// @return Block, or null when there is no memory left; @p block is still valid then.
 [[nodiscard]] inline void* reallocate_aligned(void* block, std::size_t old_bytes,
                                               std::size_t new_bytes, std::size_t align) noexcept {
+  if (fault::should_fail(fault::Kind::Memory))
+    return nullptr;
   return malloc_suffices(new_bytes, align)
              ? std::realloc(block, new_bytes)
              : reallocate_overaligned(block, old_bytes, new_bytes, align);
