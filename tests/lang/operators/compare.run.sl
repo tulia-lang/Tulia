@@ -71,6 +71,11 @@ fun position![T: Eq](values: []T, wanted: *T) -> i64 {
     return -1;
 }
 
+fun make_nan64(x: f64) -> f64 { return x / x; }
+fun make_nan32(x: f32) -> f32 { return x / x; }
+fun ne64(a: f64, b: f64) -> bool { return a != b; }
+fun ne32(a: f32, b: f32) -> bool { return a != b; }
+
 fun main() {
     const p = Point.{ x: 1, y: 2 };
     const q = Point.{ x: 1, y: 3 };
@@ -110,4 +115,8 @@ fun main() {
     println(f"{some == some} {some == none} {none == none}");
     println(f"{position([p, q], q.&)} {largest(["pear", "fig"])}");
     println(f"{false < true} {true <=> false} {1.5 == 1.5}");
+    const nan64 = make_nan64(0.0);
+    const nan32 = make_nan32(0.0 as f32);
+    println(f"{nan64 == nan64} {ne64(nan64, nan64)} {ne64(nan64, 1.0)} {nan64 < 1.0} {nan64 > 1.0}");
+    println(f"{nan32 == nan32} {ne32(nan32, nan32)} {ne32(nan32, 1.0 as f32)}");
 }
