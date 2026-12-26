@@ -278,3 +278,45 @@ TEST_CASE("A BatchWorker that has grown too large is replaced", "[lang]") {
   CHECK(second->status == 0);
   CHECK(worker.process() != first);
 }
+
+TEST_CASE("Canonical IDs, kind labels, pair headers, and test index", "[lang-runner]") {
+  const TestDir dir("slang_runner_ids_index");
+  const fs::path& lang_root = dir.path();
+  const fs::path f1 = dir.write("references/region_ring.run.sl", "//@ rule: ref.region\n"
+                                                                 "fun main() {}\n");
+  const fs::path f2 = dir.write("interactions/local_task.run.sl", "//@ pair: local task\n"
+                                                                  "//@ kind: pair timing\n"
+                                                                  "fun main() {}\n");
+  dir.write("programs/demo.run/slang.toml", "[package]\nname = \"demo\"\n");
+  const fs::path p3 = dir.write("programs/demo.run/main.sl", "fun main() {}\n").parent_path();
+
+  const auto t1 = read_test(f1);
+  const auto t2 = read_test(f2);
+  const auto t3 = read_test(p3);
+  REQUIRE(t1.has_value());
+  REQUIRE(t2.has_value());
+  REQUIRE(t3.has_value());
+
+  CHECK(canonical_id(*t1, lang_root) == "references/region_ring.run");
+  CHECK(canonical_id(*t2, lang_root) == "interactions/local_task.run");
+  CHECK(canonical_id(*t3, lang_root) == "programs/demo.run");
+
+  CHECK(effective_labels(*t1, lang_root) == std::vector<std::string>{"rule"});
+  CHECK(effective_labels(*t2, lang_root) == std::vector<std::string>{"pair", "timing"});
+  CHECK(effective_labels(*t3, lang_root) == std::vector<std::string>{"program"});
+  CHECK(t2->pairs == std::vector<std::pair<std::string, std::string>>{{"local", "task"}});
+
+  const std::vector<LangTest> all{*t1, *t2, *t3};
+  const std::string index = render_test_index(all, lang_root);
+  CHECK(index.contains("Total tests: 3"));
+  CHECK(index.contains("`references/region_ring.run`"));
+  CHECK(index.contains("`interactions/local_task.run`"));
+  CHECK(index.contains("pair: local x task"));
+  CHECK(index.contains("`programs/demo.run`"));
+
+  // Invalid pair or kind headers are rejected.
+  const fs::path bad_pair = dir.write("bad_pair.ok.sl", "//@ pair: only_one\nfun main() {}\n");
+  CHECK_FALSE(read_test(bad_pair).has_value());
+  const fs::path bad_kind = dir.write("bad_kind.ok.sl", "//@ kind: bogus\nfun main() {}\n");
+  CHECK_FALSE(read_test(bad_kind).has_value());
+}

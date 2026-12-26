@@ -11,6 +11,11 @@ include(CheckLinkerFlag)
 
 option(SIMPLE_LANG_USE_FAST_LINKER "Prefer mold or lld over the default linker when available" ON)
 option(SIMPLE_LANG_ENABLE_LTO "Link-time optimization in Release builds" ON)
+option(
+    SIMPLE_LANG_ENABLE_COVERAGE
+    "Build with Clang source-based code coverage (-fprofile-instr-generate -fcoverage-mapping)"
+    OFF
+)
 set(SIMPLE_LANG_SANITIZERS
     "all"
     CACHE STRING
@@ -183,6 +188,27 @@ if(SIMPLE_LANG_ENABLE_FUZZING)
     endif()
     target_compile_options(slang_compiler_options INTERFACE -fsanitize=fuzzer-no-link)
     target_link_options(slang_compiler_options INTERFACE -fsanitize=fuzzer-no-link)
+endif()
+
+# Clang source-based code coverage for manual reach audits (not a percentage gate).
+if(SIMPLE_LANG_ENABLE_COVERAGE)
+    set(CMAKE_REQUIRED_FLAGS "-fprofile-instr-generate -fcoverage-mapping")
+    check_cxx_source_compiles("int main() { return 0; }" SLANG_HAS_COVERAGE)
+    unset(CMAKE_REQUIRED_FLAGS)
+    if(NOT SLANG_HAS_COVERAGE)
+        message(
+            FATAL_ERROR
+            "SIMPLE_LANG_ENABLE_COVERAGE needs Clang (-fprofile-instr-generate -fcoverage-mapping)"
+        )
+    endif()
+    target_compile_options(
+        slang_compiler_options
+        INTERFACE -fprofile-instr-generate -fcoverage-mapping
+    )
+    target_link_options(
+        slang_compiler_options
+        INTERFACE -fprofile-instr-generate -fcoverage-mapping
+    )
 endif()
 
 # _GLIBCXX_ASSERTIONS checks indexes and empty containers in libstdc++. Unlike _GLIBCXX_DEBUG it

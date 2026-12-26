@@ -51,7 +51,9 @@ The name says what must happen:
 
 - `.run` and `.trap` run twice, in the compiler's process and as an executable built with `-O3`, and must behave the same. The executable of a `.trap` is built with `--overflow-checks`; that of a `.run` is not, so a `.run` that relies on either way shows it.
 - Beside every rejected or trapping program stands the nearest one that works: the names are equal up to the first dot.
-- Header lines are `//@ rule: id`, `args`, `stdin`, `flags`, `exit`, `trap`, `timeout` (120 seconds without it, which leaves room for a machine that is busy; set it only where a program needs longer), `matrix`, and `processor` (both below).
+- Header lines are `//@ rule: id`, `pair: holder use`, `kind: rule|pair|program|random|timing`, `args`, `stdin`, `flags`, `exit`, `trap`, `timeout` (120 seconds without it, which leaves room for a machine that is busy; set it only where a program needs longer), `matrix`, and `processor` (both below).
+- Every test has a canonical ID relative to `tests/lang/` without `.sl` (for example `references/region_ring.run` or `programs/word_count.run`), used identically in logs, failure summaries, `--list`, `--filter=<pattern>`, and positional arguments.
+- `--kind=<label>` selects tests by kind (`rule`, `pair`, `program`, `timing`), and `--index[=<file>]` (or `mise run test:index`) prints a browsable Markdown index grouped by kind and feature directory.
 - A process that reaches the time limit fails the test at once. It is never started again to see whether it passes then.
 - `SLANG_BLESS=1` rewrites the `.out` files. Expected codes are only changed by hand.
 - One mistake should give one error. An error that is not marked fails the test.
@@ -89,7 +91,7 @@ Each line stands for every combination of its values, and lines add up. This pro
 
 ## Codes, rules, and pages
 
-A rule in `docs/` has an id in a comment, `<!-- rule: ref.outlive -->`, which its tests name; `accept-only` follows the id when no program can break the rule. Every code has a page in `docs/errors`; `slangc explain` prints it. A test compares all of these with the sources and reports what is missing. Known gaps are listed in `tests/lang/known_gaps.txt`, and an entry that is no longer a gap also fails the test.
+A rule in `docs/` has an id in a comment, `<!-- rule: ref.outlive -->`, which its tests name; `accept-only` follows the id when no program can break the rule. Every code has a page in `docs/errors`; `slangc explain` prints it. A test compares all of these with the sources and reports what is missing, and also checks that every `(holder, use)` cell of the feature-interaction matrix in `tests/lang/interactions/` (`local`, `struct_field`, `container`, `closure`, `any`, `union`, `region` × `task`, `channel`, `loop`, `finally`, `destructor`, `return`, `select`) has at least one `//@ pair:` test. Known gaps are listed in `tests/lang/known_gaps.txt`, and an entry that is no longer a gap also fails the test.
 
 The page of a code has these parts, in this order:
 
@@ -141,13 +143,17 @@ Whoever runs the tests has one kind of machine, but some mistakes only show on o
 
 System packages of LLVM 21 ship with assertions disabled. To verify coroutine lowering, loop checks, and optimization passes against LLVM's own internal assertions, run `mise run llvm:assertions` to fetch, checksum-verify, and build pinned LLVM 21.1.8 into `build/llvm-assertions` (or `$SLANG_LLVM_ASSERTIONS_DIR`), then configure and test with `cmake --preset debug-llvm-assertions`. `mise run doctor` reports whether this optional build is present.
 
+## Code coverage
+
+To inspect which compiler and runtime branches the test suite reaches, run `mise run coverage` (or `scripts/coverage.sh [ctest args]`), which builds the Clang `coverage` preset (`-fprofile-instr-generate -fcoverage-mapping`), runs CTest with `LLVM_PROFILE_FILE`, merges profiles with `llvm-profdata`, and prints an `llvm-cov report`. Coverage is a manual diagnostic tool rather than a percentage gate.
+
 ## Generated programs and fuzzing
 
 `tests/fuzz` checks programs that nobody wrote, in four ways:
 
-- `programs`: a generator makes valid programs, which must be accepted, print the same at `-O0` and `-O3`, and run clean with `--asan`. A change that adds a feature to the language should add it to `generator.cpp`; nothing checks that yet, and `finally`, `select`, closures with captures in tasks, and numbers over 128 bits are still missing.
-- `references`: a generator writes statements that make, store, and use references, pass them through containers and closures, and change what they point to. It keeps those that the compiler accepts. The program must then not touch freed memory (`--asan`), and print the same at `-O0` and `-O3`; stopping with the same `RTxxxx` is fine. A finding here is a hole in the checks of references. The tables in `references.cpp` list the statements; `slang_fuzz_replay references --random=500 --unused` names those that never came up.
-- `rejected`: one known mistake, such as a use after `move`, is put into a program of the first generator, at any statement and inside up to four constructs (a closure in a loop of a generic function). The compiler must report the right code on the right line and nothing else, and accept the program without the mistake. A change that adds a rule adds a way to break it to `mistakes.cpp`.
+- `programs`: a generator makes valid programs (including integers up to 256 bits, `()`, constants, `if var`, `then`/`finally`, `select`, capturing closures in tasks, regions with channels, owned container fields with destructors, `?`, and multi-module projects), which must be accepted, pass independent compile-time-vs-runtime, C++ arithmetic, and `bigint` oracles, print the same at `-O0` and `-O3`, and run clean with `--asan`. `fuzz.programs_coverage` runs `slang_fuzz_replay programs --generate-only --random=150 --unused` and fails if any construct in `empty_program_tally()` is never generated.
+- `references`: a generator writes statements that make, store, and use references, pass them through containers, closures, tasks, channels, `select`, and regions, and change what they point to. It keeps those that the compiler accepts. The program must then not touch freed memory (`--asan`), and print the same at `-O0` and `-O3`; stopping with the same `RTxxxx` is fine. A finding here is a hole in the checks of references. The tables in `references.cpp` list the statements; `slang_fuzz_replay references --random=500 --unused` fails if any entry never came up.
+- `rejected`: one known mistake, such as a use after `move`, is put into a program of the first generator, at any statement and inside up to four constructs (a closure in a loop of a generic function). The compiler must report the right code on the right line and nothing else, and accept the program without the mistake. `fuzz.rejected_coverage` checks that every entry in `mistakes.cpp` is exercised. A change that adds a rule adds a way to break it to `mistakes.cpp`.
 - `frontend`: the tokens of programs from `tests/lang` are changed. The compiler may reject the result, but must not crash, hang, take memory without end, or make invalid IR. An error that comes first after sema is a failure. The replay also counts which stage rejected how many.
 
 The ordinary suite checks the stored inputs and a few random ones in parallel shards with `slang_fuzz_replay` (`--seed`, `--random`, `--shard=K/N`), which needs no fuzzer and names the `--seed` that fails. The key of a run (see "What changes from run to run" above) is added to the seeds, so that each run checks new programs, which can be repeated. `mise run fuzz frontend 300` searches with libFuzzer, guided by the code that each input reaches. The reduced input of a bug found this way becomes a test in `tests/lang`, or in `tests/fuzz/corpus` when it shows no rule.
