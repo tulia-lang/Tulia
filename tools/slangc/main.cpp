@@ -4,6 +4,7 @@
 #include "slang/driver/driver.hpp"
 #include "slang/runtime/rt_coro.h"
 #include "slang/runtime/rt_process.h"
+#include "slang/support/oom.hpp"
 
 #include <iostream>
 
@@ -12,6 +13,7 @@
 /// @param argv Array of command-line argument strings.
 /// @return Exit status of the command, or `1` when the command line is wrong.
 int main(int argc, char* argv[]) {
+  slang::support::install_compiler_oom_handler();
   const auto opts = slang::driver::parse_cli_args(argc, argv);
   if (!opts) {
     std::cerr << "error: " << opts.error() << "\n'slangc help' lists the commands and options\n";

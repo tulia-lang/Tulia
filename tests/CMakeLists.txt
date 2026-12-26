@@ -101,6 +101,7 @@ if(SIMPLE_LANG_ENABLE_TESTING)
             driver/test_command_line.cpp
             driver/test_driver.cpp
             driver/test_driver_build.cpp
+            driver/test_extreme_inputs.cpp
             driver/test_program_files.cpp
             driver/test_json.cpp
             driver/test_language.cpp
@@ -394,7 +395,13 @@ if(SIMPLE_LANG_ENABLE_TESTING)
     slang_add_test(test_process SOURCES support/test_process.cpp LIBRARIES slang_support)
     slang_add_test(test_spelling SOURCES support/test_spelling.cpp LIBRARIES slang_support)
     add_subdirectory(lang)
-    target_compile_definitions(test_driver PRIVATE SLANG_SOURCE_STD_DIR="${PROJECT_SOURCE_DIR}/std")
+    target_compile_definitions(
+        test_driver
+        PRIVATE
+            SLANG_SOURCE_STD_DIR="${PROJECT_SOURCE_DIR}/std"
+            SLANGC_EXECUTABLE="$<TARGET_FILE:slangc>"
+    )
+    add_dependencies(test_driver slangc)
     target_compile_definitions(
         test_runtime_functions
         PRIVATE SLANG_SOURCE_STD_DIR="${PROJECT_SOURCE_DIR}/std"

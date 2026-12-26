@@ -119,8 +119,10 @@ private:
   /// @param name Canonical name of the generic declaration.
   /// @param args Type arguments of the next instance.
   /// @param span Where that is asked for.
+  /// @param added_depth `1` for type declarations (which add a nesting level), `0` for functions.
   /// @return Whether it is one, so that the instance must not be made.
-  bool is_endless(const std::string& name, std::span<const TypeId> args, source::SourceSpan span);
+  bool is_endless(const std::string& name, std::span<const TypeId> args, source::SourceSpan span,
+                  std::uint32_t added_depth = 1);
 
   ModuleAnalyzer& a_;
 };

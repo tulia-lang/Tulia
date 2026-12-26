@@ -49,6 +49,30 @@ template <class Float> Float parse_float(const std::string& digits) {
     return std::strtod(digits.c_str(), nullptr);
 }
 
+/// @brief Reports whether an integer literal has more than @p limit significant digits.
+///
+/// Any literal with more than 513 significant digits in any base `>= 2` exceeds `u512` (`>= 2^513`)
+/// and can defer `BigInt::parse` until sema knows whether a fixed-width type or `bigint` is wanted.
+/// @param raw Raw integer lexeme without leading sign.
+/// @param limit Maximum significant digits before deferring.
+/// @return True when significant digit count exceeds @p limit.
+bool exceeds_sig_digits(std::string_view raw, std::size_t limit) noexcept {
+  if (raw.size() >= 2 && raw[0] == '0' &&
+      (raw[1] == 'x' || raw[1] == 'X' || raw[1] == 'b' || raw[1] == 'B' || raw[1] == 'o' ||
+       raw[1] == 'O' || raw[1] == 'z' || raw[1] == 'Z')) {
+    raw.remove_prefix(2);
+  }
+  std::size_t i = 0;
+  while (i < raw.size() && (raw[i] == '0' || raw[i] == '_'))
+    ++i;
+  std::size_t digits = 0;
+  for (; i < raw.size(); ++i) {
+    if (raw[i] != '_' && ++digits > limit)
+      return true;
+  }
+  return false;
+}
+
 } // namespace
 
 const ast::Expr* Parser::parse_literal(ast::BumpArena& arena) {
@@ -59,9 +83,12 @@ const ast::Expr* Parser::parse_literal(ast::BumpArena& arena) {
   };
   switch (tok.kind) {
   case lexer::TokenKind::Integer: {
+    const std::string_view raw = arena.intern(tok.lexeme);
+    if (exceeds_sig_digits(raw, 513))
+      return make(ast::IntLitExpr{.raw = raw, .value = bigint::BigInt{}, .is_deferred = true});
     auto parsed = bigint::BigInt::parse(tok.lexeme);
-    return make(ast::IntLitExpr{.raw = arena.intern(tok.lexeme),
-                                .value = parsed ? std::move(*parsed) : bigint::BigInt{}});
+    return make(ast::IntLitExpr{
+        .raw = raw, .value = parsed ? std::move(*parsed) : bigint::BigInt{}, .is_deferred = false});
   }
   case lexer::TokenKind::Float: {
     std::string digits = tok.lexeme;

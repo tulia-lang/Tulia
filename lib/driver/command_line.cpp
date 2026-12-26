@@ -7,6 +7,7 @@
 #include "command_table.hpp"
 
 #include "slang/driver/driver.hpp"
+#include "slang/support/file_read.hpp"
 #include "slang/support/format.hpp"
 #include "slang/support/spelling.hpp"
 
@@ -234,6 +235,26 @@ std::expected<void, std::string> apply(std::string_view name, int argc, const ch
     if (*val != "short" && *val != "full")
       return std::unexpected("--error-format is 'full' or 'short'");
     opts.error_format = *val == "short" ? diag::ErrorFormat::Short : diag::ErrorFormat::Full;
+  } else if (name == "--error-limit") {
+    std::size_t limit = 0;
+    const char* const last = val->data() + val->size();
+    const auto [end, error] = std::from_chars(val->data(), last, limit);
+    if (error != std::errc{} || end != last)
+      return std::unexpected("'--error-limit' takes a non-negative whole number");
+    opts.error_limit = limit;
+  } else if (name == "--warning-limit") {
+    std::size_t limit = 0;
+    const char* const last = val->data() + val->size();
+    const auto [end, error] = std::from_chars(val->data(), last, limit);
+    if (error != std::errc{} || end != last)
+      return std::unexpected("'--warning-limit' takes a non-negative whole number");
+    opts.warning_limit = limit;
+  } else if (name == "--file-size-limit") {
+    const auto bytes = support::parse_byte_size(*val);
+    if (!bytes)
+      return std::unexpected(
+          support::format("'--file-size-limit' takes a size such as 100M, not '{}'", *val));
+    opts.file_size_limit = *bytes;
   } else if (name == "--deny-warnings") {
     opts.deny_warnings = true;
   } else if (name == "--alone") {

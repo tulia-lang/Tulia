@@ -3,6 +3,7 @@
 
 #include "slang/module/manifest.hpp"
 
+#include "slang/support/file_read.hpp"
 #include "slang/support/format.hpp"
 #include "slang/support/spelling.hpp"
 
@@ -216,13 +217,10 @@ std::expected<Manifest, std::string> parse_manifest(std::string_view content) {
 }
 
 std::expected<Manifest, std::string> load_manifest_file(const std::filesystem::path& path) {
-  std::ifstream file(path, std::ios::binary);
-  if (!file)
-    return std::unexpected(support::format("failed to open manifest '{}'", path.string()));
-  std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-  if (file.bad())
-    return std::unexpected(support::format("failed to read manifest '{}'", path.string()));
-  return parse_manifest(content);
+  auto content = support::read_file_bounded(path);
+  if (!content)
+    return std::unexpected(std::move(content.error()));
+  return parse_manifest(*content);
 }
 
 } // namespace slang::module

@@ -17,6 +17,7 @@
 #include "slang/parser/parser.hpp"
 #include "slang/sema/sema.hpp"
 #include "slang/source/source_buffer.hpp"
+#include "slang/support/file_read.hpp"
 #include "slang/support/format.hpp"
 #include "slang/support/logger.hpp"
 
@@ -275,16 +276,15 @@ int ReplSession::handle_meta_command(std::string_view cmd, std::ostream& out, st
   }
   if (trimmed.starts_with(":load ")) {
     const std::string path(trim_ws(trimmed.substr(6)));
-    std::ifstream file(path, std::ios::binary);
-    if (!file) {
-      err << support::format("error: failed to open '{}'\n", path);
+    auto content = support::read_file_bounded(path);
+    if (!content) {
+      err << support::format("error: {}\n", content.error());
       return 1;
     }
-    std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-    std::string test_src = build_preamble() + content + "\n";
+    std::string test_src = build_preamble() + *content + "\n";
     if (!compile_to_hir(path, test_src, err, logger_))
       return 1;
-    decls_.push_back(std::move(content));
+    decls_.push_back(*std::move(content));
     out << support::format("loaded '{}'\n", path);
     return 0;
   }

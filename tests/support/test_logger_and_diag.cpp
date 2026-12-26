@@ -2,6 +2,7 @@
 #include "slang/diag/diagnostic.hpp"
 #include "slang/source/source_buffer.hpp"
 #include "slang/support/logger.hpp"
+#include "slang/support/utf8.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -151,4 +152,52 @@ TEST_CASE("Every code is found by its name", "[diag]") {
   }
   CHECK_FALSE(find_code("S9999").has_value());
   CHECK_FALSE(find_code("").has_value());
+}
+
+TEST_CASE("Long diagnostic lines and spans are truncated cleanly on UTF-8 boundaries", "[diag]") {
+  // Build a line with >100 multi-byte UTF-8 characters before and after a highlighted token.
+  std::string left;
+  for (int i = 0; i < 100; ++i)
+    left += "é";
+  std::string right;
+  for (int i = 0; i < 100; ++i)
+    right += "Ω";
+  const std::string line = left + "BAD" + right;
+  const std::string ctx(300, 'c');
+  const SourceBuffer buf("wide.sl", ctx + "\n" + line + "\n" + ctx + "\n");
+
+  const std::size_t col = left.size() + 1; // 1-based byte column as SourceLocation uses
+  Diagnostic diag{.severity = DiagnosticSeverity::Error,
+                  .code = Code::S0006,
+                  .message = "unknown name 'BAD'",
+                  .span = SourceSpan{SourceLocation{2, col, ctx.size() + 1 + left.size()}, 3},
+                  .hint = {}};
+
+  std::ostringstream out;
+  render_diagnostic(diag, buf, out, 1);
+  const std::string rendered = out.str();
+  // True file line & column preserved.
+  CHECK(rendered.contains("--> wide.sl:2:" + std::to_string(col)));
+  // Highlighted token appears surrounded by ellipsis markers, and output stays compact.
+  CHECK(rendered.contains("..."));
+  CHECK(rendered.contains("BAD"));
+  CHECK(rendered.contains("^~~"));
+  CHECK(rendered.size() < 1200);
+  // Every byte sequence in the rendered snippet must remain valid UTF-8.
+  CHECK_FALSE(slang::support::find_invalid_utf8(rendered).has_value());
+
+  // Long span (>80 code points) is shortened in the middle.
+  const std::string long_span(200, 'x');
+  const SourceBuffer span_buf("span.sl", "const " + long_span + " = 1;\n");
+  Diagnostic span_diag{.severity = DiagnosticSeverity::Error,
+                       .code = Code::L0012,
+                       .message = "too long",
+                       .span = SourceSpan{SourceLocation{1, 7, 6}, 200},
+                       .hint = {}};
+  std::ostringstream span_out;
+  render_diagnostic(span_diag, span_buf, span_out, 0);
+  CHECK(span_out.str().contains("..."));
+  CHECK(span_out.str().size() < 400);
+  CHECK(shorten_middle("short", 80) == "short");
+  CHECK(shorten_middle(long_span, 20).size() == 20);
 }

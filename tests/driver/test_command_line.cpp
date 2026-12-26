@@ -187,3 +187,44 @@ TEST_CASE("run, test, and -O0 check for overflow, other builds when told", "[dri
   CHECK_FALSE(checks({"build", "-O1"}));
   CHECK_FALSE(checks({"build", "--emit=ir", "-O3"}));
 }
+
+TEST_CASE("Limit options validate values and keep the last repeated value", "[driver][cli]") {
+  const auto ok = parse(
+      {"check", "--error-limit=25", "--warning-limit", "10", "--file-size-limit=64M", "a.sl"});
+  REQUIRE(ok.has_value());
+  CHECK(ok->error_limit == 25);
+  CHECK(ok->warning_limit == 10);
+  CHECK(ok->file_size_limit == (std::uintmax_t{64} << 20U));
+
+  const auto zero =
+      parse({"check", "--error-limit=0", "--warning-limit=0", "--file-size-limit=0", "a.sl"});
+  REQUIRE(zero.has_value());
+  CHECK(zero->error_limit == 0);
+  CHECK(zero->warning_limit == 0);
+  CHECK(zero->file_size_limit == 0);
+
+  // Repeated options keep the last value.
+  const auto repeated =
+      parse({"check", "--error-limit=5", "--error-limit=42", "--warning-limit=3",
+             "--warning-limit=7", "--file-size-limit=1M", "--file-size-limit=2M", "a.sl"});
+  REQUIRE(repeated.has_value());
+  CHECK(repeated->error_limit == 42);
+  CHECK(repeated->warning_limit == 7);
+  CHECK(repeated->file_size_limit == (std::uintmax_t{2} << 20U));
+
+  // Missing, negative, and malformed values are rejected.
+  CHECK_FALSE(parse({"check", "--error-limit"}).has_value());
+  CHECK_FALSE(parse({"check", "--error-limit=-1", "a.sl"}).has_value());
+  CHECK_FALSE(parse({"check", "--error-limit=abc", "a.sl"}).has_value());
+  CHECK_FALSE(parse({"check", "--warning-limit"}).has_value());
+  CHECK_FALSE(parse({"check", "--warning-limit=-2", "a.sl"}).has_value());
+  CHECK_FALSE(parse({"check", "--warning-limit=xyz", "a.sl"}).has_value());
+  CHECK_FALSE(parse({"check", "--file-size-limit"}).has_value());
+  CHECK_FALSE(parse({"check", "--file-size-limit=10X", "a.sl"}).has_value());
+  CHECK_FALSE(parse({"check", "--file-size-limit=-5M", "a.sl"}).has_value());
+
+  // Command scope checks.
+  CHECK_FALSE(parse({"cache", "--error-limit=10"}).has_value());
+  CHECK_FALSE(parse({"cache", "--warning-limit=10"}).has_value());
+  CHECK(parse({"repl", "--file-size-limit=8M"}).has_value());
+}

@@ -78,6 +78,9 @@ struct Flow {
     for (std::size_t i = 0; i < moved.size(); ++i)
       moved[i] = moved[i] || other.moved[i];
   }
+
+  /// @brief Structural equality of reachability and per-local moved state.
+  bool operator==(const Flow&) const = default;
 };
 
 /// @brief Enclosing construct that `yield`, `break`, or `continue` may target.
@@ -272,6 +275,7 @@ private:
   const HirExpr* discarded_ = nullptr; ///< Last expression statement.
   Flow flow_;
   std::vector<Frame> frames_;
+  std::vector<LocalId> declared_;
 };
 
 OwnershipPass::OwnershipPass(HirModule& mod, diag::DiagnosticEngine& diag)
@@ -290,6 +294,7 @@ void OwnershipPass::visit_function(HirFunction& fn) {
   fn_ = &fn;
   mod_.owned_params = fn.owned_params;
   frames_.clear();
+  declared_.clear();
   for (auto& loc : fn.locals)
     loc.needs_drop = type_needs_drop(mod_, loc.type);
   // Captured values belong to the closure environment, not to the call.
@@ -323,6 +328,7 @@ void OwnershipPass::bind_local(LocalId id, bool owned) {
   auto& loc = fn_->locals[id];
   loc.needs_drop = type_needs_drop(mod_, loc.type) && (owned || is_clonable(loc.type));
   flow_.set_moved(id, false);
+  declared_.push_back(id);
 }
 
 bool OwnershipPass::is_clonable(TypeId type) const {
@@ -454,12 +460,17 @@ void OwnershipPass::visit_stmt_kind(HirFor& f) {
                           .continues = {},
                           .aborts = {}});
   const Flow entry = flow_;
+  const std::size_t declared_mark = declared_.size();
   Flow back_edge;
   Flow normal_exit;
-  // The second round sees what the first iteration moved.
+  // The second round sees what the first iteration moved. Skip it when round 0 leaves the entry
+  // state for outer bindings unchanged so nested loops remain linear instead of O(2^d).
   for (int round = 0; round < 2; ++round) {
     flow_ = entry;
     flow_.merge(back_edge);
+    if (round == 1 && flow_ == entry)
+      break;
+    declared_.resize(declared_mark);
     visit(f.condition, Use::Borrow);
     if (f.mode != HirFor::Mode::Infinite &&
         (f.condition != nullptr || f.mode == HirFor::Mode::Range))
@@ -471,7 +482,14 @@ void OwnershipPass::visit_stmt_kind(HirFor& f) {
     if (f.post != nullptr)
       visit_stmt(*f.post);
     back_edge = flow_;
+    // Bindings declared inside the loop body are freshly re-bound on every iteration and cannot
+    // carry moved state across the back-edge into the loop header.
+    if (back_edge.reachable) {
+      for (std::size_t i = declared_mark; i < declared_.size(); ++i)
+        back_edge.set_moved(declared_[i], entry.moved[declared_[i]]);
+    }
   }
+  declared_.resize(declared_mark);
 
   const Frame frame = std::move(frames_.back());
   frames_.pop_back();
@@ -489,13 +507,19 @@ void OwnershipPass::visit_stmt_kind(HirFor& f) {
   retire_item(flow_);
   if (f.finally_block != nullptr) {
     // Paths that leave the function or an outer loop also run the block, but must not affect the
-    // code after this loop.
+    // code after this loop. Walk it once when the abort paths add no new moved state.
     const Flow after = flow_;
-    flow_.merge(frame.aborts);
-    retire_item(flow_);
-    visit_block(f.finally_block.get());
-    flow_ = after;
-    visit_block(f.finally_block.get());
+    Flow combined = after;
+    combined.merge(frame.aborts);
+    retire_item(combined);
+    if (combined == after) {
+      visit_block(f.finally_block.get());
+    } else {
+      flow_ = std::move(combined);
+      visit_block(f.finally_block.get());
+      flow_ = after;
+      visit_block(f.finally_block.get());
+    }
   }
 }
 

@@ -3,6 +3,7 @@
 
 #include "slang/module/lockfile.hpp"
 
+#include "slang/support/file_read.hpp"
 #include "slang/support/format.hpp"
 
 #include <cctype>
@@ -146,15 +147,10 @@ std::expected<Lockfile, std::string> parse_lockfile(std::string_view content) {
 }
 
 std::expected<Lockfile, std::string> load_lockfile_file(const std::filesystem::path& path) {
-  std::ifstream file(path, std::ios::binary);
-  if (!file) {
-    return std::unexpected(support::format("failed to open '{}'", path.string()));
-  }
-  std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-  if (file.bad()) {
-    return std::unexpected(support::format("failed to read '{}'", path.string()));
-  }
-  return parse_lockfile(content);
+  auto content = support::read_file_bounded(path);
+  if (!content)
+    return std::unexpected(std::move(content.error()));
+  return parse_lockfile(*content);
 }
 
 } // namespace slang::module

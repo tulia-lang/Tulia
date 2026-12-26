@@ -96,26 +96,15 @@ ParsedFileCache& parsed_file_cache() {
 
 } // namespace
 
-std::expected<std::string, std::string> read_file_contents(const std::string& path) {
-  // Reading a directory as a stream fails with an exception, not an error.
-  std::error_code ec;
-  if (std::filesystem::is_directory(path, ec))
-    return std::unexpected(support::format("'{}' is a directory; name a .sl file in it", path));
-  std::ifstream file(path, std::ios::binary);
-  if (!file)
-    return std::unexpected(support::format("failed to open '{}'", path));
-
-  std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-  if (file.bad())
-    return std::unexpected(support::format("failed to read '{}'", path));
-  return content;
+std::expected<std::string, std::string> read_file_contents(const std::string& path,
+                                                           std::uintmax_t max_bytes) {
+  return support::read_file_bounded(path, max_bytes);
 }
 
-std::expected<ParsedFile, std::string> parse_file(const std::filesystem::path& path,
-                                                  std::uint32_t file_id,
-                                                  diag::DiagnosticEngine& diag,
-                                                  support::Logger* logger) {
-  auto content = read_file_contents(path.string());
+std::expected<ParsedFile, std::string>
+parse_file(const std::filesystem::path& path, std::uint32_t file_id, diag::DiagnosticEngine& diag,
+           support::Logger* logger, std::uintmax_t max_bytes) {
+  auto content = read_file_contents(path.string(), max_bytes);
   if (!content)
     return std::unexpected(std::move(content.error()));
   ParsedFile file{.text = std::make_shared<const source::SourceBuffer>(
@@ -129,15 +118,16 @@ std::expected<ParsedFile, std::string> parse_file(const std::filesystem::path& p
 std::expected<ParsedFile, std::string> parse_foreign_file(const std::filesystem::path& path,
                                                           std::uint32_t file_id,
                                                           diag::DiagnosticEngine& diag,
-                                                          support::Logger* logger) {
+                                                          support::Logger* logger,
+                                                          std::uintmax_t max_bytes) {
   // Looked up before reading: a file that is written in between is then parsed again next time
   const std::optional<FileVersion> version = version_of(path);
   if (!version)
-    return parse_file(path, file_id, diag, logger);
+    return parse_file(path, file_id, diag, logger, max_bytes);
   if (auto kept = parsed_file_cache().find(path.string(), file_id, *version))
     return *std::move(kept);
   const std::size_t errors_before = diag.diagnostics().size();
-  auto file = parse_file(path, file_id, diag, logger);
+  auto file = parse_file(path, file_id, diag, logger, max_bytes);
   if (file && diag.diagnostics().size() == errors_before)
     parsed_file_cache().keep(path.string(), file_id, *version, *file);
   return file;

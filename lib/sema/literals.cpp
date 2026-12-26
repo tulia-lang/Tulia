@@ -35,6 +35,30 @@ using namespace slang::hir;
 
 std::unique_ptr<HirExpr> Literals::lower_int_lit(const ast::IntLitExpr& e, TypeId expected,
                                                  source::SourceSpan span) {
+  if (e.is_deferred) {
+    if (expected != kInvalidTypeId &&
+        !Constants(a_).reject_deferred_int_if_oversized(e.raw, expected, span)) {
+      return std::make_unique<HirExpr>(HirExpr{
+          .type = expected,
+          .span = span,
+          .kind = HirIntLit{.value = BigInt{}},
+      });
+    }
+    const BigInt val = e.parsed_value();
+    TypeId resolved = Constants(a_).default_int_type_for_literal(val);
+    if (expected != kInvalidTypeId &&
+        (a_.mod_.types.is_fixed_int(expected) || expected == a_.mod_.types.bigint_ty() ||
+         expected == a_.mod_.types.bigrat_ty() || expected == a_.mod_.types.bigfloat_ty() ||
+         a_.mod_.types.is_float(expected) || a_.has_bound(expected, Bound::Numeric))) {
+      Constants(a_).validate_int_fits_type(val, expected, span);
+      resolved = expected;
+    }
+    return std::make_unique<HirExpr>(HirExpr{
+        .type = resolved,
+        .span = span,
+        .kind = HirIntLit{.value = val},
+    });
+  }
   TypeId resolved = Constants(a_).default_int_type_for_literal(e.value);
   if (expected != kInvalidTypeId &&
       (a_.mod_.types.is_fixed_int(expected) || expected == a_.mod_.types.bigint_ty() ||

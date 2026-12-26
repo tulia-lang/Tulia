@@ -19,6 +19,7 @@ SLANG_CODE(L0008, Error, "malformed character literal")
 SLANG_CODE(L0009, Error, "'}' without '{' in a format string")
 SLANG_CODE(L0010, Error, "format specifier without an end")
 SLANG_CODE(L0011, Error, "name not in Unicode normal form C")
+SLANG_CODE(L0012, Error, "name is too long")
 
 // Parser
 SLANG_CODE(P0001, Error, "a different token was expected")

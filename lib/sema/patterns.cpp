@@ -155,11 +155,16 @@ void Patterns::bind_match_pattern(const ast::Pattern* pat, bool is_const, TypeId
             reject_type("a number");
             return;
           }
-          Constants(a_).validate_int_fits_type(p.value, scrut_ty, pat->span);
+          if (p.is_deferred &&
+              !Constants(a_).reject_deferred_int_if_oversized(p.raw, scrut_ty, pat->span)) {
+            return;
+          }
+          const BigInt val = p.parsed_value();
+          Constants(a_).validate_int_fits_type(val, scrut_ty, pat->span);
           if (a_.has_word_tag(scrut_ty)) {
             // Values past the i64 range only occur for u64 and wrap around, like the tag that
             // codegen compares.
-            const std::string digits = p.value.to_string();
+            const std::string digits = val.to_string();
             ha.tag_value =
                 digits.starts_with('-')
                     ? std::strtoll(digits.c_str(), nullptr, 10)
@@ -167,7 +172,7 @@ void Patterns::bind_match_pattern(const ast::Pattern* pat, bool is_const, TypeId
             return;
           }
           ha.literal = std::make_unique<HirExpr>(
-              HirExpr{.type = scrut_ty, .span = pat->span, .kind = HirIntLit{.value = p.value}});
+              HirExpr{.type = scrut_ty, .span = pat->span, .kind = HirIntLit{.value = val}});
         } else if constexpr (std::is_same_v<P, ast::StringPattern>) {
           if (scrut_ty != a_.mod_.types.str_ty()) {
             reject_type("a string");
