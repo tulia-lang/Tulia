@@ -3,6 +3,8 @@
 
 #include "program_symbols.hpp"
 
+#include "../fault_inject.hpp"
+
 #if defined(__linux__)
 
 #include "line_table.hpp"
@@ -82,11 +84,13 @@ TraceFrame ProgramSymbols::describe(const CallPlace& call) const {
 
 ProgramSymbols::Executable ProgramSymbols::map_executable() {
   Executable exe;
+  if (fault::should_fail(fault::Kind::Fd))
+    return exe;
   const int fd = ::open("/proc/self/exe", O_RDONLY | O_CLOEXEC);
   if (fd < 0)
     return exe;
   struct stat st{};
-  if (::fstat(fd, &st) == 0 && st.st_size > 0) {
+  if (::fstat(fd, &st) == 0 && st.st_size > 0 && !fault::should_fail(fault::Kind::Memory)) {
     void* p = ::mmap(nullptr, static_cast<std::size_t>(st.st_size), PROT_READ, MAP_PRIVATE, fd, 0);
     if (p != MAP_FAILED) {
       exe.data = static_cast<const unsigned char*>(p);

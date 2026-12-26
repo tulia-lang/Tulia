@@ -3,6 +3,7 @@
 
 #include "slang/runtime/rt_panic.h"
 
+#include "fault_inject.hpp"
 #include "rt_trace.hpp"
 
 #include "slang/runtime/rt_string.h"
@@ -10,8 +11,6 @@
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
-#include <format>
-#include <string>
 
 namespace {
 std::atomic<SlangTrapCallback> g_trap_handler{nullptr};
@@ -26,6 +25,7 @@ void slang_rt_set_trap_handler(SlangTrapCallback cb) {
 }
 
 void slang_rt_panic(const char* code, const char* message) {
+  [[maybe_unused]] const slang::rt::fault::ScopedSuppress suppress_faults;
   if (auto cb = g_trap_handler.load(std::memory_order_acquire)) {
     cb(code, message);
     return;
@@ -33,15 +33,18 @@ void slang_rt_panic(const char* code, const char* message) {
   // What was printed comes before the message; the program stops anyhow.
   (void)slang_rt_stdout_flush();
   std::fprintf(stderr, "panic[%s]: %s\n", code, message);
+  std::fflush(stderr);
   slang::rt::print_trace(stderr);
   std::abort();
 }
 
 void slang_rt_trap_stale_ref(uint64_t expected_gen, uint64_t actual_gen) {
-  const std::string msg =
-      std::format("stale generational region pointer dereference (expected gen {}, got {})",
-                  expected_gen, actual_gen);
-  slang_rt_panic("RT0002", msg.c_str());
+  char msg[160];
+  std::snprintf(msg, sizeof msg,
+                "stale generational region pointer dereference (expected gen %llu, got %llu)",
+                static_cast<unsigned long long>(expected_gen),
+                static_cast<unsigned long long>(actual_gen));
+  slang_rt_panic("RT0002", msg);
 }
 
 } // extern "C"

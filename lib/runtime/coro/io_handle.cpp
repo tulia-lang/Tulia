@@ -11,8 +11,8 @@
 #include "slang/runtime/rt_io.h"
 #include "slang/runtime/rt_panic.h"
 
-#include <string>
-#include <system_error>
+#include <cstdio>
+#include <cstring>
 
 namespace slang::rt {
 
@@ -50,9 +50,10 @@ Descriptor& IoHandle::watched() {
     descriptor = Scheduler::current()->events().open(fd_, error);
   }
   if (descriptor == nullptr) {
-    const std::string reason =
-        "the system cannot watch another descriptor: " + std::generic_category().message(error);
-    slang_rt_panic("RT0003", reason.c_str());
+    char reason[256];
+    std::snprintf(reason, sizeof reason, "the system cannot watch another descriptor: %s",
+                  std::strerror(error));
+    slang_rt_panic("RT0003", reason);
   }
   watched_.store(descriptor);
   return *descriptor;

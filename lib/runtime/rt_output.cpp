@@ -2,6 +2,7 @@
 /// @brief Printing to stdout, through a buffer, and to stderr.
 
 #include "coro/race_view.hpp"
+#include "fault_inject.hpp"
 #include "rt_format.hpp"
 #include "rt_unwatched.hpp"
 
@@ -12,12 +13,11 @@
 #include <csignal>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <format>
 #include <mutex>
 #include <poll.h>
-#include <string>
 #include <string_view>
 #if defined(__linux__)
 #include <sys/syscall.h>
@@ -36,7 +36,15 @@ constexpr std::size_t kMostKept = std::size_t{1} << 16U;
 /// @return 0, or the `errno` of the failure.
 int write_all(int fd, std::string_view bytes) {
   while (!bytes.empty()) {
-    const ssize_t n = ::write(fd, bytes.data(), bytes.size());
+    std::size_t chunk = bytes.size();
+    if (fd != STDERR_FILENO) {
+      const slang::rt::fault::WriteAction action = slang::rt::fault::check_write(chunk);
+      if (action == slang::rt::fault::WriteAction::Fail)
+        return ENOSPC;
+      if (action == slang::rt::fault::WriteAction::Partial)
+        chunk /= 2U;
+    }
+    const ssize_t n = ::write(fd, bytes.data(), chunk);
     if (n >= 0) {
       bytes.remove_prefix(static_cast<std::size_t>(n));
     } else if (errno == EAGAIN) { // On Linux and macOS, also EWOULDBLOCK.
@@ -155,8 +163,9 @@ void check_written(int error) {
     (void)std::signal(SIGPIPE, SIG_DFL);
     (void)std::raise(SIGPIPE);
   }
-  const std::string message = std::format("cannot write to stdout: {}", std::strerror(error));
-  slang_rt_panic("RT0018", message.c_str());
+  char message[192];
+  std::snprintf(message, sizeof message, "cannot write to stdout: %s", std::strerror(error));
+  slang_rt_panic("RT0018", message);
 }
 
 /// @brief Returns stdout, and sees to it that it is written at the end.

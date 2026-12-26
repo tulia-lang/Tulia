@@ -3,6 +3,8 @@
 
 #include "task_fiber.hpp"
 
+#include "../fault_inject.hpp"
+
 #ifdef SLANG_RT_RACE_DETECTOR
 
 #include "../rt_unwatched.hpp"
@@ -92,6 +94,8 @@ void TaskFiber::State::map_stack(std::size_t stack_bytes) {
   mapping_bytes = page_bytes() + stack_bytes;
   // Reserves nothing: most stacks stay nearly empty.
   constexpr int kFlags = MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_STACK;
+  if (fault::should_fail(fault::Kind::Memory))
+    slang_rt_panic("RT0003", "out of memory for the stack of a coroutine with --race");
   void* const mapped =
       ::mmap(is_new ? nullptr : mapping + page_bytes(), is_new ? mapping_bytes : stack_bytes,
              PROT_READ | PROT_WRITE, kFlags | (is_new ? 0 : MAP_FIXED), -1, 0);

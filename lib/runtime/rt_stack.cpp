@@ -7,6 +7,7 @@
 
 #include "slang/runtime/rt_stack.h"
 
+#include "fault_inject.hpp"
 #include "rt_unwatched.hpp"
 
 #include "slang/runtime/rt_string.h"
@@ -124,6 +125,8 @@ public:
     if (::sigaltstack(nullptr, &current) != 0 || (current.ss_flags & SS_DISABLE) == 0)
       return;
     const std::size_t bytes = handler_stack_bytes();
+    if (slang::rt::fault::should_fail(slang::rt::fault::Kind::Memory))
+      return;
     memory_.reset(static_cast<unsigned char*>(std::malloc(bytes)));
     if (memory_ == nullptr)
       return;

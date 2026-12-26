@@ -1,6 +1,7 @@
 /// @file
 /// @brief system_io.hpp for systems with POSIX descriptors.
 
+#include "../fault_inject.hpp"
 #include "descriptor.hpp"
 #include "system_io.hpp"
 
@@ -60,6 +61,8 @@ void close_descriptor(int fd) noexcept {
 }
 
 std::int32_t make_pipe(std::array<int, 2>& ends) noexcept {
+  if (fault::should_fail(fault::Kind::Fd))
+    return -EMFILE;
 #if defined(__APPLE__)
   // Without pipe2(), a program that another thread starts in between inherits the ends.
   if (::pipe(ends.data()) != 0)
@@ -84,10 +87,16 @@ std::int64_t read_now(int fd, std::span<std::uint8_t> into) noexcept {
 }
 
 std::int64_t write_now(int fd, std::span<const std::uint8_t> from) noexcept {
-  return count_or_error([=] { return ::write(fd, from.data(), from.size()); });
+  const fault::WriteAction action = fault::check_write(from.size());
+  if (action == fault::WriteAction::Fail)
+    return -ENOSPC;
+  const std::size_t count = action == fault::WriteAction::Partial ? from.size() / 2U : from.size();
+  return count_or_error([=] { return ::write(fd, from.data(), count); });
 }
 
 std::int32_t copy_descriptor(int fd) noexcept {
+  if (fault::should_fail(fault::Kind::Fd))
+    return -EMFILE;
   const int copy = ::fcntl(fd, F_DUPFD_CLOEXEC, STDERR_FILENO + 1);
   return copy >= 0 ? copy : -errno;
 }

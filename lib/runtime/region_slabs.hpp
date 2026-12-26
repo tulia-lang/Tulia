@@ -63,7 +63,7 @@ inline std::pair<size_t, size_t> classify_slab(size_t bytes) noexcept {
 /// @param payload_cap Payload byte capacity.
 /// @return Newly allocated Slab header.
 inline Slab* alloc_raw_slab(size_t cls, size_t payload_cap) {
-  if (payload_cap > kMaxBytes)
+  if (payload_cap > kMaxBytes || fault::should_fail(fault::Kind::Memory))
     return nullptr;
   const size_t total = offsetof(Slab, payload) + payload_cap;
   if (payload_cap >= kMadviseThreshold) {

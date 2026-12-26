@@ -1,6 +1,7 @@
 /// @file
 /// @brief system_process.hpp for Linux.
 
+#include "../fault_inject.hpp"
 #include "kept_errno.hpp"
 #include "sync_layer.hpp"
 #include "system_io.hpp"
@@ -65,8 +66,16 @@ private:
 class Preparation {
 public:
   Preparation() {
-    (void)::posix_spawn_file_actions_init(&actions_);
-    (void)::posix_spawnattr_init(&attributes_);
+    if (const int err = ::posix_spawn_file_actions_init(&actions_); err != 0) {
+      error_ = err;
+      return;
+    }
+    has_actions_ = true;
+    if (const int err = ::posix_spawnattr_init(&attributes_); err != 0) {
+      error_ = err;
+      return;
+    }
+    has_attributes_ = true;
     sigset_t signals;
     ::sigemptyset(&signals);
     (void)::posix_spawnattr_setsigmask(&attributes_, &signals);
@@ -77,12 +86,20 @@ public:
   }
 
   ~Preparation() {
-    (void)::posix_spawnattr_destroy(&attributes_);
-    (void)::posix_spawn_file_actions_destroy(&actions_);
+    if (has_attributes_)
+      (void)::posix_spawnattr_destroy(&attributes_);
+    if (has_actions_)
+      (void)::posix_spawn_file_actions_destroy(&actions_);
   }
 
   Preparation(const Preparation&) = delete;
   Preparation& operator=(const Preparation&) = delete;
+
+  /// @brief Non-zero errno if initializing the spawn actions or attributes failed.
+  /// @return 0 on success, or an errno value such as `ENOMEM`.
+  [[nodiscard]] int init_error() const noexcept {
+    return error_;
+  }
 
   posix_spawn_file_actions_t* actions() noexcept {
     return &actions_;
@@ -95,6 +112,9 @@ public:
 private:
   posix_spawn_file_actions_t actions_{};
   posix_spawnattr_t attributes_{};
+  bool has_actions_ = false;
+  bool has_attributes_ = false;
+  int error_ = 0;
 };
 
 /// @brief Moves a descriptor out of the numbers of the standard streams, which it gets when this
@@ -103,6 +123,8 @@ private:
 std::int32_t keep_off_standard_streams(OwnDescriptor& fd) {
   if (fd.get() > STDERR_FILENO)
     return 0;
+  if (fault::should_fail(fault::Kind::Fd))
+    return -EMFILE;
   const int moved = ::fcntl(fd.get(), F_DUPFD_CLOEXEC, STDERR_FILENO + 1);
   if (moved < 0)
     return -errno;
@@ -145,6 +167,8 @@ void keep_ended_programs() {
 /// @param started Receives the descriptor and the number of the process.
 /// @return 0, or the error; then nothing runs.
 int spawn(std::vector<char*>& words, Preparation& preparation, StartedProgram& started) {
+  if (fault::should_fail(fault::Kind::Process))
+    return EAGAIN;
   pid_t id = 0;
 #if defined(__GLIBC__) && __GLIBC_PREREQ(2, 39)
   // One step, so that no descriptor can be missing for a program that runs already
@@ -198,15 +222,22 @@ std::int32_t start_program(const ProgramToStart& program, StartedProgram& starte
                            bool& is_not_found) {
   is_not_found = false;
   Preparation preparation;
+  if (const int err = preparation.init_error(); err != 0)
+    return -err;
   OwnDescriptor directory;
   if (!program.directory.empty()) {
+    if (fault::should_fail(fault::Kind::Fd))
+      return -EMFILE;
     // Opened here, so that its errors are not taken for those of the program.
     directory.reset(::open(program.directory.c_str(), O_PATH | O_DIRECTORY | O_CLOEXEC));
     if (directory.get() < 0)
       return -errno;
     if (const std::int32_t error = keep_off_standard_streams(directory); error != 0)
       return error;
-    (void)::posix_spawn_file_actions_addfchdir_np(preparation.actions(), directory.get());
+    if (const int err =
+            ::posix_spawn_file_actions_addfchdir_np(preparation.actions(), directory.get());
+        err != 0)
+      return -err;
   }
   std::array<OwnDescriptor, 3> own;
   std::array<OwnDescriptor, 3> given;
@@ -217,18 +248,26 @@ std::int32_t start_program(const ProgramToStart& program, StartedProgram& starte
     case StreamTarget::Inherit:
       break;
     case StreamTarget::Null:
-      (void)::posix_spawn_file_actions_addopen(preparation.actions(), stream, "/dev/null",
-                                               is_input ? O_RDONLY : O_WRONLY, 0);
+      if (const int err = ::posix_spawn_file_actions_addopen(
+              preparation.actions(), stream, "/dev/null", is_input ? O_RDONLY : O_WRONLY, 0);
+          err != 0)
+        return -err;
       break;
     case StreamTarget::Pipe:
       if (const std::int32_t error = make_stream_pipe(is_input, own[at], given[at]); error != 0)
         return error;
-      (void)::posix_spawn_file_actions_adddup2(preparation.actions(), given[at].get(), stream);
+      if (const int err =
+              ::posix_spawn_file_actions_adddup2(preparation.actions(), given[at].get(), stream);
+          err != 0)
+        return -err;
       break;
     }
   }
   // Also those that a C library has opened without marking them.
-  (void)::posix_spawn_file_actions_addclosefrom_np(preparation.actions(), STDERR_FILENO + 1);
+  if (const int err =
+          ::posix_spawn_file_actions_addclosefrom_np(preparation.actions(), STDERR_FILENO + 1);
+      err != 0)
+    return -err;
   keep_ended_programs();
 
   std::vector<char*> words;

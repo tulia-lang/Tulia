@@ -171,7 +171,7 @@ struct alignas(slang::rt::kMallocAlign) HeapBlock {
 /// @return Zeroed memory, or null when there is none.
 void* heap_block_alloc(SlangRegion* region, size_t size, size_t align) noexcept {
   const size_t before = std::max(align, alignof(HeapBlock)) + sizeof(HeapBlock);
-  if (size > SIZE_MAX - before)
+  if (size > SIZE_MAX - before || fault::should_fail(fault::Kind::Memory))
     return nullptr;
   auto* base = static_cast<unsigned char*>(std::calloc(1, before + size));
   if (base == nullptr)
