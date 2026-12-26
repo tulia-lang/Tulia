@@ -126,12 +126,19 @@ void CoroutineFrame::emit_return(llvm::Value* value) {
 }
 
 void CoroutineFrame::emit_leave_cancelled(llvm::function_ref<void()> before_cleanups) {
-  const auto tell_runtime = [&](RuntimeName what) {
-    e_.builder_.CreateCall(e_.rt_fn(what), {e_.coro_header_});
-  };
-  tell_runtime("slang_rt_coro_cleanup_enter");
+  e_.builder_.CreateCall(e_.rt_fn("slang_rt_coro_cleanup_enter"), {e_.coro_header_});
   if (before_cleanups)
     before_cleanups();
+  emit_continue_cancelled();
+}
+
+void CoroutineFrame::emit_continue_cancelled() {
+  if (e_.inline_cancel_bb_ != nullptr) {
+    CleanupEmitter(e_).emit_cleanups_for_jump(e_.inline_cleanup_base_);
+    if (!e_.is_terminated())
+      e_.builder_.CreateBr(e_.inline_cancel_bb_);
+    return;
+  }
   CleanupEmitter(e_).emit_cleanups_for_jump(0);
   if (e_.is_terminated())
     return;
@@ -139,8 +146,8 @@ void CoroutineFrame::emit_leave_cancelled(llvm::function_ref<void()> before_clea
     e_.builder_.CreateCall(e_.rt_fn("slang_rt_trace_exit"),
                            {e_.make_global_cstr(e_.cur_hir_fn_->name)});
   }
-  tell_runtime("slang_rt_coro_cleanup_leave");
-  tell_runtime("slang_rt_coro_leave_cancelled");
+  e_.builder_.CreateCall(e_.rt_fn("slang_rt_coro_cleanup_leave"), {e_.coro_header_});
+  e_.builder_.CreateCall(e_.rt_fn("slang_rt_coro_leave_cancelled"), {e_.coro_header_});
   e_.builder_.CreateBr(e_.coro_end_bb_);
 }
 
