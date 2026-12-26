@@ -17,6 +17,7 @@ Every mistake that the compiler or a running program reports has a code. `slangc
 | [L0009](L0009.md) | '}' without '{' in a format string |
 | [L0010](L0010.md) | format specifier without an end |
 | [L0011](L0011.md) | name not in Unicode normal form C |
+| [L0012](L0012.md) | name is too long |
 
 ## Syntax
 

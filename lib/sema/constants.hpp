@@ -98,6 +98,15 @@ public:
   /// @param span Input parameter.
   /// @return Whether it fits.
   bool validate_int_fits_type(const BigInt& val, TypeId target, source::SourceSpan span);
+  /// @brief Reports an oversized deferred integer literal (`S0004`) using its shortened raw text
+  ///        without running `BigInt::parse` or `BigInt::to_string`.
+  /// @param raw Raw source lexeme (optionally prefixed with `'-'`).
+  /// @param target Fixed-width integer or float target type.
+  /// @param span Source span of the literal.
+  /// @return Always `false` if a fixed-width/float overflow diagnostic was emitted; `true` if
+  ///         @p target can accept the literal or requires parsing (e.g. `bigint`, small float).
+  bool reject_deferred_int_if_oversized(std::string_view raw, TypeId target,
+                                        source::SourceSpan span);
   /// @brief Reports a number with a fraction or an exponent that its type cannot hold (`S0004`).
   /// @param value The number as its type rounds it; infinite when it is too large.
   /// @param target Its type.

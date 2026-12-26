@@ -229,12 +229,37 @@ const ast::Pattern* Parser::parse_pattern(ast::BumpArena& arena) {
     if (is_negative)
       advance();
     const auto& number = advance();
+    const std::string_view raw =
+        arena.intern(support::format("{}{}", is_negative ? "-" : "", number.lexeme));
+    // Any literal with >513 significant digits in any base >= 2 exceeds u512; defer BigInt::parse.
+    std::string_view body = number.lexeme;
+    if (body.size() >= 2 && body[0] == '0' &&
+        (body[1] == 'x' || body[1] == 'X' || body[1] == 'b' || body[1] == 'B' || body[1] == 'o' ||
+         body[1] == 'O' || body[1] == 'z' || body[1] == 'Z'))
+      body.remove_prefix(2);
+    std::size_t pos = 0;
+    while (pos < body.size() && (body[pos] == '0' || body[pos] == '_'))
+      ++pos;
+    std::size_t sig = 0;
+    bool deferred = false;
+    for (; pos < body.size(); ++pos) {
+      if (body[pos] != '_' && ++sig > 513) {
+        deferred = true;
+        break;
+      }
+    }
+    if (deferred) {
+      return arena.make<ast::Pattern>(ast::Pattern{
+          .span = merge_span(start, number.span),
+          .kind = ast::IntPattern{.raw = raw, .value = BigInt{}, .is_deferred = true},
+      });
+    }
     BigInt value = BigInt::parse(number.lexeme).value_or(BigInt{});
     return arena.make<ast::Pattern>(ast::Pattern{
         .span = merge_span(start, number.span),
-        .kind = ast::IntPattern{.raw = arena.intern(
-                                    support::format("{}{}", is_negative ? "-" : "", number.lexeme)),
-                                .value = is_negative ? -value : std::move(value)},
+        .kind = ast::IntPattern{.raw = raw,
+                                .value = is_negative ? -value : std::move(value),
+                                .is_deferred = false},
     });
   }
   if (tok.kind == lexer::TokenKind::Char) {

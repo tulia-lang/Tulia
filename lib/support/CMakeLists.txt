@@ -1,8 +1,10 @@
 add_library(
     slang_support
     STATIC
+    file_read.cpp
     format.cpp
     logger.cpp
+    oom.cpp
     process.cpp
     spelling.cpp
     target_features.cpp

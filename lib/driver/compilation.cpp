@@ -33,6 +33,7 @@
 #include "slang/sema/sema.hpp"
 #include "slang/source/source_buffer.hpp"
 #include "slang/support/format.hpp"
+#include "slang/support/oom.hpp"
 
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/Module.h>
@@ -164,6 +165,7 @@ std::optional<int> Compilation::refuse_output_over_source() {
 }
 
 int Compilation::run() {
+  const support::ScopedOomContext oom("compiling", buffer_.name());
   const int status = run_stages();
   return status != 0 ? status : finish_text();
 }
@@ -239,6 +241,10 @@ int Compilation::report() {
   const bool errors = diags_.has_errors();
   std::size_t warnings = 0;
   std::size_t unused = 0;
+  std::size_t shown_errors = 0;
+  std::size_t omitted_errors = 0;
+  std::size_t shown_warnings = 0;
+  std::size_t omitted_warnings = 0;
   // What a program built for others does not use is an error there.
   const bool unused_fails = options_.command == Command::Build && !options_.allow_unused;
   for (const auto& written : diags_.diagnostics()) {
@@ -254,11 +260,34 @@ int Compilation::report() {
         ++warnings;
       }
     }
+    if (d.severity == diag::DiagnosticSeverity::Error) {
+      if (options_.error_limit > 0 && shown_errors >= options_.error_limit) {
+        ++omitted_errors;
+        continue;
+      }
+      ++shown_errors;
+    } else if (d.severity == diag::DiagnosticSeverity::Warning) {
+      if (options_.warning_limit > 0 && shown_warnings >= options_.warning_limit) {
+        ++omitted_warnings;
+        continue;
+      }
+      ++shown_warnings;
+    }
     const source::SourceBuffer& source = file == 0 ? buffer_ : *modules_.buffers.at(file - 1);
     if (options_.error_format == diag::ErrorFormat::Short)
       diag::render_short(d, source, err_);
     else
       diag::render_diagnostic(d, source, err_);
+  }
+  if (omitted_errors > 0 && options_.error_format == diag::ErrorFormat::Full) {
+    err_ << "note: omitted " << omitted_errors
+         << (omitted_errors == 1 ? " more error" : " more errors")
+         << "; pass '--error-limit=0' to show all\n";
+  }
+  if (omitted_warnings > 0 && options_.error_format == diag::ErrorFormat::Full) {
+    err_ << "note: omitted " << omitted_warnings
+         << (omitted_warnings == 1 ? " more warning" : " more warnings")
+         << "; pass '--warning-limit=0' to show all\n";
   }
   suggest_explain();
   if (unused > 0) {

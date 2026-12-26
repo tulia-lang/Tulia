@@ -348,7 +348,7 @@ std::unique_ptr<HirStmt> ModuleAnalyzer::lower_for_stmt(const ast::ForStmt& fs,
             if (cl.step != nullptr) {
               hf.range_step = lower_expr(cl.step, elem_ty);
               if (const auto* lit = std::get_if<ast::IntLitExpr>(&cl.step->kind);
-                  lit != nullptr && lit->value.is_zero())
+                  lit != nullptr && !lit->is_deferred && lit->value.is_zero())
                 report_once(Code::S0064, "a range with a step of 0 never ends", cl.step->span,
                             "write a step that is not 0");
             }

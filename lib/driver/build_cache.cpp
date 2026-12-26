@@ -8,6 +8,7 @@
 #include "slang/hir/drop_info.hpp"
 #include "slang/hir/items.hpp"
 #include "slang/hir/module.hpp"
+#include "slang/support/file_read.hpp"
 #include "slang/support/format.hpp"
 
 #include <llvm/ADT/StringRef.h>
@@ -66,33 +67,7 @@ std::string compiler_identity() {
 }
 
 std::optional<std::uintmax_t> parse_size(std::string_view text) {
-  if (text.empty())
-    return std::nullopt;
-  std::uintmax_t unit = 1;
-  switch (text.back()) {
-  case 'K':
-    unit = 1ULL << 10U;
-    break;
-  case 'M':
-    unit = 1ULL << 20U;
-    break;
-  case 'G':
-    unit = 1ULL << 30U;
-    break;
-  case 'T':
-    unit = 1ULL << 40U;
-    break;
-  default:
-    break;
-  }
-  if (unit != 1)
-    text.remove_suffix(1);
-  std::uintmax_t number = 0;
-  const auto [end, ec] = std::from_chars(text.data(), text.data() + text.size(), number);
-  if (ec != std::errc() || end != text.data() + text.size() || text.empty() ||
-      number > UINTMAX_MAX / unit)
-    return std::nullopt;
-  return number * unit;
+  return support::parse_byte_size(text);
 }
 
 std::expected<CacheSettings, std::string>

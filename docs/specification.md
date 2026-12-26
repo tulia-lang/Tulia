@@ -9,3 +9,4 @@ The language specification is split by subject under `docs/reference/`:
 - [Modules & project manifest (`slang.toml`)](reference/modules.md)
 - [Dynamic sums, pattern matching, `select`, directives & warnings](reference/matching_and_warnings.md)
 - [Systems & processors](reference/systems.md)
+- [Limits & resource exhaustion](reference/limits.md)

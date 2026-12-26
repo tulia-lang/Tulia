@@ -20,8 +20,20 @@ struct WildcardPattern {};
 
 /// @brief Integer literal pattern (`42`, `0xFF`).
 struct IntPattern {
-  std::string_view raw; ///< Raw numeric literal text.
-  BigInt value;         ///< Parsed arbitrary-precision value.
+  std::string_view raw; ///< Raw numeric literal text (may start with `'-'`).
+  BigInt value;         ///< Parsed arbitrary-precision value (empty when `is_deferred` is true).
+  bool is_deferred =
+      false; ///< True for oversized literals whose `BigInt::parse` is deferred to sema.
+
+  /// @brief Returns the exact `BigInt` value, parsing `raw` on demand if `is_deferred` is set.
+  /// @return Parsed arbitrary-precision value.
+  [[nodiscard]] BigInt parsed_value() const {
+    if (!is_deferred)
+      return value;
+    const bool neg = raw.starts_with('-');
+    const BigInt mag = BigInt::parse(neg ? raw.substr(1) : raw).value_or(BigInt{});
+    return neg ? -mag : mag;
+  }
 };
 
 /// @brief Character literal pattern (`'a'`).

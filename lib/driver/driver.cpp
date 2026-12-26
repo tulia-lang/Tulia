@@ -32,6 +32,7 @@
 #include "slang/runtime/runtime_abi.h"
 #include "slang/sema/sema.hpp"
 #include "slang/source/source_buffer.hpp"
+#include "slang/support/file_read.hpp"
 #include "slang/support/format.hpp"
 
 #include <llvm/IR/LLVMContext.h>
@@ -267,9 +268,9 @@ int Driver::run(std::istream& in, std::ostream& out, std::ostream& err, std::ost
     logger.info(support::LogCategory::Driver, support::format("processing '{}'", path));
     std::expected<std::string, std::string> content;
     if (path == "-") {
-      content = std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+      content = support::read_stream_bounded(in, "<stdin>", options_.file_size_limit);
     } else {
-      content = read_file_contents(path);
+      content = read_file_contents(path, options_.file_size_limit);
     }
     if (!content) {
       err << "error: " << content.error() << '\n';

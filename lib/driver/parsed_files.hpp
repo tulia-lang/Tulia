@@ -7,6 +7,7 @@
 #include "slang/diag/diagnostic.hpp"
 #include "slang/parser/parser.hpp"
 #include "slang/source/source_buffer.hpp"
+#include "slang/support/file_read.hpp"
 #include "slang/support/logger.hpp"
 
 #include <cstdint>
@@ -17,10 +18,13 @@
 
 namespace slang::driver {
 
-/// @brief Reads a whole file.
+/// @brief Reads a whole file, enforcing @p max_bytes (`0` = unlimited).
 /// @param path File to open.
+/// @param max_bytes Maximum file size in bytes.
 /// @return Its bytes, or why it could not be read.
-[[nodiscard]] std::expected<std::string, std::string> read_file_contents(const std::string& path);
+[[nodiscard]] std::expected<std::string, std::string>
+read_file_contents(const std::string& path,
+                   std::uintmax_t max_bytes = support::kDefaultFileSizeLimit);
 
 /// @brief A source file and its tree, which refers to the text.
 struct ParsedFile {
@@ -33,11 +37,11 @@ struct ParsedFile {
 /// @param file_id Number that locations in the file get.
 /// @param diag Receives the errors in the text.
 /// @param logger Receives trace messages; may be null.
+/// @param max_bytes Maximum file size in bytes (`0` = unlimited).
 /// @return The file, or why it could not be read.
-[[nodiscard]] std::expected<ParsedFile, std::string> parse_file(const std::filesystem::path& path,
-                                                                std::uint32_t file_id,
-                                                                diag::DiagnosticEngine& diag,
-                                                                support::Logger* logger);
+[[nodiscard]] std::expected<ParsedFile, std::string>
+parse_file(const std::filesystem::path& path, std::uint32_t file_id, diag::DiagnosticEngine& diag,
+           support::Logger* logger, std::uintmax_t max_bytes = support::kDefaultFileSizeLimit);
 
 /// @brief Like parse_file(), but keeps the result, and gives it again while the file has not
 ///        changed. For `std` and packages, which one process may load for many programs.
@@ -46,11 +50,13 @@ struct ParsedFile {
 ///        parsed again, since the tree holds locations.
 /// @param diag Receives the errors in the text. A file with errors is not kept.
 /// @param logger Receives trace messages; may be null.
+/// @param max_bytes Maximum file size in bytes.
 /// @return The file, or why it could not be read.
 /// @note Threads may call this at the same time.
 [[nodiscard]] std::expected<ParsedFile, std::string>
 parse_foreign_file(const std::filesystem::path& path, std::uint32_t file_id,
-                   diag::DiagnosticEngine& diag, support::Logger* logger);
+                   diag::DiagnosticEngine& diag, support::Logger* logger,
+                   std::uintmax_t max_bytes = support::kDefaultFileSizeLimit);
 
 } // namespace slang::driver
 

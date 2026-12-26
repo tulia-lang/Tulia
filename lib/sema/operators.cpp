@@ -12,6 +12,7 @@
 #include "slang/ast/expressions.hpp"
 #include "slang/ast/types.hpp"
 #include "slang/diag/codes.hpp"
+#include "slang/diag/diagnostic.hpp"
 #include "slang/hir/expressions.hpp"
 #include "slang/support/format.hpp"
 
@@ -99,7 +100,17 @@ std::unique_ptr<HirExpr> ModuleAnalyzer::lower_unary_expr(const ast::UnaryExpr& 
   // Fold `-IntLit` directly so `-9223372036854775808` fits `i64` without false overflow!
   if (u.op == ast::UnaryOp::Neg) {
     if (const auto* il = std::get_if<ast::IntLitExpr>(&u.operand->kind)) {
-      const BigInt neg_val = -(il->value);
+      if (il->is_deferred && expected != kInvalidTypeId) {
+        const std::string neg_raw = "-" + diag::shorten_middle(il->raw, 40);
+        if (!Constants(*this).reject_deferred_int_if_oversized(neg_raw, expected, span)) {
+          return std::make_unique<HirExpr>(HirExpr{
+              .type = expected,
+              .span = span,
+              .kind = HirIntLit{.value = BigInt{}},
+          });
+        }
+      }
+      const BigInt neg_val = -(il->parsed_value());
       TypeId resolved = Constants(*this).default_int_type_for_literal(neg_val);
       if (expected != kInvalidTypeId &&
           (mod_.types.is_fixed_int(expected) || expected == mod_.types.bigint_ty() ||

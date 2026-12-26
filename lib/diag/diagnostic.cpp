@@ -14,6 +14,13 @@ namespace slang::diag {
 
 namespace {
 
+/// Maximum Unicode code points shown before or after the highlighted span on a diagnostic line.
+constexpr std::size_t kMaxSideChars = 80;
+/// Maximum Unicode code points shown inside a single highlighted span before middle-shortening.
+constexpr std::size_t kMaxSpanChars = 80;
+/// Maximum Unicode code points shown on a surrounding context line.
+constexpr std::size_t kMaxContextChars = 160;
+
 /// @brief Counts the base-10 digits needed to display line number @p n.
 /// @param n Non-negative line number.
 /// @return Minimum gutter width in characters (at least 1).
@@ -26,7 +33,81 @@ std::size_t digit_count(std::size_t n) noexcept {
   return width;
 }
 
+/// @brief Reports whether @p byte is a UTF-8 continuation byte (`10xxxxxx`).
+/// @param byte Byte to test.
+/// @return True for continuation bytes.
+bool is_utf8_cont(char byte) noexcept {
+  return (static_cast<unsigned char>(byte) & 0xC0U) == 0x80U;
+}
+
+/// @brief Counts Unicode code points in UTF-8 @p text.
+/// @param text UTF-8 string view.
+/// @return Number of leading bytes.
+std::size_t count_codepoints(std::string_view text) noexcept {
+  std::size_t count = 0;
+  for (const char ch : text)
+    if (!is_utf8_cont(ch))
+      ++count;
+  return count;
+}
+
+/// @brief Moves @p pos forward by up to @p count UTF-8 code points without splitting any character.
+/// @param text UTF-8 string view.
+/// @param pos Starting byte offset (clamped to `text.size()`).
+/// @param count Maximum code points to advance.
+/// @return Resulting byte offset on a code-point boundary.
+std::size_t advance_codepoints(std::string_view text, std::size_t pos, std::size_t count) noexcept {
+  pos = std::min(pos, text.size());
+  while (pos < text.size() && is_utf8_cont(text[pos]))
+    ++pos;
+  std::size_t seen = 0;
+  while (pos < text.size() && seen < count) {
+    ++pos;
+    while (pos < text.size() && is_utf8_cont(text[pos]))
+      ++pos;
+    ++seen;
+  }
+  return pos;
+}
+
+/// @brief Moves @p pos backward by up to @p count UTF-8 code points without splitting any
+/// character.
+/// @param text UTF-8 string view.
+/// @param pos Starting byte offset (clamped to `text.size()`).
+/// @param count Maximum code points to move left.
+/// @return Resulting byte offset on a code-point boundary.
+std::size_t retreat_codepoints(std::string_view text, std::size_t pos, std::size_t count) noexcept {
+  pos = std::min(pos, text.size());
+  while (pos > 0 && pos < text.size() && is_utf8_cont(text[pos]))
+    --pos;
+  std::size_t seen = 0;
+  while (pos > 0 && seen < count) {
+    --pos;
+    while (pos > 0 && is_utf8_cont(text[pos]))
+      --pos;
+    ++seen;
+  }
+  return pos;
+}
+
 } // namespace
+
+std::string shorten_middle(std::string_view text, std::size_t max_chars) {
+  const std::size_t limit = std::max<std::size_t>(max_chars, 7);
+  const std::size_t total = count_codepoints(text);
+  if (total <= limit)
+    return std::string(text);
+  const std::size_t head_chars = (limit - 3U) / 2U;
+  const std::size_t tail_chars = limit - 3U - head_chars;
+  const std::size_t head_end = advance_codepoints(text, 0, head_chars);
+  const std::size_t tail_start = retreat_codepoints(text, text.size(), tail_chars);
+  std::string out;
+  out.reserve(head_end + 3U + (text.size() - tail_start));
+  out.append(text.substr(0, head_end));
+  out.append("...");
+  out.append(text.substr(tail_start));
+  return out;
+}
 
 DiagnosticEngine::DiagnosticEngine(std::size_t max_errors) noexcept : max_errors_(max_errors) {}
 
@@ -90,35 +171,66 @@ void render_diagnostic(const Diagnostic& diag, const source::SourceBuffer& sourc
 
   for (std::size_t line = first_line; line <= last_line; ++line) {
     const std::string_view text = source.line_text(line);
-    out << ' ' << std::setw(static_cast<int>(gutter_width)) << line << " | " << text << '\n';
-
-    if (line == target_line) {
-      out << ' ' << blank_gutter << " | ";
-      const std::size_t prefix_len = target_col - 1;
-      // Preserve literal tabs before the caret so alignment matches the
-      // terminal's tab stops on the source line above.
-      // A character beyond ASCII takes one column but several bytes, so
-      // only the first byte of each character moves the caret.
-      const auto continues = [&](std::size_t i) {
-        return i < text.size() && (static_cast<unsigned char>(text[i]) & 0xC0U) == 0x80U;
-      };
-      for (std::size_t i = 0; i < prefix_len; ++i) {
-        if (continues(i))
-          continue;
-        const char ch = (i < text.size() && text[i] == '\t') ? '\t' : ' ';
-        out << ch;
+    if (line != target_line) {
+      out << ' ' << std::setw(static_cast<int>(gutter_width)) << line << " | ";
+      if (count_codepoints(text) > kMaxContextChars) {
+        const std::size_t cut = advance_codepoints(text, 0, kMaxContextChars);
+        out << text.substr(0, cut) << "...\n";
+      } else {
+        out << text << '\n';
       }
-
-      // Clamp highlight width to the remainder of the current line.
-      const std::size_t avail = prefix_len < text.size() ? (text.size() - prefix_len) : 1;
-      const std::size_t caret_len =
-          std::clamp<std::size_t>(diag.span.length, 1, std::max<std::size_t>(avail, 1));
-      out << '^';
-      for (std::size_t i = 1; i < caret_len; ++i)
-        if (!continues(prefix_len + i))
-          out << '~';
-      out << '\n';
+      continue;
     }
+
+    const std::size_t prefix_len = target_col - 1;
+    std::size_t span_start = std::min(prefix_len, text.size());
+    while (span_start > 0 && span_start < text.size() && is_utf8_cont(text[span_start]))
+      --span_start;
+    const std::size_t avail = span_start < text.size() ? (text.size() - span_start) : 0;
+    const std::size_t raw_span_bytes =
+        avail > 0 ? std::clamp<std::size_t>(diag.span.length, 1, avail) : 0;
+    std::size_t span_end = std::min(span_start + raw_span_bytes, text.size());
+    while (span_end < text.size() && is_utf8_cont(text[span_end]))
+      ++span_end;
+
+    const std::size_t left_start = retreat_codepoints(text, span_start, kMaxSideChars);
+    const std::size_t right_end = advance_codepoints(text, span_end, kMaxSideChars);
+    const bool trim_left = left_start > 0;
+    const bool trim_right = right_end < text.size();
+
+    const std::string_view left_slice = text.substr(left_start, span_start - left_start);
+    const std::string_view span_slice = text.substr(span_start, span_end - span_start);
+    const std::string_view right_slice = text.substr(span_end, right_end - span_end);
+    const std::string shown_span = shorten_middle(span_slice, kMaxSpanChars);
+
+    out << ' ' << std::setw(static_cast<int>(gutter_width)) << line << " | ";
+    if (trim_left)
+      out << "...";
+    out << left_slice << shown_span << right_slice;
+    if (trim_right)
+      out << "...";
+    out << '\n';
+
+    out << ' ' << blank_gutter << " | ";
+    if (trim_left)
+      out << "   ";
+    // Preserve literal tabs before the caret so alignment matches the terminal's tab stops.
+    for (const char ch : left_slice) {
+      if (is_utf8_cont(ch))
+        continue;
+      out << (ch == '\t' ? '\t' : ' ');
+    }
+    if (prefix_len > text.size()) {
+      const std::size_t extra = std::min<std::size_t>(prefix_len - text.size(), kMaxSideChars);
+      for (std::size_t i = 0; i < extra; ++i)
+        out << ' ';
+    }
+
+    const std::size_t caret_cols = std::max<std::size_t>(count_codepoints(shown_span), 1);
+    out << '^';
+    for (std::size_t i = 1; i < caret_cols; ++i)
+      out << '~';
+    out << '\n';
   }
 
   if (!diag.hint.empty()) {

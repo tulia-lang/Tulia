@@ -12,7 +12,7 @@
 
 ## 2. Lexical Structure (Implemented Today)
 
-- **Nesting**: blocks, expressions, types and patterns stand inside each other at most 1,000 levels deep; each operator of a chain such as `a + b + c` is a level (`P0019`). <!-- rule: lex.nesting -->
+- **Limits**: syntax nesting (`P0019`), identifier length (`L0012`), and other compiler bounds are listed in [Limits & resource exhaustion](limits.md#11-compiler-limits).
 - **Comments & Doc Comments**:
   - Line comments begin with `//` and terminate at `\n`, `\r\n`, or `EOF`. Lines beginning with `///` (not `////`) are preserved as `DocCommentLine` tokens. <!-- rule: lex.comment_line accept-only -->
   - Block comments use `/* ... */` and **nest arbitrarily** (`/* outer /* inner */ */`). Comments beginning with `/**` (not `/***/`) are preserved as `DocCommentBlock` tokens while retaining full nesting. Unclosed block comments report a structured `L0001` diagnostic anchored to the opening `/*`. <!-- rule: lex.comment -->

@@ -30,6 +30,7 @@
 #include "slang/runtime/runtime_abi.h"
 #include "slang/sema/sema.hpp"
 #include "slang/source/source_buffer.hpp"
+#include "slang/support/file_read.hpp"
 #include "slang/support/format.hpp"
 
 #include <llvm/IR/LLVMContext.h>
@@ -328,8 +329,8 @@ int Compilation::write_layout(const hir::HirModule& hir, llvm::Module& module) {
                                               &logger_, dir / "layout.su");
   std::string usage;
   if (made) {
-    std::ifstream file(dir / "layout.su");
-    usage.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+    if (auto read_su = support::read_file_bounded(dir / "layout.su", 0))
+      usage = *std::move(read_su);
   }
   std::filesystem::remove_all(dir, ec);
   if (!made)

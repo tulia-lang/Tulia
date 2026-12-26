@@ -13,6 +13,9 @@ SourceBuffer::SourceBuffer(std::string name, std::string content, std::uint32_t 
   if (content_.starts_with("\xEF\xBB\xBF"))
     content_.erase(0, 3);
   // Line 1 always starts at byte offset 0; each '\n' begins the next line.
+  // Pre-counting avoids geometric over-allocation on huge newline-heavy files.
+  const auto newlines = static_cast<std::size_t>(std::ranges::count(content_, '\n'));
+  line_starts_.reserve(newlines + 1U);
   line_starts_.push_back(0);
   for (std::size_t i = 0; i < content_.size(); ++i) {
     if (content_[i] == '\n')

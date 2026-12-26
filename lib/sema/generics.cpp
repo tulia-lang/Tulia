@@ -209,8 +209,8 @@ std::uint32_t Generics::nesting_of(std::span<const TypeId> types) const {
 }
 
 bool Generics::is_endless(const std::string& name, std::span<const TypeId> args,
-                          source::SourceSpan span) {
-  if (nesting_of(args) < kMaxInstanceNesting)
+                          source::SourceSpan span, std::uint32_t added_depth) {
+  if (nesting_of(args) + added_depth <= kMaxInstanceNesting)
     return false;
   // Once: every type on the way there would say the same.
   if (!std::exchange(a_.has_endless_instances_, true))
@@ -264,7 +264,7 @@ std::string Generics::instantiate_generic_fun(const std::string& base_name,
   std::string mangled = a_.mod_.types.mangle(base_name, gargs);
   if (a_.fn_sigs_.contains(mangled))
     return mangled;
-  if (is_endless(base_name, gargs, span))
+  if (is_endless(base_name, gargs, span, 0))
     return {};
 
   FnSig spec{
@@ -436,6 +436,8 @@ Generics::infer_generic_args(std::span<const ast::GenericParam> generics,
     const ast::Expr& literal =
         (negated != nullptr && negated->operand != nullptr) ? *negated->operand : expr;
     if (const auto* il = std::get_if<ast::IntLitExpr>(&literal.kind)) {
+      if (il->is_deferred)
+        return a_.mod_.types.bigint_ty();
       const BigInt value = negated != nullptr ? -il->value : il->value;
       return Constants(a_).default_int_type_for_literal(value);
     }

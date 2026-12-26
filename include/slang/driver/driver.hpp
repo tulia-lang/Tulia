@@ -6,6 +6,7 @@
 
 #include "slang/codegen/pass_pipeline.hpp"
 #include "slang/diag/diagnostic.hpp"
+#include "slang/support/file_read.hpp"
 #include "slang/support/logger.hpp"
 
 #include <chrono>
@@ -82,10 +83,14 @@ struct DriverOptions {
   std::size_t test_jobs = 0;             ///< `--jobs` for `test`; 0 for all cores.
   codegen::Sanitizer sanitizer = codegen::Sanitizer::None;  ///< `--asan` or `--race`.
   diag::ErrorFormat error_format = diag::ErrorFormat::Full; ///< `--error-format`.
-  bool deny_warnings = false; ///< `--deny-warnings`: a warning fails like an error.
-  bool alone = false;         ///< `--alone`: leave out the other files of the folder.
-  bool allow_unused = false;  ///< `--allow-unused`: `build` goes on past unused names.
-  bool check_deps = false;    ///< `--check-deps`: also check imported foreign module bodies.
+  std::size_t error_limit = 100;   ///< `--error-limit`: max errors printed (`0` = all).
+  std::size_t warning_limit = 100; ///< `--warning-limit`: max warnings printed (`0` = all).
+  std::uintmax_t file_size_limit =
+      support::kDefaultFileSizeLimit; ///< `--file-size-limit`: max source file size (`0` = all).
+  bool deny_warnings = false;         ///< `--deny-warnings`: a warning fails like an error.
+  bool alone = false;                 ///< `--alone`: leave out the other files of the folder.
+  bool allow_unused = false;          ///< `--allow-unused`: `build` goes on past unused names.
+  bool check_deps = false; ///< `--check-deps`: also check imported foreign module bodies.
   codegen::OptLevel opt_level = codegen::OptLevel::O0; ///< `-O0` to `-O3`.
   bool emit_debug_info = false;                        ///< Emit DWARF v5 debug info (`-g`).
   std::optional<TraceLevel> trace;                     ///< `--trace`; see trace_level().

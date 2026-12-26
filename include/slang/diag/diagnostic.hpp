@@ -91,6 +91,12 @@ private:
 /// @return Static string view (`"note"`, `"warning"`, or `"error"`).
 [[nodiscard]] std::string_view to_string(DiagnosticSeverity severity) noexcept;
 
+/// @brief Shortens @p text in the middle when it exceeds @p max_chars Unicode code points.
+/// @param text UTF-8 text to display.
+/// @param max_chars Maximum code points to keep (including the `"..."` marker; at least 7).
+/// @return Original text if short enough, or `<head>...<tail>` without splitting UTF-8 code points.
+[[nodiscard]] std::string shorten_middle(std::string_view text, std::size_t max_chars = 80);
+
 /// @brief Renders a diagnostic with line numbers, surrounding context, and `^~~~` carets.
 /// @param diag Diagnostic to format.
 /// @param source SourceBuffer containing the offending lines.

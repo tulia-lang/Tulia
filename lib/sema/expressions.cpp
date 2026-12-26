@@ -167,13 +167,13 @@ std::unique_ptr<HirExpr> ModuleAnalyzer::lower_cast_expr(const ast::CastExpr& e,
       return std::make_unique<HirExpr>(HirExpr{
           .type = dst,
           .span = span,
-          .kind = HirIntLit{.value = il->value & mask},
+          .kind = HirIntLit{.value = il->parsed_value() & mask},
       });
     }
     if (const auto* si = std::get_if<SignedIntType>(&dk)) {
       const bigint::BigInt mod = bigint::BigInt(1) << si->bits;
       const bigint::BigInt half = bigint::BigInt(1) << (si->bits - 1);
-      bigint::BigInt v = il->value & (mod - bigint::BigInt(1));
+      bigint::BigInt v = il->parsed_value() & (mod - bigint::BigInt(1));
       if (v >= half)
         v = v - mod;
       return std::make_unique<HirExpr>(HirExpr{

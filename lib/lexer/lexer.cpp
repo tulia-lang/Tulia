@@ -248,6 +248,13 @@ Token Lexer::lex_identifier_or_keyword(source::SourceLocation start, char first)
     beyond_ascii = true;
     take(ident, c.size);
   }
+  if (ident.size() > 1000) {
+    const source::SourceSpan span{start, ident.size()};
+    diag_.report(Code::L0012,
+                 support::format("identifier '{}' is {} bytes long, exceeding the 1000-byte limit",
+                                 diag::shorten_middle(ident, 40), ident.size()),
+                 span, "shorten the name to at most 1000 bytes");
+  }
   if (beyond_ascii)
     check_unicode_name(ident, start);
 

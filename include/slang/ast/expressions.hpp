@@ -86,7 +86,15 @@ struct MatchArm {
 /// @brief Untyped arbitrary-precision integer literal expression.
 struct IntLitExpr {
   std::string_view raw; ///< Raw source lexeme (e.g. `"0zZ9n"`, `"1_000"`).
-  BigInt value;         ///< Exact parsed `BigInt` value.
+  BigInt value;         ///< Exact parsed `BigInt` value (empty when `is_deferred` is true).
+  bool is_deferred =
+      false; ///< True for oversized literals whose `BigInt::parse` is deferred to sema.
+
+  /// @brief Returns the exact `BigInt` value, parsing `raw` on demand if `is_deferred` is set.
+  /// @return Parsed arbitrary-precision value.
+  [[nodiscard]] BigInt parsed_value() const {
+    return is_deferred ? BigInt::parse(raw).value_or(BigInt{}) : value;
+  }
 };
 
 /// @brief Floating-point literal expression.

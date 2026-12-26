@@ -11,6 +11,7 @@
 #include "slang/ast/expressions.hpp"
 #include "slang/ast/operators.hpp"
 #include "slang/diag/codes.hpp"
+#include "slang/diag/diagnostic.hpp"
 #include "slang/support/format.hpp"
 #include "slang/support/target_features.hpp"
 
@@ -60,6 +61,12 @@ std::optional<Constants::Folded> Constants::fold(const ast::Expr* expr, TypeId e
       [&](const auto& e) -> std::optional<Folded> {
         using T = std::decay_t<decltype(e)>;
         if constexpr (std::is_same_v<T, ast::IntLitExpr>) {
+          if (e.is_deferred) {
+            if (expected != kInvalidTypeId &&
+                !reject_deferred_int_if_oversized(e.raw, expected, expr->span))
+              return std::nullopt;
+            return untyped(ConstValue{e.parsed_value()});
+          }
           return untyped(ConstValue{e.value});
         } else if constexpr (std::is_same_v<T, ast::FloatLitExpr>) {
           const bool is_f32 = expected == a_.mod_.types.f32_ty();
@@ -125,8 +132,14 @@ std::optional<Constants::Folded> Constants::fold_operator(const ast::UnaryExpr& 
                                                           source::SourceSpan span) {
   // `-128` is an `i8`, though 128 is not.
   const auto* literal = std::get_if<ast::IntLitExpr>(&e.operand->kind);
+  if (literal != nullptr && literal->is_deferred && e.op == ast::UnaryOp::Neg &&
+      expected != kInvalidTypeId) {
+    const std::string neg_raw = "-" + diag::shorten_middle(literal->raw, 40);
+    if (!reject_deferred_int_if_oversized(neg_raw, expected, span))
+      return std::nullopt;
+  }
   auto inner = literal != nullptr && e.op == ast::UnaryOp::Neg
-                   ? std::optional(Folded{.value = literal->value, .type = kInvalidTypeId})
+                   ? std::optional(Folded{.value = literal->parsed_value(), .type = kInvalidTypeId})
                    : fold(e.operand, expected);
   if (!inner)
     return std::nullopt;
@@ -218,12 +231,59 @@ TypeId Constants::default_int_type_for_literal(const BigInt& val) const {
   return a_.mod_.types.bigint_ty();
 }
 
+bool Constants::reject_deferred_int_if_oversized(std::string_view raw, TypeId target,
+                                                 source::SourceSpan span) {
+  const auto& tk = a_.mod_.types.get(target).kind;
+  if (std::holds_alternative<SignedIntType>(tk)) {
+    a_.report_once(Code::S0004,
+                   support::format("integer literal {} overflows signed type '{}'",
+                                   diag::shorten_middle(raw, 40), a_.mod_.types.to_string(target)),
+                   span);
+    return false;
+  }
+  if (std::holds_alternative<UnsignedIntType>(tk)) {
+    a_.report_once(Code::S0004,
+                   support::format("integer literal {} does not fit unsigned type '{}'",
+                                   diag::shorten_middle(raw, 40), a_.mod_.types.to_string(target)),
+                   span);
+    return false;
+  }
+  if (a_.mod_.types.is_float(target)) {
+    std::string_view body = raw.starts_with('-') ? raw.substr(1) : raw;
+    if (body.size() >= 2 && body[0] == '0' &&
+        (body[1] == 'x' || body[1] == 'X' || body[1] == 'b' || body[1] == 'B' || body[1] == 'o' ||
+         body[1] == 'O' || body[1] == 'z' || body[1] == 'Z')) {
+      body.remove_prefix(2);
+    }
+    std::size_t pos = 0;
+    while (pos < body.size() && (body[pos] == '0' || body[pos] == '_'))
+      ++pos;
+    std::size_t sig = 0;
+    for (; pos < body.size(); ++pos) {
+      if (body[pos] != '_' && ++sig > 1025) {
+        a_.report_once(
+            Code::S0004,
+            support::format("this number is too large for '{}'", a_.mod_.types.to_string(target)),
+            span);
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 bool Constants::validate_int_fits_type(const BigInt& val, TypeId target, source::SourceSpan span) {
+  const auto format_val = [&val]() -> std::string {
+    const std::size_t bits = val.bit_length();
+    if (bits > 1024)
+      return support::format("<{}-bit integer>", bits);
+    return diag::shorten_middle(val.to_string(), 40);
+  };
   const auto& tk = a_.mod_.types.get(target).kind;
   if (const auto* s = std::get_if<SignedIntType>(&tk);
       s != nullptr && !fits_signed_bits(val, s->bits)) {
     a_.report_once(Code::S0004,
-                   support::format("integer literal {} overflows signed type '{}'", val.to_string(),
+                   support::format("integer literal {} overflows signed type '{}'", format_val(),
                                    a_.mod_.types.to_string(target)),
                    span);
     return false;
@@ -232,7 +292,7 @@ bool Constants::validate_int_fits_type(const BigInt& val, TypeId target, source:
       u != nullptr && !fits_unsigned_bits(val, u->bits)) {
     a_.report_once(Code::S0004,
                    support::format("integer literal {} does not fit unsigned type '{}'",
-                                   val.to_string(), a_.mod_.types.to_string(target)),
+                                   format_val(), a_.mod_.types.to_string(target)),
                    span);
     return false;
   }
