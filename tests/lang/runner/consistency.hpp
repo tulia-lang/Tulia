@@ -4,14 +4,24 @@
 #ifndef SLANG_TESTS_LANG_CONSISTENCY_HPP
 #define SLANG_TESTS_LANG_CONSISTENCY_HPP
 
+#include <array>
 #include <filesystem>
 #include <map>
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace slang::lang_test {
+
+/// @brief Value-holder rows of the required feature-interaction matrix.
+inline constexpr std::array<std::string_view, 7> kInteractionHolders{
+    "local", "struct_field", "container", "closure", "any", "union", "region"};
+
+/// @brief Use columns of the required feature-interaction matrix.
+inline constexpr std::array<std::string_view, 7> kInteractionUses{
+    "task", "channel", "loop", "finally", "destructor", "return", "select"};
 
 /// @brief What a repository says about its codes and rules.
 struct Inventory {
@@ -22,6 +32,9 @@ struct Inventory {
   std::map<std::string, bool> rules; ///< Rules in `docs/`, and whether they can be broken.
   std::set<std::string> accepted;    ///< Rules with an accepted program.
   std::set<std::string> rejected;    ///< Rules with a rejected or trapping one.
+  std::vector<std::string> interaction_holders; ///< Required holder rows of the interaction matrix.
+  std::vector<std::string> interaction_uses;    ///< Required use columns of the interaction matrix.
+  std::set<std::pair<std::string, std::string>> interaction_pairs; ///< Covered `(holder, use)`.
 };
 
 /// @brief Reads the inventory of a source tree.

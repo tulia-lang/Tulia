@@ -11,6 +11,7 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <optional>
 #include <set>
 #include <span>
@@ -65,6 +66,19 @@ std::expected<void, std::string> read_header(std::string_view text, LangTest& te
   };
   if (key[0] == "rule") {
     test.rules.insert(test.rules.end(), values.begin(), values.end());
+  } else if (key[0] == "pair") {
+    if (values.size() != 2)
+      return std::unexpected("'pair' needs two words: '<holder> <use>'");
+    test.pairs.emplace_back(values[0], values[1]);
+  } else if (key[0] == "kind") {
+    constexpr std::array<std::string_view, 5> kValid{"rule", "pair", "program", "random", "timing"};
+    for (const std::string& label : values) {
+      if (!std::ranges::contains(kValid, label))
+        return std::unexpected(
+            std::format("'kind' is rule, pair, program, random, or timing, not '{}'", label));
+      if (!std::ranges::contains(test.labels, label))
+        test.labels.push_back(label);
+    }
   } else if (key[0] == "args") {
     test.args = values;
   } else if (key[0] == "flags") {
@@ -236,6 +250,75 @@ TestList find_tests(const fs::path& root) {
                                            test.path.string(), stem(test).filename().string()));
   }
   return found;
+}
+
+std::string canonical_id(const LangTest& test, const fs::path& lang_root) {
+  if (!test.source.empty())
+    return test.path.generic_string();
+  const fs::path abs_root = fs::absolute(lang_root).lexically_normal();
+  const fs::path abs_path = fs::absolute(test.path).lexically_normal();
+  const fs::path rel = abs_path.lexically_relative(abs_root);
+  std::string id = (!rel.empty() && !rel.generic_string().starts_with(".."))
+                       ? rel.generic_string()
+                       : fs::relative(abs_path).generic_string();
+  if (id.ends_with(".sl"))
+    id.resize(id.size() - 3);
+  return id;
+}
+
+std::vector<std::string> effective_labels(const LangTest& test, const fs::path& lang_root) {
+  std::set<std::string> labels(test.labels.begin(), test.labels.end());
+  const std::string id = canonical_id(test, lang_root);
+  if (!test.rules.empty())
+    labels.insert("rule");
+  if (!test.pairs.empty() || id.starts_with("interactions/"))
+    labels.insert("pair");
+  if (id.starts_with("programs/"))
+    labels.insert("program");
+  if (!test.matrix.empty() || id.starts_with("coroutines/"))
+    labels.insert("timing");
+  if (labels.empty())
+    labels.insert("rule");
+  return {labels.begin(), labels.end()};
+}
+
+std::string render_test_index(std::span<const LangTest> tests, const fs::path& lang_root) {
+  std::string out = "# Language Test Index\n\n";
+  std::map<std::string, std::size_t> by_kind;
+  std::map<std::string, std::vector<std::string>> by_feature;
+  for (const LangTest& test : tests) {
+    const std::string id = canonical_id(test, lang_root);
+    const auto labels = effective_labels(test, lang_root);
+    for (const std::string& label : labels)
+      ++by_kind[label];
+    const std::size_t slash = id.find('/');
+    const std::string feature = slash == std::string::npos ? "(root)" : id.substr(0, slash);
+    std::string label_text;
+    for (const std::string& label : labels)
+      label_text += (label_text.empty() ? "" : ", ") + label;
+    std::string detail;
+    if (!test.pairs.empty()) {
+      for (const auto& [holder, use] : test.pairs)
+        detail += std::format("{}{} x {}", detail.empty() ? " — pair: " : ", ", holder, use);
+    } else if (!test.rules.empty()) {
+      detail = " — rules: ";
+      for (std::size_t i = 0; i < test.rules.size(); ++i)
+        detail += (i == 0 ? "" : ", ") + test.rules[i];
+    }
+    by_feature[feature].push_back(std::format("- `{}` [{}]{}\n", id, label_text, detail));
+  }
+  out += std::format("Total tests: {}\n\n## By Kind\n\n| Kind | Count |\n| --- | --- |\n",
+                     tests.size());
+  for (const auto& [kind, count] : by_kind)
+    out += std::format("| `{}` | {} |\n", kind, count);
+  out += "\n## By Feature\n\n";
+  for (const auto& [feature, lines_list] : by_feature) {
+    out += std::format("### `{}` ({})\n\n", feature, lines_list.size());
+    for (const std::string& entry : lines_list)
+      out += entry;
+    out += '\n';
+  }
+  return out;
 }
 
 } // namespace slang::lang_test

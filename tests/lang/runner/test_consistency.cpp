@@ -40,6 +40,9 @@ TEST_CASE("Gaps between codes, rules, pages, and tests are found", "[lang]") {
       .rules = {{"a", true}, {"b", false}},
       .accepted = {"a", "b"},
       .rejected = {"a"},
+      .interaction_holders = {},
+      .interaction_uses = {},
+      .interaction_pairs = {},
   };
   CHECK(find_gaps(complete).empty());
 
@@ -61,4 +64,16 @@ TEST_CASE("Gaps between codes, rules, pages, and tests are found", "[lang]") {
 
   CHECK(compare_gaps({"a: x", "b: y"}, "# why\na: x  # later\nb: y\n").empty());
   CHECK(compare_gaps({"a: x"}, "b: y\n") == Lines{"a: x", "no longer a gap, remove it: b: y"});
+
+  Inventory matrix = complete;
+  matrix.interaction_holders = {"local", "region"};
+  matrix.interaction_uses = {"task", "loop"};
+  matrix.interaction_pairs = {{"local", "task"}, {"local", "loop"}, {"region", "loop"}};
+  CHECK(find_gaps(matrix) == Lines{"pair region x task: no interaction test"});
+
+  matrix.interaction_pairs.emplace("region", "task");
+  CHECK(find_gaps(matrix).empty());
+
+  matrix.interaction_pairs.emplace("bogus", "task");
+  CHECK(find_gaps(matrix) == Lines{"pair bogus x task: not in the interaction matrix"});
 }
