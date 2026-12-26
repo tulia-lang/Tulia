@@ -259,8 +259,10 @@ void BorrowPass::end_loans(const Access& access) {
       l.ended_at = access.span;
     }
   };
-  for (std::size_t i = 0; i < flow_.loans.size(); ++i)
-    end_in(flow_.loans[i], i);
+  for (std::size_t i = 0; i < flow_.loans.size(); ++i) {
+    if (!flow_.loans[i].empty())
+      end_in(flow_.loans[i], i);
+  }
   constexpr auto kNoHolder = static_cast<std::size_t>(-1);
   for (auto& [id_of_temp, temp] : flow_.temps)
     end_in(temp.loans, temp_holder(id_of_temp));
@@ -328,13 +330,18 @@ Loans BorrowPass::through(const Loans& ptr) const {
 }
 
 void BorrowPass::end_scope(std::size_t mark, source::SourceSpan span) {
+  const bool any_loans =
+      !flow_.temps.empty() || !pending_.empty() ||
+      std::ranges::any_of(flow_.loans, [](const Loans& set) { return !set.empty(); });
   // Destroyed in this order, so a destructor can use what was declared before.
   for (std::size_t i = declared_.size(); i > mark; --i) {
     const LocalId id = declared_[i - 1];
     check_destroyed(id);
-    end_loans({.id = id, .why = Ended::Gone, .span = span});
-    if (is_region_[id] != 0)
-      end_loans({.kind = OriginKind::Region, .id = id, .why = Ended::Gone, .span = span});
+    if (any_loans) {
+      end_loans({.id = id, .why = Ended::Gone, .span = span});
+      if (is_region_[id] != 0)
+        end_loans({.kind = OriginKind::Region, .id = id, .why = Ended::Gone, .span = span});
+    }
     if (const auto kept = flow_.kept_temps.extract(id); !kept.empty())
       end_temp(kept.mapped(), span);
   }

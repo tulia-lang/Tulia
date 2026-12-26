@@ -83,10 +83,11 @@ bool is_written_constant(const ast::Expr* e) {
 }
 
 bool default_reads_params(const ast::FunDecl& decl, std::size_t index) {
-  return std::ranges::any_of(decl.params,
-                             [&names = decl.params[index].default_names](const auto& p) {
-                               return std::ranges::contains(names, p.name);
-                             });
+  const auto names = decl.params[index].default_names;
+  if (names.empty())
+    return false;
+  return std::ranges::any_of(
+      decl.params, [&names](const auto& p) { return std::ranges::contains(names, p.name); });
 }
 
 std::string why_unusable(std::span<const ast::Param> later, const ast::Param& used) {

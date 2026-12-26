@@ -20,6 +20,7 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <unordered_set>
 #include <variant>
 #include <vector>
 
@@ -133,20 +134,22 @@ void UnusedNames::note_params(const ast::FunDecl& decl, const HirFunction& fn) {
         interface_methods.insert(m->name);
   if (always_used(decl, interface_methods))
     return;
-  for (std::size_t i = 0; i < decl.params.size(); ++i) {
+  std::unordered_set<std::string_view> used_in_later_defaults;
+  std::vector<std::size_t> unused_indices;
+  for (std::size_t i = decl.params.size(); i-- > 0;) {
     const ast::Param& param = decl.params[i];
     const ScopeLocal& local = sema_.local_states_[fn.params[i]];
-    if (param.is_self || local.used || param.name.starts_with('_'))
-      continue;
-    // The default of a later parameter may read it.
-    const bool in_default =
-        std::ranges::any_of(decl.params.subspan(i + 1), [&param](const ast::Param& later) {
-          return std::ranges::contains(later.default_names, param.name);
-        });
-    if (in_default)
-      continue;
-    // Reported once the whole module is known: passed as a value, the function has the signature
-    // that its receiver asks for.
+    if (!param.is_self && !local.used && !param.name.starts_with('_') &&
+        !used_in_later_defaults.contains(param.name)) {
+      unused_indices.push_back(i);
+    }
+    for (const std::string_view name : param.default_names)
+      used_in_later_defaults.insert(name);
+  }
+  // Reported once the whole module is known: passed as a value, the function has the signature
+  // that its receiver asks for.
+  for (std::size_t k = unused_indices.size(); k-- > 0;) {
+    const ast::Param& param = decl.params[unused_indices[k]];
     sema_.unused_params_.emplace_back(fn.name, std::string(param.name), param.name_span);
   }
 }
