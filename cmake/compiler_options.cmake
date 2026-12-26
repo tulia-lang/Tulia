@@ -133,16 +133,23 @@ elseif(SIMPLE_LANG_SANITIZERS STREQUAL "address")
 elseif(NOT SIMPLE_LANG_SANITIZERS STREQUAL "none")
     message(FATAL_ERROR "SIMPLE_LANG_SANITIZERS is all, address or none")
 endif()
+set(_slang_sanitize_extra_flags "")
+if(SLANG_SANITIZERS)
+    slang_supported_flags(
+        _slang_sanitize_extra_flags
+        # UBSan otherwise prints a message and continues, and the test passes
+        -fno-sanitize-recover=all
+        -fsanitize-address-use-after-scope
+        "-fsanitize-ignorelist=${CMAKE_CURRENT_LIST_DIR}/sanitizer_ignorelist.txt"
+    )
+endif()
 slang_supported_flags(
     _slang_checked_flags
-    # UBSan otherwise prints a message and continues, and the test passes
-    -fno-sanitize-recover=all
-    -fsanitize-address-use-after-scope
     # An uninitialized variable holds garbage every time, not zero by luck
     -ftrivial-auto-var-init=pattern
     -fstack-protector-strong
-    "-fsanitize-ignorelist=${CMAKE_CURRENT_LIST_DIR}/sanitizer_ignorelist.txt"
 )
+list(APPEND _slang_checked_flags ${_slang_sanitize_extra_flags})
 
 # Release: fails at run time on overflows whose bounds the compiler knows. ASan does this better, so
 # the configurations above don't use it.
