@@ -123,7 +123,6 @@ TEST_CASE("A bigint that finds no memory stops the program with its code", "[dri
 #if SLANG_HAS_ASAN
   WARN("SKIP: AddressSanitizer reserves multi-TB virtual address space, incompatible with "
        "ulimit -v (covered in non-ASan GCC and Release builds)");
-  return;
 #else
   // Each number takes 128 MiB.
   CHECK(run_std_program("slang_streams_memory", R"SL(import std.collections;

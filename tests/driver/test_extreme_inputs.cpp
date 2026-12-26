@@ -90,9 +90,11 @@ TEST_CASE("Approved compiler limits enforce exact limit and limit+1 boundaries",
   //    101-deep rejected.
   {
     const auto make_nested_type = [](int depth) {
-      std::string ty = "i64";
+      std::string ty;
       for (int i = 0; i < depth; ++i)
-        ty = "Box![" + ty + "]";
+        ty += "Box![";
+      ty += "i64";
+      ty.append(static_cast<std::size_t>(depth), ']');
       return "struct Box![T] { v: *T; }\n"
              "fun id![T](x: *T) -> *T { return x; }\n"
              "fun use_it(p: *" +
@@ -206,7 +208,7 @@ TEST_CASE("Approved compiler limits enforce exact limit and limit+1 boundaries",
       for (int i = 0; i < count; ++i) {
         if (i > 0)
           src += ", ";
-        src += "0";
+        src += '0';
       }
       src += "); }\n";
       return src;
@@ -280,7 +282,7 @@ TEST_CASE("Extreme inputs stay fast and bounded in output size", "[driver][limit
     CHECK(rc == 0);
     CHECK(err.contains("omitted"));
     CHECK(elapsed_ms < 5000);
-    CHECK(err.size() < 64 * 1024);
+    CHECK(err.size() < std::size_t{64} * 1024);
   }
 
   // 3. One error on a 1 MB line produces compact truncated output.
@@ -342,7 +344,6 @@ TEST_CASE("slangc exits cleanly on OOM instead of aborting", "[driver][limits]")
 #if SLANG_HAS_ASAN
   WARN("SKIP: AddressSanitizer reserves multi-TB virtual address space, incompatible with "
        "RLIMIT_AS (covered in non-ASan GCC and Release builds)");
-  return;
 #else
   // Create a 30 MB dense comment file and invoke slangc with --file-size-limit=0 under a tight
   // address-space cap so allocation fails inside std::new_handler.

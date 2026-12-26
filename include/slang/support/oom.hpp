@@ -24,7 +24,7 @@ public:
   /// @brief Pushes @p phase and optional @p file as the active OOM context on this thread.
   /// @param phase Short action description such as `"reading"` or `"compiling"`.
   /// @param file Optional file path being processed.
-  ScopedOomContext(std::string_view phase, std::string_view file = {}) noexcept;
+  explicit ScopedOomContext(std::string_view phase, std::string_view file = {}) noexcept;
 
   /// @brief Restores the previous OOM context on this thread.
   ~ScopedOomContext() noexcept;

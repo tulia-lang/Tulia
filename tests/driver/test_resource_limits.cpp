@@ -228,7 +228,6 @@ ChildResult run_child(const fs::path& exe, const fs::path& cwd,
       result.timed_out = true;
       (void)::kill(pid, SIGKILL);
       (void)::waitpid(pid, &status, 0);
-      reaped = true;
       break;
     }
   }
@@ -271,14 +270,13 @@ bool check_fault_outcome(const ExhaustSpec& spec, std::string_view mode, std::ui
                   << " sig=" << res.term_signal << " timed_out=" << res.timed_out << "\nstderr:\n"
                   << res.stderr_text);
   CHECK_FALSE(res.timed_out);
-  CHECK(res.stderr_text.find("ERROR: AddressSanitizer") == std::string::npos);
-  CHECK(res.stderr_text.find("ERROR: LeakSanitizer") == std::string::npos);
-  CHECK(res.stderr_text.find("runtime error:") == std::string::npos);
-  CHECK(res.stderr_text.find("terminate called") == std::string::npos);
-  if (res.timed_out || res.stderr_text.find("ERROR: AddressSanitizer") != std::string::npos ||
-      res.stderr_text.find("ERROR: LeakSanitizer") != std::string::npos ||
-      res.stderr_text.find("runtime error:") != std::string::npos ||
-      res.stderr_text.find("terminate called") != std::string::npos)
+  CHECK_FALSE(res.stderr_text.contains("ERROR: AddressSanitizer"));
+  CHECK_FALSE(res.stderr_text.contains("ERROR: LeakSanitizer"));
+  CHECK_FALSE(res.stderr_text.contains("runtime error:"));
+  CHECK_FALSE(res.stderr_text.contains("terminate called"));
+  if (res.timed_out || res.stderr_text.contains("ERROR: AddressSanitizer") ||
+      res.stderr_text.contains("ERROR: LeakSanitizer") ||
+      res.stderr_text.contains("runtime error:") || res.stderr_text.contains("terminate called"))
     return false;
 
   if (res.exited && res.exit_code == 0) {
@@ -289,7 +287,7 @@ bool check_fault_outcome(const ExhaustSpec& spec, std::string_view mode, std::ui
     return ok_allowed;
   }
   const std::string expected = "panic[" + spec.trap_code + "]:";
-  const bool has_trap = res.stderr_text.find(expected) != std::string::npos;
+  const bool has_trap = res.stderr_text.contains(expected);
   const bool clean_abort = res.term_signal == SIGABRT;
   CHECK(has_trap);
   CHECK(clean_abort);
@@ -713,7 +711,7 @@ fun main() {
     INFO("SLANG_MAX_THREADS stderr:\n" << res.stderr_text);
     CHECK_FALSE(res.timed_out);
     CHECK(res.term_signal == SIGABRT);
-    CHECK(res.stderr_text.find("panic[RT0003]:") != std::string::npos);
-    CHECK(res.stderr_text.find("SLANG_MAX_THREADS") != std::string::npos);
+    CHECK(res.stderr_text.contains("panic[RT0003]:"));
+    CHECK(res.stderr_text.contains("SLANG_MAX_THREADS"));
   }
 }
