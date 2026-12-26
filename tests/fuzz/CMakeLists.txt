@@ -96,4 +96,16 @@ if(SIMPLE_LANG_ENABLE_TESTING)
             ${CMAKE_CURRENT_SOURCE_DIR}/corpus/frontend ${PROJECT_SOURCE_DIR}/tests/lang
     )
     set_tests_properties(fuzz.shard_parity PROPERTIES TIMEOUT 60)
+
+    add_test(
+        NAME fuzz.programs_coverage
+        COMMAND slang_fuzz_replay programs --generate-only --random=150 --unused
+    )
+    set_tests_properties(fuzz.programs_coverage PROPERTIES TIMEOUT 60 LABELS random)
+
+    add_test(
+        NAME fuzz.rejected_coverage
+        COMMAND slang_fuzz_replay rejected --generate-only --random=500 --unused
+    )
+    set_tests_properties(fuzz.rejected_coverage PROPERTIES TIMEOUT 60 LABELS random)
 endif()
