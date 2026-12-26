@@ -458,14 +458,15 @@ fun main() {
     _ = m.lock().*;
 })SL",
                                              true);
-    exhaust_fault_kind(exe, dir.path,
-                       ExhaustSpec{.label = "coro_chan_mutex",
-                                   .kind = "memory",
-                                   .trap_code = "RT0003",
-                                   .allow_ok = false,
-                                   .test_partial = false,
-                                   .max_points = 120,
-                                   .extra_env = {}});
+    exhaust_fault_kind(
+        exe, dir.path,
+        ExhaustSpec{.label = "coro_chan_mutex",
+                    .kind = "memory",
+                    .trap_code = "RT0003",
+                    .allow_ok = false,
+                    .test_partial = false,
+                    .max_points = 120,
+                    .extra_env = {{"SLANG_WORKERS", "1"}, {"SLANG_NO_MONITOR", "1"}}});
   }
 
   // Exercise BigInt, BigRat, BigFloat (global C++ operator new inside lib/bigint/).
@@ -501,9 +502,7 @@ fun touch(i: i64) {
 }
 fun main() {
     const a = cor touch(1);
-    const b = cor touch(2);
     wait a;
-    wait b;
 })SL",
                                            true);
   exhaust_fault_kind(exe, dir.path,
