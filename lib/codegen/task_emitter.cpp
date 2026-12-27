@@ -77,8 +77,9 @@ void TaskEmitter::emit_coroutine_copy(const HirFunction& fn) {
                                 : llvm::ConstantPointerNull::get(e_.ptr_ty_),
                             e_.active_region_slot_);
     for (std::size_t i = 0; i < fn.params.size(); ++i) {
-      e_.builder_.CreateStore(copy->getArg(static_cast<unsigned>(1 + i)),
-                              e_.local_slots_[fn.params[i]]);
+      if (e_.size_and_align(e_.local_types_[fn.params[i]]).size != 0)
+        e_.builder_.CreateStore(copy->getArg(static_cast<unsigned>(1 + i)),
+                                e_.local_slots_[fn.params[i]]);
       CleanupEmitter(e_).own_local(fn.params[i]);
     }
     if (fn.is_closure_lifted && !fn.capture_unpack_locals.empty())
@@ -171,19 +172,26 @@ llvm::Function* TaskEmitter::emit_wrapper(const HirCall& call, TypeId result,
   e_.active_region_slot_ = e_.create_entry_alloca(e_.ptr_ty_, "__active_region");
   std::vector<llvm::AllocaInst*> slots;
   slots.reserve(args.size());
-  for (llvm::Value* arg : args)
-    slots.push_back(e_.create_entry_alloca(arg->getType(), "arg"));
+  for (llvm::Value* arg : args) {
+    // Zero-sized values (such as `()` lowered to `{}`) carry no runtime bits and must not be
+    // spilled as empty allocas across `llvm.coro.suspend` (LLVM CoroSplit reloads them as `ptr`).
+    slots.push_back(e_.size_and_align(arg->getType()).size == 0
+                        ? nullptr
+                        : e_.create_entry_alloca(arg->getType(), "arg"));
+  }
 
   CoroutineFrame frame(e_);
   CleanupEmitter cleanup(e_);
   frame.begin(*wrapper, called, [&] {
     e_.builder_.CreateStore(llvm::ConstantPointerNull::get(e_.ptr_ty_), e_.active_region_slot_);
-    for (std::size_t i = 0; i < slots.size(); ++i)
-      e_.builder_.CreateStore(wrapper->getArg(static_cast<unsigned>(1 + i)), slots[i]);
-    if (is_indirect)
+    for (std::size_t i = 0; i < slots.size(); ++i) {
+      if (slots[i] != nullptr)
+        e_.builder_.CreateStore(wrapper->getArg(static_cast<unsigned>(1 + i)), slots[i]);
+    }
+    if (is_indirect && slots.back() != nullptr)
       cleanup.push_drop(call.callee_expr->type, slots.back(), nullptr);
     for (std::size_t i = 0; i < call.args.size(); ++i) {
-      if (type_needs_drop(e_.hir_, call.args[i]->type))
+      if (slots[i] != nullptr && type_needs_drop(e_.hir_, call.args[i]->type))
         cleanup.push_drop(call.args[i]->type, slots[i], nullptr);
     }
   });
@@ -192,8 +200,11 @@ llvm::Function* TaskEmitter::emit_wrapper(const HirCall& call, TypeId result,
   e_.cleanups_.resize(is_indirect ? 1 : 0);
   std::vector<llvm::Value*> passed;
   passed.reserve(args.size());
-  for (std::size_t i = 0; i < args.size(); ++i)
-    passed.push_back(e_.builder_.CreateLoad(args[i]->getType(), slots[i]));
+  for (std::size_t i = 0; i < args.size(); ++i) {
+    passed.push_back(slots[i] == nullptr ? llvm::Constant::getNullValue(args[i]->getType())
+                                         : static_cast<llvm::Value*>(e_.builder_.CreateLoad(
+                                               args[i]->getType(), slots[i])));
+  }
   llvm::Value* value = nullptr;
   if (is_indirect) {
     llvm::Value* function_value = passed.back();
