@@ -11,18 +11,18 @@
 
 #include <vector>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 namespace {
 
 /// @brief What has happened and was not taken yet.
 struct EventQueue {
   sync::Lock lock;
-  std::vector<PollEvent> events SLANG_GUARDED_BY(lock);
-  bool is_called SLANG_GUARDED_BY(lock) = false;
+  std::vector<PollEvent> events TULIA_GUARDED_BY(lock);
+  bool is_called TULIA_GUARDED_BY(lock) = false;
   sync::Signal signal;
 
-  std::size_t take(std::span<PollEvent> room, bool& was_called) SLANG_EXCLUDES(lock) {
+  std::size_t take(std::span<PollEvent> room, bool& was_called) TULIA_EXCLUDES(lock) {
     const sync::LockScope scope(lock);
     was_called = is_called;
     std::size_t count = 0;
@@ -96,4 +96,4 @@ void descriptor_changes(Descriptor& descriptor, bool can_read, bool can_write) {
 }
 
 } // namespace test
-} // namespace slang::rt
+} // namespace tulia::rt

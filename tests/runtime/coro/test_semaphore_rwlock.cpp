@@ -12,7 +12,7 @@
 #include <cstdint>
 #include <string>
 
-namespace slang::rt::test {
+namespace tulia::rt::test {
 namespace {
 
 /// @brief `co_await sleep_for(ns)`
@@ -355,4 +355,4 @@ TEST_CASE("A RwLock keeps writers exclusive and readers shared under barging", "
                [] { run_program(simulated_workers(2), rw_exclusive_write_shared_read); });
 }
 
-} // namespace slang::rt::test
+} // namespace tulia::rt::test

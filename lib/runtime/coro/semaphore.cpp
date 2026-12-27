@@ -7,7 +7,7 @@
 #include <cassert>
 #include <cstdint>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 using sync::LockScope;
 
@@ -93,4 +93,4 @@ bool AcquireOperation::finish(std::int64_t& waits_since) {
   return true;
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

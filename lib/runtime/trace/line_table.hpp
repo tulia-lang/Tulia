@@ -1,7 +1,7 @@
 /// @file
 /// @brief Finds source lines in the DWARF line table that `--trace=lines` adds.
-#ifndef SLANG_RUNTIME_TRACE_LINE_TABLE_HPP
-#define SLANG_RUNTIME_TRACE_LINE_TABLE_HPP
+#ifndef TULIA_RUNTIME_TRACE_LINE_TABLE_HPP
+#define TULIA_RUNTIME_TRACE_LINE_TABLE_HPP
 
 #if defined(__linux__)
 
@@ -15,7 +15,7 @@
 #include <string_view>
 #include <vector>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief The line table of one ELF file, versions 4 and 5 of DWARF.
 class LineTable {
@@ -71,8 +71,8 @@ private:
   std::map<std::uint64_t, std::uint64_t> relocations_; ///< Of `.debug_line`.
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
 #endif // __linux__
 
-#endif // SLANG_RUNTIME_TRACE_LINE_TABLE_HPP
+#endif // TULIA_RUNTIME_TRACE_LINE_TABLE_HPP

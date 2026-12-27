@@ -1,13 +1,13 @@
 /// @file
 /// @brief What the borrow checker knows at a point of a function: loans, places, and temporaries.
-#ifndef SLANG_LIB_SEMA_BORROW_STATE_HPP
-#define SLANG_LIB_SEMA_BORROW_STATE_HPP
+#ifndef TULIA_LIB_SEMA_BORROW_STATE_HPP
+#define TULIA_LIB_SEMA_BORROW_STATE_HPP
 
 #include "borrow_path.hpp"
 
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/module.hpp"
-#include "slang/source/source_buffer.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -21,9 +21,9 @@
 #include <tuple>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 /// @brief What a reference points into.
 enum class OriginKind : std::uint8_t {
@@ -231,6 +231,6 @@ struct RefTypes {
   std::set<TypeId> seen;      ///< Aggregates already visited.
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_BORROW_STATE_HPP
+#endif // TULIA_LIB_SEMA_BORROW_STATE_HPP

@@ -7,11 +7,11 @@
 #include "ir_emitter_impl.hpp"
 #include "packed.hpp"
 
-#include "slang/ast/operators.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/walk.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/walk.hpp"
+#include "tulia/support/format.hpp"
 
 #include <llvm/IR/BasicBlock.h>
 #include <llvm/IR/Constants.h>
@@ -25,14 +25,14 @@
 #include <variant>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 llvm::AllocaInst* Formatting::begin_print() {
   const TypeId string = e_.hir_.types.string_ty();
   llvm::AllocaInst* buf = e_.create_entry_alloca(e_.lower_type(string), "print.buf");
-  e_.builder_.CreateCall(e_.rt_fn("slang_rt_print_begin"), {buf});
+  e_.builder_.CreateCall(e_.rt_fn("tulia_rt_print_begin"), {buf});
   llvm::AllocaInst* flag = CleanupEmitter(e_).create_flag();
   CleanupEmitter(e_).set_flag(flag, true);
   CleanupEmitter(e_).push_drop(string, buf, flag, true);
@@ -41,7 +41,7 @@ llvm::AllocaInst* Formatting::begin_print() {
 
 void Formatting::end_print(llvm::Value* buf, bool newline, bool to_stderr) {
   // It is left without memory, so destroying it afterwards does nothing.
-  e_.builder_.CreateCall(e_.rt_fn("slang_rt_print_end"),
+  e_.builder_.CreateCall(e_.rt_fn("tulia_rt_print_end"),
                          {buf, llvm::ConstantInt::get(e_.i32_ty_, newline),
                           llvm::ConstantInt::get(e_.i32_ty_, to_stderr)});
 }
@@ -61,7 +61,7 @@ std::optional<llvm::Value*> Formatting::emit_print_call(const HirCall& call) {
   // well.
   if (call.callee_name == "std.core.FmtBuf.write_str") {
     const auto* view = std::get_if<HirCall>(&call.args[1]->kind);
-    const auto* text = view != nullptr && view->callee_name == "$slang_string_view"
+    const auto* text = view != nullptr && view->callee_name == "$tulia_string_view"
                            ? std::get_if<HirFormatExpr>(&view->args[0]->kind)
                            : nullptr;
     if (text == nullptr || uses_buffer(*text))
@@ -106,7 +106,7 @@ void Formatting::emit_panic_call(const HirCall& call) {
 }
 
 void Formatting::emit_assert_call(const HirCall& call) {
-  const bool goes_on = call.callee_name == "$slang_check";
+  const bool goes_on = call.callee_name == "$tulia_check";
   const HirExpr& condition = *call.args.front();
   const auto* binary = std::get_if<HirBinary>(&condition.kind);
   const bool compares = binary != nullptr && binary->op != ast::BinaryOp::And &&
@@ -169,7 +169,7 @@ void Formatting::emit_assert_call(const HirCall& call) {
   }
   if (goes_on) {
     emit_append_cstr(buf, e_.place_line());
-    e_.builder_.CreateCall(e_.rt_fn("slang_rt_test_check_failed"), {buf});
+    e_.builder_.CreateCall(e_.rt_fn("tulia_rt_test_check_failed"), {buf});
     CleanupEmitter(e_).end_statement(depth);
   } else {
     e_.emit_panic(buf, diag::Code::RT0015);
@@ -178,4 +178,4 @@ void Formatting::emit_assert_call(const HirCall& call) {
   e_.builder_.SetInsertPoint(ok);
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

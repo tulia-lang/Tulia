@@ -8,9 +8,9 @@
 #include "operator_methods.hpp"
 #include "syntax_queries.hpp"
 
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/support/format.hpp"
 
 #include <cstddef>
 #include <map>
@@ -22,9 +22,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 TypeId ModuleAnalyzer::resolve_type(const ast::TypeNode* node,
                                     const std::map<std::string, TypeId>& type_env,
@@ -260,4 +260,4 @@ TypeId ModuleAnalyzer::resolve_type(const ast::TypeNode* node,
       node->kind);
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

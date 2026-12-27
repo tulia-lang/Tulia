@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Counts the instructions that the simple_lang kernels run on small inputs.
+"""Counts the instructions that the Tulia kernels run on small inputs.
 
 Counts repeat from run to run, which times do not, so a small loss of speed shows
 here. They are compared with baseline.json: more than 3% above it is an error.
@@ -29,9 +29,9 @@ SEEDED = frozenset({"json", "map"})
 SEEDED_RUNS = 6
 
 
-def count(name: str, out: Path, slangc: Path) -> int:
+def count(name: str, out: Path, tulia: Path) -> int:
     """Returns the instructions that one kernel takes."""
-    command = build("slang", name, out, slangc)
+    command = build("tulia", name, out, tulia)
     argument = str(SMALL[name])
     if name == "json":
         data = out / "small.json"
@@ -65,7 +65,7 @@ def count(name: str, out: Path, slangc: Path) -> int:
 def main() -> int:
     """Counts, compares with the baseline, and gives 1 when a kernel got worse."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--slangc", type=Path, default=ROOT / "release/tools/slangc/slangc")
+    parser.add_argument("--tulia", type=Path, default=ROOT / "release/tools/tulia/tulia")
     parser.add_argument(
         "--update", action="store_true", help="store the counts as the new baseline"
     )
@@ -75,7 +75,7 @@ def main() -> int:
         counts = dict(
             zip(
                 names,
-                pool.map(lambda name: count(name, Path(out), options.slangc.resolve()), names),
+                pool.map(lambda name: count(name, Path(out), options.tulia.resolve()), names),
                 strict=True,
             )
         )

@@ -3,9 +3,9 @@
 
 #include "simd.hpp"
 
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/support/format.hpp"
 
 #include <llvm/IR/Constants.h>
 #include <llvm/IR/DerivedTypes.h>
@@ -16,9 +16,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 void SimdEmitter::emit_slice_bounds_check(llvm::Value* len, llvm::Value* at, std::uint32_t lanes) {
   // Overflow-safe check: `at > len || (len - at) < lanes`.
@@ -32,9 +32,9 @@ void SimdEmitter::emit_slice_bounds_check(llvm::Value* len, llvm::Value* at, std
 
 std::optional<llvm::Value*> SimdEmitter::emit_builtin(const HirCall& call, TypeId res_ty) {
   std::string_view name = call.callee_name;
-  if (!name.starts_with("$slang_simd_"))
+  if (!name.starts_with("$tulia_simd_"))
     return std::nullopt;
-  name.remove_prefix(std::string_view("$slang_simd_").size());
+  name.remove_prefix(std::string_view("$tulia_simd_").size());
 
   if (name == "splat" && call.args.size() == 1) {
     const auto& sv = std::get<SimdType>(e_.hir_.types.get(res_ty).kind);
@@ -305,4 +305,4 @@ llvm::Value* SimdEmitter::emit_binary(ast::BinaryOp op, TypeId type, llvm::Value
   }
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

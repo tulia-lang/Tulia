@@ -4,7 +4,7 @@
 #include "chosen_target.hpp"
 #include "target_constants.hpp"
 
-#include "slang/codegen/target_cpu.hpp"
+#include "tulia/codegen/target_cpu.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -14,7 +14,7 @@
 #include <fstream>
 #include <string>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 TEST_CASE("Each target is described as it is", "[codegen][target]") {
   /// What is expected of one target.
@@ -60,7 +60,7 @@ TEST_CASE("Compiler and runtime agree on what they know about this machine", "[c
 }
 
 TEST_CASE("The page about systems says what the compiler thinks of them", "[codegen][target]") {
-  std::ifstream page(SLANG_SYSTEMS_PAGE);
+  std::ifstream page(TULIA_SYSTEMS_PAGE);
   int systems = 0;
   for (std::string line; std::getline(page, line);) {
     if (!line.starts_with("| `"))
@@ -79,4 +79,4 @@ TEST_CASE("The page about systems says what the compiler thinks of them", "[code
   CHECK(systems > 1);
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

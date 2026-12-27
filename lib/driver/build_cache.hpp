@@ -1,12 +1,12 @@
 /// @file
 /// @brief The cache of compiled modules, which makes every build incremental.
 
-#ifndef SLANG_DRIVER_BUILD_CACHE_HPP
-#define SLANG_DRIVER_BUILD_CACHE_HPP
+#ifndef TULIA_DRIVER_BUILD_CACHE_HPP
+#define TULIA_DRIVER_BUILD_CACHE_HPP
 
 #include "module_loader.hpp"
 
-#include "slang/hir/fwd.hpp"
+#include "tulia/hir/fwd.hpp"
 
 #include <cstdint>
 #include <expected>
@@ -18,7 +18,7 @@
 #include <string>
 #include <string_view>
 
-namespace slang::driver {
+namespace tulia::driver {
 
 /// @brief Bytes that a cache keeps unless told otherwise: 1 GiB, room for the standard library
 ///        compiled with many sets of options.
@@ -36,12 +36,12 @@ struct CacheSettings {
 [[nodiscard]] std::optional<std::uintmax_t> parse_size(std::string_view text);
 
 /// @brief Finds the cache's settings. Each comes from the first place that gives it: the option,
-///        the environment, `[cache]` in `slang.toml`.
+///        the environment, `[cache]` in `tulia.toml`.
 /// @param dir_option Value of `--cache-dir`, or empty.
 /// @param limit_option Value of `--cache-limit`, or empty.
-/// @param project The project's `slang.toml` and its directory.
-/// @return The settings; the directory defaults to `$XDG_CACHE_HOME/slang`, else
-///         `$HOME/.cache/slang`, the limit to kCacheLimit. An error names a limit that is no size.
+/// @param project The project's `tulia.toml` and its directory.
+/// @return The settings; the directory defaults to `$XDG_CACHE_HOME/tulia`, else
+///         `$HOME/.cache/tulia`, the limit to kCacheLimit. An error names a limit that is no size.
 [[nodiscard]] std::expected<CacheSettings, std::string>
 cache_settings(std::string_view dir_option, std::string_view limit_option,
                const module::ModuleSearchConfig& project);
@@ -57,7 +57,7 @@ struct CacheContents {
 /// @return Its size and number of files.
 [[nodiscard]] CacheContents cache_contents(const std::filesystem::path& directory);
 
-/// @brief Carries out `slangc cache`.
+/// @brief Carries out `tulia cache`.
 /// @param cache The cache's settings.
 /// @param clean Empty the cache.
 /// @param trim Trim it to its limit.
@@ -124,7 +124,7 @@ private:
 [[nodiscard]] std::filesystem::path cached_object(const std::filesystem::path& directory,
                                                   const std::string& key, bool bitcode = false);
 
-/// @brief Names the executable that `slangc run` builds for a program, so that the next run with
+/// @brief Names the executable that `tulia run` builds for a program, so that the next run with
 /// the
 ///        same options overwrites it instead of adding one.
 /// @param directory The cache.
@@ -160,6 +160,6 @@ void touch_object(const std::filesystem::path& object);
 void trim_cache(const std::filesystem::path& directory, std::uintmax_t limit,
                 std::span<const std::filesystem::path> in_use = {});
 
-} // namespace slang::driver
+} // namespace tulia::driver
 
-#endif // SLANG_DRIVER_BUILD_CACHE_HPP
+#endif // TULIA_DRIVER_BUILD_CACHE_HPP

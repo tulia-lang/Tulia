@@ -1,8 +1,8 @@
 /// @file
 /// @brief Makes programs out of references that the compiler has accepted.
 
-#ifndef SLANG_TESTS_FUZZ_REFERENCES_HPP
-#define SLANG_TESTS_FUZZ_REFERENCES_HPP
+#ifndef TULIA_TESTS_FUZZ_REFERENCES_HPP
+#define TULIA_TESTS_FUZZ_REFERENCES_HPP
 
 #include "generator.hpp"
 #include "tally.hpp"
@@ -10,7 +10,7 @@
 #include <functional>
 #include <string>
 
-namespace slang::fuzz {
+namespace tulia::fuzz {
 
 /// @brief Answers whether the compiler accepts a program.
 using Accepts = std::function<bool(const std::string&)>;
@@ -31,6 +31,6 @@ using Accepts = std::function<bool(const std::string&)>;
 [[nodiscard]] std::string generate_references(Choices& choices, const Accepts& accepts,
                                               Tally& tally);
 
-} // namespace slang::fuzz
+} // namespace tulia::fuzz
 
-#endif // SLANG_TESTS_FUZZ_REFERENCES_HPP
+#endif // TULIA_TESTS_FUZZ_REFERENCES_HPP

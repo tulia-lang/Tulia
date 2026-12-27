@@ -1,13 +1,13 @@
 /// @file
 /// @brief What the analyzer remembers about scopes, locals, and signatures.
 
-#ifndef SLANG_LIB_SEMA_ANALYZER_TYPES_HPP
-#define SLANG_LIB_SEMA_ANALYZER_TYPES_HPP
+#ifndef TULIA_LIB_SEMA_ANALYZER_TYPES_HPP
+#define TULIA_LIB_SEMA_ANALYZER_TYPES_HPP
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/expressions.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -19,9 +19,9 @@
 #include <utility>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 /// @brief What a type argument must support.
 struct Bound {
@@ -178,6 +178,6 @@ struct GenericOrigin {
   std::vector<TypeId> args; ///< Type arguments, in order.
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_ANALYZER_TYPES_HPP
+#endif // TULIA_LIB_SEMA_ANALYZER_TYPES_HPP

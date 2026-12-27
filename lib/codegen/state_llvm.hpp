@@ -1,13 +1,13 @@
 /// @file
 /// @brief Core LLVM context, module, builder, and cached primitive LLVM types.
 
-#ifndef SLANG_LIB_CODEGEN_STATE_LLVM_HPP
-#define SLANG_LIB_CODEGEN_STATE_LLVM_HPP
+#ifndef TULIA_LIB_CODEGEN_STATE_LLVM_HPP
+#define TULIA_LIB_CODEGEN_STATE_LLVM_HPP
 
-#include "slang/codegen/ir_emitter.hpp"
-#include "slang/codegen/target_cpu.hpp"
-#include "slang/hir/fwd.hpp"
-#include "slang/support/target_features.hpp"
+#include "tulia/codegen/ir_emitter.hpp"
+#include "tulia/codegen/target_cpu.hpp"
+#include "tulia/hir/fwd.hpp"
+#include "tulia/support/target_features.hpp"
 
 #include <llvm/IR/DerivedTypes.h>
 #include <llvm/IR/IRBuilder.h>
@@ -16,9 +16,9 @@
 
 #include <string>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 /// @brief LLVM context, target module, IR builder, and fixed primitive types.
 struct LlvmState {
@@ -81,6 +81,6 @@ struct LlvmState {
   std::string internal_error_;
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_STATE_LLVM_HPP
+#endif // TULIA_LIB_CODEGEN_STATE_LLVM_HPP

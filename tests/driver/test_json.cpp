@@ -6,7 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 TEST_CASE("std.json accepts and rejects the RFC 8259 grammar", "[driver][std][e2e][json]") {
-  CHECK(run_std_program("slang_std_json_parse_test", R"SL(import std.core;
+  CHECK(run_std_program("tulia_std_json_parse_test", R"SL(import std.core;
 import std.collections;
 import std.io;
 import std.json;
@@ -189,7 +189,7 @@ fun main() -> i64 {
 
 TEST_CASE("std.json writes every derivable type and refuses invalid documents",
           "[driver][std][e2e][json]") {
-  CHECK(run_std_program("slang_std_json_write_test", R"SL(import std.core;
+  CHECK(run_std_program("tulia_std_json_write_test", R"SL(import std.core;
 import std.collections;
 import std.io;
 import std.json;
@@ -304,7 +304,7 @@ fun main() -> i64 {
 }
 
 TEST_CASE("std.json streams files in both directions", "[driver][std][e2e][json]") {
-  CHECK(run_std_program("slang_std_json_stream_test", R"SL(import std.core;
+  CHECK(run_std_program("tulia_std_json_stream_test", R"SL(import std.core;
 import std.fs;
 import std.io;
 import std.json;
@@ -370,7 +370,7 @@ fun main() -> i64 {
 }
 
 TEST_CASE("Enums are written as JSON with their variant and value", "[driver][std][e2e][json]") {
-  CHECK(run_std_program("slang_enum_json_test", R"SL(import std.core;
+  CHECK(run_std_program("tulia_enum_json_test", R"SL(import std.core;
 import std.collections;
 import std.io;
 import std.json;

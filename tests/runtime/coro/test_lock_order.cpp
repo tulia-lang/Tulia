@@ -8,7 +8,7 @@
 #include <array>
 #include <cstdint>
 
-using slang::rt::LockOrder;
+using tulia::rt::LockOrder;
 
 namespace {
 

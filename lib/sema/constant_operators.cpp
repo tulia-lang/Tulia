@@ -14,9 +14,9 @@
 #include <type_traits>
 #include <variant>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 namespace {
 
@@ -191,4 +191,4 @@ std::optional<ConstValue> fold_unary(ast::UnaryOp op, const ConstValue& value,
   return ConstValue{unsigned_bits ? (BigInt(1) << *unsigned_bits) - BigInt(1) - *number : ~*number};
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

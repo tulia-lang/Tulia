@@ -1,10 +1,10 @@
-# Command-Line Interface (`slangc`)
+# Command-Line Interface (`tulia`)
 
-`slangc` follows the [Command Line Interface Guidelines](https://clig.dev), POSIX utility conventions, and GNU coding standards:
+`tulia` follows the [Command Line Interface Guidelines](https://clig.dev), POSIX utility conventions, and GNU coding standards:
 
 - **A command is an action** (`run`, `build`, `check`, `test`, `explain`, `repl`, `cache`, `help`). Options change how it is done, and the arguments after it are all of one kind: files, paths, or codes. A choice between kinds of output is an option (`build --emit=ir`), never a second word.
 - **Options** are `--name`, with a value as `--name=value` or `--name value`; `-o <path>`, `-g`, `-O0` to `-O3`, and `-h` are the short forms. An option given to a command that does not take it is an error naming the commands that accept it.
-- **Help**: `slangc help`, `-h`, and `--help` work everywhere; `slangc help build` and `slangc build --help` show the options of one command. `slangc --version` prints the version. Help lines fit 80 columns.
+- **Help**: `tulia help`, `-h`, and `--help` work everywhere; `tulia help build` and `tulia build --help` show the options of one command. `tulia --version` prints the version. Help lines fit 80 columns.
 - **Mistakes** suggest the nearest command or option (`did you mean 'build'?`). A retired spelling (`dump ir`, `--emit-obj`) fails loudly and names its replacement.
 - **Streams and status**: generated output goes to standard output, diagnostics to standard error; a file named `-` reads standard input. Exit status is `0` on success and `1` on error, or the program's exit status for `run`.
 - **Limits**: `--error-limit=<N>` (default `100`, `0` = all), `--warning-limit=<N>` (default `100`, `0` = all), and `--file-size-limit=<size>` (default `100M`, `0` = unlimited) bound diagnostic output and source reads; see [Limits & resource exhaustion](../reference/limits.md#11-compiler-limits).

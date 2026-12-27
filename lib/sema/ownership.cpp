@@ -5,12 +5,12 @@
 
 #include "place.hpp"
 
-#include "slang/ast/operators.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/module.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -25,7 +25,7 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 using diag::Code;
 
@@ -44,7 +44,7 @@ std::string copy_hint(const hir::TypeTable& types, hir::TypeId type, std::string
                          name);
 }
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 /// @brief What the surrounding code does with an expression's value.
 enum class Use {
@@ -543,7 +543,7 @@ void OwnershipPass::wrap_clone(std::unique_ptr<HirExpr>& expr) {
   const TypeId type = expr->type;
   const auto span = expr->span;
   HirCall call;
-  call.callee_name = "$slang_clone";
+  call.callee_name = "$tulia_clone";
   call.args.push_back(std::move(expr));
   expr = std::make_unique<HirExpr>(HirExpr{.type = type, .span = span, .kind = std::move(call)});
 }
@@ -648,13 +648,13 @@ void OwnershipPass::visit_kind(std::unique_ptr<HirExpr>&, HirCall& call, Use) {
     visit(call.callee_expr, Use::Borrow);
   visit(call.region_override, Use::Borrow);
   const std::string& name = call.callee_name;
-  if (name == "$slang_ptr_write" && call.args.size() == 2) {
+  if (name == "$tulia_ptr_write" && call.args.size() == 2) {
     visit(call.args[0], Use::Borrow);
     visit(call.args[1], Use::Consume);
     return;
   }
-  const bool goes_on = name == "$slang_check";
-  if (goes_on || name == "$slang_assert") {
+  const bool goes_on = name == "$tulia_check";
+  if (goes_on || name == "$tulia_assert") {
     visit(call.args[0], Use::Borrow);
     // The message is made only when the condition does not hold.
     const Flow holds = flow_;
@@ -666,21 +666,21 @@ void OwnershipPass::visit_kind(std::unique_ptr<HirExpr>&, HirCall& call, Use) {
       flow_ = holds;
     return;
   }
-  if ((name == "slang_rt_task_cancel" || name == "slang_rt_task_detach" ||
-       name == "slang_rt_task_wait") &&
+  if ((name == "tulia_rt_task_cancel" || name == "tulia_rt_task_detach" ||
+       name == "tulia_rt_task_wait") &&
       !call.args.empty()) {
     visit(call.args[0], Use::Exit);
     return;
   }
   const auto it = functions_.find(name);
   const bool takes_ownership =
-      name.empty() || name == kInterfaceCall || name == "$slang_drop" || name == "dbg" ||
-      name == "$slang_region_alloc" ||
+      name.empty() || name == kInterfaceCall || name == "$tulia_drop" || name == "dbg" ||
+      name == "$tulia_region_alloc" ||
       (it != functions_.end() && !it->second->is_extern && it->second->intrinsic_name.empty());
   visit_all(call.args, takes_ownership ? Use::Consume : Use::Borrow, call.order);
   if (in_place)
     visit(call.callee_expr, Use::Borrow);
-  if (name == "$slang_panic")
+  if (name == "$tulia_panic")
     flow_.reachable = false;
 }
 
@@ -913,4 +913,4 @@ void check_ownership(hir::HirModule& mod, diag::DiagnosticEngine& diag) {
   OwnershipPass(mod, diag).run();
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

@@ -4,13 +4,13 @@
 /// The thread is interrupted by a signal and writes them down itself. A call of the system that it
 /// is in may end early because of that. So this is only for a program that is about to end, and
 /// only when somebody has asked for so much detail.
-#ifndef SLANG_RUNTIME_CORO_RUNNING_CALLS_HPP
-#define SLANG_RUNTIME_CORO_RUNNING_CALLS_HPP
+#ifndef TULIA_RUNTIME_CORO_RUNNING_CALLS_HPP
+#define TULIA_RUNTIME_CORO_RUNNING_CALLS_HPP
 
 #include <cstdint>
 #include <string>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief The system's number of the calling thread.
 /// @return Never 0.
@@ -22,6 +22,6 @@ namespace slang::rt {
 ///         answer within a tenth of a second.
 [[nodiscard]] std::string calls_of_thread(std::int64_t thread);
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_RUNNING_CALLS_HPP
+#endif // TULIA_RUNTIME_CORO_RUNNING_CALLS_HPP

@@ -1,6 +1,6 @@
 # Kernels
 
-Small programs, each written the same way in simple_lang, Go, Rust and Python.
+Small programs, each written the same way in Tulia, Go, Rust and Python.
 Each one works one part of the language or its library, and all versions print the
 same result.
 
@@ -15,7 +15,7 @@ same result.
 | `json` | reads a file of 13.5 MB three times |
 | `locks` | runs 1,000,000 short `Mutex` critical sections across 100 tasks |
 | `loop` | does arithmetic 500,000,000 times |
-| `loop_modules` | is `loop` split over modules, only in simple_lang |
+| `loop_modules` | is `loop` split over modules, only in Tulia |
 | `map` | puts 2,000,000 integers in a hash map and looks them up |
 | `pingpong` | exchanges 1,000,000 round trips between 2 tasks over two unbuffered channels |
 | `region_json` | writes 200,000 records as JSON, reads them back in a region, sorts and summarises them |
@@ -35,7 +35,7 @@ left out. `rustc` alone builds the others.
 nothing.
 
 Both scripts need a release build (`cmake --preset release`, then
-`cmake --build --preset release`), or the path of a compiler after `--slangc`.
+`cmake --build --preset release`), or the path of a compiler after `--tulia`.
 
 ## Is a change slower?
 
@@ -43,7 +43,7 @@ Both scripts need a release build (`cmake --preset release`, then
 mise run bench:count
 ```
 
-This counts the instructions that the simple_lang kernels run on small inputs, with
+This counts the instructions that the Tulia kernels run on small inputs, with
 valgrind. Counts repeat from run to run, so a loss of a few percent shows. The check
 fails when a kernel takes over 3% more than `baseline.json` says. If the cost is
 intended, or if a count fell, store the new counts with
@@ -63,4 +63,4 @@ mise run bench:compare map sort
 
 This prints the median time of ten runs after a warm-up, half the distance between
 the slowest and the fastest run, and the most memory used. Run it on an idle
-machine. `compare.py --languages slang,go,rust,python` adds Python, which takes long.
+machine. `compare.py --languages tulia,go,rust,python` adds Python, which takes long.

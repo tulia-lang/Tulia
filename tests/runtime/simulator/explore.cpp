@@ -8,7 +8,7 @@
 #include "random_strategy.hpp"
 #include "simulation.hpp"
 
-#include "slang/support/compiler.h"
+#include "tulia/support/compiler.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -17,15 +17,15 @@
 #include <tuple>
 #include <utility>
 
-#if SLANG_HAS_ASAN
+#if TULIA_HAS_ASAN
 #include <sanitizer/lsan_interface.h>
 #endif
 
-namespace slang::rt::sim {
+namespace tulia::rt::sim {
 
 namespace {
 
-constexpr const char* kReplayVariable = "SLANG_SIM_REPLAY";
+constexpr const char* kReplayVariable = "TULIA_SIM_REPLAY";
 
 /// @brief One call of explore() or search().
 class Search {
@@ -73,7 +73,7 @@ Report Search::run() {
   const std::string_view text = wanted;
   const std::size_t end_of_name = text.rfind('/');
   if (end_of_name == std::string_view::npos)
-    add_finding({FindingKind::BadReplay, "SLANG_SIM_REPLAY has no '/'"}, "");
+    add_finding({FindingKind::BadReplay, "TULIA_SIM_REPLAY has no '/'"}, "");
   else if (text.substr(0, end_of_name) == scenario_)
     replay(text.substr(end_of_name + 1));
   else
@@ -170,7 +170,7 @@ void Search::replay(std::string_view text) {
     coverage_ = "one run repeated";
     run_once(*choices, report_.exhaustive);
   } else {
-    add_finding({FindingKind::BadReplay, "SLANG_SIM_REPLAY is not understood"}, std::string(text));
+    add_finding({FindingKind::BadReplay, "TULIA_SIM_REPLAY is not understood"}, std::string(text));
   }
 }
 
@@ -218,7 +218,7 @@ Report explore(std::string_view scenario, const Options& options,
 
 Report search(std::string_view scenario, const Options& options,
               const std::function<void()>& body) {
-#if SLANG_HAS_ASAN
+#if TULIA_HAS_ASAN
   // The run that finds the bug does not clean up
   const __lsan::ScopedDisabler expects_leaks;
 #endif
@@ -247,4 +247,4 @@ void check_failed(const char* condition, const char* file, int line) {
   std::abort();
 }
 
-} // namespace slang::rt::sim
+} // namespace tulia::rt::sim

@@ -1,1 +1,1 @@
-add_subdirectory(slangc)
+add_subdirectory(tulia)

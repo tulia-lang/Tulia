@@ -1,10 +1,10 @@
 /// @file
 /// @brief Implementation of bounded, pre-sized file and stream reading.
 
-#include "slang/support/file_read.hpp"
+#include "tulia/support/file_read.hpp"
 
-#include "slang/support/format.hpp"
-#include "slang/support/oom.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/oom.hpp"
 
 #include <array>
 #include <charconv>
@@ -13,7 +13,7 @@
 #include <fstream>
 #include <system_error>
 
-namespace slang::support {
+namespace tulia::support {
 
 namespace {
 
@@ -93,7 +93,7 @@ std::expected<std::string, std::string> read_file_bounded(const std::filesystem:
   // Reading a directory as a stream fails with an exception or badbit.
   std::error_code ec;
   if (std::filesystem::is_directory(path, ec))
-    return std::unexpected(format("'{}' is a directory; name a .sl file in it", path_str));
+    return std::unexpected(format("'{}' is a directory; name a .tul file in it", path_str));
 
   std::ifstream file(path, std::ios::binary);
   if (!file)
@@ -119,4 +119,4 @@ std::expected<std::string, std::string> read_file_bounded(const std::filesystem:
   return read_stream_bounded(file, path_str, max_bytes);
 }
 
-} // namespace slang::support
+} // namespace tulia::support

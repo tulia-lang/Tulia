@@ -8,7 +8,7 @@
 #include <cassert>
 #include <vector>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 using sync::LockScope;
 
@@ -77,4 +77,4 @@ bool DetachedTasks::wait_until_none(std::int64_t deadline_ns) {
   }
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

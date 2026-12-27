@@ -1,12 +1,12 @@
 /// @file
 /// @brief Methods written outside the body of their type (`fun Type.method(...)`).
 
-#ifndef SLANG_LIB_SEMA_OUTSIDE_METHODS_HPP
-#define SLANG_LIB_SEMA_OUTSIDE_METHODS_HPP
+#ifndef TULIA_LIB_SEMA_OUTSIDE_METHODS_HPP
+#define TULIA_LIB_SEMA_OUTSIDE_METHODS_HPP
 
-#include "slang/ast/fwd.hpp"
-#include "slang/hir/types.hpp"
-#include "slang/source/source_buffer.hpp"
+#include "tulia/ast/fwd.hpp"
+#include "tulia/hir/types.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <map>
 #include <optional>
@@ -15,7 +15,7 @@
 #include <string_view>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 class ModuleAnalyzer;
 
@@ -82,6 +82,6 @@ private:
   ModuleAnalyzer& a_;
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_OUTSIDE_METHODS_HPP
+#endif // TULIA_LIB_SEMA_OUTSIDE_METHODS_HPP

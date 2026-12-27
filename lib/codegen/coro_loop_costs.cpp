@@ -5,7 +5,7 @@
 
 #include "coro_loops.hpp"
 
-#include "slang/hir/work_bounds.hpp"
+#include "tulia/hir/work_bounds.hpp"
 
 #include <llvm/Analysis/CFG.h>
 #include <llvm/Analysis/LoopInfo.h>
@@ -18,7 +18,7 @@
 
 #include <algorithm>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 namespace {
 
@@ -27,7 +27,7 @@ constexpr std::uint64_t kRuntimeCallInstructions = hir::kRuntimeCallWork;
 static_assert(kRuntimeCallInstructions * 1024 == kTurnBudget * kInstructionsPerUnit);
 
 /// @brief Attribute of a function that holds its bound.
-constexpr const char* kWorkBound = "slang-work-bound";
+constexpr const char* kWorkBound = "tulia-work-bound";
 
 /// @brief Loops with at most this many instructions in all need no question.
 constexpr std::uint64_t kShortLoopInstructions = kTurnBudget * kInstructionsPerUnit / 128;
@@ -80,7 +80,7 @@ std::uint64_t InstructionCounts::of_call(const llvm::CallBase& call) {
     return kUnbounded;
   if (callee->isIntrinsic() || callee->getName() == llvm::StringRef(kShouldYieldFn.text()))
     return 1;
-  if (callee->getName().starts_with("slang_rt_"))
+  if (callee->getName().starts_with("tulia_rt_"))
     return hir::work_of_runtime_call(callee->getName());
   return of_function(*callee);
 }
@@ -161,4 +161,4 @@ bool LoopCosts::is_short(const llvm::Loop& loop, const LoopQuestion& question) {
   return true;
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

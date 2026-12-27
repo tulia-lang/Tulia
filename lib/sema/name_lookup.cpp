@@ -6,20 +6,20 @@
 #include "integer_methods.hpp"
 #include "syntax_queries.hpp"
 
-#include "slang/ast/prelude.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
-#include "slang/support/spelling.hpp"
+#include "tulia/ast/prelude.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/spelling.hpp"
 
 #include <string>
 #include <string_view>
 #include <utility>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::string NameLookup::qualify_name(std::string_view prefix, std::string_view name) const {
   if (prefix.empty())
@@ -228,4 +228,4 @@ std::string NameLookup::near_member(TypeId owner, std::string_view member) const
   return near.hint();
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

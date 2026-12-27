@@ -2,7 +2,7 @@
 
 Two friends play cards. Are these two the same card? Is a queen higher than a ten? How many points do both hands have together? They ask these questions all the time, and they mean `==`, `<` and `+`, only for cards and not for numbers.
 
-simple_lang lets your own types answer such questions. Many answers come by themselves, some with a single line, and the rest is a small function. In this chapter we make cards, scores and boards that can be compared, added, sorted and looped over like the types that are built in.
+Tulia lets your own types answer such questions. Many answers come by themselves, some with a single line, and the rest is a small function. In this chapter we make cards, scores and boards that can be compared, added, sorted and looped over like the types that are built in.
 
 ## At a glance
 
@@ -16,7 +16,7 @@ simple_lang lets your own types answer such questions. Many answers come by them
 
 Two structs are equal when all their fields are, and two enums when they are the same variant with the same content. Tuples, arrays and slices are compared element by element:
 
-```slang run
+```tulia run
 enum Suit { Clubs, Diamonds, Hearts, Spades }
 
 struct Card { suit: Suit; rank: i64; }
@@ -42,7 +42,7 @@ true false
 
 Whether a queen beats a ten depends on the game, so the compiler does not guess. `@[derive(Ord)]` says that the usual order is right. For a struct, that is to compare the first field, then the second if the first ones are equal, and so on. For an enum it is the order in which the variants are written:
 
-```slang run
+```tulia run
 import std.collections;
 
 @[derive(Ord)]
@@ -73,7 +73,7 @@ Behind all four comparisons stands one operator, `<=>`. It gives an `Ordering`, 
 
 For any other order there is `sort_by`, which takes a function that compares two elements:
 
-```slang run
+```tulia run
 import std.collections;
 import std.core;
 
@@ -101,7 +101,7 @@ Floats can be compared with `<`, but they have no `<=>`. One of them is NaN, "no
 
 `op` is like `fun`, with a symbol instead of a name. Here a score can be added to another one, and a player's own rule says who is ahead:
 
-```slang run
+```tulia run
 struct Score {
     points: i64;
     tricks: i64;
@@ -144,7 +144,7 @@ Two things are for later, when you need them. `a += b` means `a = a + b`, and if
 
 In a `Vec` or an array, `x[i]` is a place. You can read it, change it, and lend it. A type of your own gets brackets with `op []`, which returns a pointer to the element. `op []mut` is the one that the compiler calls when the element is changed:
 
-```slang run
+```tulia run
 struct Board {
     cells: [9]char;
 
@@ -177,7 +177,7 @@ What stands in the brackets can have any type, here a tuple of row and column. `
 
 `for` works with everything that has a method `next`. It hands out one element after the other as `Some(element)`, and `None` when there are no more. If a type is not such a value itself, `op iter` makes one:
 
-```slang run
+```tulia run
 struct Countdown {
     left: i64;
 
@@ -215,7 +215,7 @@ This is how `HashMap`, `HashSet` and `Deque` work with loops. A `Vec` has `op [.
 
 A struct or an enum can be the key of a `HashMap`, or an element of a `HashSet`, without any help. All its parts have to be able to, which excludes floats and references other than `str`:
 
-```slang run
+```tulia run
 import std.collections;
 
 enum Suit { Clubs, Diamonds, Hearts, Spades }
@@ -243,7 +243,7 @@ Inserting gives the key to the map. Looking something up only needs to compare, 
 
 A map finds its entries through a **hash**, a number that is computed from the key. Equal keys must have the same hash, or the map would look in the wrong place. If you define `==` yourself, say with `op hash` what counts:
 
-```slang run
+```tulia run
 import std.core;
 
 struct Player {
@@ -269,7 +269,7 @@ If a type is little more than a text or a list, `op borrow(self: *Self) -> str` 
 
 Some types are only a way to another value. The box `Owned` is one, and so are `Rc` and the guards of a `Mutex`, which the chapters on [memory](memory.md) and [coroutines](coroutines.md) introduce. `x.*` is the value that they lead to, and its fields, methods and elements can be used directly. `op deref` and `op deref_mut` give this to a type of your own:
 
-```slang run
+```tulia run
 struct Deck { cards: i64; fun is_empty(self: *Self) -> bool { return self.cards == 0; } }
 
 struct Sealed {

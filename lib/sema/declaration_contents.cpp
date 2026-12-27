@@ -8,11 +8,11 @@
 #include "operator_methods.hpp"
 #include "outside_methods.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -24,9 +24,9 @@
 #include <utility>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 void ModuleAnalyzer::declare_contents(const std::string& name) {
   if (!declared_contents_.insert(name).second)
@@ -266,4 +266,4 @@ void ModuleAnalyzer::resolve_fun_signature(FnSig& sig,
                      : mod_.types.void_ty();
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

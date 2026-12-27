@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/module.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/support/format.hpp"
 
 #include <cstddef>
 #include <memory>
@@ -18,7 +18,7 @@
 #include <variant>
 #include <vector>
 
-namespace slang::hir {
+namespace tulia::hir {
 
 /// @brief Walks a module and remembers the first broken rule.
 class Verifier {
@@ -236,4 +236,4 @@ private:
   bool is_reachable_ = true;
 };
 
-} // namespace slang::hir
+} // namespace tulia::hir

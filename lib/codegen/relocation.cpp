@@ -6,9 +6,9 @@
 #include "cleanup.hpp"
 #include "ir_emitter_impl.hpp"
 
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/support/format.hpp"
 
 #include <llvm/IR/Constants.h>
 #include <llvm/IR/Function.h>
@@ -23,9 +23,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::size_t Relocation::open_region_count() const {
   return static_cast<std::size_t>(
@@ -101,7 +101,7 @@ llvm::Value* Relocation::relocate_for_other_task(llvm::Value* val, TypeId type) 
   llvm::Function* fn = b.GetInsertBlock()->getParent();
   auto* search = llvm::BasicBlock::Create(e_.ctx_, "regions.leave", fn);
   auto* done = llvm::BasicBlock::Create(e_.ctx_, "regions.left", fn);
-  b.CreateCondBr(b.CreateIsNotNull(b.CreateCall(e_.rt_fn("slang_rt_region_was_used"), {})), search,
+  b.CreateCondBr(b.CreateIsNotNull(b.CreateCall(e_.rt_fn("tulia_rt_region_was_used"), {})), search,
                  done);
   b.SetInsertPoint(search);
   // The same number as `every_region()` in std.core.
@@ -225,7 +225,7 @@ llvm::Function* Relocation::relocate_glue(TypeId type) {
   if (const auto it = e_.relocate_glue_.find(type); it != e_.relocate_glue_.end())
     return it->second;
   return e_.emit_helper_fn(
-      support::format("__slang_relocate_glue_{}", e_.hir_.types.to_string(type)), e_.void_ty_,
+      support::format("__tulia_relocate_glue_{}", e_.hir_.types.to_string(type)), e_.void_ty_,
       {e_.ptr_ty_, e_.ptr_ty_, e_.ptr_ty_}, [&](llvm::Function* fn) {
         e_.relocate_glue_[type] = fn;
         emit_relocate_members(type, fn->getArg(0), fn->getArg(1), fn->getArg(2));
@@ -289,7 +289,7 @@ llvm::Function* Relocation::relocate_lent_glue(TypeId type) {
   if (const auto it = e_.relocate_lent_glue_.find(type); it != e_.relocate_lent_glue_.end())
     return it->second;
   return e_.emit_helper_fn(
-      support::format("__slang_relocate_lent_{}", e_.hir_.types.to_string(type)), e_.void_ty_,
+      support::format("__tulia_relocate_lent_{}", e_.hir_.types.to_string(type)), e_.void_ty_,
       {e_.ptr_ty_, e_.ptr_ty_}, [&](llvm::Function* fn) {
         e_.relocate_lent_glue_[type] = fn;
         emit_relocate_lent(type, fn->getArg(0), fn->getArg(1));
@@ -330,7 +330,7 @@ void Relocation::emit_relocate_lent(TypeId type, llvm::Value* ptr, llvm::Value* 
   if (const auto* pointer = std::get_if<PointerType>(&kind)) {
     llvm::Value* lent = b.CreateLoad(e_.lower_type(type), ptr);
     if (std::holds_alternative<InterfaceType>(e_.hir_.types.get(pointer->pointee).kind)) {
-      b.CreateCall(e_.rt_fn("slang_rt_object_relocate"),
+      b.CreateCall(e_.rt_fn("tulia_rt_object_relocate"),
                    {b.CreateExtractValue(lent, 1), b.CreateExtractValue(lent, 0), from,
                     llvm::ConstantPointerNull::get(e_.ptr_ty_)});
       return;
@@ -374,16 +374,16 @@ llvm::Value* Relocation::emit_region_alloc(const HirCall& call) {
   const TypeId type = call.args[1]->type;
   llvm::Type* ty = e_.storage_type(type);
   const auto [size, align] = e_.size_and_align(ty);
-  llvm::Value* mem = e_.builder_.CreateCall(e_.rt_fn("slang_rt_region_alloc"),
+  llvm::Value* mem = e_.builder_.CreateCall(e_.rt_fn("tulia_rt_region_alloc"),
                                             {region, llvm::ConstantInt::get(e_.i64_ty_, size),
                                              llvm::ConstantInt::get(e_.i64_ty_, align)});
   if (vals[1] != nullptr && !vals[1]->getType()->isVoidTy() && vals[1]->getType() == ty)
     e_.builder_.CreateStore(vals[1], mem);
   if (type_needs_drop(e_.hir_, type)) {
-    e_.builder_.CreateCall(e_.rt_fn("slang_rt_region_defer_drop"),
+    e_.builder_.CreateCall(e_.rt_fn("tulia_rt_region_defer_drop"),
                            {region, mem, CleanupEmitter(e_).region_dtor(type)});
   }
   return mem;
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

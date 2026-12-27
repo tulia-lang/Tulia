@@ -5,10 +5,10 @@
 
 #include "fault_inject.hpp"
 
-#include "slang/runtime/rt_panic.h"
-#include "slang/runtime/rt_profile.h"
-#include "slang/runtime/rt_region.h"
-#include "slang/runtime/rt_string.h"
+#include "tulia/runtime/rt_panic.h"
+#include "tulia/runtime/rt_profile.h"
+#include "tulia/runtime/rt_region.h"
+#include "tulia/runtime/rt_string.h"
 
 #include <algorithm>
 #include <array>
@@ -24,9 +24,9 @@
 
 namespace {
 
-using slang::runtime::append;
+using tulia::runtime::append;
 
-using slang::runtime::kShortestRoom;
+using tulia::runtime::kShortestRoom;
 
 /// Smallest block that a String takes.
 constexpr std::size_t kSmallest = 16;
@@ -35,16 +35,16 @@ constexpr std::size_t kSmallest = 16;
 /// @param out String to extend.
 /// @param count Number of bytes.
 /// @return Their place. They do not count as text yet.
-char* tail(SlangString& out, std::size_t count) {
+char* tail(TuliaString& out, std::size_t count) {
   if (count > out.cap - out.length)
-    slang_rt_string_grow(&out, out.length + count);
+    tulia_rt_string_grow(&out, out.length + count);
   return out.data + out.length;
 }
 
 /// @brief Appends one Unicode scalar value.
 /// @param out Receives the text.
 /// @param code Scalar value.
-void append_char(SlangString& out, std::uint32_t code) {
+void append_char(TuliaString& out, std::uint32_t code) {
   if (code < 0x80U) {
     // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound): no text is as long as PTRDIFF_MAX
     *tail(out, 1) = static_cast<char>(code);
@@ -65,7 +65,7 @@ void append_char(SlangString& out, std::uint32_t code) {
 /// @param out Receives the text.
 /// @param code Scalar value.
 /// @param quote Quote around the literal.
-void append_escaped(SlangString& out, std::uint32_t code, char quote) {
+void append_escaped(TuliaString& out, std::uint32_t code, char quote) {
   switch (code) {
   case '\\':
     return append(out, "\\\\");
@@ -96,13 +96,13 @@ void append_escaped(SlangString& out, std::uint32_t code, char quote) {
 /// @param is_negative Whether it is below zero.
 /// @param magnitude Its distance from zero.
 /// @param spec How to show it.
-void append_integer(SlangString& out, bool is_negative, std::uint64_t magnitude,
-                    const SlangFmtSpec* spec) {
+void append_integer(TuliaString& out, bool is_negative, std::uint64_t magnitude,
+                    const TuliaFmtSpec* spec) {
   constexpr std::string_view kDigits =
       "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
   std::array<char, 64> buffer{};
   std::size_t first = buffer.size();
-  const int radix = slang::runtime::radix_of(spec);
+  const int radix = tulia::runtime::radix_of(spec);
   if (radix == 62) {
     do {
       buffer[--first] = kDigits[magnitude % 62U];
@@ -119,7 +119,7 @@ void append_integer(SlangString& out, bool is_negative, std::uint64_t magnitude,
         return c >= 'a' ? static_cast<char>(c - 'a' + 'A') : c;
       });
   }
-  slang::runtime::append_number(out, is_negative, std::string_view(buffer).substr(first), radix,
+  tulia::runtime::append_number(out, is_negative, std::string_view(buffer).substr(first), radix,
                                 spec);
 }
 
@@ -135,7 +135,7 @@ bool starts_character(char byte) {
 /// @param start Where the value begins.
 /// @param spec Width, alignment, and fill character.
 /// @param align Side that the value goes to when @p spec names none.
-void pad(SlangString& out, std::size_t start, const SlangFmtSpec& spec, char align) {
+void pad(TuliaString& out, std::size_t start, const TuliaFmtSpec& spec, char align) {
   if (spec.width == 0)
     return;
   const auto shown = static_cast<std::size_t>(
@@ -204,7 +204,7 @@ template <typename Float> std::size_t shortest(Float value, std::span<char, kSho
 /// @param value Number.
 /// @param spec How to show it, or null for the shortest text.
 template <typename Float>
-void append_float(SlangString& out, Float value, const SlangFmtSpec* spec) {
+void append_float(TuliaString& out, Float value, const TuliaFmtSpec* spec) {
   const char kind = spec != nullptr ? spec->kind : '\0';
   const bool has_precision = spec != nullptr && spec->precision >= 0;
   // The sign of a NaN depends on how the program was optimized.
@@ -218,7 +218,7 @@ void append_float(SlangString& out, Float value, const SlangFmtSpec* spec) {
       text[size++] = '.';
       text[size++] = '0';
     }
-    slang::runtime::append_number(out, is_negative, {text.data(), size}, 10, spec,
+    tulia::runtime::append_number(out, is_negative, {text.data(), size}, 10, spec,
                                   std::isfinite(value));
     return;
   }
@@ -229,7 +229,7 @@ void append_float(SlangString& out, Float value, const SlangFmtSpec* spec) {
                                                               : std::chars_format::fixed;
   // The largest number has 309 digits before the point.
   std::array<char, 512> small; // NOLINT(cppcoreguidelines-pro-type-member-init): written below
-  SlangString large{};
+  TuliaString large{};
   char* first = small.data();
   std::size_t size = small.size();
   if (precision > 128) {
@@ -241,7 +241,7 @@ void append_float(SlangString& out, Float value, const SlangFmtSpec* spec) {
   if (kind == 'E')
     std::transform(first, last, first,
                    [](char c) { return c >= 'a' ? static_cast<char>(c - 'a' + 'A') : c; });
-  slang::runtime::append_number(out, is_negative,
+  tulia::runtime::append_number(out, is_negative,
                                 std::string_view(first, static_cast<std::size_t>(last - first)), 10,
                                 spec, std::isfinite(value));
   std::free(large.data);
@@ -249,16 +249,16 @@ void append_float(SlangString& out, Float value, const SlangFmtSpec* spec) {
 
 } // namespace
 
-namespace slang::runtime {
+namespace tulia::runtime {
 
-void append(SlangString& out, std::string_view text) {
+void append(TuliaString& out, std::string_view text) {
   if (text.empty())
     return;
   std::memcpy(tail(out, text.size()), text.data(), text.size());
   out.length += text.size();
 }
 
-int radix_of(const SlangFmtSpec* spec) {
+int radix_of(const TuliaFmtSpec* spec) {
   switch (spec != nullptr ? spec->kind : '\0') {
   case 'x':
   case 'X':
@@ -274,8 +274,8 @@ int radix_of(const SlangFmtSpec* spec) {
   }
 }
 
-void append_number(SlangString& out, bool is_negative, std::string_view digits, int radix,
-                   const SlangFmtSpec* spec, bool has_digits) {
+void append_number(TuliaString& out, bool is_negative, std::string_view digits, int radix,
+                   const TuliaFmtSpec* spec, bool has_digits) {
   const std::size_t start = out.length;
   if (is_negative)
     append_char(out, '-');
@@ -304,58 +304,58 @@ std::size_t write_shortest(float value, std::span<char, kShortestRoom> out) {
   return shortest(value, out);
 }
 
-} // namespace slang::runtime
+} // namespace tulia::runtime
 
 // Documented in rt_format.h.
 /// @cond
 extern "C" {
 
-void slang_rt_string_grow(SlangString* out, uint64_t min_cap) {
+void tulia_rt_string_grow(TuliaString* out, uint64_t min_cap) {
   const auto needed = static_cast<std::size_t>(min_cap);
   const std::size_t twice = out->cap > SIZE_MAX / 2 ? needed : out->cap * 2;
   const std::size_t cap = std::max({needed, twice, kSmallest});
   if (min_cap < out->length)
-    slang_rt_panic("RT0003", "out of memory: the text is too long");
+    tulia_rt_panic("RT0003", "out of memory: the text is too long");
   if (out->region == nullptr) {
-    slang_rt_profile_record_alloc(cap);
-    if (slang::rt::fault::should_fail(slang::rt::fault::Kind::Memory))
-      slang_rt_panic("RT0003", "out of memory growing a String");
+    tulia_rt_profile_record_alloc(cap);
+    if (tulia::rt::fault::should_fail(tulia::rt::fault::Kind::Memory))
+      tulia_rt_panic("RT0003", "out of memory growing a String");
     // NOLINTNEXTLINE(bugprone-suspicious-realloc-usage): without memory the program ends
     out->data = static_cast<char*>(std::realloc(out->data, cap));
     if (out->data == nullptr)
-      slang_rt_panic("RT0003", "out of memory growing a String");
+      tulia_rt_panic("RT0003", "out of memory growing a String");
   } else {
-    auto* fresh = static_cast<char*>(slang_rt_region_alloc(out->region, cap, 1));
+    auto* fresh = static_cast<char*>(tulia_rt_region_alloc(out->region, cap, 1));
     if (out->length > 0)
       std::memcpy(fresh, out->data, out->length);
-    slang_rt_region_free(out->region, out->data, out->cap);
+    tulia_rt_region_free(out->region, out->data, out->cap);
     out->data = fresh;
   }
   out->cap = cap;
 }
 
-void slang_rt_fmt_pad(SlangString* out, uint64_t start, const SlangFmtSpec* spec) {
+void tulia_rt_fmt_pad(TuliaString* out, uint64_t start, const TuliaFmtSpec* spec) {
   pad(*out, start, *spec, '<');
 }
 
-void slang_rt_fmt_i64(SlangString* out, int64_t value, const SlangFmtSpec* spec) {
+void tulia_rt_fmt_i64(TuliaString* out, int64_t value, const TuliaFmtSpec* spec) {
   const auto bits = static_cast<std::uint64_t>(value);
   append_integer(*out, value < 0, value < 0 ? ~bits + 1U : bits, spec);
 }
 
-void slang_rt_fmt_u64(SlangString* out, uint64_t value, const SlangFmtSpec* spec) {
+void tulia_rt_fmt_u64(TuliaString* out, uint64_t value, const TuliaFmtSpec* spec) {
   append_integer(*out, false, value, spec);
 }
 
-void slang_rt_fmt_f64(SlangString* out, double value, const SlangFmtSpec* spec) {
+void tulia_rt_fmt_f64(TuliaString* out, double value, const TuliaFmtSpec* spec) {
   append_float(*out, value, spec);
 }
 
-void slang_rt_fmt_f32(SlangString* out, float value, const SlangFmtSpec* spec) {
+void tulia_rt_fmt_f32(TuliaString* out, float value, const TuliaFmtSpec* spec) {
   append_float(*out, value, spec);
 }
 
-void slang_rt_fmt_str_repr(SlangString* out, const char* ptr, int64_t len) {
+void tulia_rt_fmt_str_repr(TuliaString* out, const char* ptr, int64_t len) {
   append_char(*out, '"');
   const std::string_view text(len > 0 ? ptr : "", len > 0 ? static_cast<std::size_t>(len) : 0U);
   for (const char c : text) {
@@ -368,14 +368,14 @@ void slang_rt_fmt_str_repr(SlangString* out, const char* ptr, int64_t len) {
   append_char(*out, '"');
 }
 
-void slang_rt_fmt_char_repr(SlangString* out, uint32_t codepoint) {
+void tulia_rt_fmt_char_repr(TuliaString* out, uint32_t codepoint) {
   append_char(*out, '\'');
   append_escaped(*out, codepoint, '\'');
   append_char(*out, '\'');
 }
 
-void slang_rt_fmt_ptr(SlangString* out, const void* ptr) {
-  constexpr SlangFmtSpec kAddress{.fill = ' ',
+void tulia_rt_fmt_ptr(TuliaString* out, const void* ptr) {
+  constexpr TuliaFmtSpec kAddress{.fill = ' ',
                                   .width = 0,
                                   .precision = -1,
                                   .align = '\0',
@@ -386,18 +386,18 @@ void slang_rt_fmt_ptr(SlangString* out, const void* ptr) {
   append_integer(*out, false, reinterpret_cast<std::uintptr_t>(ptr), &kAddress);
 }
 
-void slang_rt_fmt_any(SlangString* out, const SlangTypeDesc* desc, void* data, int32_t repr) {
+void tulia_rt_fmt_any(TuliaString* out, const TuliaTypeDesc* desc, void* data, int32_t repr) {
   if (desc == nullptr)
     return append(*out, "()");
   desc->format(desc->is_boxed != 0 ? data : static_cast<void*>(&data), out, repr);
 }
 
-void slang_rt_fmt_panic(SlangString* text, const char* code) {
+void tulia_rt_fmt_panic(TuliaString* text, const char* code) {
   append_char(*text, '\0'); // The message ends with a zero byte.
-  slang_rt_panic(code, text->data);
+  tulia_rt_panic(code, text->data);
   // Only a handler of a test lets the program go on.
   std::free(text->data);
-  *text = SlangString{};
+  *text = TuliaString{};
 }
 
 } // extern "C"

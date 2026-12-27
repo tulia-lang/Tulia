@@ -11,14 +11,14 @@
 ///
 /// No correctness may depend on it: without a monitor everything still gets its turn, except beside
 /// code that never yields.
-#ifndef SLANG_RUNTIME_CORO_MONITOR_HPP
-#define SLANG_RUNTIME_CORO_MONITOR_HPP
+#ifndef TULIA_RUNTIME_CORO_MONITOR_HPP
+#define TULIA_RUNTIME_CORO_MONITOR_HPP
 
 #include "sync_layer.hpp"
 
 #include <cstdint>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 class Scheduler;
 
@@ -59,6 +59,6 @@ private:
   sync::Atomic<bool> is_stopping_{false};
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_MONITOR_HPP
+#endif // TULIA_RUNTIME_CORO_MONITOR_HPP

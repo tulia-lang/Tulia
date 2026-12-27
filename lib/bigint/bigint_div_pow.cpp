@@ -8,7 +8,7 @@
 #include <bit>
 #include <limits>
 
-namespace slang::bigint {
+namespace tulia::bigint {
 
 namespace {
 
@@ -361,4 +361,4 @@ std::expected<BigInt, BigIntError> BigInt::checked_pow(const BigInt& exponent,
   return checked_pow(exponent.to_i64().value_or(0));
 }
 
-} // namespace slang::bigint
+} // namespace tulia::bigint

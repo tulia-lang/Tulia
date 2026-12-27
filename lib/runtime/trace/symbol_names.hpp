@@ -1,12 +1,12 @@
 /// @file
 /// @brief What the names of symbols say about the source.
-#ifndef SLANG_RUNTIME_TRACE_SYMBOL_NAMES_HPP
-#define SLANG_RUNTIME_TRACE_SYMBOL_NAMES_HPP
+#ifndef TULIA_RUNTIME_TRACE_SYMBOL_NAMES_HPP
+#define TULIA_RUNTIME_TRACE_SYMBOL_NAMES_HPP
 
 #include <string>
 #include <string_view>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief Turns a symbol name into the spelling of the source.
 ///
@@ -22,6 +22,6 @@ namespace slang::rt {
 /// @return `true` for them.
 [[nodiscard]] bool is_runtime_symbol(std::string_view name);
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_TRACE_SYMBOL_NAMES_HPP
+#endif // TULIA_RUNTIME_TRACE_SYMBOL_NAMES_HPP

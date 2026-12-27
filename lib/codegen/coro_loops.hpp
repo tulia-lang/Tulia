@@ -3,7 +3,7 @@
 ///        hot loops keep their speed.
 ///
 /// **What comes in.** `Coroutines::begin_loop_check()` puts a question at the head of every loop of
-/// a coroutine: `slang_rt_coro_should_yield(frame)`. Yes leads to code that stops the coroutine
+/// a coroutine: `tulia_rt_coro_should_yield(frame)`. Yes leads to code that stops the coroutine
 /// and, when it goes on, either leaves the function (cancelled) or begins the turn. That code is
 /// right, but slow: a call on every turn, and variables that live in the coroutine's frame.
 ///
@@ -41,8 +41,8 @@
 /// values as here. A budget for each loop: the bound multiplies with the depth of the nest, instead
 /// of growing by one budget a level. Counting every turn: 1.1 to 1.8 times as slow in small loops.
 
-#ifndef SLANG_LIB_CODEGEN_CORO_LOOPS_HPP
-#define SLANG_LIB_CODEGEN_CORO_LOOPS_HPP
+#ifndef TULIA_LIB_CODEGEN_CORO_LOOPS_HPP
+#define TULIA_LIB_CODEGEN_CORO_LOOPS_HPP
 
 #include "runtime_functions.hpp"
 
@@ -55,10 +55,10 @@ namespace llvm {
 class Module;
 } // namespace llvm
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 /// @brief Runtime function that tells a coroutine whether to yield now; not 0 means yes.
-inline constexpr RuntimeName kShouldYieldFn = "slang_rt_coro_should_yield";
+inline constexpr RuntimeName kShouldYieldFn = "tulia_rt_coro_should_yield";
 
 /// @brief Units of work that all loops of a nest share between two questions.
 inline constexpr std::uint64_t kTurnBudget = 8192;
@@ -106,6 +106,6 @@ struct CoroLoopsCleanupPass : llvm::PassInfoMixin<CoroLoopsCleanupPass> {
   }
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_CORO_LOOPS_HPP
+#endif // TULIA_LIB_CODEGEN_CORO_LOOPS_HPP

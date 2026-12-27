@@ -9,12 +9,12 @@
 #include "operator_methods.hpp"
 #include "syntax_queries.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/support/format.hpp"
-#include "slang/support/target_features.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/target_features.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -27,9 +27,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 template <typename TypeNodes>
 std::unique_ptr<HirExpr> ModuleAnalyzer::lower_function_ref(const std::string& name,
@@ -380,4 +380,4 @@ ModuleAnalyzer::resolve_static_owner(const ast::Expr* target) {
   return std::nullopt;
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

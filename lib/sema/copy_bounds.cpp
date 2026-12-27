@@ -7,9 +7,9 @@
 #include "module_analyzer.hpp"
 #include "outside_methods.hpp"
 
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -20,9 +20,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 namespace {
 
@@ -161,4 +161,4 @@ std::vector<std::string> Bounds::dup_problems(TypeId concrete, const Bound& boun
   return {support::format("type '{}' does not fit 'Dup'", types.to_string(concrete))};
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

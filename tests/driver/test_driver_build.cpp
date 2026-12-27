@@ -5,11 +5,11 @@
 #include "../support/temp_dir.hpp"
 #include "std_program.hpp"
 
-#include "slang/codegen/linker.hpp"
-#include "slang/driver/driver.hpp"
-#include "slang/driver/repl.hpp"
-#include "slang/support/logger.hpp"
-#include "slang/support/process.hpp"
+#include "tulia/codegen/linker.hpp"
+#include "tulia/driver/driver.hpp"
+#include "tulia/driver/repl.hpp"
+#include "tulia/support/logger.hpp"
+#include "tulia/support/process.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -26,40 +26,40 @@
 #include <utility>
 #include <vector>
 
-using namespace slang::driver;
-using namespace slang::support;
+using namespace tulia::driver;
+using namespace tulia::support;
 
-TEST_CASE("Multi-module imports via slang.toml/slang.lock and AOT slangc build work E2E",
+TEST_CASE("Multi-module imports via tulia.toml/tulia.lock and AOT tulia build work E2E",
           "[driver][module][build]") {
   namespace fs = std::filesystem;
-  const fs::path tmp = slang::test_support::unique_temp_dir("slang_aot_multimod_test");
+  const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_aot_multimod_test");
   std::error_code ec;
   fs::remove_all(tmp, ec);
   fs::create_directories(tmp / "app/math", ec);
-  fs::create_directories(tmp / ".slang/vendor/extpkg/src", ec);
+  fs::create_directories(tmp / ".tulia/vendor/extpkg/src", ec);
 
   {
-    std::ofstream f(tmp / "slang.toml");
+    std::ofstream f(tmp / "tulia.toml");
     f << "[package]\nname = \"demo\"\nentry = \"app\"\n\n[dependencies]\nextpkg = \"0.1.0\"\n";
   }
   {
-    std::ofstream f(tmp / "slang.lock");
+    std::ofstream f(tmp / "tulia.lock");
     f << "version = 1\n\n[[package]]\nname = \"extpkg\"\nversion = \"0.1.0\"\nroot = "
-         "\".slang/vendor/extpkg/src\"\ndeps = []\n";
+         "\".tulia/vendor/extpkg/src\"\ndeps = []\n";
   }
   {
-    std::ofstream f(tmp / "app/math/ops.sl");
+    std::ofstream f(tmp / "app/math/ops.tul");
     f << "pub struct Vec2 { x: i64; y: i64; pub fun new(x: i64, y: i64) -> Self { return Vec2.{ x: "
          "x, y: y }; } }\n"
       << "pub fun add_v(a: Vec2) -> i64 { return a.x + a.y; }\n";
   }
   {
-    std::ofstream f(tmp / ".slang/vendor/extpkg/src/ext.sl");
+    std::ofstream f(tmp / ".tulia/vendor/extpkg/src/ext.tul");
     f << "pub const BONUS: i64 = 100;\n";
   }
-  const fs::path entry_sl = tmp / "main.sl";
+  const fs::path entry_tul = tmp / "main.tul";
   {
-    std::ofstream f(entry_sl);
+    std::ofstream f(entry_tul);
     f << "import app.math as m;\n"
       << "import extpkg;\n"
       << "fun main() -> i64 {\n"
@@ -72,7 +72,7 @@ TEST_CASE("Multi-module imports via slang.toml/slang.lock and AOT slangc build w
   {
     DriverOptions opts;
     opts.command = Command::Run;
-    opts.input_files = {entry_sl.string()};
+    opts.input_files = {entry_tul.string()};
     Driver driver(opts);
     std::istringstream in;
     std::ostringstream out;
@@ -82,14 +82,14 @@ TEST_CASE("Multi-module imports via slang.toml/slang.lock and AOT slangc build w
     CHECK(out.str() == "");
   }
 
-  // 2. Native AOT `slangc build` executable
+  // 2. Native AOT `tulia build` executable
   const fs::path exe_out = tmp / "demo_bin";
   {
     DriverOptions opts;
     opts.command = Command::Build;
     opts.allow_unused = true; // Not what this test is about.
     opts.output_path = exe_out.string();
-    opts.input_files = {entry_sl.string()};
+    opts.input_files = {entry_tul.string()};
     Driver driver(opts);
     std::istringstream in;
     std::ostringstream out;
@@ -108,12 +108,12 @@ TEST_CASE("Multi-module imports via slang.toml/slang.lock and AOT slangc build w
 TEST_CASE("An object linked by hand behaves like the program that build makes",
           "[driver][module][build]") {
   namespace fs = std::filesystem;
-  const fs::path tmp = slang::test_support::unique_temp_dir("slang_object_test");
+  const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_object_test");
   std::error_code ec;
   fs::remove_all(tmp, ec);
   fs::create_directories(tmp / "greeting");
-  std::ofstream(tmp / "slang.toml") << "[package]\nname = \"demo\"\n";
-  std::ofstream(tmp / "greeting/greeting.sl")
+  std::ofstream(tmp / "tulia.toml") << "[package]\nname = \"demo\"\n";
+  std::ofstream(tmp / "greeting/greeting.tul")
       << "import std.env;\n"
       << "pub fun check() -> Result![(), str] {\n"
       << "    const name = env.arg(1).unwrap_or(\"nobody\");\n"
@@ -121,8 +121,9 @@ TEST_CASE("An object linked by hand behaves like the program that build makes",
       << "    if name == \"nobody\" { return Result.Err(\"no name\"); }\n"
       << "    return Result.Ok(());\n"
       << "}\n";
-  std::ofstream(tmp / "main.sl") << "import greeting;\n"
-                                 << "fun main() -> Result![(), str] { return greeting.check(); }\n";
+  std::ofstream(tmp / "main.tul")
+      << "import greeting;\n"
+      << "fun main() -> Result![(), str] { return greeting.check(); }\n";
 
   const auto build = [&](const fs::path& output, bool emit_obj) {
     DriverOptions opts;
@@ -130,7 +131,7 @@ TEST_CASE("An object linked by hand behaves like the program that build makes",
     opts.allow_unused = true; // Not what this test is about.
     opts.emit = emit_obj ? Emit::Obj : Emit::Exe;
     opts.output_path = output.string();
-    opts.input_files = {(tmp / "main.sl").string()};
+    opts.input_files = {(tmp / "main.tul").string()};
     std::istringstream in;
     std::ostringstream out;
     std::ostringstream err;
@@ -140,9 +141,9 @@ TEST_CASE("An object linked by hand behaves like the program that build makes",
   build(tmp / "built", false);
   build(tmp / "demo.o", true);
   const fs::path libraries = fs::read_symlink("/proc/self/exe").parent_path() / "../lib";
-  const auto linked = slang::codegen::link_executable(
+  const auto linked = tulia::codegen::link_executable(
       {.objects = {tmp / "demo.o"},
-       .runtime = {libraries / "runtime/libslang_rt.a", libraries / "bigint/libslang_bigint.a"},
+       .runtime = {libraries / "runtime/libtulia_rt.a", libraries / "bigint/libtulia_bigint.a"},
        .output = tmp / "linked"});
   INFO((linked ? std::string() : linked.error()));
   REQUIRE(linked.has_value());
@@ -169,12 +170,12 @@ TEST_CASE("An object linked by hand behaves like the program that build makes",
 
 TEST_CASE("An object links only with the runtime for its sanitizer", "[driver][build]") {
   namespace fs = std::filesystem;
-  using slang::codegen::Sanitizer;
-  const fs::path tmp = slang::test_support::unique_temp_dir("slang_fitting_runtime_test");
+  using tulia::codegen::Sanitizer;
+  const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_fitting_runtime_test");
   std::error_code ec;
   fs::remove_all(tmp, ec);
   fs::create_directories(tmp);
-  std::ofstream(tmp / "main.sl") << "fun main() { println(\"hello\"); }\n";
+  std::ofstream(tmp / "main.tul") << "fun main() { println(\"hello\"); }\n";
   const fs::path libraries = fs::read_symlink("/proc/self/exe").parent_path() / "../lib";
 
   struct Kind {
@@ -185,10 +186,10 @@ TEST_CASE("An object links only with the runtime for its sanitizer", "[driver][b
 
   const std::vector<Kind> kinds{
       {Sanitizer::None,
-       "slang_rt_built_without_sanitizer",
-       {libraries / "runtime/libslang_rt.a", libraries / "bigint/libslang_bigint.a"}},
-      {Sanitizer::Address, "slang_rt_built_with_asan", {libraries / "runtime/libslang_rt_asan.a"}},
-      {Sanitizer::Thread, "slang_rt_built_with_race", {libraries / "runtime/libslang_rt_tsan.a"}},
+       "tulia_rt_built_without_sanitizer",
+       {libraries / "runtime/libtulia_rt.a", libraries / "bigint/libtulia_bigint.a"}},
+      {Sanitizer::Address, "tulia_rt_built_with_asan", {libraries / "runtime/libtulia_rt_asan.a"}},
+      {Sanitizer::Thread, "tulia_rt_built_with_race", {libraries / "runtime/libtulia_rt_tsan.a"}},
   };
   for (const Kind& object : kinds) {
     DriverOptions opts;
@@ -196,14 +197,14 @@ TEST_CASE("An object links only with the runtime for its sanitizer", "[driver][b
     opts.emit = Emit::Obj;
     opts.sanitizer = object.sanitizer;
     opts.output_path = (tmp / "main.o").string();
-    opts.input_files = {(tmp / "main.sl").string()};
+    opts.input_files = {(tmp / "main.tul").string()};
     std::istringstream in;
     std::ostringstream out;
     std::ostringstream err;
     REQUIRE(Driver(opts).run(in, out, err) == 0);
     for (const Kind& runtime : kinds) {
       INFO(object.mark << " with " << runtime.mark);
-      const auto linked = slang::codegen::link_executable({.objects = {tmp / "main.o"},
+      const auto linked = tulia::codegen::link_executable({.objects = {tmp / "main.o"},
                                                            .runtime = runtime.archives,
                                                            .output = tmp / "main",
                                                            .sanitizer = object.sanitizer});
@@ -219,13 +220,13 @@ TEST_CASE("An object links only with the runtime for its sanitizer", "[driver][b
 
 TEST_CASE("Executables are linked without a shell, so any path works", "[driver][link]") {
   namespace fs = std::filesystem;
-  const fs::path tmp = slang::test_support::unique_temp_dir("slang_link_path_test");
+  const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_link_path_test");
   std::error_code ec;
   fs::remove_all(tmp, ec);
   const fs::path dir = tmp / "it's \"$(exit 1)\" `x` & co";
   fs::create_directories(dir);
   {
-    std::ofstream ofs(dir / "main.sl");
+    std::ofstream ofs(dir / "main.tul");
     ofs << "fun main() -> i32 { return 7; }\n";
   }
 
@@ -234,7 +235,7 @@ TEST_CASE("Executables are linked without a shell, so any path works", "[driver]
     opts.command = Command::Build;
     opts.allow_unused = true; // Not what this test is about.
     opts.output_path = exe_path.string();
-    opts.input_files = {(dir / "main.sl").string()};
+    opts.input_files = {(dir / "main.tul").string()};
     Driver driver(opts);
     std::istringstream in;
     std::ostringstream out;
@@ -265,14 +266,14 @@ TEST_CASE("Executables are linked without a shell, so any path works", "[driver]
 TEST_CASE("DWARF -g, --frame-pointers, --count, and --instrument-functions work E2E",
           "[driver][codegen][profile][dwarf]") {
   namespace fs = std::filesystem;
-  const fs::path tmp = slang::test_support::unique_temp_dir("slang_phase2_telemetry_test");
+  const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_phase2_telemetry_test");
   std::error_code ec;
   fs::remove_all(tmp, ec);
   fs::create_directories(tmp, ec);
 
-  const fs::path src_sl = tmp / "telemetry.sl";
+  const fs::path src_tul = tmp / "telemetry.tul";
   {
-    std::ofstream f(src_sl);
+    std::ofstream f(src_tul);
     f << "@[no_profile]\n"
       << "fun secret(x: i64) -> i64 { return x + 1; }\n\n"
       << "fun work(n: i64) -> i64 {\n"
@@ -298,7 +299,7 @@ TEST_CASE("DWARF -g, --frame-pointers, --count, and --instrument-functions work 
     opts.emit = Emit::Ir;
     opts.emit_debug_info = true;
     opts.frame_pointers = true;
-    opts.input_files = {src_sl.string()};
+    opts.input_files = {src_tul.string()};
     Driver driver(opts);
     std::istringstream in;
     std::ostringstream out;
@@ -326,7 +327,7 @@ TEST_CASE("DWARF -g, --frame-pointers, --count, and --instrument-functions work 
     opts.profile_coro = true;
     opts.instrument_functions = true;
     opts.output_path = exe_out.string();
-    opts.input_files = {src_sl.string()};
+    opts.input_files = {src_tul.string()};
     Driver driver(opts);
     std::istringstream in;
     std::ostringstream out;
@@ -335,7 +336,7 @@ TEST_CASE("DWARF -g, --frame-pointers, --count, and --instrument-functions work 
     CHECK(err.str() == "");
     REQUIRE(fs::exists(exe_out));
 
-    const std::string cmd = "SLANG_PROFILE_OUT=\"" + prof_out.string() + "\" SLANG_TRACE_OUT=\"" +
+    const std::string cmd = "TULIA_PROFILE_OUT=\"" + prof_out.string() + "\" TULIA_TRACE_OUT=\"" +
                             trace_out.string() + "\" \"" + exe_out.string() + "\"";
     const int rc = std::system(cmd.c_str());
     CHECK(WIFEXITED(rc));
@@ -364,45 +365,45 @@ TEST_CASE("DWARF -g, --frame-pointers, --count, and --instrument-functions work 
 
 TEST_CASE("Errors in an imported module name its file", "[driver][diag]") {
   namespace fs = std::filesystem;
-  const fs::path tmp = slang::test_support::unique_temp_dir("slang_import_error_test");
+  const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_import_error_test");
   std::error_code ec;
   fs::remove_all(tmp, ec);
   fs::create_directories(tmp / "util", ec);
-  std::ofstream(tmp / "util/util.sl") << "\n\npub fun broken() -> i64 { return nope; }\n";
-  std::ofstream(tmp / "main.sl") << "import util;\nfun main() -> i64 { return util.broken(); }\n";
+  std::ofstream(tmp / "util/util.tul") << "\n\npub fun broken() -> i64 { return nope; }\n";
+  std::ofstream(tmp / "main.tul") << "import util;\nfun main() -> i64 { return util.broken(); }\n";
 
   DriverOptions opts;
   opts.command = Command::Build;
   opts.allow_unused = true; // Not what this test is about.
   opts.emit = Emit::Hir;
-  opts.input_files = {(tmp / "main.sl").string()};
+  opts.input_files = {(tmp / "main.tul").string()};
   Driver driver(opts);
   std::istringstream in;
   std::ostringstream out;
   std::ostringstream err;
   CHECK(driver.run(in, out, err) != 0);
-  CHECK(err.str().contains("util.sl:3:"));
+  CHECK(err.str().contains("util.tul:3:"));
   CHECK(err.str().contains("pub fun broken"));
-  CHECK(!err.str().contains("main.sl"));
+  CHECK(!err.str().contains("main.tul"));
   fs::remove_all(tmp, ec);
 }
 
 TEST_CASE("An entry file named without a directory finds its modules", "[driver][e2e][modules]") {
   namespace fs = std::filesystem;
-  const fs::path tmp = slang::test_support::unique_temp_dir("slang_bare_entry_test");
+  const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_bare_entry_test");
   std::error_code ec;
   fs::remove_all(tmp, ec);
   fs::create_directories(tmp / "tables", ec);
   // `B` and `C` name constants of their own module.
-  std::ofstream(tmp / "tables/tables.sl") << "const A = 2;\npub const B = A + 1;\n"
-                                             "pub const C: [B]u8 = [7 as u8; B];\n";
-  std::ofstream(tmp / "main.sl") << "import tables;\nfun main() -> i32 {\n"
-                                    "    return (tables.B + tables.C[2] as i64 + "
-                                    "tables.C.len() as i64) as i32;\n}\n";
+  std::ofstream(tmp / "tables/tables.tul") << "const A = 2;\npub const B = A + 1;\n"
+                                              "pub const C: [B]u8 = [7 as u8; B];\n";
+  std::ofstream(tmp / "main.tul") << "import tables;\nfun main() -> i32 {\n"
+                                     "    return (tables.B + tables.C[2] as i64 + "
+                                     "tables.C.len() as i64) as i32;\n}\n";
 
   DriverOptions opts;
   opts.command = Command::Run;
-  opts.input_files = {"main.sl"};
+  opts.input_files = {"main.tul"};
   Driver driver(opts);
   std::istringstream in;
   std::ostringstream out;
@@ -419,7 +420,7 @@ TEST_CASE("An entry file named without a directory finds its modules", "[driver]
 
 TEST_CASE("build without a file builds the project around it", "[driver][e2e][modules]") {
   namespace fs = std::filesystem;
-  const fs::path tmp = slang::test_support::unique_temp_dir("slang_project_build_test");
+  const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_project_build_test");
   std::error_code ec;
   fs::remove_all(tmp, ec);
   fs::create_directories(tmp / "app/util", ec);
@@ -441,11 +442,11 @@ TEST_CASE("build without a file builds the project around it", "[driver][e2e][mo
     return rc;
   };
 
-  std::ofstream(tmp / "slang.toml") << "[package]\nname = \"demo\"\nentry = \"app\"\n";
-  CHECK(build(tmp) == 1); // no app/main.sl
-  std::ofstream(tmp / "app/main.sl")
+  std::ofstream(tmp / "tulia.toml") << "[package]\nname = \"demo\"\nentry = \"app\"\n";
+  CHECK(build(tmp) == 1); // no app/main.tul
+  std::ofstream(tmp / "app/main.tul")
       << "import util;\nfun main() -> i32 { return util.seven(); }\n";
-  std::ofstream(tmp / "app/util/util.sl") << "pub fun seven() -> i32 { return 7; }\n";
+  std::ofstream(tmp / "app/util/util.tul") << "pub fun seven() -> i32 { return 7; }\n";
   CHECK(build(tmp) == 0);
   CHECK(build(tmp / "app/util") == 0);
   const int rc = std::system((tmp / "program").string().c_str());
@@ -457,7 +458,7 @@ TEST_CASE("build without a file builds the project around it", "[driver][e2e][mo
 TEST_CASE("Imports that cannot be loaded are reported where they stand",
           "[driver][modules][diag]") {
   namespace fs = std::filesystem;
-  const fs::path tmp = slang::test_support::unique_temp_dir("slang_bad_import_test");
+  const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_bad_import_test");
   std::error_code ec;
   fs::remove_all(tmp, ec);
   fs::create_directories(tmp / "a", ec);
@@ -466,8 +467,8 @@ TEST_CASE("Imports that cannot be loaded are reported where they stand",
   const auto check = [&tmp] {
     DriverOptions opts;
     opts.command = Command::Check;
-    opts.error_format = slang::diag::ErrorFormat::Short;
-    opts.input_files = {(tmp / "main.sl").string()};
+    opts.error_format = tulia::diag::ErrorFormat::Short;
+    opts.input_files = {(tmp / "main.tul").string()};
     Driver driver(opts);
     std::istringstream in;
     std::ostringstream out;
@@ -477,18 +478,18 @@ TEST_CASE("Imports that cannot be loaded are reported where they stand",
   };
 
   // Every missing module and every error of syntax, not only the first.
-  std::ofstream(tmp / "main.sl") << "import a;\nimport gone;\n";
-  std::ofstream(tmp / "a/a.sl") << "\nimport lost;\nfun ) {}\n";
+  std::ofstream(tmp / "main.tul") << "import a;\nimport gone;\n";
+  std::ofstream(tmp / "a/a.tul") << "\nimport lost;\nfun ) {}\n";
   std::string errors = check();
-  CHECK(errors.contains("main.sl:2:1: error[M0001]"));
-  CHECK(errors.contains("a.sl:2:1: error[M0001]"));
-  CHECK(errors.contains("a.sl:3:5: error[P0001]"));
+  CHECK(errors.contains("main.tul:2:1: error[M0001]"));
+  CHECK(errors.contains("a.tul:2:1: error[M0001]"));
+  CHECK(errors.contains("a.tul:3:5: error[P0001]"));
 
-  std::ofstream(tmp / "main.sl") << "import a;\n";
-  std::ofstream(tmp / "a/a.sl") << "import b;\n";
-  std::ofstream(tmp / "b/b.sl") << "\nimport a;\n";
+  std::ofstream(tmp / "main.tul") << "import a;\n";
+  std::ofstream(tmp / "a/a.tul") << "import b;\n";
+  std::ofstream(tmp / "b/b.tul") << "\nimport a;\n";
   errors = check();
-  CHECK(errors.contains("b.sl:2:1: error[M0002]"));
+  CHECK(errors.contains("b.tul:2:1: error[M0002]"));
   CHECK(std::ranges::count(errors, '\n') == 1);
   fs::remove_all(tmp, ec);
 }

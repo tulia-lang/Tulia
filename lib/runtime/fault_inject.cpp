@@ -4,7 +4,7 @@
 
 #include "fault_inject.hpp"
 
-#if defined(SLANG_RT_FAULT_INJECT)
+#if defined(TULIA_RT_FAULT_INJECT)
 
 #include <atomic>
 #include <cstddef>
@@ -16,7 +16,7 @@
 #include <new>
 #include <unistd.h>
 
-namespace slang::rt::fault {
+namespace tulia::rt::fault {
 
 namespace {
 
@@ -31,7 +31,7 @@ constexpr std::size_t kind_index(Kind kind) noexcept {
 }
 
 /// @brief Parses an environment variable name into its Kind value.
-/// @param name Value of `SLANG_FAULT_KIND`, or null.
+/// @param name Value of `TULIA_FAULT_KIND`, or null.
 /// @return Index in `[0, kKindCount)`, or `kKindCount` when unset/unrecognized.
 std::size_t parse_kind(const char* name) noexcept {
   if (name == nullptr)
@@ -82,7 +82,7 @@ std::atomic<bool> g_fail_next_write{false};
 /// Per-thread suppression depth to prevent recursive injection during bookkeeping or panic output.
 thread_local int t_suppress_depth = 0;
 
-/// @brief Writes the total observed request count for `target_kind` to `SLANG_FAULT_COUNT_FILE`.
+/// @brief Writes the total observed request count for `target_kind` to `TULIA_FAULT_COUNT_FILE`.
 void write_count_on_exit() noexcept {
   if (g_config.count_file == nullptr || g_config.target_kind >= kKindCount)
     return;
@@ -98,7 +98,7 @@ void write_count_on_exit() noexcept {
   (void)::close(fd);
 }
 
-/// @brief Lazily reads `SLANG_FAULT_*` environment variables once using lock-free spin init.
+/// @brief Lazily reads `TULIA_FAULT_*` environment variables once using lock-free spin init.
 /// @return Reference to the initialized process-wide Config.
 const Config& config() noexcept {
   int state = g_init_state.load(std::memory_order_acquire);
@@ -107,13 +107,13 @@ const Config& config() noexcept {
   int expected = 0;
   if (g_init_state.compare_exchange_strong(expected, 1, std::memory_order_acq_rel)) {
     ++t_suppress_depth;
-    g_config.target_kind = parse_kind(std::getenv("SLANG_FAULT_KIND"));
-    g_config.fail_at = parse_u64(std::getenv("SLANG_FAULT_AT"));
-    const char* const mode = std::getenv("SLANG_FAULT_MODE");
+    g_config.target_kind = parse_kind(std::getenv("TULIA_FAULT_KIND"));
+    g_config.fail_at = parse_u64(std::getenv("TULIA_FAULT_AT"));
+    const char* const mode = std::getenv("TULIA_FAULT_MODE");
     g_config.persist = mode != nullptr && std::strcmp(mode, "persist") == 0;
-    const char* const partial = std::getenv("SLANG_FAULT_PARTIAL");
+    const char* const partial = std::getenv("TULIA_FAULT_PARTIAL");
     g_config.partial_write = partial != nullptr && std::strcmp(partial, "1") == 0;
-    g_config.count_file = std::getenv("SLANG_FAULT_COUNT_FILE");
+    g_config.count_file = std::getenv("TULIA_FAULT_COUNT_FILE");
     if (g_config.count_file != nullptr && g_config.count_file[0] != '\0')
       (void)std::atexit(write_count_on_exit);
     --t_suppress_depth;
@@ -206,47 +206,47 @@ WriteAction check_write(std::size_t bytes) noexcept {
   return WriteAction::Fail;
 }
 
-} // namespace slang::rt::fault
+} // namespace tulia::rt::fault
 
 // Global C++ allocation overrides so STL containers and `new` expressions inside `lib/runtime/`
 // and `lib/bigint/` participate in deterministic `Kind::Memory` fault injection without any
 // alloc-dealloc-mismatch under ASan.
 void* operator new(std::size_t size) {
-  return slang::rt::fault::alloc_or_handle(
-      [size] { return slang::rt::fault::raw_new_nothrow(size); });
+  return tulia::rt::fault::alloc_or_handle(
+      [size] { return tulia::rt::fault::raw_new_nothrow(size); });
 }
 
 void* operator new[](std::size_t size) {
-  return slang::rt::fault::alloc_or_handle(
-      [size] { return slang::rt::fault::raw_new_nothrow(size); });
+  return tulia::rt::fault::alloc_or_handle(
+      [size] { return tulia::rt::fault::raw_new_nothrow(size); });
 }
 
 void* operator new(std::size_t size, const std::nothrow_t&) noexcept {
-  return slang::rt::fault::raw_new_nothrow(size);
+  return tulia::rt::fault::raw_new_nothrow(size);
 }
 
 void* operator new[](std::size_t size, const std::nothrow_t&) noexcept {
-  return slang::rt::fault::raw_new_nothrow(size);
+  return tulia::rt::fault::raw_new_nothrow(size);
 }
 
 void* operator new(std::size_t size, std::align_val_t align) {
-  return slang::rt::fault::alloc_or_handle([size, align] {
-    return slang::rt::fault::raw_new_aligned_nothrow(size, static_cast<std::size_t>(align));
+  return tulia::rt::fault::alloc_or_handle([size, align] {
+    return tulia::rt::fault::raw_new_aligned_nothrow(size, static_cast<std::size_t>(align));
   });
 }
 
 void* operator new[](std::size_t size, std::align_val_t align) {
-  return slang::rt::fault::alloc_or_handle([size, align] {
-    return slang::rt::fault::raw_new_aligned_nothrow(size, static_cast<std::size_t>(align));
+  return tulia::rt::fault::alloc_or_handle([size, align] {
+    return tulia::rt::fault::raw_new_aligned_nothrow(size, static_cast<std::size_t>(align));
   });
 }
 
 void* operator new(std::size_t size, std::align_val_t align, const std::nothrow_t&) noexcept {
-  return slang::rt::fault::raw_new_aligned_nothrow(size, static_cast<std::size_t>(align));
+  return tulia::rt::fault::raw_new_aligned_nothrow(size, static_cast<std::size_t>(align));
 }
 
 void* operator new[](std::size_t size, std::align_val_t align, const std::nothrow_t&) noexcept {
-  return slang::rt::fault::raw_new_aligned_nothrow(size, static_cast<std::size_t>(align));
+  return tulia::rt::fault::raw_new_aligned_nothrow(size, static_cast<std::size_t>(align));
 }
 
 void operator delete(void* ptr) noexcept {
@@ -297,4 +297,4 @@ void operator delete[](void* ptr, std::align_val_t, const std::nothrow_t&) noexc
   std::free(ptr);
 }
 
-#endif // SLANG_RT_FAULT_INJECT
+#endif // TULIA_RT_FAULT_INJECT

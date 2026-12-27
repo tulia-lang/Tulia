@@ -3,10 +3,10 @@
 
 #pragma once
 
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/hir/module.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/hir/module.hpp"
 
 #include <algorithm>
 #include <span>
@@ -14,7 +14,7 @@
 #include <string_view>
 #include <variant>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief What to do when a closure changes a name that it captured.
 inline constexpr std::string_view kCaptureHint =
@@ -120,4 +120,4 @@ inline void mark_shared_parts(const hir::HirModule& mod, hir::HirFunction& fn,
     fn.locals[id].is_shared_part = is_shared && hir::type_holds_mut(mod, fn.locals[id].type);
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

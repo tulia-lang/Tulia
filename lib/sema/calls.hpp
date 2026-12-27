@@ -1,15 +1,15 @@
 /// @file
 /// @brief Function, method, constructor, and variant call lowering.
 
-#ifndef SLANG_LIB_SEMA_CALLS_HPP
-#define SLANG_LIB_SEMA_CALLS_HPP
+#ifndef TULIA_LIB_SEMA_CALLS_HPP
+#define TULIA_LIB_SEMA_CALLS_HPP
 
 #include "analyzer_types.hpp"
 
-#include "slang/ast/fwd.hpp"
-#include "slang/hir/fwd.hpp"
-#include "slang/hir/types.hpp"
-#include "slang/source/source_buffer.hpp"
+#include "tulia/ast/fwd.hpp"
+#include "tulia/hir/fwd.hpp"
+#include "tulia/hir/types.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <cstddef>
 #include <memory>
@@ -18,15 +18,15 @@
 #include <string>
 #include <string_view>
 
-namespace slang::ast {
+namespace tulia::ast {
 struct CallExpr;
 struct IdentExpr;
 struct FieldExpr;
-} // namespace slang::ast
+} // namespace tulia::ast
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 class ModuleAnalyzer;
 
@@ -90,7 +90,7 @@ public:
   std::unique_ptr<HirExpr> pass_receiver(std::unique_ptr<HirExpr> recv, const FnSig& sig);
 
   /// @brief Lowers the bound argument (either a `SpreadExpr` or a packed `ArrayLitExpr`) for a
-  ///        `simple_lang` variadic parameter (`...items: T`, resolved type `[]T`).
+  ///        Tulia variadic parameter (`...items: T`, resolved type `[]T`).
   /// @param arg Bound AST argument expression (`SpreadExpr` or synthetic `ArrayLitExpr`).
   /// @param lowered Optional already-lowered expression from generic type inference.
   /// @param slice_ty Resolved slice type (`[]T`) of the variadic parameter.
@@ -211,6 +211,6 @@ private:
   ModuleAnalyzer& a_;
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_CALLS_HPP
+#endif // TULIA_LIB_SEMA_CALLS_HPP

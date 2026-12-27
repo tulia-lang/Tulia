@@ -3,10 +3,10 @@
 
 #include "borrow_pass.hpp"
 
-#include "slang/ast/operators.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/support/format.hpp"
 
 #include <cstddef>
 #include <memory>
@@ -15,9 +15,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 Loans BorrowPass::eval(const HirExpr* expr) {
   if (expr == nullptr || !flow_.reachable)
@@ -273,4 +273,4 @@ Loans BorrowPass::eval_kind(const HirExpr& expr, const HirRegionExpr& e) {
   return pop_frame(expr.span);
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

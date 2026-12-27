@@ -1,13 +1,13 @@
 /// @file
 /// @brief Validation of format specifiers against value types.
 
-#ifndef SLANG_LIB_SEMA_FORMAT_SPECS_HPP
-#define SLANG_LIB_SEMA_FORMAT_SPECS_HPP
+#ifndef TULIA_LIB_SEMA_FORMAT_SPECS_HPP
+#define TULIA_LIB_SEMA_FORMAT_SPECS_HPP
 
-#include "slang/ast/operators.hpp"
-#include "slang/hir/types.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/hir/types.hpp"
 
-namespace slang::sema {
+namespace tulia::sema {
 
 struct TypeQueries;
 
@@ -28,6 +28,6 @@ private:
   TypeQueries& queries_;
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_FORMAT_SPECS_HPP
+#endif // TULIA_LIB_SEMA_FORMAT_SPECS_HPP

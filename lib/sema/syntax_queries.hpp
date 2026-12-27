@@ -1,12 +1,12 @@
 /// @file
 /// @brief Questions about syntax that need no state of the analyzer.
 
-#ifndef SLANG_LIB_SEMA_SYNTAX_QUERIES_HPP
-#define SLANG_LIB_SEMA_SYNTAX_QUERIES_HPP
+#ifndef TULIA_LIB_SEMA_SYNTAX_QUERIES_HPP
+#define TULIA_LIB_SEMA_SYNTAX_QUERIES_HPP
 
 #include "analyzer_types.hpp"
 
-#include "slang/ast/fwd.hpp"
+#include "tulia/ast/fwd.hpp"
 
 #include <cstddef>
 #include <map>
@@ -16,7 +16,7 @@
 #include <string>
 #include <string_view>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Returns the module part of a canonical name (`a.b.T` -> `a.b`).
 /// @param canonical Canonical name of a declaration.
@@ -85,6 +85,6 @@ namespace slang::sema {
 [[nodiscard]] bool mentions_generic(const ast::TypeNode* node,
                                     const std::set<std::string_view>& names);
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_SYNTAX_QUERIES_HPP
+#endif // TULIA_LIB_SEMA_SYNTAX_QUERIES_HPP

@@ -2,8 +2,8 @@
 /// @brief What the lowering of a module to LLVM IR knows at a point, composed from subject-specific
 ///        state structs.
 
-#ifndef SLANG_LIB_CODEGEN_EMITTER_STATE_HPP
-#define SLANG_LIB_CODEGEN_EMITTER_STATE_HPP
+#ifndef TULIA_LIB_CODEGEN_EMITTER_STATE_HPP
+#define TULIA_LIB_CODEGEN_EMITTER_STATE_HPP
 
 #include "state_debug.hpp"
 #include "state_decls.hpp"
@@ -16,7 +16,7 @@
 #include <functional>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 /// @brief What to do with each part of the values that emit_each_part() is given.
 struct PartVisitor {
@@ -41,6 +41,6 @@ struct EmitterState : LlvmState, LayoutState, DeclState, FnState, DebugState {
       : LlvmState(ctx, mod, hir, opts) {}
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_EMITTER_STATE_HPP
+#endif // TULIA_LIB_CODEGEN_EMITTER_STATE_HPP

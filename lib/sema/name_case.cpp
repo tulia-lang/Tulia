@@ -3,14 +3,14 @@
 
 #include "name_case.hpp"
 
-#include "slang/ast/declarations.hpp"
+#include "tulia/ast/declarations.hpp"
 
 #include <cctype>
 #include <span>
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 namespace {
 
@@ -171,4 +171,4 @@ void check_name_cases(const ast::Program& program, const CaseReport& report) {
   }
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

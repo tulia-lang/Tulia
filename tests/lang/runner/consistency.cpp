@@ -5,7 +5,7 @@
 
 #include "lang_test.hpp"
 
-#include "slang/diag/codes.hpp"
+#include "tulia/diag/codes.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -14,7 +14,7 @@
 #include <iterator>
 #include <ranges>
 
-namespace slang::lang_test {
+namespace tulia::lang_test {
 
 namespace fs = std::filesystem;
 
@@ -87,8 +87,8 @@ Inventory take_inventory(const fs::path& root) {
     collect_codes(text, found.emitted);
   };
   each_file(root / "lib", {".cpp", ".hpp"}, collect_emitted);
-  each_file(root / "std", {".sl"}, collect_emitted);
-  each_file(root / "tests", {".cpp", ".sl"},
+  each_file(root / "std", {".tul"}, collect_emitted);
+  each_file(root / "tests", {".cpp", ".tul"},
             [&found](const fs::path& path, const std::string& text) {
               // The tests of the runner use codes as mere examples.
               if (path.parent_path().filename() != "runner")
@@ -180,4 +180,4 @@ std::vector<std::string> compare_gaps(const std::vector<std::string>& gaps,
   return out;
 }
 
-} // namespace slang::lang_test
+} // namespace tulia::lang_test

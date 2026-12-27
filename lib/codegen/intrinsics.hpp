@@ -1,15 +1,15 @@
 /// @file
 /// @brief LLVM IR lowering for `@[intrinsic("...")]` bit, carry, crypto, and barrier intrinsics.
 
-#ifndef SLANG_LIB_CODEGEN_INTRINSICS_HPP
-#define SLANG_LIB_CODEGEN_INTRINSICS_HPP
+#ifndef TULIA_LIB_CODEGEN_INTRINSICS_HPP
+#define TULIA_LIB_CODEGEN_INTRINSICS_HPP
 
 #include "ir_emitter_impl.hpp"
 
 #include <string_view>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 /// @brief Emits LLVM IR intrinsics and inline-asm barriers for `@[intrinsic("...")]` calls.
 class IntrinsicsEmitter {
@@ -42,6 +42,6 @@ private:
   IrEmitter& e_; ///< Owning IR emitter.
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_INTRINSICS_HPP
+#endif // TULIA_LIB_CODEGEN_INTRINSICS_HPP

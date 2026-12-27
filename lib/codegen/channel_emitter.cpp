@@ -8,9 +8,9 @@
 #include "ir_emitter_impl.hpp"
 #include "relocation.hpp"
 
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/runtime/coroutine_layout.h"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/runtime/coroutine_layout.h"
 
 #include <llvm/IR/Constants.h>
 #include <llvm/IR/DerivedTypes.h>
@@ -19,9 +19,9 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 llvm::AllocaInst* ChannelEmitter::value_slot(TypeId element) {
   llvm::Type* type = e_.lower_type(element);
@@ -42,7 +42,7 @@ llvm::Value* ChannelEmitter::emit_new(llvm::Value* capacity, TypeId element) {
   if (type_needs_drop(e_.hir_, element))
     destroy_value = CleanupEmitter(e_).region_dtor(element);
   return e_.builder_.CreateCall(
-      e_.rt_fn("slang_rt_chan_new"),
+      e_.rt_fn("tulia_rt_chan_new"),
       {capacity, e_.builder_.getInt64(size), e_.builder_.getInt64(align), destroy_value});
 }
 
@@ -51,7 +51,7 @@ void ChannelEmitter::emit_send(llvm::Value* channel, llvm::Value* value, TypeId 
   if (slot != nullptr)
     e_.builder_.CreateStore(value, slot);
   (void)CoroutineCalls(e_).emit_operation(
-      "slang_rt_chan_send", {channel, address_of(slot, e_.ptr_ty_)}, e_.void_ty_, Cancel::Possible,
+      "tulia_rt_chan_send", {channel, address_of(slot, e_.ptr_ty_)}, e_.void_ty_, Cancel::Possible,
       [&] {
         CleanupEmitter(e_).emit_drop_at(slot, element, llvm::ConstantPointerNull::get(e_.ptr_ty_));
       });
@@ -61,7 +61,7 @@ llvm::Value* ChannelEmitter::emit_receive_into(llvm::Value* channel, TypeId elem
                                                llvm::Value* slot) {
   (void)element;
   llvm::Value* has_value = CoroutineCalls(e_).emit_operation(
-      "slang_rt_chan_recv", {channel, address_of(slot, e_.ptr_ty_)}, e_.i32_ty_);
+      "tulia_rt_chan_recv", {channel, address_of(slot, e_.ptr_ty_)}, e_.i32_ty_);
   return e_.builder_.CreateIsNotNull(has_value);
 }
 
@@ -79,7 +79,7 @@ llvm::Value* ChannelEmitter::emit_try_receive(llvm::Value* channel, TypeId eleme
   if (slot != nullptr)
     b.CreateStore(llvm::Constant::getNullValue(slot->getAllocatedType()), slot);
   llvm::Value* has_value =
-      b.CreateCall(e_.rt_fn("slang_rt_chan_try_recv"), {channel, address_of(slot, e_.ptr_ty_)});
+      b.CreateCall(e_.rt_fn("tulia_rt_chan_try_recv"), {channel, address_of(slot, e_.ptr_ty_)});
   llvm::Value* value = slot != nullptr ? b.CreateLoad(slot->getAllocatedType(), slot) : nullptr;
   return e_.emit_option(option, value, b.CreateIsNull(has_value));
 }
@@ -93,9 +93,9 @@ std::vector<ChannelEmitter::Arm> ChannelEmitter::emit_arms(const HirSelect& sele
       made.push_back({.hir = &arm, .value = value_slot(arm.elem_type)});
   }
   auto* bytes =
-      llvm::ArrayType::get(e_.i8_ty_, made.size() * SLANG_SELECT_ARM_BYTES(e_.pointer_bytes()));
+      llvm::ArrayType::get(e_.i8_ty_, made.size() * TULIA_SELECT_ARM_BYTES(e_.pointer_bytes()));
   llvm::AllocaInst* all = e_.create_entry_alloca(bytes, "select.arms");
-  all->setAlignment(llvm::Align(SLANG_SELECT_ARM_ALIGN));
+  all->setAlignment(llvm::Align(TULIA_SELECT_ARM_ALIGN));
   arms = all;
   for (std::size_t i = 0; i < made.size(); ++i) {
     Arm& arm = made[i];
@@ -103,13 +103,13 @@ std::vector<ChannelEmitter::Arm> ChannelEmitter::emit_arms(const HirSelect& sele
     const auto store = [&](llvm::Value* value, std::uint64_t field) {
       b.CreateStore(value,
                     b.CreateConstInBoundsGEP1_64(
-                        e_.i8_ty_, all, i * SLANG_SELECT_ARM_BYTES(e_.pointer_bytes()) + field));
+                        e_.i8_ty_, all, i * TULIA_SELECT_ARM_BYTES(e_.pointer_bytes()) + field));
     };
-    store(e_.emit_borrow(arm.hir->chan.get()), SLANG_SELECT_ARM_CHANNEL(e_.pointer_bytes()));
-    store(address_of(arm.value, e_.ptr_ty_), SLANG_SELECT_ARM_VALUE(e_.pointer_bytes()));
-    store(b.getInt32(is_send ? 1 : 0), SLANG_SELECT_ARM_IS_SEND(e_.pointer_bytes()));
+    store(e_.emit_borrow(arm.hir->chan.get()), TULIA_SELECT_ARM_CHANNEL(e_.pointer_bytes()));
+    store(address_of(arm.value, e_.ptr_ty_), TULIA_SELECT_ARM_VALUE(e_.pointer_bytes()));
+    store(b.getInt32(is_send ? 1 : 0), TULIA_SELECT_ARM_IS_SEND(e_.pointer_bytes()));
     arm.fields = b.CreateConstInBoundsGEP1_64(e_.i8_ty_, all,
-                                              i * SLANG_SELECT_ARM_BYTES(e_.pointer_bytes()));
+                                              i * TULIA_SELECT_ARM_BYTES(e_.pointer_bytes()));
     llvm::Value* value = nullptr;
     if (is_send)
       value = Relocation(e_).relocate_for_other_task(e_.emit_expr(arm.hir->send_val.get()),
@@ -133,7 +133,7 @@ void ChannelEmitter::bind_received(const Arm& arm) {
   llvm::IRBuilder<>& b = e_.builder_;
   llvm::Value* has_value = b.CreateIsNotNull(b.CreateLoad(
       e_.i8_ty_, b.CreateConstInBoundsGEP1_64(e_.i8_ty_, arm.fields,
-                                              SLANG_SELECT_ARM_SUCCEEDED(e_.pointer_bytes()))));
+                                              TULIA_SELECT_ARM_SUCCEEDED(e_.pointer_bytes()))));
   if (arm.hir->ok_local == kInvalidLocalId)
     e_.emit_trap_if(b.CreateNot(has_value), diag::Code::RT0009, "received from a closed channel");
   if (arm.hir->recv_local == kInvalidLocalId) {
@@ -163,7 +163,7 @@ llvm::Value* ChannelEmitter::emit_select(const HirSelect& select, TypeId result)
       std::ranges::find(select.arms, HirSelectArmKind::Default, &HirSelectArm::kind);
   const bool has_default = default_arm != select.arms.end();
   llvm::Value* chosen = CoroutineCalls(e_).emit_operation(
-      "slang_rt_select",
+      "tulia_rt_select",
       {arm_fields, b.getInt32(static_cast<std::uint32_t>(arms.size())),
        b.getInt32(has_default ? 1 : 0)},
       e_.i32_ty_, Cancel::Possible, [&] { drop_unsent(arms, nullptr); });
@@ -210,4 +210,4 @@ llvm::Value* ChannelEmitter::emit_select(const HirSelect& select, TypeId result)
   return place != nullptr ? b.CreateLoad(type, place) : nullptr;
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

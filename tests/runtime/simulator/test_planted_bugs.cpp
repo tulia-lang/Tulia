@@ -11,8 +11,8 @@
 
 namespace {
 
-namespace sim = slang::rt::sim;
-namespace sync = slang::rt::sync;
+namespace sim = tulia::rt::sim;
+namespace sync = tulia::rt::sync;
 using sim::FindingKind;
 
 sim::Options only_exhaustive() {

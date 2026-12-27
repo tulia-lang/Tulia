@@ -1,8 +1,8 @@
 /// @file
 /// @brief What the fuzzers check, usable without a fuzzer.
 
-#ifndef SLANG_TESTS_FUZZ_TARGETS_HPP
-#define SLANG_TESTS_FUZZ_TARGETS_HPP
+#ifndef TULIA_TESTS_FUZZ_TARGETS_HPP
+#define TULIA_TESTS_FUZZ_TARGETS_HPP
 
 #include "generator.hpp"
 #include "mistakes.hpp"
@@ -11,7 +11,7 @@
 #include <string>
 #include <string_view>
 
-namespace slang::fuzz {
+namespace tulia::fuzz {
 
 /// @brief Runs a valid program without optimization and with `-O3`, and compares what it does.
 ///
@@ -59,6 +59,6 @@ namespace slang::fuzz {
 [[nodiscard]] std::string change_tokens(std::string_view text, std::string_view other,
                                         Choices& choices);
 
-} // namespace slang::fuzz
+} // namespace tulia::fuzz
 
-#endif // SLANG_TESTS_FUZZ_TARGETS_HPP
+#endif // TULIA_TESTS_FUZZ_TARGETS_HPP

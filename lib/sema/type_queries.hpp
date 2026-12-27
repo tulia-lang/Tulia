@@ -1,8 +1,8 @@
 /// @file
 /// @brief Questions about types that change nothing.
 
-#ifndef SLANG_LIB_SEMA_TYPE_QUERIES_HPP
-#define SLANG_LIB_SEMA_TYPE_QUERIES_HPP
+#ifndef TULIA_LIB_SEMA_TYPE_QUERIES_HPP
+#define TULIA_LIB_SEMA_TYPE_QUERIES_HPP
 
 #include "name_lookup.hpp"
 
@@ -10,9 +10,9 @@
 #include <set>
 #include <string_view>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 /// @brief Answers what a type is and where it fits.
 struct TypeQueries : NameLookup {
@@ -76,6 +76,6 @@ struct TypeQueries : NameLookup {
   [[nodiscard]] bool is_type_param(TypeId type) const;
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_TYPE_QUERIES_HPP
+#endif // TULIA_LIB_SEMA_TYPE_QUERIES_HPP

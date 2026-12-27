@@ -1,11 +1,11 @@
 /// @file
 /// @brief What a task waits for, noted for reports and to find circles of waits.
-#ifndef SLANG_RUNTIME_CORO_WAIT_REASON_HPP
-#define SLANG_RUNTIME_CORO_WAIT_REASON_HPP
+#ifndef TULIA_RUNTIME_CORO_WAIT_REASON_HPP
+#define TULIA_RUNTIME_CORO_WAIT_REASON_HPP
 
 #include <cstdint>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief Kinds of waits. Each class derived from WaitOperation names its own.
 enum class WaitKind : std::uint8_t {
@@ -15,8 +15,8 @@ enum class WaitKind : std::uint8_t {
   Send,
   Receive,
   Select,
-  Mutex,  ///< a slang::rt::Mutex
-  RwLock, ///< a slang::rt::RwLock
+  Mutex,  ///< a tulia::rt::Mutex
+  RwLock, ///< a tulia::rt::RwLock
   Semaphore,
   WaitGroup,
   Time,
@@ -30,6 +30,6 @@ struct WaitReason {
   WaitKind kind = WaitKind::Task; ///< what sort of thing it is
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_WAIT_REASON_HPP
+#endif // TULIA_RUNTIME_CORO_WAIT_REASON_HPP

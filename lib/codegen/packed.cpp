@@ -8,10 +8,10 @@
 
 #include "ir_emitter_impl.hpp"
 
-#include "slang/ast/operators.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/hir/packed.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/hir/packed.hpp"
 
 #include <llvm/ADT/APInt.h>
 #include <llvm/IR/Constants.h>
@@ -20,9 +20,9 @@
 #include <cstdint>
 #include <variant>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 llvm::IntegerType* PackedEmitter::packed_word_type(llvm::Type* type) {
   return llvm::IntegerType::get(
@@ -118,4 +118,4 @@ void PackedEmitter::emit_packed_assign(const HirAssign& a) {
                                  place, llvm::Align(1));
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

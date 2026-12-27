@@ -1,5 +1,5 @@
 add_library(
-    slang_codegen
+    tulia_codegen
     STATIC
     c_integers.cpp
     c_signatures.cpp
@@ -56,19 +56,19 @@ add_library(
     wide_vectors.cpp
 )
 target_link_libraries(
-    slang_codegen
-    PUBLIC slang_diag slang_hir slang_rt slang_support slang_llvm
-    PRIVATE slang_compiler_options
+    tulia_codegen
+    PUBLIC tulia_diag tulia_hir tulia_rt tulia_support tulia_llvm
+    PRIVATE tulia_compiler_options
 )
-target_include_directories(slang_codegen PUBLIC ${PROJECT_SOURCE_DIR}/include)
+target_include_directories(tulia_codegen PUBLIC ${PROJECT_SOURCE_DIR}/include)
 
-# `slangc build` links with the compiler and sanitizers that built the runtime
+# `tulia build` links with the compiler and sanitizers that built the runtime
 target_compile_definitions(
-    slang_codegen
+    tulia_codegen
     PRIVATE
-        SLANG_HOST_CXX="${CMAKE_CXX_COMPILER}"
+        TULIA_HOST_CXX="${CMAKE_CXX_COMPILER}"
         # Names the LLVM pass that breaks the IR. Takes up to five times as long, so only where
         # programs are small: in the fuzzers
-        SLANG_VERIFY_EACH_PASS=$<IF:$<CONFIG:RelWithDebInfo>,true,false>
-        "SLANG_RUNTIME_LINK_FLAGS=\"$<$<CONFIG:Debug,RelWithDebInfo>:${SLANG_SANITIZE_FLAG}>\""
+        TULIA_VERIFY_EACH_PASS=$<IF:$<CONFIG:RelWithDebInfo>,true,false>
+        "TULIA_RUNTIME_LINK_FLAGS=\"$<$<CONFIG:Debug,RelWithDebInfo>:${TULIA_SANITIZE_FLAG}>\""
 )

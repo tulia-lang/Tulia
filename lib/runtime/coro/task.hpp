@@ -16,8 +16,8 @@
 ///
 /// Rejected: one packed word for state, flags and references. It saves a few atomic operations, but
 /// every new flag would touch every transition.
-#ifndef SLANG_RUNTIME_CORO_TASK_HPP
-#define SLANG_RUNTIME_CORO_TASK_HPP
+#ifndef TULIA_RUNTIME_CORO_TASK_HPP
+#define TULIA_RUNTIME_CORO_TASK_HPP
 
 #include "../aligned_memory.hpp"
 #include "sync_layer.hpp"
@@ -25,19 +25,19 @@
 #include "wait_reason.hpp"
 #include "wait_record.hpp"
 
-#include "slang/runtime/coroutine_layout.h"
+#include "tulia/runtime/coroutine_layout.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <utility>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief Head of the frame of every coroutine function.
 ///
 /// Compiled code fills in and reads these fields itself; coroutine_layout.h names their places, and
 /// task.cpp checks them.
-struct alignas(SLANG_FRAME_HEADER_ALIGN) FrameHeader {
+struct alignas(TULIA_FRAME_HEADER_ALIGN) FrameHeader {
   void* handle = nullptr;                 ///< what llvm.coro.begin returned
   FrameHeader* caller = nullptr;          ///< null in the first function of a task
   Task* task = nullptr;                   ///< the same in every frame of a task
@@ -235,9 +235,9 @@ private:
   /// under the lock.
   sync::Atomic<bool> cancel_requested_{false};
   sync::Lock lock_;
-  WaitRecord* current_wait_ SLANG_GUARDED_BY(lock_) = nullptr;
-  WaitList joiners_ SLANG_GUARDED_BY(lock_);
-  bool is_detached_ SLANG_GUARDED_BY(lock_) = false;
+  WaitRecord* current_wait_ TULIA_GUARDED_BY(lock_) = nullptr;
+  WaitList joiners_ TULIA_GUARDED_BY(lock_);
+  bool is_detached_ TULIA_GUARDED_BY(lock_) = false;
 };
 
 /// @brief Keeps a task from being freed while somebody looks at it who has no part in it.
@@ -328,6 +328,6 @@ void forget_detached(Task& task);
 /// @param task Task that is done, or never ran.
 void destroy_task(Task& task) noexcept;
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_TASK_HPP
+#endif // TULIA_RUNTIME_CORO_TASK_HPP

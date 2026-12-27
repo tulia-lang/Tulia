@@ -8,8 +8,8 @@
 #include "packed.hpp"
 #include "task_emitter.hpp"
 
-#include "slang/ast/operators.hpp"
-#include "slang/hir/expressions.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/hir/expressions.hpp"
 
 #include <llvm/IR/Constants.h>
 #include <llvm/IR/Instructions.h>
@@ -20,9 +20,9 @@
 #include <cstdint>
 #include <string_view>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 llvm::Value* IrEmitter::emit_option(TypeId option, llvm::Value* value, llvm::Value* is_none) {
   const auto& type = std::get<EnumType>(hir_.types.get(option).kind);
@@ -70,9 +70,9 @@ static llvm::Value* emit_odd_rotation(llvm::IRBuilder<>& builder, llvm::Value* v
 
 std::optional<llvm::Value*> IrEmitter::emit_integer_builtin(const HirCall& call, TypeId res_ty) {
   std::string_view name = call.callee_name;
-  if (!name.starts_with("$slang_"))
+  if (!name.starts_with("$tulia_"))
     return std::nullopt;
-  name.remove_prefix(std::string_view("$slang_").size());
+  name.remove_prefix(std::string_view("$tulia_").size());
   if (name == "trailing_zeros" || name == "leading_zeros" || name == "count_ones") {
     // Of all bits, so a zero has as many trailing zeros as its width.
     llvm::Value* a = emit_operands(call.args)[0];
@@ -144,4 +144,4 @@ std::optional<llvm::Value*> IrEmitter::emit_integer_builtin(const HirCall& call,
   return emit_option(res_ty, value, overflows);
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

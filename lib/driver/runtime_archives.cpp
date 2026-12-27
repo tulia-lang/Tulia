@@ -5,14 +5,14 @@
 
 #include "module_search.hpp"
 
-#include "slang/codegen/target_cpu.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/codegen/target_cpu.hpp"
+#include "tulia/support/format.hpp"
 
 #include <cstdlib>
 #include <system_error>
 #include <utility>
 
-namespace slang::driver {
+namespace tulia::driver {
 
 namespace {
 
@@ -24,13 +24,13 @@ namespace fs = std::filesystem;
 std::vector<fs::path> archive_names(codegen::Sanitizer sanitizer) {
   switch (sanitizer) {
   case codegen::Sanitizer::Address:
-    return {"runtime/libslang_rt_asan.a"};
+    return {"runtime/libtulia_rt_asan.a"};
   case codegen::Sanitizer::Thread:
-    return {"runtime/libslang_rt_tsan.a"};
+    return {"runtime/libtulia_rt_tsan.a"};
   case codegen::Sanitizer::None:
     break;
   }
-  return {"runtime/libslang_rt.a", "bigint/libslang_bigint.a"};
+  return {"runtime/libtulia_rt.a", "bigint/libtulia_bigint.a"};
 }
 
 /// @brief Lists the directories that may hold archives.
@@ -38,7 +38,7 @@ std::vector<fs::path> archive_names(codegen::Sanitizer sanitizer) {
 /// @return The directories, the preferred ones first.
 std::vector<fs::path> search_directories(const std::string& target) {
   std::vector<fs::path> bases;
-  if (const char* const chosen = std::getenv("SLANG_LIB_DIR"))
+  if (const char* const chosen = std::getenv("TULIA_LIB_DIR"))
     bases.emplace_back(chosen);
   if (const auto exe_dir = get_self_exe_dir(); !exe_dir.empty()) {
     bases.push_back(exe_dir / "../../lib");
@@ -89,11 +89,11 @@ find_runtime_archives(codegen::Sanitizer sanitizer, const std::string& target) {
   for (const auto& name : names)
     missing += (missing.empty() ? "" : " and ") + name.filename().string();
   if (target.empty())
-    return std::unexpected(support::format("cannot find {} (set SLANG_LIB_DIR)", missing));
+    return std::unexpected(support::format("cannot find {} (set TULIA_LIB_DIR)", missing));
   return std::unexpected(support::format(
-      "cannot find {0} for {1}; copy them from a build of simple_lang on such a system into a "
-      "directory named {1}, and set SLANG_LIB_DIR to the directory that holds it",
+      "cannot find {0} for {1}; copy them from a build of Tulia on such a system into a "
+      "directory named {1}, and set TULIA_LIB_DIR to the directory that holds it",
       missing, target));
 }
 
-} // namespace slang::driver
+} // namespace tulia::driver

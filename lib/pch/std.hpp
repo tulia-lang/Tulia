@@ -3,8 +3,8 @@
 /// @note Only headers that never change belong here, so none of this project's. Each source still
 ///       includes what it uses: builds may turn this off.
 
-#ifndef SLANG_PCH_STD_HPP
-#define SLANG_PCH_STD_HPP
+#ifndef TULIA_PCH_STD_HPP
+#define TULIA_PCH_STD_HPP
 
 #include <algorithm>
 #include <charconv>
@@ -28,4 +28,4 @@
 #include <variant>
 #include <vector>
 
-#endif // SLANG_PCH_STD_HPP
+#endif // TULIA_PCH_STD_HPP

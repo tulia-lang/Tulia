@@ -17,11 +17,11 @@ mkdir -p "$logs"
 rm -f "$logs"/*.log
 export CXX="${CXX:-clang++-21}"
 # The compiled std that the tests share, instead of the user's cache
-export SLANG_CACHE_DIR="${SLANG_CACHE_DIR:-$PWD/debug/test-cache}"
+export TULIA_CACHE_DIR="${TULIA_CACHE_DIR:-$PWD/debug/test-cache}"
 cores="${JOBS:-$(nproc)}"
 programs=("$@")
 if [[ $# == 0 ]]; then programs=(tests/lang/coroutines); fi
-lang_tests=debug/tests/lang/slang_lang_tests
+lang_tests=debug/tests/lang/tulia_lang_tests
 
 say() { printf '%-8s %6s  %s\n' "$1" "$2" "$3"; }
 
@@ -51,7 +51,7 @@ build() {
 }
 
 part configure configure cmake --preset debug || exit 1
-targets=(slangc slang_lang_tests)
+targets=(tulia tulia_lang_tests)
 simulator="" fibers=""
 if has_target test_concurrency; then
   targets+=(test_concurrency)
@@ -89,7 +89,7 @@ run_short() {
         "$(find debug/tests -name test_race -type f | head -n 1)"
       ;;
     race-runtime)
-      SLANG_RACE_RUNTIME=1 part "programs --race, runtime too" race-runtime \
+      TULIA_RACE_RUNTIME=1 part "programs --race, runtime too" race-runtime \
         "$lang_tests" -j"$share" --race "${programs[@]}"
       ;;
     *) part "programs --$1" "$1" "$lang_tests" -j"$share" "--$1" "${programs[@]}" ;;

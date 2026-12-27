@@ -15,12 +15,12 @@
 #include "simd.hpp"
 #include "task_emitter.hpp"
 
-#include "slang/codegen/target_cpu.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/codegen/target_cpu.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
 
 #include <llvm/IR/Constants.h>
 #include <llvm/IR/DerivedTypes.h>
@@ -35,27 +35,27 @@
 #include <variant>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 llvm::Value* CallEmitter::emit_call(const HirCall& call, TypeId res_ty) {
   if (const auto done = Formatting(e_).emit_print_call(call))
     return *done;
-  if (call.callee_name == "$slang_panic") {
+  if (call.callee_name == "$tulia_panic") {
     Formatting(e_).emit_panic_call(call);
     // Never read, but the code around it may expect a value.
     llvm::Type* type = e_.lower_type(res_ty);
     return type->isVoidTy() ? nullptr : llvm::PoisonValue::get(type);
   }
-  if (call.callee_name == "$slang_assert" || call.callee_name == "$slang_check") {
+  if (call.callee_name == "$tulia_assert" || call.callee_name == "$tulia_check") {
     Formatting(e_).emit_assert_call(call);
     return nullptr;
   }
-  if (call.callee_name == "$slang_cpu_has" && call.args.size() == 1) {
+  if (call.callee_name == "$tulia_cpu_has" && call.args.size() == 1) {
     llvm::Value* s = e_.emit_borrow(call.args[0].get());
     llvm::Value* res = e_.builder_.CreateCall(
-        e_.rt_fn("slang_rt_cpu_has"), {e_.builder_.CreateExtractValue(s, 0),
+        e_.rt_fn("tulia_rt_cpu_has"), {e_.builder_.CreateExtractValue(s, 0),
                                        e_.for_runtime(e_.builder_.CreateExtractValue(s, 1))});
     return e_.builder_.CreateICmpNE(res, llvm::ConstantInt::get(e_.i32_ty_, 0));
   }
@@ -117,13 +117,13 @@ llvm::Value* CallEmitter::emit_call(const HirCall& call, TypeId res_ty) {
     // LLVM knows what copying memory does, and can shorten, merge or remove the copy; a call to the
     // runtime it would have to keep.
     if (meta->is_extern && args.size() == 3 &&
-        (meta->name == "slang_rt_mem_copy" || meta->name == "slang_rt_mem_move")) {
+        (meta->name == "tulia_rt_mem_copy" || meta->name == "tulia_rt_mem_move")) {
       const llvm::MaybeAlign byte(1);
       // The runtime copies nothing for a count below 1; so does this.
       llvm::Value* zero = llvm::ConstantInt::get(args[2]->getType(), 0);
       llvm::Value* count =
           e_.builder_.CreateSelect(e_.builder_.CreateICmpSGT(args[2], zero), args[2], zero);
-      if (meta->name == "slang_rt_mem_copy")
+      if (meta->name == "tulia_rt_mem_copy")
         return e_.builder_.CreateMemCpy(args[0], byte, args[1], byte, count);
       return e_.builder_.CreateMemMove(args[0], byte, args[1], byte, count);
     }
@@ -172,9 +172,9 @@ llvm::Value* CallEmitter::emit_call(const HirCall& call, TypeId res_ty) {
 
 std::optional<llvm::Value*> CallEmitter::emit_ownership_builtin(const HirCall& call,
                                                                 TypeId res_ty) {
-  if (call.callee_name == "$slang_clone" && call.args.size() == 1)
+  if (call.callee_name == "$tulia_clone" && call.args.size() == 1)
     return CleanupEmitter(e_).emit_clone(e_.emit_borrow(call.args[0].get()), res_ty);
-  if (call.callee_name == "$slang_forget" && call.args.size() == 1) {
+  if (call.callee_name == "$tulia_forget" && call.args.size() == 1) {
     // Nothing reads the value, so a moved variable only loses its flag.
     const auto* moved = std::get_if<HirLocalRef>(&call.args[0]->kind);
     if (moved != nullptr && moved->is_move)
@@ -183,7 +183,7 @@ std::optional<llvm::Value*> CallEmitter::emit_ownership_builtin(const HirCall& c
       (void)e_.emit_expr(call.args[0].get());
     return nullptr;
   }
-  if (call.callee_name == "$slang_drop" && call.args.size() == 1) {
+  if (call.callee_name == "$tulia_drop" && call.args.size() == 1) {
     const TypeId type = call.args[0]->type;
     if (llvm::Value* v = e_.emit_expr(call.args[0].get())) {
       CleanupEmitter(e_).emit_drop_at(e_.spill(v, "drop.arg"), type,
@@ -191,7 +191,7 @@ std::optional<llvm::Value*> CallEmitter::emit_ownership_builtin(const HirCall& c
     }
     return nullptr;
   }
-  if (call.callee_name == "$slang_relocate_in_place" && call.args.size() == 3) {
+  if (call.callee_name == "$tulia_relocate_in_place" && call.args.size() == 3) {
     llvm::Value* ptr = e_.emit_borrow(call.args[0].get());
     llvm::Value* from = e_.emit_borrow(call.args[1].get());
     llvm::Value* to = e_.emit_borrow(call.args[2].get());
@@ -200,13 +200,13 @@ std::optional<llvm::Value*> CallEmitter::emit_ownership_builtin(const HirCall& c
       Relocation(e_).emit_relocate_at(ptr, type, from, to);
     return nullptr;
   }
-  if (call.callee_name == "$slang_drop_in_place" && call.args.size() == 1) {
+  if (call.callee_name == "$tulia_drop_in_place" && call.args.size() == 1) {
     CleanupEmitter(e_).emit_drop_at(e_.emit_borrow(call.args[0].get()), call.type_arg,
                                     e_.builder_.CreateLoad(e_.ptr_ty_, e_.active_region_slot_));
     return nullptr;
   }
 
-  if (call.callee_name == "$slang_fmt_in_place" && call.args.size() == 2) {
+  if (call.callee_name == "$tulia_fmt_in_place" && call.args.size() == 2) {
     Formatting format(e_);
     llvm::Value* buf = e_.emit_borrow(call.args[0].get());
     llvm::Value* place = e_.emit_borrow(call.args[1].get());
@@ -214,60 +214,60 @@ std::optional<llvm::Value*> CallEmitter::emit_ownership_builtin(const HirCall& c
     return nullptr;
   }
 
-  if (call.callee_name == "$slang_region_alloc" && call.args.size() == 2)
+  if (call.callee_name == "$tulia_region_alloc" && call.args.size() == 2)
     return Relocation(e_).emit_region_alloc(call);
 
   // Runtime Region / Task helpers
-  if (call.callee_name == "slang_rt_region_new") {
-    return e_.builder_.CreateCall(e_.rt_fn("slang_rt_region_new"), {});
+  if (call.callee_name == "tulia_rt_region_new") {
+    return e_.builder_.CreateCall(e_.rt_fn("tulia_rt_region_new"), {});
   }
-  if (call.callee_name == "slang_rt_region_with_cap" && !call.args.empty()) {
+  if (call.callee_name == "tulia_rt_region_with_cap" && !call.args.empty()) {
     return e_.builder_.CreateCall(
-        e_.rt_fn("slang_rt_region_with_cap"),
+        e_.rt_fn("tulia_rt_region_with_cap"),
         {e_.coerce_to_i64(e_.emit_borrow(call.args[0].get()), call.args[0]->type)});
   }
-  if (call.callee_name == "slang_rt_chan_new") {
+  if (call.callee_name == "tulia_rt_chan_new") {
     llvm::Value* cap = call.args.empty() ? llvm::ConstantInt::get(e_.i64_ty_, 0)
                                          : e_.coerce_to_i64(e_.emit_borrow(call.args[0].get()),
                                                             call.args[0]->type);
     return ChannelEmitter(e_).emit_new(cap,
                                        std::get<ChanType>(e_.hir_.types.get(res_ty).kind).elem);
   }
-  if (call.callee_name == "slang_rt_task_wait" && !call.args.empty()) {
+  if (call.callee_name == "tulia_rt_task_wait" && !call.args.empty()) {
     return TaskEmitter(e_).emit_wait(e_.emit_expr(call.args[0].get()), res_ty);
   }
-  if (call.callee_name == "slang_rt_task_is_done" && !call.args.empty()) {
-    llvm::Value* r = e_.builder_.CreateCall(e_.rt_fn("slang_rt_task_is_done"),
+  if (call.callee_name == "tulia_rt_task_is_done" && !call.args.empty()) {
+    llvm::Value* r = e_.builder_.CreateCall(e_.rt_fn("tulia_rt_task_is_done"),
                                             {e_.emit_borrow(call.args[0].get())});
     return e_.builder_.CreateICmpNE(r, llvm::ConstantInt::get(e_.i32_ty_, 0));
   }
-  if (call.callee_name == "slang_rt_task_done_within") {
+  if (call.callee_name == "tulia_rt_task_done_within") {
     // One after the other: C++ does not say which argument of a call it computes first.
     llvm::Value* task = e_.emit_borrow(call.args[0].get());
     llvm::Value* limit = e_.emit_expr(call.args[1].get());
     return TaskEmitter(e_).emit_done_within(task, limit);
   }
-  if (call.callee_name == "slang_rt_task_cancel" && !call.args.empty()) {
+  if (call.callee_name == "tulia_rt_task_cancel" && !call.args.empty()) {
     TaskEmitter(e_).emit_cancel(e_.emit_expr(call.args[0].get()));
     return nullptr;
   }
-  if (call.callee_name == "slang_rt_task_detach" && !call.args.empty()) {
-    e_.builder_.CreateCall(e_.rt_fn("slang_rt_task_detach"), {e_.emit_expr(call.args[0].get())});
+  if (call.callee_name == "tulia_rt_task_detach" && !call.args.empty()) {
+    e_.builder_.CreateCall(e_.rt_fn("tulia_rt_task_detach"), {e_.emit_expr(call.args[0].get())});
     return nullptr;
   }
-  if (call.callee_name == "slang_rt_chan_try_recv") {
+  if (call.callee_name == "tulia_rt_chan_try_recv") {
     const TypeId element = std::get<ChanType>(e_.hir_.types.get(call.args[0]->type).kind).elem;
     return ChannelEmitter(e_).emit_try_receive(e_.emit_borrow(call.args[0].get()), element, res_ty);
   }
-  if (call.callee_name == "slang_rt_chan_close") {
-    e_.builder_.CreateCall(e_.rt_fn("slang_rt_chan_close"), {e_.emit_borrow(call.args[0].get())});
+  if (call.callee_name == "tulia_rt_chan_close") {
+    e_.builder_.CreateCall(e_.rt_fn("tulia_rt_chan_close"), {e_.emit_borrow(call.args[0].get())});
     return nullptr;
   }
-  if (call.callee_name == "slang_rt_chan_is_closed") {
+  if (call.callee_name == "tulia_rt_chan_is_closed") {
     return e_.builder_.CreateIsNotNull(e_.builder_.CreateCall(
-        e_.rt_fn("slang_rt_chan_is_closed"), {e_.emit_borrow(call.args[0].get())}));
+        e_.rt_fn("tulia_rt_chan_is_closed"), {e_.emit_borrow(call.args[0].get())}));
   }
-  if (call.callee_name == "slang_rt_coro_yield") {
+  if (call.callee_name == "tulia_rt_coro_yield") {
     CoroutineCalls(e_).emit_yield();
     return nullptr;
   }
@@ -275,43 +275,43 @@ std::optional<llvm::Value*> CallEmitter::emit_ownership_builtin(const HirCall& c
 }
 
 std::optional<llvm::Value*> CallEmitter::emit_memory_builtin(const HirCall& call, TypeId res_ty) {
-  if (call.callee_name == "$slang_slice_len" && call.args.size() == 1) {
+  if (call.callee_name == "$tulia_slice_len" && call.args.size() == 1) {
     const auto& tk = e_.hir_.types.get(call.args[0]->type).kind;
     if (const auto* ar = std::get_if<ArrayType>(&tk))
       return llvm::ConstantInt::get(e_.size_ty_, ar->length);
     llvm::Value* sv = e_.emit_borrow(call.args[0].get());
     return e_.builder_.CreateExtractValue(sv, 1);
   }
-  if (call.callee_name == "$slang_str_as_bytes" && call.args.size() == 1) {
+  if (call.callee_name == "$tulia_str_as_bytes" && call.args.size() == 1) {
     return e_.emit_borrow(call.args[0].get());
   }
-  if (call.callee_name == "$slang_zero") {
+  if (call.callee_name == "$tulia_zero") {
     llvm::Type* type = e_.lower_type(res_ty);
     return type->isVoidTy() ? nullptr : llvm::Constant::getNullValue(type);
   }
-  if (call.callee_name == "$slang_active_region")
+  if (call.callee_name == "$tulia_active_region")
     return e_.builder_.CreateLoad(e_.ptr_ty_, e_.active_region_slot_);
-  if (call.callee_name == "$slang_size_of" || call.callee_name == "$slang_align_of") {
+  if (call.callee_name == "$tulia_size_of" || call.callee_name == "$tulia_align_of") {
     const auto [size, align] = e_.size_and_align(e_.lower_type(call.type_arg));
-    return llvm::ConstantInt::get(e_.size_ty_, call.callee_name == "$slang_size_of" ? size : align);
+    return llvm::ConstantInt::get(e_.size_ty_, call.callee_name == "$tulia_size_of" ? size : align);
   }
-  if (call.callee_name == "$slang_ptr_offset" && call.args.size() == 2) {
+  if (call.callee_name == "$tulia_ptr_offset" && call.args.size() == 2) {
     llvm::Value* base = e_.emit_borrow(call.args[0].get());
     llvm::Value* off = e_.coerce_to_size(e_.emit_borrow(call.args[1].get()), call.args[1]->type);
     return e_.builder_.CreateGEP(e_.i8_ty_, base, off);
   }
-  if (call.callee_name == "$slang_ptr_read" && call.args.size() == 1) {
+  if (call.callee_name == "$tulia_ptr_read" && call.args.size() == 1) {
     llvm::Value* p = e_.emit_borrow(call.args[0].get());
     return e_.load_value(res_ty, p);
   }
-  if (call.callee_name == "$slang_ptr_write" && call.args.size() == 2) {
+  if (call.callee_name == "$tulia_ptr_write" && call.args.size() == 2) {
     llvm::Value* p = e_.emit_borrow(call.args[0].get());
     llvm::Value* v = e_.emit_expr(call.args[1].get());
     if (v != nullptr)
       e_.builder_.CreateStore(v, p);
     return nullptr;
   }
-  if (call.callee_name == "$slang_slice_from_raw" && call.args.size() == 2) {
+  if (call.callee_name == "$tulia_slice_from_raw" && call.args.size() == 2) {
     llvm::Value* p = e_.emit_borrow(call.args[0].get());
     llvm::Value* len = e_.coerce_to_size(e_.emit_borrow(call.args[1].get()), call.args[1]->type);
     llvm::Value* agg = llvm::UndefValue::get(e_.str_ty_);
@@ -319,11 +319,11 @@ std::optional<llvm::Value*> CallEmitter::emit_memory_builtin(const HirCall& call
     agg = e_.builder_.CreateInsertValue(agg, len, 1);
     return agg;
   }
-  if (call.callee_name == "$slang_string_view")
+  if (call.callee_name == "$tulia_string_view")
     return Formatting(e_).emit_string_lend(*call.args[0]);
-  if (call.callee_name == "$slang_split_at" && call.args.size() == 2)
+  if (call.callee_name == "$tulia_split_at" && call.args.size() == 2)
     return emit_split(call, res_ty);
-  if (call.callee_name == "$slang_slice_ptr" && call.args.size() == 1) {
+  if (call.callee_name == "$tulia_slice_ptr" && call.args.size() == 1) {
     llvm::Value* s = e_.emit_borrow(call.args[0].get());
     return e_.builder_.CreateExtractValue(s, 0);
   }
@@ -351,37 +351,37 @@ llvm::Value* CallEmitter::emit_split(const HirCall& call, TypeId parts) {
 }
 
 std::optional<llvm::Value*> CallEmitter::emit_big_builtin(const HirCall& call) {
-  if (call.callee_name == "slang_rt_bigrat_from_i64" && call.args.size() == 2) {
+  if (call.callee_name == "tulia_rt_bigrat_from_i64" && call.args.size() == 2) {
     return e_.builder_.CreateCall(
-        e_.rt_fn("slang_rt_bigrat_from_i64"),
+        e_.rt_fn("tulia_rt_bigrat_from_i64"),
         {e_.coerce_to_i64(e_.emit_borrow(call.args[0].get()), call.args[0]->type),
          e_.coerce_to_i64(e_.emit_borrow(call.args[1].get()), call.args[1]->type)});
   }
-  if (call.callee_name == "slang_rt_bigfloat_from_i64" && call.args.size() == 2) {
+  if (call.callee_name == "tulia_rt_bigfloat_from_i64" && call.args.size() == 2) {
     return e_.builder_.CreateCall(
-        e_.rt_fn("slang_rt_bigfloat_from_i64"),
+        e_.rt_fn("tulia_rt_bigfloat_from_i64"),
         {e_.coerce_to_i64(e_.emit_borrow(call.args[0].get()), call.args[0]->type),
          e_.coerce_to_i64(e_.emit_borrow(call.args[1].get()), call.args[1]->type)});
   }
-  if (call.callee_name == "slang_rt_bigfloat_from_f64" && call.args.size() == 2) {
+  if (call.callee_name == "tulia_rt_bigfloat_from_f64" && call.args.size() == 2) {
     return e_.builder_.CreateCall(
-        e_.rt_fn("slang_rt_bigfloat_from_f64"),
+        e_.rt_fn("tulia_rt_bigfloat_from_f64"),
         {e_.emit_borrow(call.args[0].get()),
          e_.coerce_to_i64(e_.emit_borrow(call.args[1].get()), call.args[1]->type)});
   }
-  if (call.callee_name == "slang_rt_bigfloat_from_bigint" && call.args.size() == 2) {
+  if (call.callee_name == "tulia_rt_bigfloat_from_bigint" && call.args.size() == 2) {
     return e_.builder_.CreateCall(
-        e_.rt_fn("slang_rt_bigfloat_from_bigint"),
+        e_.rt_fn("tulia_rt_bigfloat_from_bigint"),
         {e_.emit_borrow(call.args[0].get()),
          e_.coerce_to_i64(e_.emit_borrow(call.args[1].get()), call.args[1]->type)});
   }
-  if ((call.callee_name == "slang_rt_bigrat_num" || call.callee_name == "slang_rt_bigrat_den") &&
+  if ((call.callee_name == "tulia_rt_bigrat_num" || call.callee_name == "tulia_rt_bigrat_den") &&
       call.args.size() == 1) {
     return e_.builder_.CreateCall(e_.rt_fn_named(call.callee_name),
                                   {e_.emit_borrow(call.args[0].get())});
   }
-  if (call.callee_name == "slang_rt_bigint_bit_len" && call.args.size() == 1) {
-    return e_.builder_.CreateCall(e_.rt_fn("slang_rt_bigint_bit_len"),
+  if (call.callee_name == "tulia_rt_bigint_bit_len" && call.args.size() == 1) {
+    return e_.builder_.CreateCall(e_.rt_fn("tulia_rt_bigint_bit_len"),
                                   {e_.emit_borrow(call.args[0].get())});
   }
   if (hir::is_bigfloat_method(call.callee_name)) {
@@ -457,7 +457,7 @@ llvm::Value* CallEmitter::emit_intrinsic_call(std::string_view iname,
     return nullptr;
   }
   if (iname == "region_alloc_bytes" && args.size() == 3) {
-    return e_.builder_.CreateCall(e_.rt_fn("slang_rt_region_alloc"), args);
+    return e_.builder_.CreateCall(e_.rt_fn("tulia_rt_region_alloc"), args);
   }
   return IntrinsicsEmitter(e_).emit(iname, args, res_ty);
 }
@@ -550,4 +550,4 @@ llvm::Value* CallEmitter::emit_inline_coro_call(const HirFunction& callee,
   return value;
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

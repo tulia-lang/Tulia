@@ -5,12 +5,12 @@
 
 #include "../fault_inject.hpp"
 
-#ifdef SLANG_RT_RACE_DETECTOR
+#ifdef TULIA_RT_RACE_DETECTOR
 
 #include "../rt_unwatched.hpp"
 #include "sync_layer.hpp"
 
-#include "slang/runtime/rt_panic.h"
+#include "tulia/runtime/rt_panic.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -20,7 +20,7 @@
 #include <ucontext.h>
 #include <unistd.h>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief One fiber. It is made once and then used for one task after the other.
 struct TaskFiber::State {
@@ -36,8 +36,8 @@ struct TaskFiber::State {
   State* next_free = nullptr;
 
   static sync::Lock lock;
-  static State* first_free SLANG_GUARDED_BY(lock); ///< of tasks that have ended, with their stacks
-  static std::size_t count SLANG_GUARDED_BY(lock); ///< in use
+  static State* first_free TULIA_GUARDED_BY(lock); ///< of tasks that have ended, with their stacks
+  static std::size_t count TULIA_GUARDED_BY(lock); ///< in use
 
   /// @brief Makes the stack empty, for the first time or again.
   ///
@@ -95,12 +95,12 @@ void TaskFiber::State::map_stack(std::size_t stack_bytes) {
   // Reserves nothing: most stacks stay nearly empty.
   constexpr int kFlags = MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_STACK;
   if (fault::should_fail(fault::Kind::Memory))
-    slang_rt_panic("RT0003", "out of memory for the stack of a coroutine with --race");
+    tulia_rt_panic("RT0003", "out of memory for the stack of a coroutine with --race");
   void* const mapped =
       ::mmap(is_new ? nullptr : mapping + page_bytes(), is_new ? mapping_bytes : stack_bytes,
              PROT_READ | PROT_WRITE, kFlags | (is_new ? 0 : MAP_FIXED), -1, 0);
   if (mapped == MAP_FAILED || (is_new && ::mprotect(mapped, page_bytes(), PROT_NONE) != 0))
-    slang_rt_panic("RT0003", "out of memory for the stack of a coroutine with --race");
+    tulia_rt_panic("RT0003", "out of memory for the stack of a coroutine with --race");
   if (is_new)
     mapping = static_cast<std::byte*>(mapped);
 }
@@ -116,7 +116,7 @@ void TaskFiber::State::prepare_stack() {
 }
 
 // ThreadSanitizer must not note a call under one name and its end under another.
-SLANG_RT_UNWATCHED void TaskFiber::State::run_turns(unsigned high, unsigned low) {
+TULIA_RT_UNWATCHED void TaskFiber::State::run_turns(unsigned high, unsigned low) {
   auto& self =
       *reinterpret_cast<State*>(static_cast<std::uintptr_t>((std::uint64_t{high} << 32U) | low));
   for (;;) {
@@ -161,7 +161,7 @@ void TaskFiber::make(const char* name, std::size_t stack_bytes) {
   state_ = state;
 }
 
-SLANG_RT_UNWATCHED void TaskFiber::switch_and_run(Turn turn, Worker& worker, Task& task) const {
+TULIA_RT_UNWATCHED void TaskFiber::switch_and_run(Turn turn, Worker& worker, Task& task) const {
   State& state = *state_;
   state.turn = turn;
   state.turn_worker = &worker;
@@ -186,6 +186,6 @@ bool TaskFiber::was_one_missing() noexcept {
   return g_was_one_missing.load();
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RT_RACE_DETECTOR
+#endif // TULIA_RT_RACE_DETECTOR

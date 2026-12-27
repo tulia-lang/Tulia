@@ -1,15 +1,15 @@
 /// @file
 /// @brief `select`, and the methods of channels.
 
-#ifndef SLANG_LIB_SEMA_CHANNELS_HPP
-#define SLANG_LIB_SEMA_CHANNELS_HPP
+#ifndef TULIA_LIB_SEMA_CHANNELS_HPP
+#define TULIA_LIB_SEMA_CHANNELS_HPP
 
 #include "module_analyzer.hpp"
 
 #include <memory>
 #include <string_view>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Checks and lowers what programs do with channels, apart from `ch <- v`, `<-ch` and `for`.
 class Channels {
@@ -49,6 +49,6 @@ private:
   ModuleAnalyzer& a_;
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_CHANNELS_HPP
+#endif // TULIA_LIB_SEMA_CHANNELS_HPP

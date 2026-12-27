@@ -98,7 +98,7 @@ EOF
 # matter because of NOLINT. What it stores holds full paths, and so does what it compares:
 # checkouts in different directories share nothing.
 version="$(clang-tidy --version | grep -oE '[0-9]+(\.[0-9]+)+' | head -n 1)"
-export CTCACHE_DIR="${CTCACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/simple_lang/lint}/$version"
+export CTCACHE_DIR="${CTCACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/tulia/lint}/$version"
 export CTCACHE_SAVE_OUTPUT=1 CTCACHE_HASH_INCLUDED_FILES=1 CTCACHE_NO_LOCAL_STATS=1
 
 # One log for each source; one that no target builds has no options and is only named. A source

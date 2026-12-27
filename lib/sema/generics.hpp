@@ -1,15 +1,15 @@
 /// @file
 /// @brief Generic type and function instantiation and type-argument inference.
 
-#ifndef SLANG_LIB_SEMA_GENERICS_HPP
-#define SLANG_LIB_SEMA_GENERICS_HPP
+#ifndef TULIA_LIB_SEMA_GENERICS_HPP
+#define TULIA_LIB_SEMA_GENERICS_HPP
 
 #include "analyzer_types.hpp"
 
-#include "slang/ast/fwd.hpp"
-#include "slang/hir/fwd.hpp"
-#include "slang/hir/types.hpp"
-#include "slang/source/source_buffer.hpp"
+#include "tulia/ast/fwd.hpp"
+#include "tulia/hir/fwd.hpp"
+#include "tulia/hir/types.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <map>
 #include <optional>
@@ -19,9 +19,9 @@
 #include <string_view>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 class ModuleAnalyzer;
 
@@ -127,6 +127,6 @@ private:
   ModuleAnalyzer& a_;
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_GENERICS_HPP
+#endif // TULIA_LIB_SEMA_GENERICS_HPP

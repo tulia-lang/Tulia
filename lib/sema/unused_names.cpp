@@ -4,11 +4,11 @@
 
 #include "unused_names.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/expressions.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <array>
@@ -24,7 +24,7 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 using diag::Code;
 
@@ -199,4 +199,4 @@ void UnusedNames::report(std::span<const ast::Program* const> programs,
     check(imported.programs, imported.test_names, imported.canonical_name);
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

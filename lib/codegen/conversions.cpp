@@ -8,9 +8,9 @@
 #include "packed.hpp"
 #include "task_emitter.hpp"
 
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/support/format.hpp"
 
 #include <llvm/IR/BasicBlock.h>
 #include <llvm/IR/Constants.h>
@@ -20,25 +20,25 @@
 #include <cmath>
 #include <string_view>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 llvm::Value* IrEmitter::emit_to_bigfloat(llvm::Value* value) {
-  return builder_.CreateCall(rt_fn("slang_rt_bigfloat_from_f64"),
+  return builder_.CreateCall(rt_fn("tulia_rt_bigfloat_from_f64"),
                              {value, llvm::ConstantInt::get(i64_ty_, 0)});
 }
 
 llvm::Value* IrEmitter::emit_from_bigint(llvm::Value* big, TypeId dst_ty) {
   if (is_bigrat_type(dst_ty))
-    return builder_.CreateCall(rt_fn("slang_rt_bigrat_from_bigint"), {big});
-  return builder_.CreateCall(rt_fn("slang_rt_bigfloat_from_bigint"),
+    return builder_.CreateCall(rt_fn("tulia_rt_bigrat_from_bigint"), {big});
+  return builder_.CreateCall(rt_fn("tulia_rt_bigfloat_from_bigint"),
                              {big, llvm::ConstantInt::get(i64_ty_, 0)});
 }
 
 llvm::Value* IrEmitter::emit_from_bigint_temp(llvm::Value* big, TypeId dst_ty) {
   llvm::Value* res = emit_from_bigint(big, dst_ty);
-  builder_.CreateCall(rt_fn("slang_rt_bigint_drop"), {big});
+  builder_.CreateCall(rt_fn("tulia_rt_bigint_drop"), {big});
   return res;
 }
 
@@ -52,13 +52,13 @@ llvm::Value* IrEmitter::emit_big_cast(llvm::Value* src, TypeId src_ty, TypeId ds
                                     : is_bigrat_type(src_ty) ? "bigrat"
                                                              : "bigfloat";
       const std::string_view to = dst->isFloatTy() ? "f32" : "f64";
-      return builder_.CreateCall(rt_fn_named(support::format("slang_rt_{}_to_{}", from, to)),
+      return builder_.CreateCall(rt_fn_named(support::format("tulia_rt_{}_to_{}", from, to)),
                                  {src});
     }
     const unsigned words = (dst->getIntegerBitWidth() + 63) / 64;
     llvm::Type* wide = builder_.getIntNTy(words * 64);
     llvm::AllocaInst* buf = create_entry_alloca(wide, "big.words");
-    builder_.CreateCall(rt_fn("slang_rt_bigint_to_words"),
+    builder_.CreateCall(rt_fn("tulia_rt_bigint_to_words"),
                         {src, buf, llvm::ConstantInt::get(i64_ty_, words)});
     return builder_.CreateTrunc(builder_.CreateLoad(wide, buf), dst);
   }
@@ -67,13 +67,13 @@ llvm::Value* IrEmitter::emit_big_cast(llvm::Value* src, TypeId src_ty, TypeId ds
     llvm::Value* value = builder_.CreateFPCast(src, f64_ty_);
     if (is_bigfloat_type(dst_ty))
       return emit_to_bigfloat(value);
-    return builder_.CreateCall(rt_fn("slang_rt_bigint_from_f64"), {value});
+    return builder_.CreateCall(rt_fn("tulia_rt_bigint_from_f64"), {value});
   }
   const bool is_signed = !is_unsigned_type(src_ty);
   const unsigned words = (src->getType()->getIntegerBitWidth() + 63) / 64;
   llvm::Type* wide = builder_.getIntNTy(words * 64);
   llvm::Value* buf = spill(builder_.CreateIntCast(src, wide, is_signed), "big.words");
-  llvm::Value* big = builder_.CreateCall(rt_fn("slang_rt_bigint_from_words"),
+  llvm::Value* big = builder_.CreateCall(rt_fn("tulia_rt_bigint_from_words"),
                                          {buf, llvm::ConstantInt::get(i64_ty_, words),
                                           llvm::ConstantInt::get(i32_ty_, is_signed ? 1 : 0)});
   return is_bigint_type(dst_ty) ? big : emit_from_bigint_temp(big, dst_ty);
@@ -202,9 +202,9 @@ llvm::Value* IrEmitter::emit_cast(const HirCast& c, TypeId dst_ty) {
     builder_.CreateCondBr(out_of_range, bb_done, bb_conv);
 
     builder_.SetInsertPoint(bb_conv);
-    llvm::Value* big = builder_.CreateCall(rt_fn("slang_rt_bigint_from_f64"), {f64v});
+    llvm::Value* big = builder_.CreateCall(rt_fn("tulia_rt_bigint_from_f64"), {f64v});
     llvm::Value* wide = emit_big_cast(big, hir_.types.bigint_ty(), dst_ty);
-    builder_.CreateCall(rt_fn("slang_rt_bigint_drop"), {big});
+    builder_.CreateCall(rt_fn("tulia_rt_bigint_drop"), {big});
     auto* bb_conv_end = builder_.GetInsertBlock();
     builder_.CreateBr(bb_done);
 
@@ -225,4 +225,4 @@ llvm::Value* IrEmitter::emit_cast(const HirCast& c, TypeId dst_ty) {
   return src;
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

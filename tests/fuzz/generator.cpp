@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-namespace slang::fuzz {
+namespace tulia::fuzz {
 
 std::uint64_t Choices::bits(std::size_t bytes) {
   std::uint64_t value = 0;
@@ -569,4 +569,4 @@ std::string generate_program(Choices& choices) {
   return detail::Generator(choices).run();
 }
 
-} // namespace slang::fuzz
+} // namespace tulia::fuzz

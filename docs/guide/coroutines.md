@@ -15,7 +15,7 @@ In this chapter we let a program make breakfast, first one step after the other,
 
 `time.sleep` waits. Here it stands for any work that takes a while:
 
-```slang run
+```tulia run
 import std.time;
 
 fun cook(what: str, how_long: time.Duration) {
@@ -43,7 +43,7 @@ The toast has to wait for the eggs, although nobody is using the toaster.
 
 Put `cor` in front of a call, and it runs on its own while the program goes on:
 
-```slang run
+```tulia run
 import std.time;
 
 fun cook(what: str, how_long: time.Duration) {
@@ -83,7 +83,7 @@ The function `cook` is an ordinary one. Whether it runs now or beside the rest i
 
 `wait` also gives what the function returned. A `cor` call of a function that returns an `i64` is a `Task![i64]`, and waiting for it gives the `i64`:
 
-```slang run
+```tulia run
 fun count_to(end: i64) -> i64 {
     var sum = 0;
     for n <- 1..end + 1 { sum += n; }
@@ -109,7 +109,7 @@ A result can be waited for once. `wait` takes the task over, so after `wait smal
 
 Tasks are values. They fit into a `Vec`, and `Task.all` waits for all of them:
 
-```slang run
+```tulia run
 import std.collections;
 import std.time;
 
@@ -139,7 +139,7 @@ The prices come back in the order of the tasks, whichever was done first. All fo
 
 `Task.race` is for the opposite wish. It returns the first result to finish and cancels the rest:
 
-```slang run
+```tulia run
 import std.collections;
 import std.time;
 
@@ -167,7 +167,7 @@ When `Task.race` returns, the other tasks have ended, and their destructors have
 
 Let two tasks count in the same variable:
 
-```slang reject=S0043
+```tulia reject=S0043
 fun add_eggs(basket: *mut i64) { basket.* += 6; }
 
 fun main() {
@@ -194,7 +194,7 @@ Reading is no problem. Any number of tasks may have a `*T` to the same value, as
 
 Two tasks can also work on one list, if each has a part of its own. `split_at` cuts a slice in two, and the compiler knows that the parts do not overlap:
 
-```slang run
+```tulia run
 fun boil(eggs: []mut str) {
     for i <- 0..eggs.len() { eggs[i] = "boiled"; }
 }
@@ -222,7 +222,7 @@ Until both tasks are done, `eggs` itself cannot be used.
 
 A channel is a pipe between coroutines: one puts values in, another takes them out.
 
-```slang run
+```tulia run
 fun lay_eggs(basket: Chan![str]) {
     basket <- "a brown egg"; // waits until somebody takes it
     basket <- "a white egg";
@@ -263,7 +263,7 @@ What goes through a channel has to stand on its own. `"a brown egg"` does: it is
 
 `select` waits for several channels and does what goes with the first that is ready:
 
-```slang run
+```tulia run
 import std.time;
 
 fun ring_after(bell: Chan![String], delay: time.Duration, who: str) {
@@ -293,7 +293,7 @@ at the door: the neighbour
 
 With an arm `_ { ... }`, `select` does not wait at all. It runs that arm when no channel is ready, so a program can look whether there is something to do and otherwise go on:
 
-```slang run
+```tulia run
 fun main() {
     const orders = Chan![str](cap: 2);
     orders <- "two eggs"; // there is room, so this does not wait
@@ -315,7 +315,7 @@ no orders, wiping the table
 
 Sometimes several coroutines really have to change one value. `sync.Mutex` keeps it and lets one of them in at a time:
 
-```slang run
+```tulia run
 import std.sync;
 
 fun add_eggs(basket: *sync.Mutex![i64], times: i64) {
@@ -348,7 +348,7 @@ fun main() {
 
 In the example above, both tasks borrow the basket, and `main` waits for them before the basket ends. A detached task promises nothing of that kind. It might still be running when the basket is gone, so the compiler does not let it borrow anything. Give each task a share of the ownership instead, with an [`Arc`](memory.md#between-coroutines-arc) around the `Mutex`:
 
-```slang run
+```tulia run
 import std.sync;
 
 fun add_eggs(basket: sync.Arc![sync.Mutex![i64]], done: Chan![bool]) {
@@ -379,7 +379,7 @@ The basket ends with its last owner, whether that is `main` or one of the tasks.
 
 For a single number, a lock is more than you need. The operations of a `sync.Atomic` happen as a whole, so none of them can get lost between the reading and the writing of another:
 
-```slang run
+```tulia run
 import std.sync;
 
 fun wash(clean: *sync.Atomic![i64], plates: i64) {
@@ -406,7 +406,7 @@ An `Atomic` protects one number, not two that belong together. As soon as one va
 
 A task that is no longer needed can be stopped:
 
-```slang run
+```tulia run
 import std.time;
 
 struct Stove {
@@ -442,7 +442,7 @@ The same happens when a task goes out of scope without `wait`, for example becau
 
 To stop waiting after some time, use `wait_timeout`. It gives a `Result`: `Ok` with what the task returned, or `Err` with the task itself, which is still running:
 
-```slang run
+```tulia run
 import std.time;
 
 fun bake() -> str {
@@ -470,31 +470,31 @@ too slow, we take toast
 
 The cook waits for the eggs, and nobody brings any:
 
-```slang trap=RT0026
+```tulia trap=RT0026
 fun main() {
     const eggs = Chan![str]();
     println(<-eggs); // RT0026: no other coroutine is left that could send
 }
 ```
 
-This is a **deadlock**. Such a program would be stuck forever, so simple_lang stops it with [`RT0026`](../errors/RT0026.md). For each coroutine it shows what it waits for, and in which line:
+This is a **deadlock**. Such a program would be stuck forever, so Tulia stops it with [`RT0026`](../errors/RT0026.md). For each coroutine it shows what it waits for, and in which line:
 
 ```text
 panic[RT0026]: every coroutine waits, and nothing is left that could wake one
   waiting for somebody who sends on a channel
-  at main (breakfast.sl:3)
+  at main (breakfast.tul:3)
 ```
 
 The usual reasons are a channel that nobody closes, and two coroutines that take the same two locks in different order: each gets one of them, and waits for the other. Against the first, let the side that sends close the channel when it is done. Against the second, take locks in the same order everywhere.
 
 > [!TIP]
-> A deadlock between two locks may show up only once in a thousand runs. `slangc test --race` and `slangc build --race` make programs that stop as soon as locks are taken in different orders, even when nobody had to wait ([`RT0028`](../errors/RT0028.md)). They also report data races that the compiler cannot see, such as those in `@[unsafe]` code. They run much slower, so this is for tests.
+> A deadlock between two locks may show up only once in a thousand runs. `tulia test --race` and `tulia build --race` make programs that stop as soon as locks are taken in different orders, even when nobody had to wait ([`RT0028`](../errors/RT0028.md)). They also report data races that the compiler cannot see, such as those in `@[unsafe]` code. They run much slower, so this is for tests.
 
 ## Starting a function that you were given
 
 The kitchen's helper gets a function and starts it twice. The type `fun(i64) -> i64` alone would not allow that ([`S0043`](../errors/S0043.md)), because it does not say what the function brings along. The mark `@[coroutines(any)]` does: only a function that several coroutines may call fits.
 
-```slang run
+```tulia run
 fun twice(job: @[coroutines(any)] fun(i64) -> i64) -> i64 {
     const ann = cor job(1);
     const bob = cor job(2);

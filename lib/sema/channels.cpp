@@ -6,11 +6,11 @@
 #include "integer_methods.hpp"
 #include "zero_values.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/statements.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/statements.hpp"
+#include "tulia/support/format.hpp"
 
 #include <memory>
 #include <optional>
@@ -18,9 +18,9 @@
 #include <utility>
 #include <variant>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 namespace {
 std::unique_ptr<HirExpr> name_of(LocalId local, std::string_view name, TypeId type,
@@ -191,10 +191,10 @@ std::unique_ptr<HirExpr> Channels::lower_method(std::unique_ptr<HirExpr> channel
   else if (receives)
     result = IntegerMethods(a_).option_of(element, span);
   HirCall lowered;
-  lowered.callee_name = support::format("slang_rt_chan_{}", method);
+  lowered.callee_name = support::format("tulia_rt_chan_{}", method);
   lowered.args.push_back(std::move(channel));
   return std::make_unique<HirExpr>(
       HirExpr{.type = result, .span = span, .kind = std::move(lowered)});
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

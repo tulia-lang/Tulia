@@ -5,12 +5,12 @@
 
 #include "race_view.hpp"
 
-#include "slang/runtime/coroutine_layout.h"
+#include "tulia/runtime/coroutine_layout.h"
 
 #include <cassert>
 #include <cstddef>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 using sync::LockScope;
 
@@ -18,19 +18,19 @@ using sync::LockScope;
 /// For the places in coroutine_layout.h.
 constexpr std::size_t kPointerBytes = sizeof(void*);
 
-static_assert(offsetof(FrameHeader, handle) == SLANG_FRAME_HANDLE);
-static_assert(offsetof(FrameHeader, caller) == SLANG_FRAME_CALLER(kPointerBytes));
-static_assert(offsetof(FrameHeader, task) == SLANG_FRAME_TASK(kPointerBytes));
-static_assert(offsetof(FrameHeader, function_name) == SLANG_FRAME_FUNCTION_NAME(kPointerBytes));
+static_assert(offsetof(FrameHeader, handle) == TULIA_FRAME_HANDLE);
+static_assert(offsetof(FrameHeader, caller) == TULIA_FRAME_CALLER(kPointerBytes));
+static_assert(offsetof(FrameHeader, task) == TULIA_FRAME_TASK(kPointerBytes));
+static_assert(offsetof(FrameHeader, function_name) == TULIA_FRAME_FUNCTION_NAME(kPointerBytes));
 static_assert(offsetof(FrameHeader, callee_was_cancelled) ==
-              SLANG_FRAME_CALLEE_WAS_CANCELLED(kPointerBytes));
-static_assert(offsetof(FrameHeader, call_line) == SLANG_FRAME_CALL_LINE(kPointerBytes));
-static_assert(sizeof(FrameHeader) == SLANG_FRAME_HEADER_BYTES(kPointerBytes));
-static_assert(offsetof(Task::Private, frame) == SLANG_TASK_FRAME);
-static_assert(offsetof(Task::Private, stop_reason) == SLANG_TASK_STOP_REASON(kPointerBytes));
-static_assert(static_cast<int>(StopReason::SwitchFrame) == SLANG_STOP_SWITCH_FRAME);
-static_assert(static_cast<int>(StopReason::Yields) == SLANG_STOP_YIELDS);
-static_assert(static_cast<int>(StopReason::Ends) == SLANG_STOP_ENDS);
+              TULIA_FRAME_CALLEE_WAS_CANCELLED(kPointerBytes));
+static_assert(offsetof(FrameHeader, call_line) == TULIA_FRAME_CALL_LINE(kPointerBytes));
+static_assert(sizeof(FrameHeader) == TULIA_FRAME_HEADER_BYTES(kPointerBytes));
+static_assert(offsetof(Task::Private, frame) == TULIA_TASK_FRAME);
+static_assert(offsetof(Task::Private, stop_reason) == TULIA_TASK_STOP_REASON(kPointerBytes));
+static_assert(static_cast<int>(StopReason::SwitchFrame) == TULIA_STOP_SWITCH_FRAME);
+static_assert(static_cast<int>(StopReason::Yields) == TULIA_STOP_YIELDS);
+static_assert(static_cast<int>(StopReason::Ends) == TULIA_STOP_ENDS);
 
 void Task::drop_reference() noexcept {
   if (references_.fetch_sub(1, std::memory_order_acq_rel) == 1)
@@ -178,4 +178,4 @@ void WaitRecord::wake() {
     signal_->wake();
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

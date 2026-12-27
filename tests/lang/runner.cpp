@@ -1,5 +1,5 @@
 /// @file
-/// @brief `slang_lang_tests`: runs the language tests in the given directories.
+/// @brief `tulia_lang_tests`: runs the language tests in the given directories.
 
 #include <algorithm>
 #include <atomic>
@@ -35,9 +35,9 @@ void print_failure(const std::string& name, const std::vector<std::string>& repo
 
 /// @brief Runs every test below the paths on the command line.
 /// @param argc Number of arguments.
-/// @param argv Paths, or none for `tests/lang`; `--slangc=<path>` names another
+/// @param argv Paths, or none for `tests/lang`; `--tulia=<path>` names another
 ///             compiler, `-j<n>` the number of tests at a time, `--shard=K/N`
-///             runs shard K of N, `--no-batch` disables persistent `slangc`
+///             runs shard K of N, `--no-batch` disables persistent `tulia`
 ///             workers, and `--examples` takes the examples in documents and
 ///             in the comments of std from the paths after it. With `--asan` or
 ///             `--race` only the tests that run are taken, built with that flag.
@@ -45,7 +45,7 @@ void print_failure(const std::string& name, const std::vector<std::string>& repo
 ///             its matrix, to find what goes wrong only now and then.
 /// @return `0` when there are tests and all of them passed, otherwise `1`.
 int main(int argc, char* argv[]) {
-  using namespace slang::lang_test;
+  using namespace tulia::lang_test;
 
 #if defined(__linux__)
   // Skip piped crash reporters (e.g. Ubuntu apport) on trapping tests.
@@ -63,9 +63,9 @@ int main(int argc, char* argv[]) {
          (std::string(asan != nullptr ? asan : "") + ":allocator_may_return_null=1").c_str(), 1);
 
   Tools tools{
-      .slangc = SLANG_TEST_SLANGC,
-      .filecheck = SLANG_TEST_FILECHECK,
-      .bless = std::getenv("SLANG_BLESS") != nullptr,
+      .tulia = TULIA_TEST_COMPILER,
+      .filecheck = TULIA_TEST_FILECHECK,
+      .bless = std::getenv("TULIA_BLESS") != nullptr,
   };
   std::size_t jobs = std::max(1U, std::thread::hardware_concurrency());
   std::size_t shard_index = 0;
@@ -81,8 +81,8 @@ int main(int argc, char* argv[]) {
   bool has_path = false;
   for (int i = 1; i < argc; ++i) {
     const std::string_view arg = argv[i];
-    if (arg.starts_with("--slangc=")) {
-      tools.slangc = std::filesystem::absolute(arg.substr(9));
+    if (arg.starts_with("--tulia=")) {
+      tools.tulia = std::filesystem::absolute(arg.substr(9));
     } else if (arg.starts_with("-j")) {
       jobs = std::max<std::size_t>(1, std::strtoul(argv[i] + 2, nullptr, 10));
     } else if (arg.starts_with("--shard=")) {
@@ -149,7 +149,7 @@ int main(int argc, char* argv[]) {
     std::vector<std::jthread> workers;
     for (std::size_t i = 0; i < std::min(jobs, all.tests.size()); ++i) {
       workers.emplace_back([&] {
-        BatchWorker worker(tools.slangc);
+        BatchWorker worker(tools.tulia);
         Tools thread_tools = tools;
         if (use_batch)
           thread_tools.worker = &worker;

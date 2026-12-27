@@ -49,7 +49,7 @@ std::vector<std::string> code_lines(const std::filesystem::path& path) {
 /// @return Their paths.
 std::vector<std::filesystem::path> sources_in(std::string_view folder) {
   std::vector<std::filesystem::path> found;
-  const auto root = std::filesystem::path(SLANG_PROJECT_FOLDER) / folder;
+  const auto root = std::filesystem::path(TULIA_PROJECT_FOLDER) / folder;
   for (const auto& entry : std::filesystem::recursive_directory_iterator(root)) {
     const std::string kind = entry.path().extension().string();
     if (kind == ".cpp" || kind == ".hpp" || kind == ".h")
@@ -103,7 +103,7 @@ int find_incomplete_choice(const std::vector<std::string>& lines) {
 std::string find_varying_signature(const std::vector<std::string>& lines) {
   std::string declaration;
   for (const std::string& line : lines) {
-    if (declaration.empty() && (!line.contains("slang_rt_") || line.starts_with('#')))
+    if (declaration.empty() && (!line.contains("tulia_rt_") || line.starts_with('#')))
       continue;
     declaration += line + ' ';
     if (!line.contains(';'))
@@ -156,11 +156,11 @@ TEST_CASE("Each choice by architecture has code for the ones that nobody thought
 }
 
 TEST_CASE("The runtime's functions take and return the same on every system", "[portability]") {
-  CHECK_FALSE(find_varying_signature({"void slang_rt_a(int x,", "  size_t size);"}).empty());
-  CHECK_FALSE(find_varying_signature({"size_t slang_rt_b(void);"}).empty());
-  CHECK_FALSE(find_varying_signature({"void slang_rt_c(size_t* out);"}).empty());
-  CHECK(find_varying_signature({"  size_t length;", "void slang_rt_d(uint64_t size);"}).empty());
-  for (const auto& path : sources_in("include/slang/runtime")) {
+  CHECK_FALSE(find_varying_signature({"void tulia_rt_a(int x,", "  size_t size);"}).empty());
+  CHECK_FALSE(find_varying_signature({"size_t tulia_rt_b(void);"}).empty());
+  CHECK_FALSE(find_varying_signature({"void tulia_rt_c(size_t* out);"}).empty());
+  CHECK(find_varying_signature({"  size_t length;", "void tulia_rt_d(uint64_t size);"}).empty());
+  for (const auto& path : sources_in("include/tulia/runtime")) {
     INFO(path.string());
     CHECK(find_varying_signature(code_lines(path)) == "");
   }

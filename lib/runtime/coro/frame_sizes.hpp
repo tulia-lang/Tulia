@@ -5,13 +5,13 @@
 /// a frame does not fill is wasted, and a program may have a million of them waiting. As in most
 /// allocators there are four sizes from one power of two to the next: 128, 160, 192, 224, 256, 320
 /// and so on. A frame of more than 128 bytes wastes less than a fifth of its block.
-#ifndef SLANG_RUNTIME_CORO_FRAME_SIZES_HPP
-#define SLANG_RUNTIME_CORO_FRAME_SIZES_HPP
+#ifndef TULIA_RUNTIME_CORO_FRAME_SIZES_HPP
+#define TULIA_RUNTIME_CORO_FRAME_SIZES_HPP
 
 #include <bit>
 #include <cstddef>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief Smallest block, which also holds everything smaller.
 inline constexpr std::size_t kSmallestFrameBlock = 128;
@@ -41,6 +41,6 @@ inline constexpr std::size_t kSizesPerDoubling = 4;
   return start + size_class % kSizesPerDoubling * (start / kSizesPerDoubling);
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_FRAME_SIZES_HPP
+#endif // TULIA_RUNTIME_CORO_FRAME_SIZES_HPP

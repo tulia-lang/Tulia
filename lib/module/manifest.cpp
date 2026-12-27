@@ -1,17 +1,17 @@
 /// @file
-/// @brief Implementation of slang::module `slang.toml` manifest parser.
+/// @brief Implementation of tulia::module `tulia.toml` manifest parser.
 
-#include "slang/module/manifest.hpp"
+#include "tulia/module/manifest.hpp"
 
-#include "slang/support/file_read.hpp"
-#include "slang/support/format.hpp"
-#include "slang/support/spelling.hpp"
+#include "tulia/support/file_read.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/spelling.hpp"
 
 #include <cctype>
 #include <fstream>
 #include <iterator>
 
-namespace slang::module {
+namespace tulia::module {
 
 namespace {
 
@@ -155,7 +155,7 @@ std::expected<Manifest, std::string> parse_manifest(std::string_view content) {
       } else {
         const std::size_t eq = line.find('=');
         if (eq == std::string_view::npos) {
-          return std::unexpected(support::format("slang.toml:{}: expected 'key = value'", line_no));
+          return std::unexpected(support::format("tulia.toml:{}: expected 'key = value'", line_no));
         }
         const std::string_view key = trim(line.substr(0, eq));
         const std::string_view val = trim(line.substr(eq + 1));
@@ -163,7 +163,7 @@ std::expected<Manifest, std::string> parse_manifest(std::string_view content) {
         if (section == "package") {
           auto str = parse_quoted(val);
           if (!str) {
-            return std::unexpected(support::format("slang.toml:{}: {}", line_no, str.error()));
+            return std::unexpected(support::format("tulia.toml:{}: {}", line_no, str.error()));
           }
           if (key == "name")
             manifest.package_name = *str;
@@ -174,13 +174,13 @@ std::expected<Manifest, std::string> parse_manifest(std::string_view content) {
         } else if (section == "paths" && key == "roots") {
           auto arr = parse_string_array(val);
           if (!arr) {
-            return std::unexpected(support::format("slang.toml:{}: {}", line_no, arr.error()));
+            return std::unexpected(support::format("tulia.toml:{}: {}", line_no, arr.error()));
           }
           manifest.search_paths = std::move(*arr);
         } else if (section == "cache") {
           auto str = parse_quoted(val);
           if (!str) {
-            return std::unexpected(support::format("slang.toml:{}: {}", line_no, str.error()));
+            return std::unexpected(support::format("tulia.toml:{}: {}", line_no, str.error()));
           }
           if (key == "dir")
             manifest.cache_dir = *str;
@@ -188,17 +188,17 @@ std::expected<Manifest, std::string> parse_manifest(std::string_view content) {
             manifest.cache_limit = *str;
           else
             return std::unexpected(support::format(
-                "slang.toml:{}: [cache] has 'dir' and 'limit', not '{}'", line_no, key));
+                "tulia.toml:{}: [cache] has 'dir' and 'limit', not '{}'", line_no, key));
         } else if (section == "build" || section.starts_with("profile.")) {
           const bool in_profile = section != "build";
           BuildSettings& into = in_profile ? manifest.profiles[section.substr(8)] : manifest.build;
           if (auto ok = parse_build_setting(key, val, in_profile, into); !ok)
             return std::unexpected(
-                support::format("slang.toml:{}: [{}]: {}", line_no, section, ok.error()));
+                support::format("tulia.toml:{}: [{}]: {}", line_no, section, ok.error()));
         } else if (section == "dependencies") {
           auto str = parse_quoted(val);
           if (!str) {
-            return std::unexpected(support::format("slang.toml:{}: {}", line_no, str.error()));
+            return std::unexpected(support::format("tulia.toml:{}: {}", line_no, str.error()));
           }
           manifest.deps[std::string(key)] = *str;
         }
@@ -211,7 +211,7 @@ std::expected<Manifest, std::string> parse_manifest(std::string_view content) {
   }
 
   if (manifest.package_name.empty()) {
-    return std::unexpected(std::string("slang.toml: missing required [package] name"));
+    return std::unexpected(std::string("tulia.toml: missing required [package] name"));
   }
   return manifest;
 }
@@ -223,4 +223,4 @@ std::expected<Manifest, std::string> load_manifest_file(const std::filesystem::p
   return parse_manifest(*content);
 }
 
-} // namespace slang::module
+} // namespace tulia::module

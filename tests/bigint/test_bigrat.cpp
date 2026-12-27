@@ -1,12 +1,12 @@
-#include "slang/bigint/bigrat.hpp"
+#include "tulia/bigint/bigrat.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
 
-using slang::BigInt;
-using slang::BigIntError;
-using slang::BigRat;
+using tulia::BigInt;
+using tulia::BigIntError;
+using tulia::BigRat;
 
 TEST_CASE("BigRat maintains exact reduced fractions and exact arithmetic", "[bigint][bigrat]") {
   const auto one_third = BigRat::make(BigInt(1), BigInt(3)).value();

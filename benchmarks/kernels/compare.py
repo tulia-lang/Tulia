@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compares the kernels in simple_lang, Go, Rust and Python.
+"""Compares the kernels in Tulia, Go, Rust and Python.
 
 Prints the median time of each (with how far the runs spread) and the most memory
 it used, as Markdown. Stops when two languages print different results. Run it on
@@ -16,7 +16,7 @@ from pathlib import Path
 
 from kernels import JSON_OBJECTS, ROOT, SMALL, build, write_json
 
-LANGUAGES = ("slang", "go", "rust", "python")
+LANGUAGES = ("tulia", "go", "rust", "python")
 
 
 def run(command: list[str], memory_file: Path) -> tuple[float, int, str]:
@@ -47,9 +47,9 @@ def main() -> None:
     parser.add_argument(
         "--languages",
         default=",".join(LANGUAGES[:3]),
-        help="default: slang,go,rust; python takes long",
+        help="default: tulia,go,rust; python takes long",
     )
-    parser.add_argument("--slangc", type=Path, default=ROOT / "release/tools/slangc/slangc")
+    parser.add_argument("--tulia", type=Path, default=ROOT / "release/tools/tulia/tulia")
     options = parser.parse_args()
     languages = options.languages.split(",")
     print("| Kernel | " + " | ".join(languages) + " |")
@@ -65,7 +65,7 @@ def main() -> None:
             cells = []
             expected = None
             for language in languages:
-                command = build(language, kernel, out, options.slangc.resolve())
+                command = build(language, kernel, out, options.tulia.resolve())
                 if command is None:
                     cells.append("-")
                     continue

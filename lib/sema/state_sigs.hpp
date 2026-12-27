@@ -1,14 +1,14 @@
 /// @file
 /// @brief Function signatures, monomorphization queue, and call-graph state.
 
-#ifndef SLANG_LIB_SEMA_STATE_SIGS_HPP
-#define SLANG_LIB_SEMA_STATE_SIGS_HPP
+#ifndef TULIA_LIB_SEMA_STATE_SIGS_HPP
+#define TULIA_LIB_SEMA_STATE_SIGS_HPP
 
 #include "analyzer_types.hpp"
 #include "zero_needs.hpp"
 
-#include "slang/sema/sema.hpp"
-#include "slang/source/source_buffer.hpp"
+#include "tulia/sema/sema.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <cstddef>
 #include <functional>
@@ -20,7 +20,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Function signatures, pending generic instantiations, and call/ctor edges.
 struct SigState {
@@ -53,6 +53,6 @@ struct SigState {
   std::unordered_map<std::string, ForeignFnSummary> cached_foreign_summaries_;
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_STATE_SIGS_HPP
+#endif // TULIA_LIB_SEMA_STATE_SIGS_HPP

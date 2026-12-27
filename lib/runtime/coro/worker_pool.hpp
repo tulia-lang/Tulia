@@ -23,8 +23,8 @@
 ///
 /// Rejected: a condition variable shared by all. It may wake a thread that waits for something
 /// else, and the wakeup is gone.
-#ifndef SLANG_RUNTIME_CORO_WORKER_POOL_HPP
-#define SLANG_RUNTIME_CORO_WORKER_POOL_HPP
+#ifndef TULIA_RUNTIME_CORO_WORKER_POOL_HPP
+#define TULIA_RUNTIME_CORO_WORKER_POOL_HPP
 
 #include "sync_layer.hpp"
 
@@ -33,7 +33,7 @@
 #include <memory>
 #include <vector>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 class Worker;
 class Scheduler;
@@ -143,19 +143,19 @@ public:
 
 private:
   void take_place();
-  void start_searching_worker() SLANG_REQUIRES(lock_);
+  void start_searching_worker() TULIA_REQUIRES(lock_);
   /// @brief Whether there are as many threads as the limits allow.
-  [[nodiscard]] bool has_all_threads() const SLANG_REQUIRES(lock_);
-  [[nodiscard]] bool take_out_of_sleepers(Worker& worker) SLANG_REQUIRES(lock_);
+  [[nodiscard]] bool has_all_threads() const TULIA_REQUIRES(lock_);
+  [[nodiscard]] bool take_out_of_sleepers(Worker& worker) TULIA_REQUIRES(lock_);
   void watch(Worker& worker);
 
-  [[nodiscard]] bool can_call_watcher() const SLANG_REQUIRES(lock_) {
+  [[nodiscard]] bool can_call_watcher() const TULIA_REQUIRES(lock_) {
     return watcher_.load() != nullptr && !watcher_is_called_;
   }
 
-  void call_watcher() SLANG_REQUIRES(lock_);
+  void call_watcher() TULIA_REQUIRES(lock_);
 
-  [[nodiscard]] std::size_t count_awake() const SLANG_REQUIRES(lock_) {
+  [[nodiscard]] std::size_t count_awake() const TULIA_REQUIRES(lock_) {
     const std::size_t asleep = sleepers_.size() + (can_call_watcher() ? 1U : 0U);
     return workers_.size() - asleep - away_;
   }
@@ -163,19 +163,19 @@ private:
   Scheduler& scheduler_;
   const Limits limits_;
   sync::Lock lock_;
-  std::vector<std::unique_ptr<Worker>> workers_ SLANG_GUARDED_BY(lock_);
-  std::vector<Worker*> sleepers_ SLANG_GUARDED_BY(lock_); // last to sleep, first woken
+  std::vector<std::unique_ptr<Worker>> workers_ TULIA_GUARDED_BY(lock_);
+  std::vector<Worker*> sleepers_ TULIA_GUARDED_BY(lock_); // last to sleep, first woken
   // Set while a worker is in watch(), so that never two sleep there. The one who calls it also
   // takes its place, as with sleepers_.
   sync::Atomic<Worker*> watcher_{nullptr}; // changed under the lock
-  bool watcher_is_called_ SLANG_GUARDED_BY(lock_) = false;
-  std::size_t away_ SLANG_GUARDED_BY(lock_) = 0; // by thread_leaves()
+  bool watcher_is_called_ TULIA_GUARDED_BY(lock_) = false;
+  std::size_t away_ TULIA_GUARDED_BY(lock_) = 0; // by thread_leaves()
   sync::Atomic<std::int64_t> free_places_;       // below 0: is_crowded()
   sync::Atomic<std::uint32_t> searching_{0};
   sync::Atomic<bool> stopping_{false};
   sync::Atomic<sync::Signal*> sleeping_monitor_{nullptr};
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_WORKER_POOL_HPP
+#endif // TULIA_RUNTIME_CORO_WORKER_POOL_HPP

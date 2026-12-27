@@ -5,7 +5,7 @@
 
 #include "lang_test.hpp"
 
-#include "slang/diag/codes.hpp"
+#include "tulia/diag/codes.hpp"
 
 #include <algorithm>
 #include <array>
@@ -18,7 +18,7 @@
 #include <set>
 #include <utility>
 
-namespace slang::lang_test {
+namespace tulia::lang_test {
 
 namespace fs = std::filesystem;
 
@@ -166,7 +166,7 @@ std::string error_index() {
   }};
   std::string out = "# Errors\n\n"
                     "Every mistake that the compiler or a running program reports has a code. "
-                    "`slangc explain S0041` prints its page: what it means, what usually "
+                    "`tulia explain S0041` prints its page: what it means, what usually "
                     "causes it, and how to fix it. A code keeps its meaning for ever.\n";
   for (const auto& [prefix, title] : kGroups) {
     bool is_empty = true;
@@ -217,7 +217,7 @@ bool has_page_form(std::string_view page) {
   };
   const bool has_rule = rule != std::string_view::npos && fix < rule;
   return cause < fix && fix != std::string_view::npos &&
-         (has_rule || page.contains("\n```slang ignore=")) && has_text(title, cause) &&
+         (has_rule || page.contains("\n```tulia ignore=")) && has_text(title, cause) &&
          has_text(cause + 10, fix) && has_text(fix + 8, rule);
 }
 
@@ -227,9 +227,9 @@ std::vector<std::string> find_book_gaps(const fs::path& root) {
   const std::string summary = read_file(docs / "SUMMARY.md");
   if (with_error_pages(summary) != summary)
     gaps.insert("docs/SUMMARY.md: its error pages are out of date; run with "
-                "SLANG_BLESS=1");
+                "TULIA_BLESS=1");
   if (read_file(docs / "errors/index.md") != error_index())
-    gaps.insert("docs/errors/index.md: out of date; run with SLANG_BLESS=1");
+    gaps.insert("docs/errors/index.md: out of date; run with TULIA_BLESS=1");
   for (const diag::CodeInfo& code : diag::all_codes()) {
     if (!has_page_form(read_file(docs / std::format("errors/{}.md", code.name))))
       gaps.insert(std::format("{}: its page lacks 'Cause', 'Fix', or 'Rule:'", code.name));
@@ -254,4 +254,4 @@ std::vector<std::string> find_book_gaps(const fs::path& root) {
   return {gaps.begin(), gaps.end()};
 }
 
-} // namespace slang::lang_test
+} // namespace tulia::lang_test

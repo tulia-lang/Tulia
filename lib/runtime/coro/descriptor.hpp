@@ -14,8 +14,8 @@
 ///
 /// Rejected: a flag "is ready". With several waiters one could take the flag while another one
 /// still needs it, and clearing it costs a system call more for each wait.
-#ifndef SLANG_RUNTIME_CORO_DESCRIPTOR_HPP
-#define SLANG_RUNTIME_CORO_DESCRIPTOR_HPP
+#ifndef TULIA_RUNTIME_CORO_DESCRIPTOR_HPP
+#define TULIA_RUNTIME_CORO_DESCRIPTOR_HPP
 
 #include "poller.hpp"
 #include "sync_layer.hpp"
@@ -27,7 +27,7 @@
 #include <deque>
 #include <vector>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief What somebody wants to do with a descriptor.
 enum class Side : std::uint8_t {
@@ -58,20 +58,20 @@ public:
   /// @param node Node in no list.
   /// @return Whether there was one already; else @p node is linked.
   [[nodiscard]] bool has_changed_or_link(Side side, std::uint32_t seen, WaitNode& node)
-      SLANG_EXCLUDES(lock_);
+      TULIA_EXCLUDES(lock_);
   /// @brief Takes a waiter out whose operation was cancelled.
   /// @param side As given to has_changed_or_link().
   /// @param node The same.
-  void unlink(Side side, WaitNode& node) SLANG_EXCLUDES(lock_);
+  void unlink(Side side, WaitNode& node) TULIA_EXCLUDES(lock_);
 
   /// @brief Ends the waits on one side, so that everybody tries again.
   /// @param side Reading or writing.
   /// @param chain Where the waiters are added, for wake_all().
   /// @return Where the next one is to be added.
-  WaitNode** claim_waiters(Side side, WaitNode** chain) SLANG_EXCLUDES(lock_);
+  WaitNode** claim_waiters(Side side, WaitNode** chain) TULIA_EXCLUDES(lock_);
   /// @brief Whether somebody waits for a change.
   /// @return True for either side.
-  [[nodiscard]] bool does_anybody_wait() SLANG_EXCLUDES(lock_);
+  [[nodiscard]] bool does_anybody_wait() TULIA_EXCLUDES(lock_);
 
 private:
   friend class WatchedDescriptors;
@@ -98,11 +98,11 @@ public:
   /// @param fd Descriptor of the system, set to not block.
   /// @param error Set to the system's error number, or to 0.
   /// @return Null when the system cannot watch it.
-  [[nodiscard]] Descriptor* open(Poller& poller, int fd, int& error) SLANG_EXCLUDES(lock_);
+  [[nodiscard]] Descriptor* open(Poller& poller, int fd, int& error) TULIA_EXCLUDES(lock_);
   /// @brief Stops watching. The caller closes the descriptor itself, afterwards.
   /// @param poller The program's.
   /// @param descriptor Descriptor that nobody uses any more.
-  void close(Poller& poller, Descriptor& descriptor) SLANG_EXCLUDES(lock_);
+  void close(Poller& poller, Descriptor& descriptor) TULIA_EXCLUDES(lock_);
 
   /// @brief Whether there are any.
   /// @return True while at least one is open.
@@ -112,12 +112,12 @@ public:
 
   /// @brief Whether somebody waits for one of them.
   /// @return False when all are only open.
-  [[nodiscard]] bool does_anybody_wait() SLANG_EXCLUDES(lock_);
+  [[nodiscard]] bool does_anybody_wait() TULIA_EXCLUDES(lock_);
 
 private:
   sync::Lock lock_;
-  std::deque<Descriptor> all_ SLANG_GUARDED_BY(lock_); // which never moves them
-  std::vector<Descriptor*> free_ SLANG_GUARDED_BY(lock_);
+  std::deque<Descriptor> all_ TULIA_GUARDED_BY(lock_); // which never moves them
+  std::vector<Descriptor*> free_ TULIA_GUARDED_BY(lock_);
   sync::Atomic<std::uint32_t> open_count_{0};
 };
 
@@ -143,6 +143,6 @@ private:
   Side side_ = Side::Read;
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_DESCRIPTOR_HPP
+#endif // TULIA_RUNTIME_CORO_DESCRIPTOR_HPP

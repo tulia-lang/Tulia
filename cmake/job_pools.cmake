@@ -5,16 +5,16 @@ include_guard(GLOBAL)
 
 # Highest memory of one job, measured in Debug builds. Compiling takes up to 440 MiB with Clang. GCC
 # takes about 630 MiB, and 960 MiB for two files, partly the precompiled header that all jobs share.
-set(_slang_compile_mb 768)
-set(_slang_link_mb 1024)
+set(_tulia_compile_mb 768)
+set(_tulia_link_mb 1024)
 # Left for the system and everything else that runs
-set(_slang_reserve_mb 1024)
+set(_tulia_reserve_mb 1024)
 
-# slang_memory_limit(<out-var>)
+# tulia_memory_limit(<out-var>)
 #
 # Memory that this process may use, in MiB: all of the machine's, or the limit of its control group
 # (containers, systemd) when that is lower.
-function(slang_memory_limit out_var)
+function(tulia_memory_limit out_var)
     cmake_host_system_information(RESULT limit QUERY TOTAL_PHYSICAL_MEMORY)
     if(EXISTS /proc/self/cgroup)
         file(STRINGS /proc/self/cgroup entry REGEX "^0::/" LIMIT_COUNT 1)
@@ -38,11 +38,11 @@ function(slang_memory_limit out_var)
     set(${out_var} "${limit}" PARENT_SCOPE)
 endfunction()
 
-# slang_jobs(<out-var> <MiB per job>)
-function(slang_jobs out_var per_job)
+# tulia_jobs(<out-var> <MiB per job>)
+function(tulia_jobs out_var per_job)
     cmake_host_system_information(RESULT cores QUERY NUMBER_OF_LOGICAL_CORES)
-    slang_memory_limit(memory)
-    math(EXPR jobs "(${memory} - ${_slang_reserve_mb}) / ${per_job}")
+    tulia_memory_limit(memory)
+    math(EXPR jobs "(${memory} - ${_tulia_reserve_mb}) / ${per_job}")
     if(jobs GREATER cores)
         set(jobs ${cores})
     endif()
@@ -53,10 +53,10 @@ function(slang_jobs out_var per_job)
 endfunction()
 
 if(CMAKE_GENERATOR MATCHES "Ninja" AND NOT DEFINED CMAKE_JOB_POOLS)
-    slang_jobs(_slang_compile_jobs ${_slang_compile_mb})
-    slang_jobs(_slang_link_jobs ${_slang_link_mb})
-    set(CMAKE_JOB_POOLS "compile=${_slang_compile_jobs};link=${_slang_link_jobs}")
+    tulia_jobs(_tulia_compile_jobs ${_tulia_compile_mb})
+    tulia_jobs(_tulia_link_jobs ${_tulia_link_mb})
+    set(CMAKE_JOB_POOLS "compile=${_tulia_compile_jobs};link=${_tulia_link_jobs}")
     set(CMAKE_JOB_POOL_COMPILE compile)
     set(CMAKE_JOB_POOL_LINK link)
-    message(STATUS "Parallel jobs: ${_slang_compile_jobs} compile, ${_slang_link_jobs} link")
+    message(STATUS "Parallel jobs: ${_tulia_compile_jobs} compile, ${_tulia_link_jobs} link")
 endif()

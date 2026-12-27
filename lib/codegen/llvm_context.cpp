@@ -1,12 +1,12 @@
 /// @file
-/// @brief Implementation of slang::codegen::LlvmBackendContext.
+/// @brief Implementation of tulia::codegen::LlvmBackendContext.
 
-#include "slang/codegen/llvm_context.hpp"
+#include "tulia/codegen/llvm_context.hpp"
 
 #include "target_machine.hpp"
 
-#include "slang/support/format.hpp"
-#include "slang/support/logger.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/logger.hpp"
 
 #include <llvm/ExecutionEngine/Orc/JITTargetMachineBuilder.h>
 #include <llvm/IR/LLVMContext.h>
@@ -20,7 +20,7 @@
 #include <optional>
 #include <utility>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 namespace {
 
@@ -121,4 +121,4 @@ std::string LlvmBackendContext::emit_ir_string(const llvm::Module& module) const
   return ir;
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

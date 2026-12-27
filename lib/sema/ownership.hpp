@@ -1,13 +1,13 @@
 /// @file
 /// @brief Ownership pass over finished HIR: moves, implicit clones, diagnostics.
 
-#ifndef SLANG_SEMA_OWNERSHIP_HPP
-#define SLANG_SEMA_OWNERSHIP_HPP
+#ifndef TULIA_SEMA_OWNERSHIP_HPP
+#define TULIA_SEMA_OWNERSHIP_HPP
 
-#include "slang/diag/diagnostic.hpp"
-#include "slang/hir/fwd.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/hir/fwd.hpp"
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Resolves who owns every value in @p mod.
 ///
@@ -23,11 +23,11 @@ namespace slang::sema {
 ///
 /// On return, `HirLocal::needs_drop` is set on exactly the bindings that own their value,
 /// `HirLocalRef::is_move` marks every implicit move, and implicit duplicates are wrapped in
-/// `$slang_clone` calls.
+/// `$tulia_clone` calls.
 /// @param mod Lowered module to check and annotate in place.
 /// @param diag Sink for ownership errors; each one is reported once.
 void check_ownership(hir::HirModule& mod, diag::DiagnosticEngine& diag);
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_SEMA_OWNERSHIP_HPP
+#endif // TULIA_SEMA_OWNERSHIP_HPP

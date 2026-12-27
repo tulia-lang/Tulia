@@ -1,14 +1,14 @@
 /// @file
 /// @brief Types and conversions of expressions that the compiler computes.
 
-#ifndef SLANG_LIB_SEMA_CONSTANT_TYPES_HPP
-#define SLANG_LIB_SEMA_CONSTANT_TYPES_HPP
+#ifndef TULIA_LIB_SEMA_CONSTANT_TYPES_HPP
+#define TULIA_LIB_SEMA_CONSTANT_TYPES_HPP
 
 #include "module_analyzer.hpp"
 
 #include <optional>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Gives constants the same rules as expressions in a function.
 class ConstantTypes {
@@ -41,6 +41,6 @@ private:
   ModuleAnalyzer& sema_;
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_CONSTANT_TYPES_HPP
+#endif // TULIA_LIB_SEMA_CONSTANT_TYPES_HPP

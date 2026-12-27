@@ -1,7 +1,7 @@
 /// @file
-/// @brief Runs the commands of `slangc` from source text to result.
+/// @brief Runs the commands of `tulia` from source text to result.
 
-#include "slang/driver/driver.hpp"
+#include "tulia/driver/driver.hpp"
 
 #include "build_cache.hpp"
 #include "build_profile.hpp"
@@ -13,27 +13,27 @@
 #include "test_command.hpp"
 #include "unit_compiler.hpp"
 
-#include "slang/ast/ast_printer.hpp"
-#include "slang/codegen/ir_emitter.hpp"
-#include "slang/codegen/jit_engine.hpp"
-#include "slang/codegen/layout_report.hpp"
-#include "slang/codegen/llvm_context.hpp"
-#include "slang/codegen/object_emitter.hpp"
-#include "slang/codegen/target_cpu.hpp"
-#include "slang/codegen/thin_lto.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/diag/diagnostic.hpp"
-#include "slang/driver/repl.hpp"
-#include "slang/hir/hir_printer.hpp"
-#include "slang/lexer/lexer.hpp"
-#include "slang/module/module_graph.hpp"
-#include "slang/module/slmod_io.hpp"
-#include "slang/parser/parser.hpp"
-#include "slang/runtime/runtime_abi.h"
-#include "slang/sema/sema.hpp"
-#include "slang/source/source_buffer.hpp"
-#include "slang/support/file_read.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/ast_printer.hpp"
+#include "tulia/codegen/ir_emitter.hpp"
+#include "tulia/codegen/jit_engine.hpp"
+#include "tulia/codegen/layout_report.hpp"
+#include "tulia/codegen/llvm_context.hpp"
+#include "tulia/codegen/object_emitter.hpp"
+#include "tulia/codegen/target_cpu.hpp"
+#include "tulia/codegen/thin_lto.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/driver/repl.hpp"
+#include "tulia/hir/hir_printer.hpp"
+#include "tulia/lexer/lexer.hpp"
+#include "tulia/module/module_graph.hpp"
+#include "tulia/module/tulia_mod_io.hpp"
+#include "tulia/parser/parser.hpp"
+#include "tulia/runtime/runtime_abi.h"
+#include "tulia/sema/sema.hpp"
+#include "tulia/source/source_buffer.hpp"
+#include "tulia/support/file_read.hpp"
+#include "tulia/support/format.hpp"
 
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/Module.h>
@@ -55,7 +55,7 @@
 #include <utility>
 #include <variant>
 
-namespace slang::driver {
+namespace tulia::driver {
 
 namespace {
 
@@ -98,7 +98,7 @@ std::expected<std::vector<std::string>, std::string> find_programs(const DriverO
     if (!programs || !files)
       return std::unexpected(programs ? files.error() : programs.error());
     if (files->empty())
-      return std::unexpected(support::format("'{}' has no '.sl' files", name));
+      return std::unexpected(support::format("'{}' has no '.tul' files", name));
     if (programs->empty() && modules.insert(std::filesystem::canonical(name, ec)).second)
       programs->push_back(files->front());
     for (const auto& program : *programs)
@@ -120,7 +120,7 @@ std::expected<void, std::string> Driver::settings_from_project() {
           : std::filesystem::path(options_.input_files.front()).parent_path();
   const auto cfg = build_search_config(dir, options_.std_path);
   std::error_code ec;
-  const auto toml = cfg.project_root / "slang.toml";
+  const auto toml = cfg.project_root / "tulia.toml";
   if (cfg.project_root.empty() || !std::filesystem::exists(toml, ec))
     return apply_build_settings(options_, nullptr);
   // Read again here, so that a mistake in it is reported.
@@ -285,4 +285,4 @@ int Driver::run(std::istream& in, std::ostream& out, std::ostream& err, std::ost
   return status;
 }
 
-} // namespace slang::driver
+} // namespace tulia::driver

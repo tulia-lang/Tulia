@@ -3,8 +3,8 @@
 ///        scenarios needs besides the runtime's own.
 ///
 ///     namespace { // Here, not outside: the C library has a function named sync
-///     namespace sim = slang::rt::sim;
-///     namespace sync = slang::rt::sync;
+///     namespace sim = tulia::rt::sim;
+///     namespace sync = tulia::rt::sync;
 ///     }
 ///     TEST_CASE("a wake that comes first is not lost") {
 ///         sim::explore("wake before sleep", {}, [] {
@@ -27,10 +27,10 @@
 /// Not found here: wrong memory orders and races on plain variables (ThreadSanitizer), and bugs
 /// that need more threads, preemptions or time than the scenario has.
 ///
-/// To repeat a run that failed, set `SLANG_SIM_REPLAY` to the text that was printed and start the
+/// To repeat a run that failed, set `TULIA_SIM_REPLAY` to the text that was printed and start the
 /// same test. Every other scenario is then skipped, and says so.
-#ifndef SLANG_TESTS_SIMULATOR_EXPLORE_HPP
-#define SLANG_TESTS_SIMULATOR_EXPLORE_HPP
+#ifndef TULIA_TESTS_SIMULATOR_EXPLORE_HPP
+#define TULIA_TESTS_SIMULATOR_EXPLORE_HPP
 
 #include "finding.hpp"
 #include "simulated_sync.hpp"
@@ -44,7 +44,7 @@
 #include <string_view>
 #include <type_traits>
 
-namespace slang::rt::sim {
+namespace tulia::rt::sim {
 
 /// @brief How long to search. The defaults suit a scenario of two or three threads with a few dozen
 ///        operations, and take well under a second.
@@ -73,7 +73,7 @@ struct SearchResult {
 /// @brief What came out of a search.
 struct Report {
   std::optional<Finding> finding; ///< The first bug.
-  /// Value for `SLANG_SIM_REPLAY` that repeats the run with the finding.
+  /// Value for `TULIA_SIM_REPLAY` that repeats the run with the finding.
   std::string replay;
   SearchResult exhaustive; ///< Runs of the exhaustive search.
   SearchResult random;     ///< Runs with random orderings.
@@ -132,13 +132,13 @@ template <class... Functions> void run_together(Functions... functions) {
 /// @param line Where it stands.
 [[noreturn]] void check_failed(const char* condition, const char* file, int line);
 
-} // namespace slang::rt::sim
+} // namespace tulia::rt::sim
 
 /// @brief Ends the run and reports how to repeat it unless the condition holds. For scenarios and
 ///        simulated code, on any of its threads.
 #define SIM_CHECK(...)                                                                             \
   (static_cast<bool>(__VA_ARGS__)                                                                  \
        ? static_cast<void>(0)                                                                      \
-       : ::slang::rt::sim::check_failed(#__VA_ARGS__, __FILE__, __LINE__))
+       : ::tulia::rt::sim::check_failed(#__VA_ARGS__, __FILE__, __LINE__))
 
-#endif // SLANG_TESTS_SIMULATOR_EXPLORE_HPP
+#endif // TULIA_TESTS_SIMULATOR_EXPLORE_HPP

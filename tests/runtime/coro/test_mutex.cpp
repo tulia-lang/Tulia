@@ -9,7 +9,7 @@
 
 #include <cstdint>
 
-namespace slang::rt::test {
+namespace tulia::rt::test {
 namespace {
 
 /// @brief `co_await sleep_for(ns)`
@@ -167,4 +167,4 @@ TEST_CASE("A mutex lets one in at a time", "[coro][sim]") {
                [] { run_program(simulated_workers(2), one_at_a_time); });
 }
 
-} // namespace slang::rt::test
+} // namespace tulia::rt::test
