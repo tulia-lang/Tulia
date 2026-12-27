@@ -1,8 +1,8 @@
 /// @file
 /// @brief What a written name stands for, and who may use it.
 
-#ifndef SLANG_LIB_SEMA_NAME_LOOKUP_HPP
-#define SLANG_LIB_SEMA_NAME_LOOKUP_HPP
+#ifndef TULIA_LIB_SEMA_NAME_LOOKUP_HPP
+#define TULIA_LIB_SEMA_NAME_LOOKUP_HPP
 
 #include "analyzer_state.hpp"
 
@@ -10,7 +10,7 @@
 #include <string>
 #include <string_view>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 using diag::Code;
 
@@ -103,6 +103,6 @@ private:
   [[nodiscard]] bool is_private_item(const std::string& name) const;
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_NAME_LOOKUP_HPP
+#endif // TULIA_LIB_SEMA_NAME_LOOKUP_HPP

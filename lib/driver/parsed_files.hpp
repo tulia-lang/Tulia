@@ -1,14 +1,14 @@
 /// @file
 /// @brief Reads and parses source files, those of `std` and of packages once in a process.
 
-#ifndef SLANG_LIB_DRIVER_PARSED_FILES_HPP
-#define SLANG_LIB_DRIVER_PARSED_FILES_HPP
+#ifndef TULIA_LIB_DRIVER_PARSED_FILES_HPP
+#define TULIA_LIB_DRIVER_PARSED_FILES_HPP
 
-#include "slang/diag/diagnostic.hpp"
-#include "slang/parser/parser.hpp"
-#include "slang/source/source_buffer.hpp"
-#include "slang/support/file_read.hpp"
-#include "slang/support/logger.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/parser/parser.hpp"
+#include "tulia/source/source_buffer.hpp"
+#include "tulia/support/file_read.hpp"
+#include "tulia/support/logger.hpp"
 
 #include <cstdint>
 #include <expected>
@@ -16,7 +16,7 @@
 #include <memory>
 #include <string>
 
-namespace slang::driver {
+namespace tulia::driver {
 
 /// @brief Reads a whole file, enforcing @p max_bytes (`0` = unlimited).
 /// @param path File to open.
@@ -58,6 +58,6 @@ parse_foreign_file(const std::filesystem::path& path, std::uint32_t file_id,
                    diag::DiagnosticEngine& diag, support::Logger* logger,
                    std::uintmax_t max_bytes = support::kDefaultFileSizeLimit);
 
-} // namespace slang::driver
+} // namespace tulia::driver
 
-#endif // SLANG_LIB_DRIVER_PARSED_FILES_HPP
+#endif // TULIA_LIB_DRIVER_PARSED_FILES_HPP

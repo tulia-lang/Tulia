@@ -7,13 +7,13 @@
 #include "name_case.hpp"
 #include "syntax_queries.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/statements.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/statements.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -26,9 +26,9 @@
 #include <utility>
 #include <variant>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 void ModuleAnalyzer::push_scope(std::string_view label, bool is_loop, bool is_region,
                                 std::optional<LocalId> region_local, YieldInfo* yields) {
@@ -281,4 +281,4 @@ bool ModuleAnalyzer::require_unsafe(std::string_view what, source::SourceSpan sp
   return false;
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

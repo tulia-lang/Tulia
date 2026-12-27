@@ -8,7 +8,7 @@ The C++ code follows a mix of the [LLVM Coding Standards](https://llvm.org/docs/
 
 Both agree on 2 spaces and no tabs, namespaces that do not indent, sorted includes, include guards, no exceptions, no `dynamic_cast` or `typeid`, one-argument constructors that are `explicit`, early exits, and no `else` after `return`.
 
-The code is C++23 and uses it: `std::expected`, ranges, concepts, designated initializers, `namespace slang::ast`. Nothing is written in an older way for the sake of older compilers or standards, and clang-tidy points out what has a newer form. Only the headers in `include/slang/runtime/` are C, because they describe the C ABI that compiled programs use.
+The code is C++23 and uses it: `std::expected`, ranges, concepts, designated initializers, `namespace tulia::ast`. Nothing is written in an older way for the sake of older compilers or standards, and clang-tidy points out what has a newer form. Only the headers in `include/tulia/runtime/` are C, because they describe the C ABI that compiled programs use.
 
 ## What Holds Here
 
@@ -23,23 +23,23 @@ The code is C++23 and uses it: `std::expected`, ranges, concepts, designated ini
 | `public:`, `private:` | as far left as `class` | LLVM |
 | Bodies of one simple statement | no braces, on a line of their own. When one branch of an `if` needs braces, all its branches have them | LLVM, Google |
 | Local variables | declared close to where they are used. One that is used all over a scope is declared at the start of that scope | Google; the second part is this project's |
-| Order of includes | the file's own header; private headers; `slang/...`; LLVM; the system and `std`. Each group sorted; `mise run format` does it | LLVM |
-| `using namespace` | for `slang::...` and `llvm`: in `.cpp` files, and in private headers inside their own namespace. Never `std`, never in `include/` | LLVM, more freely |
+| Order of includes | the file's own header; private headers; `tulia/...`; LLVM; the system and `std`. Each group sorted; `mise run format` does it | LLVM |
+| `using namespace` | for `tulia::...` and `llvm`: in `.cpp` files, and in private headers inside their own namespace. Never `std`, never in `include/` | LLVM, more freely |
 | Types, enumerators | `TokenKind::RightParen` | both for types, LLVM for enumerators |
 | Variables, parameters, members of a `struct` | `local_slots` | Google |
 | Private members | `entries_` | Google |
 | Constants | `kMaxDepth` | Google |
-| Macros | `SLANG_GUARDED_BY` | Google |
+| Macros | `TULIA_GUARDED_BY` | Google |
 | Functions | `add_imports()` | this project: see below |
 
-**Functions are `snake_case`.** Google writes `AddImports()`, LLVM writes `addImports()`. The names here are those of the C ABI of the runtime (`slang_rt_task_new`), of `std` and of functions in simple_lang itself, so that one thing has one name everywhere.
+**Functions are `snake_case`.** Google writes `AddImports()`, LLVM writes `addImports()`. The names here are those of the C ABI of the runtime (`tulia_rt_task_new`), of `std` and of functions in Tulia itself, so that one thing has one name everywhere.
 
 ## What the Tools Check
 
 | Command | Checks | Configuration |
 | --- | --- | --- |
 | `mise run format` | Formats all files, or the ones named. `mise run format:check` only tells | the table below |
-| `mise run lint` | Mistakes, wrong names, and unnecessary work, with clang-tidy: in the sources that differ from `main`, the files named, or with `--all` everything. [ctcache](https://github.com/matus-chochlik/ctcache) keeps its answers in `~/.cache/simple_lang/lint`, so it only looks again at sources where something it reads has changed; `CTCACHE_DISABLE=1` looks at all of them | `.clang-tidy` |
+| `mise run lint` | Mistakes, wrong names, and unnecessary work, with clang-tidy: in the sources that differ from `main`, the files named, or with `--all` everything. [ctcache](https://github.com/matus-chochlik/ctcache) keeps its answers in `~/.cache/tulia/lint`, so it only looks again at sources where something it reads has changed; `CTCACHE_DISABLE=1` looks at all of them | `.clang-tidy` |
 | `mise run lint:files` | Mistakes in everything that is not C++: scripts, the GitHub workflow, JSON and TOML, Markdown; also blanks at line ends, conflict markers, and folders of somebody's own computer | the table below |
 | `mise run docs` | That everything in the C++ code is documented | `Doxyfile` |
 | `mise run ci` | All of this, and the [short tests](building_and_checks.md#compilers-and-checks), as on GitHub; `PARTS="style files docs" mise run ci` takes half a minute | `scripts/verify.sh` |

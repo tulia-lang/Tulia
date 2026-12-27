@@ -2,15 +2,15 @@
 /// @brief `docs/` as a book: its table of contents, the list of errors, the form of their pages,
 ///        and its links.
 
-#ifndef SLANG_TESTS_LANG_BOOK_HPP
-#define SLANG_TESTS_LANG_BOOK_HPP
+#ifndef TULIA_TESTS_LANG_BOOK_HPP
+#define TULIA_TESTS_LANG_BOOK_HPP
 
 #include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
 
-namespace slang::lang_test {
+namespace tulia::lang_test {
 
 /// @brief Writes the list of all codes, by group.
 /// @return Markdown for `docs/errors/index.md`.
@@ -41,6 +41,6 @@ void write_error_lists(const std::filesystem::path& root);
 ///         'b.md'`, sorted.
 [[nodiscard]] std::vector<std::string> find_book_gaps(const std::filesystem::path& root);
 
-} // namespace slang::lang_test
+} // namespace tulia::lang_test
 
-#endif // SLANG_TESTS_LANG_BOOK_HPP
+#endif // TULIA_TESTS_LANG_BOOK_HPP

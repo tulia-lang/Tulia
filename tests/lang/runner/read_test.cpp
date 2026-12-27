@@ -4,7 +4,7 @@
 #include "lang_test.hpp"
 #include "text.hpp"
 
-#include "slang/support/process.hpp"
+#include "tulia/support/process.hpp"
 
 #include <algorithm>
 #include <array>
@@ -16,7 +16,7 @@
 #include <span>
 #include <utility>
 
-namespace slang::lang_test {
+namespace tulia::lang_test {
 
 namespace fs = std::filesystem;
 using detail::lines;
@@ -26,7 +26,7 @@ using detail::words;
 namespace {
 
 /// @brief Returns what a test shows according to its name.
-/// @param name File name without `.sl`, or directory name.
+/// @param name File name without `.tul`, or directory name.
 /// @return The kind, or `std::nullopt` when the name does not say.
 std::optional<Kind> kind_of(std::string_view name) {
   constexpr std::array<std::pair<std::string_view, Kind>, 5> kKinds{{
@@ -75,17 +75,17 @@ std::expected<void, std::string> read_header(std::string_view text, LangTest& te
       return std::unexpected(std::format("no file '{}'", values[0]));
   } else if (key[0] == "trap") {
     if (test.kind != Kind::Trap)
-      return std::unexpected("'trap' is for x.trap.sl");
+      return std::unexpected("'trap' is for x.trap.tul");
     test.trap = values[0];
   } else if (key[0] == "exit") {
     if (test.kind != Kind::Run && test.kind != Kind::Ok)
-      return std::unexpected("'exit' is for x.run.sl and x.ok.sl");
+      return std::unexpected("'exit' is for x.run.tul and x.ok.tul");
     return number([&test](int n) { test.exit_status = n; });
   } else if (key[0] == "timeout") {
     return number([&test](int n) { test.timeout = std::chrono::seconds(n); });
   } else if (key[0] == "matrix") {
     if (test.kind != Kind::Run && test.kind != Kind::Trap)
-      return std::unexpected("'matrix' is for x.run.sl and x.trap.sl");
+      return std::unexpected("'matrix' is for x.run.tul and x.trap.tul");
     return add_matrix_line(values, test.matrix);
   } else if (key[0] == "processor") {
     if (values[0] != "x86_64" && values[0] != "aarch64")
@@ -119,7 +119,7 @@ std::expected<void, std::string> read_marks(const fs::path& file, const std::str
     if (mark == std::string_view::npos)
       continue;
     if (test.kind != Kind::Reject)
-      return fail("'//~' is for x.reject.sl");
+      return fail("'//~' is for x.reject.tul");
     std::string_view rest = line.substr(mark + 3);
     std::size_t up = 0;
     while (rest.starts_with('^')) {
@@ -145,7 +145,7 @@ std::string read_file(const fs::path& path) {
 std::expected<LangTest, std::string> read_test(const fs::path& path) {
   const bool is_project = fs::is_directory(path);
   LangTest test{.path = fs::absolute(path).lexically_normal()};
-  test.entry = is_project ? test.path / "main.sl" : test.path;
+  test.entry = is_project ? test.path / "main.tul" : test.path;
   const auto kind = kind_of(is_project ? path.filename().string() : path.stem().string());
   if (!kind) {
     return std::unexpected(std::format("{}: the name does not say what it tests; use .ok, .reject, "
@@ -157,9 +157,9 @@ std::expected<LangTest, std::string> read_test(const fs::path& path) {
   std::vector<fs::path> files;
   if (is_project) {
     for (const auto& file : fs::recursive_directory_iterator(test.path)) {
-      if (file.path().extension() == ".sl")
+      if (file.path().extension() == ".tul")
         files.push_back(file.path());
-      if (file.path().filename().string().ends_with("_test.sl"))
+      if (file.path().filename().string().ends_with("_test.tul"))
         test.is_test_files = true;
     }
   } else {
@@ -191,7 +191,7 @@ TestList find_tests(const fs::path& root) {
     std::ranges::move(examples.problems, std::back_inserter(found.problems));
   };
   const auto is_project = [](const fs::path& path) {
-    return fs::is_directory(path) && fs::exists(path / "slang.toml");
+    return fs::is_directory(path) && fs::exists(path / "tulia.toml");
   };
   if (!fs::exists(root)) {
     found.problems.push_back(std::format("{} does not exist", root.string()));
@@ -210,7 +210,7 @@ TestList find_tests(const fs::path& root) {
     if (is_project(it->path())) {
       it.disable_recursion_pending();
       add(it->path());
-    } else if (it->path().extension() == ".sl") {
+    } else if (it->path().extension() == ".tul") {
       add(it->path());
     } else if (it->path().extension() == ".md") {
       add_document(it->path());
@@ -232,10 +232,10 @@ TestList find_tests(const fs::path& root) {
   for (const LangTest& test : found.tests) {
     if (test.source.empty() && (test.kind == Kind::Reject || test.kind == Kind::Trap) &&
         !accepted.contains(stem(test)))
-      found.problems.push_back(std::format("{}: no accepted twin {}.ok.sl or .run.sl",
+      found.problems.push_back(std::format("{}: no accepted twin {}.ok.tul or .run.tul",
                                            test.path.string(), stem(test).filename().string()));
   }
   return found;
 }
 
-} // namespace slang::lang_test
+} // namespace tulia::lang_test

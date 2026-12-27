@@ -6,8 +6,8 @@
 /// carry it out in the finished module: arguments and results are taken apart and put together
 /// again on both sides.
 
-#ifndef SLANG_LIB_CODEGEN_SIGNATURE_CHANGE_HPP
-#define SLANG_LIB_CODEGEN_SIGNATURE_CHANGE_HPP
+#ifndef TULIA_LIB_CODEGEN_SIGNATURE_CHANGE_HPP
+#define TULIA_LIB_CODEGEN_SIGNATURE_CHANGE_HPP
 
 #include <llvm/ADT/STLFunctionalExtras.h>
 #include <llvm/ADT/SmallVector.h>
@@ -18,7 +18,7 @@
 #include <cstdint>
 #include <optional>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 /// @brief How one value goes from caller to function, or back.
 struct PassedValue {
@@ -68,6 +68,6 @@ using CoveredFunctions = llvm::function_ref<bool(const llvm::Function* function)
 /// @param rule The rule. It has to give the same answer for the same type.
 void change_signatures(llvm::Module& module, CoveredFunctions is_covered, SignatureRule rule);
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_SIGNATURE_CHANGE_HPP
+#endif // TULIA_LIB_CODEGEN_SIGNATURE_CHANGE_HPP

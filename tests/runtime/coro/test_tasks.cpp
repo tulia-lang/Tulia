@@ -8,7 +8,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-namespace slang::rt::test {
+namespace tulia::rt::test {
 namespace {
 
 /// Counts how many live; a frame that is destroyed twice or never shows here.
@@ -185,4 +185,4 @@ TEST_CASE("Detached tasks end before the program does", "[coro][sim]") {
 }
 
 } // namespace
-} // namespace slang::rt::test
+} // namespace tulia::rt::test

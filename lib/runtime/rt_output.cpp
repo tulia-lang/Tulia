@@ -6,8 +6,8 @@
 #include "rt_format.hpp"
 #include "rt_unwatched.hpp"
 
-#include "slang/runtime/rt_panic.h"
-#include "slang/runtime/rt_string.h"
+#include "tulia/runtime/rt_panic.h"
+#include "tulia/runtime/rt_string.h"
 
 #include <cerrno>
 #include <csignal>
@@ -38,10 +38,10 @@ int write_all(int fd, std::string_view bytes) {
   while (!bytes.empty()) {
     std::size_t chunk = bytes.size();
     if (fd != STDERR_FILENO) {
-      const slang::rt::fault::WriteAction action = slang::rt::fault::check_write(chunk);
-      if (action == slang::rt::fault::WriteAction::Fail)
+      const tulia::rt::fault::WriteAction action = tulia::rt::fault::check_write(chunk);
+      if (action == tulia::rt::fault::WriteAction::Fail)
         return ENOSPC;
-      if (action == slang::rt::fault::WriteAction::Partial)
+      if (action == tulia::rt::fault::WriteAction::Partial)
         chunk /= 2U;
     }
     const ssize_t n = ::write(fd, bytes.data(), chunk);
@@ -116,7 +116,7 @@ public:
   ///
   /// It reads the members directly: the functions of std::atomic and std::array note their calls
   /// for ThreadSanitizer, which has no room left.
-  SLANG_RT_UNWATCHED void rescue() const {
+  TULIA_RT_UNWATCHED void rescue() const {
     const std::size_t used = __atomic_load_n(&used_, __ATOMIC_ACQUIRE);
 #if defined(__linux__)
     // ThreadSanitizer replaces write() with a function of its own.
@@ -165,7 +165,7 @@ void check_written(int error) {
   }
   char message[192];
   std::snprintf(message, sizeof message, "cannot write to stdout: %s", std::strerror(error));
-  slang_rt_panic("RT0018", message);
+  tulia_rt_panic("RT0018", message);
 }
 
 /// @brief Returns stdout, and sees to it that it is written at the end.
@@ -174,7 +174,7 @@ Output& output() {
   static Output* const kTheOne = [] {
     auto* out = new Output;
     __atomic_store_n(&g_stdout, out, __ATOMIC_RELEASE);
-    (void)std::atexit(slang_rt_stdout_finish);
+    (void)std::atexit(tulia_rt_stdout_finish);
     return out;
   }();
   return *kTheOne;
@@ -202,50 +202,50 @@ thread_local Kept t_kept;
 /// @cond
 extern "C" {
 
-void slang_rt_print_begin(SlangString* out) {
-  if constexpr (slang::rt::kHasRaceDetector) {
-    *out = SlangString{}; // nothing is kept: tasks in no order would share it
+void tulia_rt_print_begin(TuliaString* out) {
+  if constexpr (tulia::rt::kHasRaceDetector) {
+    *out = TuliaString{}; // nothing is kept: tasks in no order would share it
     return;
   }
   // A `fmt` method may print while its value is printed: it finds nothing.
-  *out = SlangString{.data = std::exchange(t_kept.data, nullptr),
+  *out = TuliaString{.data = std::exchange(t_kept.data, nullptr),
                      .length = 0,
                      .cap = std::exchange(t_kept.cap, 0),
                      .region = nullptr,
                      .gen = 0};
 }
 
-void slang_rt_print_end(SlangString* text, int32_t newline, int32_t to_stderr) {
+void tulia_rt_print_end(TuliaString* text, int32_t newline, int32_t to_stderr) {
   if (newline != 0)
-    slang::runtime::append(*text, "\n");
+    tulia::runtime::append(*text, "\n");
   const std::string_view bytes(text->length > 0 ? text->data : "", text->length);
   if (to_stderr != 0) {
     // What was printed before comes first.
-    check_written(-slang_rt_stdout_flush());
+    check_written(-tulia_rt_stdout_flush());
     (void)write_all(STDERR_FILENO, bytes);
   } else {
     check_written(output().print(bytes));
   }
-  if (!slang::rt::kHasRaceDetector && t_kept.data == nullptr && text->cap <= kMostKept) {
+  if (!tulia::rt::kHasRaceDetector && t_kept.data == nullptr && text->cap <= kMostKept) {
     t_kept.data = text->data;
     t_kept.cap = text->cap;
   } else {
     std::free(text->data);
   }
-  *text = SlangString{};
+  *text = TuliaString{};
 }
 
-int32_t slang_rt_stdout_flush(void) {
+int32_t tulia_rt_stdout_flush(void) {
   Output* const out = __atomic_load_n(&g_stdout, __ATOMIC_ACQUIRE);
   return out != nullptr ? -out->flush() : 0;
 }
 
-void slang_rt_stdout_flush_if_free(void) {
+void tulia_rt_stdout_flush_if_free(void) {
   if (Output* const out = __atomic_load_n(&g_stdout, __ATOMIC_ACQUIRE))
     check_written(out->flush_if_free());
 }
 
-void slang_rt_stdout_finish(void) {
+void tulia_rt_stdout_finish(void) {
   Output* const out = __atomic_load_n(&g_stdout, __ATOMIC_ACQUIRE);
   if (out == nullptr)
     return;
@@ -258,7 +258,7 @@ void slang_rt_stdout_finish(void) {
     check_written(error);
 }
 
-SLANG_RT_UNWATCHED void slang_rt_stdout_rescue(void) {
+TULIA_RT_UNWATCHED void tulia_rt_stdout_rescue(void) {
   if (const Output* const out = __atomic_load_n(&g_stdout, __ATOMIC_ACQUIRE))
     out->rescue();
 }

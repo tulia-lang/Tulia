@@ -3,9 +3,9 @@
 
 #include "borrow_pass.hpp"
 
-#include "slang/diag/codes.hpp"
-#include "slang/hir/module.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <set>
@@ -16,9 +16,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 void BorrowPass::check_escape(const Loans& loans, source::SourceSpan span, std::string_view where) {
   for (const Loan& l : loans) {
@@ -125,4 +125,4 @@ void BorrowPass::check_sendable(const Loans& loans, source::SourceSpan span,
          "send an owned value; to share one, use sync.Arc![sync.Mutex![T]]");
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

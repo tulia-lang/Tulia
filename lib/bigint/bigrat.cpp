@@ -1,11 +1,11 @@
 /// @file
-/// @brief Implementation of exact arbitrary-precision rational (`slang::BigRat`).
+/// @brief Implementation of exact arbitrary-precision rational (`tulia::BigRat`).
 
-#include "slang/bigint/bigrat.hpp"
+#include "tulia/bigint/bigrat.hpp"
 
 #include <utility>
 
-namespace slang::bigint {
+namespace tulia::bigint {
 
 BigRat::BigRat() noexcept : num_(0), den_(1) {}
 
@@ -173,4 +173,4 @@ std::strong_ordering operator<=>(const BigRat& lhs, const BigRat& rhs) {
   return (lhs.num_ * rhs.den_) <=> (rhs.num_ * lhs.den_);
 }
 
-} // namespace slang::bigint
+} // namespace tulia::bigint

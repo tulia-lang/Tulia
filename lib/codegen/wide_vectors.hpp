@@ -11,8 +11,8 @@
 /// is called without knowing what is behind it. Rust passes its vectors in memory for the same
 /// reason. Where LLVM sees both functions, it turns the memory back into registers.
 
-#ifndef SLANG_LIB_CODEGEN_WIDE_VECTORS_HPP
-#define SLANG_LIB_CODEGEN_WIDE_VECTORS_HPP
+#ifndef TULIA_LIB_CODEGEN_WIDE_VECTORS_HPP
+#define TULIA_LIB_CODEGEN_WIDE_VECTORS_HPP
 
 #include <optional>
 #include <string>
@@ -26,7 +26,7 @@ class Type;
 
 /// @endcond
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 /// @brief Tells whether a value has a vector that not every processor of the target can take whole.
 /// @param type The value's type; structs and arrays are searched.
@@ -55,6 +55,6 @@ void pass_wide_vectors_in_memory(llvm::Module& module, unsigned baseline_bits);
 [[nodiscard]] std::optional<std::string> find_wide_vector_in_signature(const llvm::Module& module,
                                                                        unsigned baseline_bits);
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_WIDE_VECTORS_HPP
+#endif // TULIA_LIB_CODEGEN_WIDE_VECTORS_HPP

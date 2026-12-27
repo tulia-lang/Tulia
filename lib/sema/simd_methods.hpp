@@ -1,16 +1,16 @@
 /// @file
 /// @brief Static and instance methods of portable SIMD vectors `Simd![T, N]`.
 
-#ifndef SLANG_LIB_SEMA_SIMD_METHODS_HPP
-#define SLANG_LIB_SEMA_SIMD_METHODS_HPP
+#ifndef TULIA_LIB_SEMA_SIMD_METHODS_HPP
+#define TULIA_LIB_SEMA_SIMD_METHODS_HPP
 
 #include "module_analyzer.hpp"
 
-#include "slang/support/spelling.hpp"
+#include "tulia/support/spelling.hpp"
 
 #include <memory>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Lowers `Simd![T, N]` static constructors (`splat`, `load`, `from_array`) and instance
 ///        methods (`get`, `set`, `store`, `shuffle`, `wrapping_*`, `reduce_*`, `any`, `all`, `len`,
@@ -57,7 +57,7 @@ private:
   /// @param sv Unpacked `SimdType` descriptor.
   /// @param call Call expression as written.
   /// @param span Span of the call.
-  /// @return Lowered `$slang_simd_shuffle` call or error expression.
+  /// @return Lowered `$tulia_simd_shuffle` call or error expression.
   std::unique_ptr<HirExpr> lower_shuffle(std::unique_ptr<HirExpr> recv, TypeId recv_ty,
                                          const SimdType& sv, const ast::CallExpr& call,
                                          source::SourceSpan span);
@@ -129,6 +129,6 @@ private:
   ModuleAnalyzer& sema_; ///< Owning semantic analyzer.
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_SIMD_METHODS_HPP
+#endif // TULIA_LIB_SEMA_SIMD_METHODS_HPP

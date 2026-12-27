@@ -12,11 +12,11 @@
 #include "zero_needs.hpp"
 #include "zero_values.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/operators.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -28,9 +28,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::optional<Bound> Bounds::resolve_bound(const ast::TypeNode* node,
                                            const std::map<std::string, TypeId>& env) {
@@ -278,4 +278,4 @@ bool Bounds::check_bound(TypeId type, const Bound& bound, std::optional<source::
   return ok;
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

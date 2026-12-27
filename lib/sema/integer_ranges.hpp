@@ -1,13 +1,13 @@
 /// @file
 /// @brief Which numbers an integer of a given width holds.
-#ifndef SLANG_LIB_SEMA_INTEGER_RANGES_HPP
-#define SLANG_LIB_SEMA_INTEGER_RANGES_HPP
+#ifndef TULIA_LIB_SEMA_INTEGER_RANGES_HPP
+#define TULIA_LIB_SEMA_INTEGER_RANGES_HPP
 
-#include "slang/bigint/bigint.hpp"
+#include "tulia/bigint/bigint.hpp"
 
 #include <cstdint>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Tests whether @p value fits inside a signed `bits`-bit two's-complement integer.
 /// @param value Exact BigInt literal value.
@@ -21,6 +21,6 @@ namespace slang::sema {
 /// @return `true` if `0 <= value <= 2^bits - 1`.
 [[nodiscard]] bool fits_unsigned_bits(const BigInt& value, std::uint32_t bits);
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_INTEGER_RANGES_HPP
+#endif // TULIA_LIB_SEMA_INTEGER_RANGES_HPP

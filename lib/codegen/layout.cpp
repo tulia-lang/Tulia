@@ -3,8 +3,8 @@
 
 #include "ir_emitter_impl.hpp"
 
-#include "slang/hir/items.hpp"
-#include "slang/hir/packed.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/hir/packed.hpp"
 
 #include <llvm/IR/Constants.h>
 #include <llvm/IR/DerivedTypes.h>
@@ -20,9 +20,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 void IrEmitter::ensure_sized(TypeId id) {
   const auto& kind = hir_.types.get(id).kind;
@@ -81,7 +81,7 @@ void IrEmitter::define_struct(std::size_t idx) {
       fields = std::move(sorted);
       field_slots_[idx] = std::move(slots);
       // The layout report names the stored fields from this.
-      mod_.getOrInsertNamedMetadata("slang.fields." + hs.name)
+      mod_.getOrInsertNamedMetadata("tulia.fields." + hs.name)
           ->addOperand(llvm::MDNode::get(ctx_, order));
     }
   }
@@ -272,4 +272,4 @@ bool IrEmitter::is_big_type(TypeId id) const noexcept {
   return is_bigint_type(id) || is_bigrat_type(id) || is_bigfloat_type(id);
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

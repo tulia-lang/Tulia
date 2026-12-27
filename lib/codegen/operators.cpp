@@ -1,7 +1,7 @@
 /// @file
 /// @brief Arithmetic, comparisons and shifts.
 
-#include "slang/ast/operators.hpp"
+#include "tulia/ast/operators.hpp"
 
 #include "channel_emitter.hpp"
 #include "comparison.hpp"
@@ -10,9 +10,9 @@
 #include "simd.hpp"
 #include "task_emitter.hpp"
 
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/support/format.hpp"
 
 #include <llvm/IR/BasicBlock.h>
 #include <llvm/IR/Constants.h>
@@ -23,9 +23,9 @@
 #include <string>
 #include <string_view>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 llvm::Value* IrEmitter::emit_unary(const HirUnary& u, TypeId res_ty) {
   if (u.op == ast::UnaryOp::Wait) {
@@ -43,13 +43,13 @@ llvm::Value* IrEmitter::emit_unary(const HirUnary& u, TypeId res_ty) {
     return SimdEmitter(*this).emit_unary(u.op, u.operand->type, val);
   if (u.op == ast::UnaryOp::Neg) {
     if (is_bigint_type(u.operand->type)) {
-      return builder_.CreateCall(rt_fn("slang_rt_bigint_neg"), {val});
+      return builder_.CreateCall(rt_fn("tulia_rt_bigint_neg"), {val});
     }
     if (is_bigrat_type(u.operand->type)) {
-      return builder_.CreateCall(rt_fn("slang_rt_bigrat_neg"), {val});
+      return builder_.CreateCall(rt_fn("tulia_rt_bigrat_neg"), {val});
     }
     if (is_bigfloat_type(u.operand->type)) {
-      return builder_.CreateCall(rt_fn("slang_rt_bigfloat_neg"), {val});
+      return builder_.CreateCall(rt_fn("tulia_rt_bigfloat_neg"), {val});
     }
     if (is_float_type(u.operand->type))
       return builder_.CreateFNeg(val);
@@ -57,7 +57,7 @@ llvm::Value* IrEmitter::emit_unary(const HirUnary& u, TypeId res_ty) {
                            llvm::Constant::getNullValue(val->getType()), val, "-");
   }
   if (u.op == ast::UnaryOp::BitNot && is_bigint_type(res_ty))
-    return builder_.CreateCall(rt_fn("slang_rt_bigint_not"), {val});
+    return builder_.CreateCall(rt_fn("tulia_rt_bigint_not"), {val});
   if (u.op == ast::UnaryOp::BitNot || u.op == ast::UnaryOp::Not)
     return builder_.CreateNot(val);
   return val;
@@ -136,36 +136,36 @@ llvm::Value* IrEmitter::emit_binary_values(ast::BinaryOp op, TypeId operand_ty, 
     };
     switch (op) {
     case ast::BinaryOp::Add:
-      return bin_call("slang_rt_bigint_add");
+      return bin_call("tulia_rt_bigint_add");
     case ast::BinaryOp::Sub:
-      return bin_call("slang_rt_bigint_sub");
+      return bin_call("tulia_rt_bigint_sub");
     case ast::BinaryOp::Mul:
-      return bin_call("slang_rt_bigint_mul");
+      return bin_call("tulia_rt_bigint_mul");
     case ast::BinaryOp::Div:
-      return bin_call("slang_rt_bigint_div");
+      return bin_call("tulia_rt_bigint_div");
     case ast::BinaryOp::Mod:
-      return bin_call("slang_rt_bigint_mod");
+      return bin_call("tulia_rt_bigint_mod");
     case ast::BinaryOp::BitAnd:
-      return bin_call("slang_rt_bigint_and");
+      return bin_call("tulia_rt_bigint_and");
     case ast::BinaryOp::BitOr:
-      return bin_call("slang_rt_bigint_or");
+      return bin_call("tulia_rt_bigint_or");
     case ast::BinaryOp::BitXor:
-      return bin_call("slang_rt_bigint_xor");
+      return bin_call("tulia_rt_bigint_xor");
     case ast::BinaryOp::Shl:
-      return bin_call("slang_rt_bigint_shl");
+      return bin_call("tulia_rt_bigint_shl");
     case ast::BinaryOp::Shr:
-      return bin_call("slang_rt_bigint_shr");
+      return bin_call("tulia_rt_bigint_shr");
     case ast::BinaryOp::Pow:
-      return bin_call("slang_rt_bigint_pow");
+      return bin_call("tulia_rt_bigint_pow");
     default: {
-      llvm::Value* cmp = builder_.CreateCall(rt_fn("slang_rt_bigint_cmp"), {lhs, rhs});
+      llvm::Value* cmp = builder_.CreateCall(rt_fn("tulia_rt_bigint_cmp"), {lhs, rhs});
       return emit_ordering(op, cmp);
     }
     }
   }
 
   if (is_bigrat_type(operand_ty) || is_bigfloat_type(operand_ty)) {
-    const std::string pfx = is_bigrat_type(operand_ty) ? "slang_rt_bigrat_" : "slang_rt_bigfloat_";
+    const std::string pfx = is_bigrat_type(operand_ty) ? "tulia_rt_bigrat_" : "tulia_rt_bigfloat_";
     auto bin_call = [&](std::string_view suffix) {
       return builder_.CreateCall(rt_fn_named(pfx + std::string(suffix)), {lhs, rhs});
     };
@@ -189,7 +189,7 @@ llvm::Value* IrEmitter::emit_binary_values(ast::BinaryOp op, TypeId operand_ty, 
 
   if (operand_ty == hir_.types.str_ty()) {
     llvm::Value* cmp = builder_.CreateCall(
-        rt_fn("slang_rt_str_cmp"),
+        rt_fn("tulia_rt_str_cmp"),
         {builder_.CreateExtractValue(lhs, 0), for_runtime(builder_.CreateExtractValue(lhs, 1)),
          builder_.CreateExtractValue(rhs, 0), for_runtime(builder_.CreateExtractValue(rhs, 1))});
     return emit_ordering(op, cmp);
@@ -356,7 +356,7 @@ llvm::Value* IrEmitter::emit_int_power(llvm::Value* base, llvm::Value* exp, Type
     emit_trap_if(builder_.CreateICmpSLT(exp, zero), diag::Code::RT0005,
                  "negative integer exponent");
   const std::string name =
-      support::format("__slang_pow_{}{}", is_unsigned ? 'u' : 'i', type->getIntegerBitWidth());
+      support::format("__tulia_pow_{}{}", is_unsigned ? 'u' : 'i', type->getIntegerBitWidth());
   llvm::Function* power = mod_.getFunction(name);
   if (power == nullptr) {
     // Returns the power, and whether it did not fit.
@@ -425,4 +425,4 @@ llvm::Value* IrEmitter::emit_shift(llvm::Value* lhs, llvm::Value* rhs, bool righ
   return builder_.CreateSelect(out, zero, shifted);
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

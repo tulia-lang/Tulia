@@ -4,13 +4,13 @@
 
 #include "std_program.hpp"
 
-#include "slang/support/compiler.h"
+#include "tulia/support/compiler.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 TEST_CASE("Messages do not go into a program's own files", "[driver][streams]") {
   // Without stdout, the file would get its number.
-  CHECK(run_std_program("slang_streams_closed", R"SL(import std.fs;
+  CHECK(run_std_program("tulia_streams_closed", R"SL(import std.fs;
 import std.io;
 fun main() -> Result![(), io.IoError] {
     var file = fs.File.create("data")?;
@@ -27,19 +27,19 @@ fun main() -> Result![(), io.IoError] {
 TEST_CASE("A program ends although nobody reads what it prints", "[driver][streams][timing]") {
   // The reader opens the pipe and sleeps. When the program hangs, it is ended by the reader's end.
   const std::string reader = "(mkfifo pipe; sleep 20 < pipe & reader=$!; "
-                             "SLANG_EXIT_TIMEOUT_MS=100 ./program > pipe 2> err; status=$?; "
+                             "TULIA_EXIT_TIMEOUT_MS=100 ./program > pipe 2> err; status=$?; "
                              "kill $reader; test $status = 3 && grep -q 'nobody reads' err)";
   const std::string printer = R"SL(
 import std.time;
 fun print_on() { for { println("more and more text, until the pipe is full"); } }
 )SL";
-  CHECK(run_std_program("slang_streams_unread", printer + R"SL(fun main() -> i32 {
+  CHECK(run_std_program("tulia_streams_unread", printer + R"SL(fun main() -> i32 {
     cor print_on();
     time.sleep(time.millis(200));
     return 3;
 })SL",
                         reader) == 0);
-  CHECK(run_std_program("slang_streams_unread_exit",
+  CHECK(run_std_program("tulia_streams_unread_exit",
                         "import std.process;" + printer + R"SL(fun main() {
     cor print_on();
     time.sleep(time.millis(200));
@@ -49,7 +49,7 @@ fun print_on() { for { println("more and more text, until the pipe is full"); } 
 }
 
 TEST_CASE("Writing with std.io to a pipe that nobody reads is an error", "[driver][streams]") {
-  CHECK(run_std_program("slang_streams_broken", R"SL(import std.io;
+  CHECK(run_std_program("tulia_streams_broken", R"SL(import std.io;
 fun main() -> i32 {
     for {
         match io.stdout().write_str("some text\n") {
@@ -63,7 +63,7 @@ fun main() -> i32 {
 }
 
 TEST_CASE("Waiting for input can be given up", "[driver][streams][timing]") {
-  CHECK(run_std_program("slang_streams_input", R"SL(import std.io;
+  CHECK(run_std_program("tulia_streams_input", R"SL(import std.io;
 import std.time;
 fun read_line() -> usize {
     var buf = [0 as u8; 8];
@@ -77,13 +77,13 @@ fun main() -> i32 {
     return first as i32;
 })SL",
                         "(mkfifo pipe; (printf abc; exec sleep 20) > pipe & writer=$!; "
-                        "SLANG_EXIT_TIMEOUT_MS=-1 timeout 10 ./program < pipe; status=$?; "
+                        "TULIA_EXIT_TIMEOUT_MS=-1 timeout 10 ./program < pipe; status=$?; "
                         "kill $writer; test $status = 3)") == 0);
 }
 
 TEST_CASE("A program is reported as started only when it is", "[driver][streams]") {
   // With few descriptors, some starts fail. None of those may have run.
-  CHECK(run_std_program("slang_streams_descriptors", R"SL(import std.collections;
+  CHECK(run_std_program("tulia_streams_descriptors", R"SL(import std.collections;
 import std.process;
 fun main() {
     var children = collections.Vec![process.Child]();
@@ -103,7 +103,7 @@ fun main() {
 }
 
 TEST_CASE("Computing tasks do not use up the threads of a program", "[driver][streams][timing]") {
-  CHECK(run_std_program("slang_streams_threads", R"SL(import std.collections;
+  CHECK(run_std_program("tulia_streams_threads", R"SL(import std.collections;
 import std.time;
 fun count_until(end: time.Instant) -> i64 {
     var n = 0;
@@ -116,16 +116,16 @@ fun main() {
     for _ <- 0..12 { tasks.push(cor compute()); }
     _ = Task.all(move tasks);
 })SL",
-                        "(SLANG_WORKERS=2 SLANG_MAX_THREADS=3 ./program)") == 0);
+                        "(TULIA_WORKERS=2 TULIA_MAX_THREADS=3 ./program)") == 0);
 }
 
 TEST_CASE("A bigint that finds no memory stops the program with its code", "[driver][streams]") {
-#if SLANG_HAS_ASAN
+#if TULIA_HAS_ASAN
   WARN("SKIP: AddressSanitizer reserves multi-TB virtual address space, incompatible with "
        "ulimit -v (covered in non-ASan GCC and Release builds)");
 #else
   // Each number takes 128 MiB.
-  CHECK(run_std_program("slang_streams_memory", R"SL(import std.collections;
+  CHECK(run_std_program("tulia_streams_memory", R"SL(import std.collections;
 fun main() {
     var numbers = collections.Vec![bigint]();
     for _ <- 0..20 { numbers.push((1 as bigint) << (1 << 30) as bigint); }

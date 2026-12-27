@@ -7,7 +7,7 @@
 
 #include <string>
 
-using namespace slang::sema_tests;
+using namespace tulia::sema_tests;
 
 TEST_CASE("A reference cannot outlive its target", "[sema][diag][borrow]") {
   CHECK(error_codes("fun f() -> *i64 { const x = 1; return x.&; }") == "S0041");

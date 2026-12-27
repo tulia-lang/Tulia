@@ -7,7 +7,7 @@
 #include <cassert>
 #include <utility>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 using sync::LockScope;
 
@@ -90,4 +90,4 @@ Task* ReadyQueue::steal_half_into(ReadyQueue& destination) {
   return first;
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

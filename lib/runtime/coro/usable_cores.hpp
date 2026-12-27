@@ -1,7 +1,7 @@
 /// @file
 /// @brief How many processor cores this process may use.
-#ifndef SLANG_RUNTIME_CORO_USABLE_CORES_HPP
-#define SLANG_RUNTIME_CORO_USABLE_CORES_HPP
+#ifndef TULIA_RUNTIME_CORO_USABLE_CORES_HPP
+#define TULIA_RUNTIME_CORO_USABLE_CORES_HPP
 
 #include <cstdint>
 
@@ -11,7 +11,7 @@
 #include <sched.h>
 #endif
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief Counts the cores that the system lets this process use at the same time.
 ///
@@ -32,6 +32,6 @@ using AffinityQuery = int (*)(pid_t process, std::size_t bytes, cpu_set_t* allow
 [[nodiscard]] std::optional<std::uint32_t> count_allowed_cores(AffinityQuery query);
 #endif
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_USABLE_CORES_HPP
+#endif // TULIA_RUNTIME_CORO_USABLE_CORES_HPP

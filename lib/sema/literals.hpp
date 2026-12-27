@@ -1,17 +1,17 @@
 /// @file
 /// @brief Lowering of literal expressions (numbers, strings, arrays, tuples, structs, closures).
 
-#ifndef SLANG_LIB_SEMA_LITERALS_HPP
-#define SLANG_LIB_SEMA_LITERALS_HPP
+#ifndef TULIA_LIB_SEMA_LITERALS_HPP
+#define TULIA_LIB_SEMA_LITERALS_HPP
 
-#include "slang/ast/fwd.hpp"
-#include "slang/hir/fwd.hpp"
-#include "slang/hir/types.hpp"
-#include "slang/source/source_buffer.hpp"
+#include "tulia/ast/fwd.hpp"
+#include "tulia/hir/fwd.hpp"
+#include "tulia/hir/types.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <memory>
 
-namespace slang::ast {
+namespace tulia::ast {
 struct IntLitExpr;
 struct FloatLitExpr;
 struct CharLitExpr;
@@ -21,11 +21,11 @@ struct StructLitExpr;
 struct ArrayLitExpr;
 struct TupleLitExpr;
 struct ClosureExpr;
-} // namespace slang::ast
+} // namespace tulia::ast
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 class ModuleAnalyzer;
 
@@ -93,6 +93,6 @@ private:
   ModuleAnalyzer& a_;
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_LITERALS_HPP
+#endif // TULIA_LIB_SEMA_LITERALS_HPP

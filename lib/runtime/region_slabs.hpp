@@ -1,8 +1,8 @@
 /// @file
 /// @brief The memory that regions are cut from: slabs by size class, which each thread keeps for
 /// reuse.
-#ifndef SLANG_RUNTIME_REGION_SLABS_HPP
-#define SLANG_RUNTIME_REGION_SLABS_HPP
+#ifndef TULIA_RUNTIME_REGION_SLABS_HPP
+#define TULIA_RUNTIME_REGION_SLABS_HPP
 
 #include "aligned_memory.hpp"
 
@@ -13,7 +13,7 @@
 #include <unistd.h>
 #include <utility>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// Payload of the smallest slab; each size class doubles it.
 inline constexpr size_t kMinSlabBytes = 256;
@@ -163,6 +163,6 @@ struct ThreadSlabPool {
   }
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_REGION_SLABS_HPP
+#endif // TULIA_RUNTIME_REGION_SLABS_HPP

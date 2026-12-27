@@ -6,8 +6,8 @@
 /// is copied in the block that yields, and the loop goes on with the copy. Then only the copy is
 /// alive while the coroutine is stopped, and only the way through the yield touches the frame.
 
-#ifndef SLANG_LIB_CODEGEN_CORO_LOOP_SAVES_HPP
-#define SLANG_LIB_CODEGEN_CORO_LOOP_SAVES_HPP
+#ifndef TULIA_LIB_CODEGEN_CORO_LOOP_SAVES_HPP
+#define TULIA_LIB_CODEGEN_CORO_LOOP_SAVES_HPP
 
 #include "coro_loop_site.hpp"
 
@@ -19,7 +19,7 @@ class LoopInfo;
 class Module;
 } // namespace llvm
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 /// @brief Copies what loops still need where they yield, see the file's description.
 ///
@@ -37,6 +37,6 @@ void save_where_loops_yield(llvm::Function& fn, llvm::ArrayRef<YieldPoint> point
 /// @param module Module whose coroutines are split.
 void remove_saved_copies(llvm::Module& module);
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_CORO_LOOP_SAVES_HPP
+#endif // TULIA_LIB_CODEGEN_CORO_LOOP_SAVES_HPP

@@ -3,8 +3,8 @@
 ///
 /// It is given to the poller only when a coroutine waits for it the first time. Until then, and in
 /// programs without coroutines, it is a descriptor like any other.
-#ifndef SLANG_RUNTIME_CORO_IO_HANDLE_HPP
-#define SLANG_RUNTIME_CORO_IO_HANDLE_HPP
+#ifndef TULIA_RUNTIME_CORO_IO_HANDLE_HPP
+#define TULIA_RUNTIME_CORO_IO_HANDLE_HPP
 
 #include "descriptor.hpp"
 #include "sync_layer.hpp"
@@ -12,7 +12,7 @@
 #include <cstdint>
 #include <span>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief An open descriptor that it owns. See the head of this file.
 class IoHandle {
@@ -50,13 +50,13 @@ public:
 
   /// @brief Reads what is there, without waiting for more.
   /// @param into Where to.
-  /// @return Bytes read, 0 at the end, SLANG_IO_NOT_NOW, or the error negated.
+  /// @return Bytes read, 0 at the end, TULIA_IO_NOT_NOW, or the error negated.
   [[nodiscard]] std::int64_t try_read(std::span<std::uint8_t> into) const noexcept;
 
   /// @brief The descriptor that the poller watches. Stops the program when the system cannot watch
   ///        any more of them.
   /// @return It stays valid until this handle is destroyed.
-  [[nodiscard]] Descriptor& watched() SLANG_EXCLUDES(opening_);
+  [[nodiscard]] Descriptor& watched() TULIA_EXCLUDES(opening_);
 
   /// @brief Waits on a thread that cannot stop its function.
   /// @param side Reading or writing.
@@ -69,6 +69,6 @@ private:
   sync::Atomic<Descriptor*> watched_{nullptr}; // set once, under the lock
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_IO_HANDLE_HPP
+#endif // TULIA_RUNTIME_CORO_IO_HANDLE_HPP

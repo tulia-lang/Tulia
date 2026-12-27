@@ -11,12 +11,12 @@
 #include "json_derive.hpp"
 #include "module_analyzer.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/support/format.hpp"
-#include "slang/support/spelling.hpp"
-#include "slang/support/target_features.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/spelling.hpp"
+#include "tulia/support/target_features.hpp"
 
 #include <memory>
 #include <set>
@@ -26,9 +26,9 @@
 #include <utility>
 #include <variant>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::unique_ptr<HirExpr> Builtins::lower_builtin_call(const ast::IdentExpr& id,
                                                       const ast::CallExpr& call,
@@ -38,7 +38,7 @@ std::unique_ptr<HirExpr> Builtins::lower_builtin_call(const ast::IdentExpr& id,
     const TypeId target_ty =
         a_.resolve_type(id.generic_args[0], *a_.cur_type_env_, a_.cur_owner_struct_);
     HirCall hc;
-    hc.callee_name = id.name == "size_of" ? "$slang_size_of" : "$slang_align_of";
+    hc.callee_name = id.name == "size_of" ? "$tulia_size_of" : "$tulia_align_of";
     hc.type_arg = target_ty;
     return std::make_unique<HirExpr>(HirExpr{
         .type = a_.mod_.types.usize_ty(),
@@ -57,7 +57,7 @@ std::unique_ptr<HirExpr> Builtins::lower_builtin_call(const ast::IdentExpr& id,
   if (id.name == "active_region" && call.args.empty()) {
     a_.cur_fn_->allocates = true;
     HirCall hc;
-    hc.callee_name = "$slang_active_region";
+    hc.callee_name = "$tulia_active_region";
     return std::make_unique<HirExpr>(HirExpr{
         .type = a_.mod_.types.raw_ptr_ty(),
         .span = span,
@@ -101,7 +101,7 @@ std::unique_ptr<HirExpr> Builtins::lower_builtin_call(const ast::IdentExpr& id,
       });
     }
     HirCall hc;
-    hc.callee_name = "$slang_cpu_has";
+    hc.callee_name = "$tulia_cpu_has";
     hc.args.push_back(std::make_unique<HirExpr>(HirExpr{
         .type = a_.mod_.types.str_ty(),
         .span = call.args[0]->span,
@@ -125,7 +125,7 @@ std::unique_ptr<HirExpr> Builtins::lower_stop_call(std::string_view name, const 
                                                    source::SourceSpan span) {
   const bool is_panic = name == "panic";
   if (name == "check" && !a_.test_files_.contains(span.start.file)) {
-    a_.diag_.report(Code::S0045, "'check' is only for files named '*_test.sl'", span,
+    a_.diag_.report(Code::S0045, "'check' is only for files named '*_test.tul'", span,
                     "'assert' stops the program, also outside of tests");
     return a_.error_expr(span);
   }
@@ -135,7 +135,7 @@ std::unique_ptr<HirExpr> Builtins::lower_stop_call(std::string_view name, const 
           : !bind_builtin_arguments(site, {"condition"}, {"msg"}, name, a_.derived_code_, a_.diag_))
     return a_.error_expr(span);
   HirCall hc;
-  hc.callee_name = support::format("$slang_{}", name);
+  hc.callee_name = support::format("$tulia_{}", name);
   hc.returns_nothing = !is_panic;
   for (const ast::Expr* arg : site.args) {
     if (arg == nullptr)
@@ -175,7 +175,7 @@ std::unique_ptr<HirExpr> Builtins::lower_static_builtin_call(const ast::IdentExp
     return lower_task_group_call(method, call, span);
   if (ename == "bigrat" && method == "from_i64" && call.args.size() == 2) {
     HirCall hc;
-    hc.callee_name = "slang_rt_bigrat_from_i64";
+    hc.callee_name = "tulia_rt_bigrat_from_i64";
     hc.args.push_back(a_.lower_expr(call.args[0], a_.mod_.types.i64_ty()));
     hc.args.push_back(a_.lower_expr(call.args[1], a_.mod_.types.i64_ty()));
     return std::make_unique<HirExpr>(HirExpr{
@@ -188,7 +188,7 @@ std::unique_ptr<HirExpr> Builtins::lower_static_builtin_call(const ast::IdentExp
       (method == "from_i64" || method == "from_f64" || method == "from_bigint") &&
       call.args.size() == 2) {
     HirCall hc;
-    hc.callee_name = support::format("slang_rt_bigfloat_{}", method);
+    hc.callee_name = support::format("tulia_rt_bigfloat_{}", method);
     TypeId arg0_ty = a_.mod_.types.i64_ty();
     if (method == "from_f64")
       arg0_ty = a_.mod_.types.f64_ty();
@@ -247,4 +247,4 @@ std::unique_ptr<HirExpr> Builtins::lower_derive_to_json(const ast::CallExpr& cal
   return out;
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

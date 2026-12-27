@@ -1,7 +1,7 @@
 title = "The function main calls prices.total, which is pub. It cannot call with_tax, which only prices.total uses."
 
 [[groups]]
-label = "`main.sl`"
+label = "`main.tul`"
 rows = [
   [
     { id = "main", title = "`main`", accent = "blue", lines = [

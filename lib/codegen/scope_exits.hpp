@@ -2,12 +2,12 @@
 /// @brief What the emitter keeps about open scopes: where jumps out of them lead, and the work owed
 ///        before.
 
-#ifndef SLANG_LIB_CODEGEN_SCOPE_EXITS_HPP
-#define SLANG_LIB_CODEGEN_SCOPE_EXITS_HPP
+#ifndef TULIA_LIB_CODEGEN_SCOPE_EXITS_HPP
+#define TULIA_LIB_CODEGEN_SCOPE_EXITS_HPP
 
-#include "slang/hir/fwd.hpp"
-#include "slang/hir/statements.hpp"
-#include "slang/hir/types.hpp"
+#include "tulia/hir/fwd.hpp"
+#include "tulia/hir/statements.hpp"
+#include "tulia/hir/types.hpp"
 
 #include <llvm/IR/BasicBlock.h>
 #include <llvm/IR/DerivedTypes.h>
@@ -16,9 +16,9 @@
 #include <cstddef>
 #include <string>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 /// @brief Where jumps out of a loop or a labelled block lead.
 struct ControlTarget {
@@ -55,6 +55,6 @@ struct Cleanup {
   std::size_t control_depth = 0;    ///< Control targets outside `loop`.
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_SCOPE_EXITS_HPP
+#endif // TULIA_LIB_CODEGEN_SCOPE_EXITS_HPP

@@ -4,8 +4,8 @@
 
 #include "borrow_pass.hpp"
 
-#include "slang/ast/types.hpp"
-#include "slang/hir/items.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/hir/items.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -15,9 +15,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 BorrowPass::Target BorrowPass::target_of(TypeId type) const {
   if (type == kInvalidTypeId)
@@ -334,4 +334,4 @@ void BorrowPass::add_results_of_tasks(RefTypes& refs) const {
   }
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

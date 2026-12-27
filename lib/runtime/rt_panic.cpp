@@ -1,56 +1,56 @@
 /// @file
-/// @brief Runtime trap and panic handling for `slang_rt`.
+/// @brief Runtime trap and panic handling for `tulia_rt`.
 
-#include "slang/runtime/rt_panic.h"
+#include "tulia/runtime/rt_panic.h"
 
 #include "fault_inject.hpp"
 #include "rt_trace.hpp"
 
-#include "slang/runtime/rt_string.h"
+#include "tulia/runtime/rt_string.h"
 
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
 
 namespace {
-std::atomic<SlangTrapCallback> g_trap_handler{nullptr};
+std::atomic<TuliaTrapCallback> g_trap_handler{nullptr};
 } // namespace
 
 // Documented in rt_panic.h.
 /// @cond
 extern "C" {
 
-void slang_rt_set_trap_handler(SlangTrapCallback cb) {
+void tulia_rt_set_trap_handler(TuliaTrapCallback cb) {
   g_trap_handler.store(cb, std::memory_order_release);
 }
 
-void slang_rt_panic(const char* code, const char* message) {
-  [[maybe_unused]] const slang::rt::fault::ScopedSuppress suppress_faults;
+void tulia_rt_panic(const char* code, const char* message) {
+  [[maybe_unused]] const tulia::rt::fault::ScopedSuppress suppress_faults;
   if (auto cb = g_trap_handler.load(std::memory_order_acquire)) {
     cb(code, message);
     return;
   }
   // What was printed comes before the message; the program stops anyhow.
-  (void)slang_rt_stdout_flush();
+  (void)tulia_rt_stdout_flush();
   std::fprintf(stderr, "panic[%s]: %s\n", code, message);
   std::fflush(stderr);
-  slang::rt::print_trace(stderr);
+  tulia::rt::print_trace(stderr);
   std::abort();
 }
 
-void slang_rt_trap_stale_ref(uint64_t expected_gen, uint64_t actual_gen) {
+void tulia_rt_trap_stale_ref(uint64_t expected_gen, uint64_t actual_gen) {
   char msg[160];
   std::snprintf(msg, sizeof msg,
                 "stale generational region pointer dereference (expected gen %llu, got %llu)",
                 static_cast<unsigned long long>(expected_gen),
                 static_cast<unsigned long long>(actual_gen));
-  slang_rt_panic("RT0002", msg);
+  tulia_rt_panic("RT0002", msg);
 }
 
 } // extern "C"
 /// @endcond
 
-#if defined(SLANG_SANITIZED_RUNTIME)
+#if defined(TULIA_SANITIZED_RUNTIME)
 // The sanitizers call these; their documentation describes them.
 /// @cond
 extern "C" {

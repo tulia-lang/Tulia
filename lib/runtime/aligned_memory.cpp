@@ -7,7 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 void* allocate_overaligned(std::size_t bytes, std::size_t align) noexcept {
   if (bytes > SIZE_MAX - align)
@@ -32,4 +32,4 @@ void* reallocate_overaligned(void* block, std::size_t old_bytes, std::size_t new
   return fresh;
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

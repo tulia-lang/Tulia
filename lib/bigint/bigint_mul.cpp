@@ -5,7 +5,7 @@
 
 #include <algorithm>
 
-namespace slang::bigint {
+namespace tulia::bigint {
 
 std::vector<std::uint64_t> LimbOps::mul_small(std::span<const std::uint64_t> a, std::uint64_t rhs) {
   if (rhs == 0ULL || (a.size() == 1 && a[0] == 0ULL))
@@ -118,4 +118,4 @@ BigInt operator*(const BigInt& lhs, const BigInt& rhs) {
   return BigInt(std::move(prod), lhs.is_negative_ != rhs.is_negative_);
 }
 
-} // namespace slang::bigint
+} // namespace tulia::bigint

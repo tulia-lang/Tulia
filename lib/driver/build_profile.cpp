@@ -3,13 +3,13 @@
 
 #include "build_profile.hpp"
 
-#include "slang/codegen/target_cpu.hpp"
-#include "slang/support/format.hpp"
-#include "slang/support/spelling.hpp"
+#include "tulia/codegen/target_cpu.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/spelling.hpp"
 
 #include <set>
 
-namespace slang::driver {
+namespace tulia::driver {
 
 namespace {
 
@@ -43,12 +43,12 @@ module::BuildSettings built_in(const std::string& name, bool& known) {
   return out;
 }
 
-/// @brief The settings that a profile of `slang.toml` gives, with what it inherits.
+/// @brief The settings that a profile of `tulia.toml` gives, with what it inherits.
 /// @param name The profile.
-/// @param manifest `slang.toml`, or null.
+/// @param manifest `tulia.toml`, or null.
 /// @param seen Profiles on the way here, to find a cycle.
 /// @param[out] built Settings of the built-in profile at the root, which rank below `[build]`.
-/// @return Settings of `slang.toml`'s profiles, or the error.
+/// @return Settings of `tulia.toml`'s profiles, or the error.
 std::expected<module::BuildSettings, std::string> resolve(const std::string& name,
                                                           const module::Manifest* manifest,
                                                           std::set<std::string>& seen,
@@ -123,9 +123,9 @@ std::expected<void, std::string> select_code_target(const DriverOptions& opts) {
   if (auto target = codegen::select_target(opts.target); !target)
     return target;
   if (codegen::pointer_bits() != 64)
-    return std::unexpected(support::format(
-        "'{}' is a {}-bit system; simple_lang makes code for 64-bit systems only so far",
-        opts.target, codegen::pointer_bits()));
+    return std::unexpected(
+        support::format("'{}' is a {}-bit system; Tulia makes code for 64-bit systems only so far",
+                        opts.target, codegen::pointer_bits()));
   const bool runs_code = opts.command == Command::Run || opts.command == Command::Test ||
                          opts.command == Command::Repl;
   if (runs_code && !codegen::targets_host())
@@ -136,4 +136,4 @@ std::expected<void, std::string> select_code_target(const DriverOptions& opts) {
   return codegen::select_target_cpu(cpu);
 }
 
-} // namespace slang::driver
+} // namespace tulia::driver

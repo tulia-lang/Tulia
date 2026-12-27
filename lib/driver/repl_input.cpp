@@ -1,9 +1,9 @@
 /// @file
 /// @brief Tells whether typed text is complete.
 
-#include "slang/driver/repl.hpp"
+#include "tulia/driver/repl.hpp"
 
-namespace slang::driver {
+namespace tulia::driver {
 
 bool ReplSession::is_input_complete(std::string_view src) noexcept {
   int brace_depth = 0;
@@ -88,4 +88,4 @@ bool ReplSession::is_input_complete(std::string_view src) noexcept {
          paren_depth <= 0 && bracket_depth <= 0;
 }
 
-} // namespace slang::driver
+} // namespace tulia::driver

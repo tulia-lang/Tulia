@@ -10,14 +10,14 @@
 #include "operator_methods.hpp"
 #include "syntax_queries.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
-#include "slang/support/spelling.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/spelling.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -29,9 +29,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::unique_ptr<HirExpr> Literals::lower_int_lit(const ast::IntLitExpr& e, TypeId expected,
                                                  source::SourceSpan span) {
@@ -95,7 +95,7 @@ std::unique_ptr<HirExpr> Literals::lower_string_lit(const ast::StringLitExpr& e,
                                                     source::SourceSpan span) {
   if (e.is_bytes) {
     HirCall hc;
-    hc.callee_name = "$slang_str_as_bytes";
+    hc.callee_name = "$tulia_str_as_bytes";
     hc.args.push_back(std::make_unique<HirExpr>(HirExpr{
         .type = a_.mod_.types.str_ty(),
         .span = span,
@@ -334,4 +334,4 @@ std::unique_ptr<HirExpr> Literals::lower_struct_lit(const ast::StructLitExpr& sl
   });
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

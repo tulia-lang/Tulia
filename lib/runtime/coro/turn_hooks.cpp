@@ -6,13 +6,13 @@
 #include "../rt_trace.hpp"
 #include "call_places.hpp"
 
-#include "slang/runtime/rt_profile.h"
-#include "slang/runtime/rt_stack.h"
+#include "tulia/runtime/rt_profile.h"
+#include "tulia/runtime/rt_stack.h"
 
 #include <array>
 #include <cstdio>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 namespace {
 /// @brief What a trace says after the function that runs.
@@ -27,7 +27,7 @@ std::string describe_running_task(const void* coroutine) {
 } // namespace
 
 void on_worker_thread_began() {
-  slang_rt_stack_watch();
+  tulia_rt_stack_watch();
 }
 
 void on_turn_begins(Task& task) noexcept {
@@ -41,11 +41,11 @@ void on_turn_ends(Task& task) noexcept {
 }
 
 void on_task_started() noexcept {
-  slang_rt_profile_record_coro_spawn();
+  tulia_rt_profile_record_coro_spawn();
 }
 
 void on_task_yields() noexcept {
-  slang_rt_profile_record_coro_yield();
+  tulia_rt_profile_record_coro_yield();
 }
 
 std::string describe_place(const CallPlace& place) {
@@ -69,4 +69,4 @@ void on_task_destroyed(Task& task) noexcept {
   destroy_trace_stack(task.private_.call_trace);
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

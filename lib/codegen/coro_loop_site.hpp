@@ -1,15 +1,15 @@
 /// @file
 /// @brief The places in a coroutine that the passes on its loops talk about.
 
-#ifndef SLANG_LIB_CODEGEN_CORO_LOOP_SITE_HPP
-#define SLANG_LIB_CODEGEN_CORO_LOOP_SITE_HPP
+#ifndef TULIA_LIB_CODEGEN_CORO_LOOP_SITE_HPP
+#define TULIA_LIB_CODEGEN_CORO_LOOP_SITE_HPP
 
 namespace llvm {
 class BasicBlock;
 class CallInst;
 } // namespace llvm
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 /// @brief The question at the head of a loop, as begin_loop_check() emits it.
 ///
@@ -28,6 +28,6 @@ struct YieldPoint {
   llvm::BasicBlock* back = nullptr;  ///< Last block before the loop goes on.
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_CORO_LOOP_SITE_HPP
+#endif // TULIA_LIB_CODEGEN_CORO_LOOP_SITE_HPP

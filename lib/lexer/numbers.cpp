@@ -3,16 +3,16 @@
 
 #include "characters.hpp"
 
-#include "slang/diag/codes.hpp"
-#include "slang/lexer/lexer.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/lexer/lexer.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <string>
 #include <utility>
 
-namespace slang::lexer {
+namespace tulia::lexer {
 
 using diag::Code;
 
@@ -187,4 +187,4 @@ Token Lexer::lex_number(source::SourceLocation start, char first) {
   return make_token(is_float ? TokenKind::Float : TokenKind::Integer, start, std::move(lexeme));
 }
 
-} // namespace slang::lexer
+} // namespace tulia::lexer

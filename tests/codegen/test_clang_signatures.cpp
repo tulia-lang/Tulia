@@ -11,8 +11,8 @@
 #include "runtime_attributes.hpp"
 #include "runtime_functions.hpp"
 
-#include "slang/codegen/target_cpu.hpp"
-#include "slang/support/target_features.hpp"
+#include "tulia/codegen/target_cpu.hpp"
+#include "tulia/support/target_features.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -37,7 +37,7 @@
 #include <string_view>
 #include <unistd.h>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 namespace {
 
 /// @brief Lets Clang compile C code.
@@ -48,11 +48,11 @@ namespace {
 std::unique_ptr<llvm::Module>
 compile_with_clang(llvm::LLVMContext& context, const std::string& triple, const std::string& code) {
   const std::string path =
-      (std::filesystem::temp_directory_path() / ("slang_signatures_" + std::to_string(::getpid())))
+      (std::filesystem::temp_directory_path() / ("tulia_signatures_" + std::to_string(::getpid())))
           .string();
   std::ofstream(path + ".c") << code;
-  const std::string command = std::string(SLANG_CLANG) + " --target=" + triple +
-                              " -std=c23 -ffreestanding -S -emit-llvm -I " SLANG_INCLUDE_FOLDER
+  const std::string command = std::string(TULIA_CLANG) + " --target=" + triple +
+                              " -std=c23 -ffreestanding -S -emit-llvm -I " TULIA_INCLUDE_FOLDER
                               " -o " +
                               path + ".ll " + path + ".c";
   INFO(command);
@@ -115,11 +115,11 @@ const char* any_system_with_c() {
 
 TEST_CASE("The runtime's functions are declared as in C on every architecture",
           "[codegen][target]") {
-  if (std::string_view(SLANG_CLANG).empty())
+  if (std::string_view(TULIA_CLANG).empty())
     SKIP("Clang was not found when the build was configured");
   const std::string triple = any_planned_system();
   INFO(triple);
-  std::string code = "#include \"slang/runtime/runtime_abi.h\"\nvoid* const all[] = {\n";
+  std::string code = "#include \"tulia/runtime/runtime_abi.h\"\nvoid* const all[] = {\n";
   for (const RuntimeFunction& function : runtime_functions())
     code += "  (void*)" + std::string(function.name) + ",\n";
   code += "};\n";
@@ -141,7 +141,7 @@ TEST_CASE("The runtime's functions are declared as in C on every architecture",
 }
 
 TEST_CASE("Small integers are widened as in C on every architecture", "[codegen][target]") {
-  if (std::string_view(SLANG_CLANG).empty())
+  if (std::string_view(TULIA_CLANG).empty())
     SKIP("Clang was not found when the build was configured");
 
   /// A type of C.
@@ -185,7 +185,7 @@ TEST_CASE("Small integers are widened as in C on every architecture", "[codegen]
 }
 
 TEST_CASE("C's integer types are those of Clang on every system", "[codegen][target]") {
-  if (std::string_view(SLANG_CLANG).empty())
+  if (std::string_view(TULIA_CLANG).empty())
     SKIP("Clang was not found when the build was configured");
 
   /// A type of C and its name in `std.c`.
@@ -223,4 +223,4 @@ TEST_CASE("C's integer types are those of Clang on every system", "[codegen][tar
   }
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

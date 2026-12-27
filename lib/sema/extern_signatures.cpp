@@ -3,11 +3,11 @@
 
 #include "extern_signatures.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/module.hpp"
-#include "slang/hir/packed.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/hir/packed.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -16,10 +16,10 @@
 #include <string>
 #include <variant>
 
-namespace slang::sema {
+namespace tulia::sema {
 namespace {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 using diag::Code;
 
 /// @brief Finds a struct whose fields may be stored in another order than declared, in a type that
@@ -151,7 +151,7 @@ TypeId promoted_type(ModuleAnalyzer& sema, TypeId type) {
 } // namespace
 
 void check_extern_signature(ModuleAnalyzer& sema, const FnSig& sig) {
-  const bool is_for_the_runtime = sig.ast->name.starts_with("slang_rt_");
+  const bool is_for_the_runtime = sig.ast->name.starts_with("tulia_rt_");
   (void)check_value(sema, sig.ret_type, sig.ast->span, true, is_for_the_runtime);
   for (std::size_t i = 0; i < sig.ast->params.size(); ++i)
     (void)check_value(sema, sig.param_types[i], sig.ast->params[i].span, false, is_for_the_runtime);
@@ -180,4 +180,4 @@ std::unique_ptr<hir::HirExpr> as_variadic_argument(ModuleAnalyzer& sema,
       HirExpr{.type = type, .span = span, .kind = HirCast{.operand = std::move(arg)}});
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

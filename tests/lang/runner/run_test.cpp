@@ -6,8 +6,8 @@
 #include "lang_test.hpp"
 #include "text.hpp"
 
-#include "slang/support/process.hpp"
-#include "slang/support/target_features.hpp"
+#include "tulia/support/process.hpp"
+#include "tulia/support/target_features.hpp"
 
 #include <algorithm>
 #include <array>
@@ -25,7 +25,7 @@
 #include <unistd.h>
 #include <utility>
 
-namespace slang::lang_test {
+namespace tulia::lang_test {
 
 namespace fs = std::filesystem;
 using detail::lines;
@@ -40,7 +40,7 @@ class TempDir {
 public:
   TempDir() {
     static std::atomic<unsigned> counter{0};
-    path_ = fs::temp_directory_path() / std::format("slang_lang_test_{}_{}", ::getpid(), counter++);
+    path_ = fs::temp_directory_path() / std::format("tulia_lang_test_{}_{}", ::getpid(), counter++);
     std::error_code ec;
     fs::create_directories(path_, ec);
   }
@@ -117,10 +117,10 @@ public:
   Run(LangTest test, const Tools& tools) : test_(std::move(test)), tools_(tools) {
     if (test_.source.empty())
       return;
-    test_.entry = dir_.path() / (test_.is_test_files ? "example_test.sl" : "example.sl");
+    test_.entry = dir_.path() / (test_.is_test_files ? "example_test.tul" : "example.tul");
     if (!test_.files.empty()) {
-      test_.entry.replace_filename("main.sl");
-      test_.files.push_back({.name = "slang.toml", .source = "[package]\nname = \"example\"\n"});
+      test_.entry.replace_filename("main.tul");
+      test_.files.push_back({.name = "tulia.toml", .source = "[package]\nname = \"example\"\n"});
     }
     for (const ExampleFile& file : test_.files) {
       const fs::path path = dir_.path() / file.name;
@@ -314,7 +314,7 @@ std::optional<ProcessResult> Run::completed(std::expected<ProcessResult, std::st
 
 void Run::add_entry(std::vector<std::string>& command) const {
   // The tests of a folder have nothing to do with each other; a project is a folder of its own.
-  if (test_.entry.filename() != "main.sl" && command[1] != "test")
+  if (test_.entry.filename() != "main.tul" && command[1] != "test")
     command.emplace_back("--alone");
   command.push_back(test_.entry.string());
 }
@@ -323,7 +323,7 @@ std::optional<ProcessResult> Run::compile(std::vector<std::string> command) {
   // A test of another rule may declare what it does not use.
   if (command.front() == "build" && !expects_unused())
     command.emplace_back("--allow-unused");
-  command.insert(command.begin(), tools_.slangc.string());
+  command.insert(command.begin(), tools_.tulia.string());
   command.insert(command.end(), test_.flags.begin(), test_.flags.end());
   if (is_for_another_processor())
     command.push_back(std::format("--target={}-linux-gnu", test_.processor));
@@ -403,7 +403,7 @@ void Run::run_test_files() {
   const auto result = compile(std::move(command));
   if (!result)
     return;
-  test_.entry /= "main.sl";
+  test_.entry /= "main.tul";
   compare_findings(*result);
   if (!report_.empty())
     quote("stdout", result->out, report_);
@@ -474,7 +474,7 @@ void Run::translate_only() {
   const auto built = compile({"build", "--emit=obj", "-O3", "-o", object.string()});
   if (!built || (built->succeeded() && other_than_unused(built->err).empty()))
     return;
-  report_.push_back(std::format("slangc build --emit=obj ended with {}", built->describe()));
+  report_.push_back(std::format("tulia build --emit=obj ended with {}", built->describe()));
   quote("stderr", built->err, report_);
 }
 
@@ -513,14 +513,14 @@ void Run::execute_matrix(const std::string& input) {
 }
 
 void Run::execute_in_compiler(const std::string& input) {
-  std::vector<std::string> run{tools_.slangc.string(), "run"};
+  std::vector<std::string> run{tools_.tulia.string(), "run"};
   run.insert(run.end(), test_.flags.begin(), test_.flags.end());
   run.emplace_back("--error-format=short");
   add_entry(run);
   run.emplace_back("--");
   run.insert(run.end(), test_.args.begin(), test_.args.end());
-  if (const auto result = start(run, input, {}, "slangc run"))
-    compare_behaviour("slangc run", *result);
+  if (const auto result = start(run, input, {}, "tulia run"))
+    compare_behaviour("tulia run", *result);
 }
 
 int Run::level_for(int wanted) const {
@@ -547,7 +547,7 @@ const fs::path& Run::executable(int level) {
   if (!built)
     return at->second;
   if (!built->succeeded() || !other_than_unused(built->err).empty()) {
-    report_.push_back(std::format("slangc build -O{} ended with {}", level, built->describe()));
+    report_.push_back(std::format("tulia build -O{} ended with {}", level, built->describe()));
     quote("stderr", built->err, report_);
     return at->second;
   }
@@ -607,7 +607,7 @@ void Run::compare_output(const std::string& out, std::vector<std::string>& wrong
     return;
   }
   fs::path file = test_.path;
-  file.replace_extension(); // x.run.sl -> x.run, x.run/ -> x
+  file.replace_extension(); // x.run.tul -> x.run, x.run/ -> x
   if (test_.path == test_.entry)
     file.replace_extension();
   file += ".out";
@@ -646,4 +646,4 @@ std::vector<std::string> run_test(const LangTest& test, const Tools& tools) {
   return Run(test, tools)();
 }
 
-} // namespace slang::lang_test
+} // namespace tulia::lang_test

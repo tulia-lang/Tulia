@@ -9,13 +9,13 @@
 #include "packed.hpp"
 #include "relocation.hpp"
 
-#include "slang/ast/operators.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/hir/packed.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/hir/packed.hpp"
 
 #include <llvm/IR/BasicBlock.h>
 #include <llvm/IR/Constants.h>
@@ -28,9 +28,9 @@
 #include <string_view>
 #include <variant>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 void IrEmitter::emit_block(const HirBlock& blk) {
   const std::size_t depth = cleanups_.size();
@@ -160,10 +160,10 @@ void IrEmitter::emit_stmt_kind(const HirYield& s) {
 void IrEmitter::emit_stmt_kind(const HirExprStmt& s) {
   const auto* call = s.expr != nullptr ? std::get_if<HirCall>(&s.expr->kind) : nullptr;
   // A bare `cor f();` has no handle left to wait on, so it runs detached and transfers ownership
-  // directly to `slang_rt_task_detach`.
+  // directly to `tulia_rt_task_detach`.
   if (call != nullptr && call->is_coro_spawn) {
     if (llvm::Value* val = emit_expr(s.expr.get()))
-      builder_.CreateCall(rt_fn("slang_rt_task_detach"), {val});
+      builder_.CreateCall(rt_fn("tulia_rt_task_detach"), {val});
     return;
   }
   (void)emit_borrow(s.expr.get());
@@ -347,4 +347,4 @@ void IrEmitter::fill_array(llvm::Value* slot, const HirExpr& value, std::uint64_
   builder_.SetInsertPoint(done);
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

@@ -1,20 +1,20 @@
-# `simple_lang` Memory Model & Coroutines Architecture
+# Tulia Memory Model & Coroutines Architecture
 
-`simple_lang` achieves deterministic, GC-free safety and Go-like concurrency through **isolated-by-default value semantics**, **generational arena `Region`s**, **`Drop`-driven deterministic cleanup**, and **dual-entry stackless LLVM coroutines**.
+Tulia achieves deterministic, GC-free safety and Go-like concurrency through **isolated-by-default value semantics**, **generational arena `Region`s**, **`Drop`-driven deterministic cleanup**, and **dual-entry stackless LLVM coroutines**.
 
 ---
 
 ## 1. Isolated-by-Default Ownership & Cache-Local Block Arenas
 
-Values in `simple_lang` are **isolated by default** (there is no `isolated` keyword): structs and primitives move by value (`move` transfers ownership and invalidates the source binding statically), preventing shared-mutable data races without programmer annotations. Returning or yielding a local moves it implicitly; other by-value uses of an owning local need `move`, and numbers (`bigint`, `bigrat`, `bigfloat`) and shared handles (`Chan![T]`, function values, `Any`) are duplicated instead. The full rules are in `specification.md` §5, "Ownership & `move`".
+Values in Tulia are **isolated by default** (there is no `isolated` keyword): structs and primitives move by value (`move` transfers ownership and invalidates the source binding statically), preventing shared-mutable data races without programmer annotations. Returning or yielding a local moves it implicitly; other by-value uses of an owning local need `move`, and numbers (`bigint`, `bigrat`, `bigfloat`) and shared handles (`Chan![T]`, function values, `Any`) are duplicated instead. The full rules are in `specification.md` §5, "Ownership & `move`".
 
 Destructors run through per-scope cleanups: every exit from a block (fallthrough, `return`, `?`, `break`, `continue`, `yield`) destroys the values still owned there, newest first, after running the `finally` blocks of the loops it leaves. A local moved on only some paths carries a runtime ownership flag, so it is destroyed exactly once.
 
-For cyclic structures, variable-length ASTs/graphs, and batch temporary allocations with strong L1/L2 spatial locality, `simple_lang` provides **`Region` arenas**:
+For cyclic structures, variable-length ASTs/graphs, and batch temporary allocations with strong L1/L2 spatial locality, Tulia provides **`Region` arenas**:
 
 ### Block Arenas & Reusable Pools
 
-```slang run
+```tulia run
 import std.collections;
 import std.json;
 
@@ -129,14 +129,14 @@ A running program reads these from its environment:
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `SLANG_WORKERS` | threads that run coroutines at the same time | usable cores |
-| `SLANG_MAX_THREADS` | most threads, with those that are blocked; `0` for no limit. At the limit, new tasks wait for a thread that computes; if every thread is blocked, the program stops with `RT0003` | 10,000 (1,000 on 32 bits) |
-| `SLANG_WORKER_STACK_KB` | stack of each worker thread; `0` for what the system gives | 0 (1,024 on 32 bits) |
-| `SLANG_NO_MONITOR` | `1` runs without the monitor thread; coroutines then watch the time themselves, and stuck ones are not replaced | 0 |
-| `SLANG_SCHED_SEED` | any other number than 0 makes coroutines yield at random places, to find mistakes in their order | 0 |
-| `SLANG_EXIT_TIMEOUT_MS` | how long the program waits for the destructors of detached coroutines after `main` has returned; `0` for not at all, `-1` for as long as it takes | 5,000 |
-| `SLANG_EXIT_REPORT_MS` | after how long it tells on standard error that it waits; at the end of the wait if that comes first | 3,000 |
-| `SLANG_EXIT_DETAIL` | what it tells: `count` how many coroutines there are, `list` also where each was started and what it waits for, `calls` also the calls that each is in | `list` |
-| `SLANG_RACE_RUNTIME` | `1` lets a program built with `--race` look for races in the runtime too, for work on the runtime; it then misses some of the program's own | not set |
+| `TULIA_WORKERS` | threads that run coroutines at the same time | usable cores |
+| `TULIA_MAX_THREADS` | most threads, with those that are blocked; `0` for no limit. At the limit, new tasks wait for a thread that computes; if every thread is blocked, the program stops with `RT0003` | 10,000 (1,000 on 32 bits) |
+| `TULIA_WORKER_STACK_KB` | stack of each worker thread; `0` for what the system gives | 0 (1,024 on 32 bits) |
+| `TULIA_NO_MONITOR` | `1` runs without the monitor thread; coroutines then watch the time themselves, and stuck ones are not replaced | 0 |
+| `TULIA_SCHED_SEED` | any other number than 0 makes coroutines yield at random places, to find mistakes in their order | 0 |
+| `TULIA_EXIT_TIMEOUT_MS` | how long the program waits for the destructors of detached coroutines after `main` has returned; `0` for not at all, `-1` for as long as it takes | 5,000 |
+| `TULIA_EXIT_REPORT_MS` | after how long it tells on standard error that it waits; at the end of the wait if that comes first | 3,000 |
+| `TULIA_EXIT_DETAIL` | what it tells: `count` how many coroutines there are, `list` also where each was started and what it waits for, `calls` also the calls that each is in | `list` |
+| `TULIA_RACE_RUNTIME` | `1` lets a program built with `--race` look for races in the runtime too, for work on the runtime; it then misses some of the program's own | not set |
 
 A program sets the three about its end itself with `process.set_exit_wait(...)`; the environment wins.

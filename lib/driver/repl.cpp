@@ -1,25 +1,25 @@
 /// @file
-/// @brief Implementation of slang::driver::ReplSession.
+/// @brief Implementation of tulia::driver::ReplSession.
 
-#include "slang/driver/repl.hpp"
+#include "tulia/driver/repl.hpp"
 
 #include "module_loader.hpp"
 
-#include "slang/ast/ast_printer.hpp"
-#include "slang/codegen/ir_emitter.hpp"
-#include "slang/codegen/jit_engine.hpp"
-#include "slang/codegen/llvm_context.hpp"
-#include "slang/codegen/pass_pipeline.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/diag/diagnostic.hpp"
-#include "slang/hir/hir_printer.hpp"
-#include "slang/hir/module.hpp"
-#include "slang/parser/parser.hpp"
-#include "slang/sema/sema.hpp"
-#include "slang/source/source_buffer.hpp"
-#include "slang/support/file_read.hpp"
-#include "slang/support/format.hpp"
-#include "slang/support/logger.hpp"
+#include "tulia/ast/ast_printer.hpp"
+#include "tulia/codegen/ir_emitter.hpp"
+#include "tulia/codegen/jit_engine.hpp"
+#include "tulia/codegen/llvm_context.hpp"
+#include "tulia/codegen/pass_pipeline.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/hir/hir_printer.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/parser/parser.hpp"
+#include "tulia/sema/sema.hpp"
+#include "tulia/source/source_buffer.hpp"
+#include "tulia/support/file_read.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/logger.hpp"
 
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/Module.h>
@@ -31,7 +31,7 @@
 #include <iterator>
 #include <optional>
 
-namespace slang::driver {
+namespace tulia::driver {
 
 namespace {
 
@@ -192,7 +192,7 @@ int ReplSession::handle_meta_command(std::string_view cmd, std::ostream& out, st
         << "  :ast <code>       Print parsed AST\n"
         << "  :hir <code>       Print typed HIR\n"
         << "  :ir <code>        Print LLVM 21 IR\n"
-        << "  :load <file.sl>   Load declarations from file\n"
+        << "  :load <file.tul>  Load declarations from file\n"
         << "  :reset            Clear session declarations & bindings\n"
         << "  :quit | exit      Exit the REPL\n";
     return 0;
@@ -503,4 +503,4 @@ int ReplSession::run(std::istream& in, std::ostream& out, std::ostream& err) {
   return 0;
 }
 
-} // namespace slang::driver
+} // namespace tulia::driver

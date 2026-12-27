@@ -1,10 +1,10 @@
 /// @file
 /// @brief Implementation of the resource-ownership queries over typed HIR.
 
-#include "slang/hir/drop_info.hpp"
+#include "tulia/hir/drop_info.hpp"
 
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/module.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/module.hpp"
 
 #include <algorithm>
 #include <type_traits>
@@ -12,7 +12,7 @@
 #include <variant>
 #include <vector>
 
-namespace slang::hir {
+namespace tulia::hir {
 
 namespace {
 
@@ -165,21 +165,21 @@ std::string_view handle_drop_fn(const TypeTable& types, TypeId id) {
       [](const auto& k) -> std::string_view {
         using T = std::decay_t<decltype(k)>;
         if constexpr (std::is_same_v<T, RegionType>)
-          return "slang_rt_region_drop";
+          return "tulia_rt_region_drop";
         else if constexpr (std::is_same_v<T, TaskType>)
-          return "slang_rt_task_drop";
+          return "tulia_rt_task_drop";
         else if constexpr (std::is_same_v<T, ChanType>)
-          return "slang_rt_chan_drop";
+          return "tulia_rt_chan_drop";
         else if constexpr (std::is_same_v<T, BigIntType>)
-          return "slang_rt_bigint_drop";
+          return "tulia_rt_bigint_drop";
         else if constexpr (std::is_same_v<T, BigRatType>)
-          return "slang_rt_bigrat_drop";
+          return "tulia_rt_bigrat_drop";
         else if constexpr (std::is_same_v<T, BigFloatType>)
-          return "slang_rt_bigfloat_drop";
+          return "tulia_rt_bigfloat_drop";
         else if constexpr (std::is_same_v<T, FunctionType>)
-          return "slang_rt_shared_drop";
+          return "tulia_rt_shared_drop";
         else if constexpr (std::is_same_v<T, AnyType>)
-          return "slang_rt_any_drop";
+          return "tulia_rt_any_drop";
         else
           return {};
       },
@@ -191,17 +191,17 @@ std::string_view handle_clone_fn(const TypeTable& types, TypeId id) {
       [](const auto& k) -> std::string_view {
         using T = std::decay_t<decltype(k)>;
         if constexpr (std::is_same_v<T, ChanType>)
-          return "slang_rt_chan_retain";
+          return "tulia_rt_chan_retain";
         else if constexpr (std::is_same_v<T, BigIntType>)
-          return "slang_rt_bigint_clone";
+          return "tulia_rt_bigint_clone";
         else if constexpr (std::is_same_v<T, BigRatType>)
-          return "slang_rt_bigrat_clone";
+          return "tulia_rt_bigrat_clone";
         else if constexpr (std::is_same_v<T, BigFloatType>)
-          return "slang_rt_bigfloat_clone";
+          return "tulia_rt_bigfloat_clone";
         else if constexpr (std::is_same_v<T, FunctionType>)
-          return "slang_rt_shared_retain";
+          return "tulia_rt_shared_retain";
         else if constexpr (std::is_same_v<T, AnyType>)
-          return "slang_rt_any_retain";
+          return "tulia_rt_any_retain";
         else
           return {};
       },
@@ -244,4 +244,4 @@ bool is_borrowed_value(const HirExpr& expr) {
          std::holds_alternative<HirIndex>(expr.kind) || std::holds_alternative<HirDeref>(expr.kind);
 }
 
-} // namespace slang::hir
+} // namespace tulia::hir

@@ -11,7 +11,7 @@
 #include <set>
 #include <string_view>
 
-namespace slang::lang_test {
+namespace tulia::lang_test {
 
 using detail::to_number;
 
@@ -139,10 +139,10 @@ std::vector<std::string> environment(const Setting& setting) {
     return value ? std::format("{}={}", name, *value) : name;
   };
   return {
-      number("SLANG_WORKERS", setting.workers),
-      setting.monitor.value_or(true) ? "SLANG_NO_MONITOR" : "SLANG_NO_MONITOR=1",
-      number("SLANG_SCHED_SEED", setting.seed),
+      number("TULIA_WORKERS", setting.workers),
+      setting.monitor.value_or(true) ? "TULIA_NO_MONITOR" : "TULIA_NO_MONITOR=1",
+      number("TULIA_SCHED_SEED", setting.seed),
   };
 }
 
-} // namespace slang::lang_test
+} // namespace tulia::lang_test

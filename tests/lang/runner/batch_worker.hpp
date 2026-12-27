@@ -1,10 +1,10 @@
 /// @file
-/// @brief Persistent `slangc --batch` worker process for language tests.
+/// @brief Persistent `tulia --batch` worker process for language tests.
 
-#ifndef SLANG_TESTS_LANG_BATCH_WORKER_HPP
-#define SLANG_TESTS_LANG_BATCH_WORKER_HPP
+#ifndef TULIA_TESTS_LANG_BATCH_WORKER_HPP
+#define TULIA_TESTS_LANG_BATCH_WORKER_HPP
 
-#include "slang/support/process.hpp"
+#include "tulia/support/process.hpp"
 
 #include <chrono>
 #include <cstddef>
@@ -13,24 +13,24 @@
 #include <span>
 #include <string>
 
-namespace slang::lang_test {
+namespace tulia::lang_test {
 
-/// @brief Manages one persistent `slangc --batch` child process, reusing its in-memory `std` AST
-///        and `.slmod` caches across test compilations.
+/// @brief Manages one persistent `tulia --batch` child process, reusing its in-memory `std` AST
+///        and `.tulia.mod` caches across test compilations.
 class BatchWorker {
 public:
-  /// @brief Constructs a worker targeting @p slangc.
-  /// @param slangc Path to the `slangc` executable.
+  /// @brief Constructs a worker targeting @p tulia.
+  /// @param tulia Path to the `tulia` executable.
   /// @param most_memory Bytes of memory after which the next request gets a new child. It grows
   /// with
   ///        each program, above all with a sanitizer, and several run side by side.
-  explicit BatchWorker(std::filesystem::path slangc, std::size_t most_memory = kMostMemory);
+  explicit BatchWorker(std::filesystem::path tulia, std::size_t most_memory = kMostMemory);
   BatchWorker(const BatchWorker&) = delete;
   BatchWorker& operator=(const BatchWorker&) = delete;
   ~BatchWorker();
 
-  /// @brief Runs one `slangc` invocation inside the persistent worker.
-  /// @param args Full argv starting with `slangc`.
+  /// @brief Runs one `tulia` invocation inside the persistent worker.
+  /// @param args Full argv starting with `tulia`.
   /// @param cwd Working directory for the invocation.
   /// @param timeout Maximum duration before killing and respawning the worker.
   /// @return Process result, or an error message if spawning failed.
@@ -47,13 +47,13 @@ public:
   static constexpr std::size_t kMostMemory = std::size_t{450} << 20U;
 
 private:
-  /// @brief Spawns a fresh `slangc --batch` child if none is active.
+  /// @brief Spawns a fresh `tulia --batch` child if none is active.
   [[nodiscard]] std::expected<void, std::string> ensure_started();
 
   /// @brief Kills/closes the active child and resets state.
   void reset(bool force_kill) noexcept;
 
-  std::filesystem::path slangc_;
+  std::filesystem::path tulia_;
   std::size_t most_memory_;
   int pid_ = -1;
   int in_fd_ = -1;
@@ -61,6 +61,6 @@ private:
   std::size_t requests_ = 0;
 };
 
-} // namespace slang::lang_test
+} // namespace tulia::lang_test
 
-#endif // SLANG_TESTS_LANG_BATCH_WORKER_HPP
+#endif // TULIA_TESTS_LANG_BATCH_WORKER_HPP

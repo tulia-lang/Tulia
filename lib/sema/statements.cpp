@@ -1,7 +1,7 @@
 /// @file
 /// @brief Statements and loops.
 
-#include "slang/ast/statements.hpp"
+#include "tulia/ast/statements.hpp"
 
 #include "constants.hpp"
 #include "loop_items.hpp"
@@ -12,13 +12,13 @@
 #include "syntax_queries.hpp"
 #include "zero_values.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/operators.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/statements.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/statements.hpp"
+#include "tulia/support/format.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -29,9 +29,9 @@
 #include <utility>
 #include <variant>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::unique_ptr<HirStmt> ModuleAnalyzer::lower_stmt(const ast::Stmt* stmt) {
   if (stmt == nullptr)
@@ -87,7 +87,7 @@ std::unique_ptr<HirStmt> ModuleAnalyzer::lower_var_decl(const ast::VarDeclStmt& 
     init = ZeroValues(*this).zero_value(expected, span);
     // Zero bytes are written in place.
     if (const auto* zero = std::get_if<HirCall>(&init->kind);
-        zero != nullptr && zero->callee_name == "$slang_zero")
+        zero != nullptr && zero->callee_name == "$tulia_zero")
       init = nullptr;
   }
   if (final_ty == mod_.types.untyped_float_ty())
@@ -266,7 +266,7 @@ std::unique_ptr<HirStmt> ModuleAnalyzer::lower_yield_stmt(const ast::YieldStmt& 
   if (s.label.empty() && s.value == nullptr) {
     cur_fn_->waits = true;
     HirCall hc;
-    hc.callee_name = "slang_rt_coro_yield";
+    hc.callee_name = "tulia_rt_coro_yield";
     return std::make_unique<HirStmt>(HirStmt{
         .span = span,
         .kind = HirExprStmt{.expr = std::make_unique<HirExpr>(HirExpr{
@@ -408,4 +408,4 @@ std::unique_ptr<HirStmt> ModuleAnalyzer::lower_for_stmt(const ast::ForStmt& fs,
   return std::make_unique<HirStmt>(HirStmt{.span = span, .kind = std::move(hf)});
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

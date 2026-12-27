@@ -16,7 +16,7 @@
 #include <cassert>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 namespace {
 
 using Way = PassedValue::Way;
@@ -336,4 +336,4 @@ void change_signatures(llvm::Module& module, CoveredFunctions is_covered, Signat
   }
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <initializer_list>
 
-using slang::sema::FieldPath;
+using tulia::sema::FieldPath;
 
 namespace {
 

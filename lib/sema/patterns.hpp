@@ -1,24 +1,24 @@
 /// @file
 /// @brief Pattern matching (`match`, `if const`, `select`) lowering and exhaustiveness checks.
 
-#ifndef SLANG_LIB_SEMA_PATTERNS_HPP
-#define SLANG_LIB_SEMA_PATTERNS_HPP
+#ifndef TULIA_LIB_SEMA_PATTERNS_HPP
+#define TULIA_LIB_SEMA_PATTERNS_HPP
 
 #include "analyzer_types.hpp"
 
-#include "slang/ast/fwd.hpp"
-#include "slang/hir/fwd.hpp"
-#include "slang/hir/types.hpp"
-#include "slang/source/source_buffer.hpp"
+#include "tulia/ast/fwd.hpp"
+#include "tulia/hir/fwd.hpp"
+#include "tulia/hir/types.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <cstddef>
 #include <memory>
 
-namespace slang::ast {
+namespace tulia::ast {
 struct PathPattern;
-} // namespace slang::ast
+} // namespace tulia::ast
 
-namespace slang::sema {
+namespace tulia::sema {
 
 class ModuleAnalyzer;
 
@@ -111,6 +111,6 @@ private:
   std::vector<PartPointer> pointers_; ///< Those of the arm that is lowered.
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_PATTERNS_HPP
+#endif // TULIA_LIB_SEMA_PATTERNS_HPP

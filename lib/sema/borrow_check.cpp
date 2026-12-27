@@ -5,12 +5,12 @@
 
 #include "borrow_pass.hpp"
 
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/module.hpp"
-#include "slang/hir/walk.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/hir/walk.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -23,9 +23,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 BorrowPass::BorrowPass(HirModule& mod, diag::DiagnosticEngine& diag, bool params_are_values)
     : mod_(mod), diag_(diag), params_are_values_(params_are_values) {
@@ -583,7 +583,7 @@ void BorrowPass::store_in_local(LocalId id, const Loans& value, source::SourceSp
 
 TypeId BorrowPass::param_type(const HirCall& call, std::size_t i, TypeId fallback) const {
   if (call.callee_expr != nullptr || call.callee_name == kInterfaceCall ||
-      (call.callee_name == "$slang_bound_method" && call.type_arg != kInvalidTypeId)) {
+      (call.callee_name == "$tulia_bound_method" && call.type_arg != kInvalidTypeId)) {
     const auto* ft = std::get_if<FunctionType>(
         // NOLINTNEXTLINE(clang-analyzer-core.NullDereference): the condition asks for it
         &mod_.types.get(call.callee_expr != nullptr ? call.callee_expr->type : call.type_arg).kind);
@@ -639,4 +639,4 @@ void check_borrows(hir::HirModule& mod, diag::DiagnosticEngine& diag, bool param
   BorrowPass(mod, diag, params_are_values).run();
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

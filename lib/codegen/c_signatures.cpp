@@ -5,7 +5,7 @@
 
 #include "signature_change.hpp"
 
-#include "slang/support/format.hpp"
+#include "tulia/support/format.hpp"
 
 #include <llvm/ADT/STLExtras.h>
 #include <llvm/IR/Attributes.h>
@@ -22,12 +22,12 @@
 #include <cstdint>
 #include <optional>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 namespace {
 
 using Way = PassedValue::Way;
 
-constexpr const char* kCFunction = "slang-c-function";
+constexpr const char* kCFunction = "tulia-c-function";
 constexpr std::uint64_t kWordBytes = 8;
 constexpr std::uint64_t kMostBytesInRegisters = 16; ///< on both systems
 
@@ -336,4 +336,4 @@ std::expected<void, std::string> pass_structs_as_c(llvm::Module& module,
   return {};
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

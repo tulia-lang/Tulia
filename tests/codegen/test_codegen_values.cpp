@@ -4,17 +4,17 @@
 #include "core_module.hpp"
 #include "jit_support.hpp"
 
-#include "slang/codegen/ir_emitter.hpp"
-#include "slang/codegen/jit_engine.hpp"
-#include "slang/codegen/llvm_context.hpp"
-#include "slang/codegen/object_emitter.hpp"
-#include "slang/codegen/pass_pipeline.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/diag/diagnostic.hpp"
-#include "slang/module/slmod_io.hpp"
-#include "slang/parser/parser.hpp"
-#include "slang/runtime/runtime_abi.h"
-#include "slang/source/source_buffer.hpp"
+#include "tulia/codegen/ir_emitter.hpp"
+#include "tulia/codegen/jit_engine.hpp"
+#include "tulia/codegen/llvm_context.hpp"
+#include "tulia/codegen/object_emitter.hpp"
+#include "tulia/codegen/pass_pipeline.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/module/tulia_mod_io.hpp"
+#include "tulia/parser/parser.hpp"
+#include "tulia/runtime/runtime_abi.h"
+#include "tulia/source/source_buffer.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <llvm/IR/LLVMContext.h>
@@ -29,11 +29,11 @@
 #include <thread>
 #include <vector>
 
-using namespace slang::codegen;
-using namespace slang::diag;
-using namespace slang::module;
-using namespace slang::parser;
-using namespace slang::source;
+using namespace tulia::codegen;
+using namespace tulia::diag;
+using namespace tulia::module;
+using namespace tulia::parser;
+using namespace tulia::source;
 
 TEST_CASE("Enum payloads of any size round-trip through construction, match, ?, and repr",
           "[codegen][jit][e2e][enum]") {
@@ -319,14 +319,14 @@ TEST_CASE("Moves of owned values are checked", "[codegen][e2e][ownership][diag]"
                             "fun take(d: D) {}\n"
                             "fun main() -> i64 { " +
                             body + " return 0; }";
-    SourceBuffer buf("own.sl", src);
+    SourceBuffer buf("own.tul", src);
     DiagnosticEngine diag;
     Parser p(buf, diag);
     auto parsed = p.parse_program();
     (void)analyze_with_core("own", parsed.program, diag);
     std::vector<std::string> out;
     for (const auto& d : diag.diagnostics())
-      if (d.severity == slang::diag::DiagnosticSeverity::Error)
+      if (d.severity == tulia::diag::DiagnosticSeverity::Error)
         out.emplace_back(to_string(d.code));
     return out;
   };
@@ -497,7 +497,7 @@ fun main() -> i64 {
 }
 
 TEST_CASE("match compares strings, big numbers, and booleans", "[codegen][e2e][match]") {
-  const auto res = jit_run_i64(R"SLANG(
+  const auto res = jit_run_i64(R"TULIA(
         fun word(s: str) -> i64 { return match s { "one" => 1, "two" => 2, _ => 0 }; }
         fun big(b: bigint) -> i64 {
             return match b { 100000000000000000000000 => 3, -4 => 4, _ => 0 };
@@ -512,13 +512,13 @@ TEST_CASE("match compares strings, big numbers, and booleans", "[codegen][e2e][m
             n = n * 10 + flag(true);
             return n * 10 + flag(false);
         }
-    )SLANG");
+    )TULIA");
   REQUIRE(res.has_value());
   CHECK(*res == 2034567);
 }
 
 TEST_CASE("Numbers convert between widths and to arbitrary precision", "[codegen][e2e][bignum]") {
-  const auto res = jit_run_i64(R"SLANG(
+  const auto res = jit_run_i64(R"TULIA(
         fun check(ok: bool, bit: i64) -> i64 {
             return if ok { yield 0; } else { yield bit; };
         }
@@ -540,13 +540,13 @@ TEST_CASE("Numbers convert between widths and to arbitrary precision", "[codegen
             bad += check(1e300 as i64 == 9223372036854775807, 128);
             return bad;
         }
-    )SLANG");
+    )TULIA");
   REQUIRE(res.has_value());
   CHECK(*res == 0);
 }
 
 TEST_CASE("An array is lent as a slice", "[codegen][e2e]") {
-  const auto res = jit_run_i64(R"SLANG(
+  const auto res = jit_run_i64(R"TULIA(
         struct S { x: []i64; }
         fun second(x: []i64) -> i64 { return x[1]; }
         fun main() -> i64 {
@@ -556,14 +556,14 @@ TEST_CASE("An array is lent as a slice", "[codegen][e2e]") {
             const i: u8 = 1;
             return second(a as []i64) * 1000 + s.x[1] * 100 + second([3, 4]) * 10 + z[i];
         }
-    )SLANG");
+    )TULIA");
   REQUIRE(res.has_value());
   CHECK(*res == 2248);
 }
 
 TEST_CASE("Closures own their environment and may outlive their creator",
           "[codegen][e2e][closures][ownership]") {
-  const auto res = jit_run_i64(R"SLANG(
+  const auto res = jit_run_i64(R"TULIA(
         struct D { dropped: Chan![i64]; fun drop(self: *mut Self) { self.dropped <- 1; } }
         fun drops(dropped: Chan![i64]) -> i64 {
             var count = 0;
@@ -604,13 +604,13 @@ TEST_CASE("Closures own their environment and may outlive their creator",
             const received = <-ch;
             return received(0) * 10;
         }
-    )SLANG");
+    )TULIA");
   REQUIRE(res.has_value());
   CHECK(*res == 70);
 }
 
 TEST_CASE("Coroutines run function values", "[codegen][e2e][closures][coro][timing]") {
-  const auto res = jit_run_i64(R"SLANG(
+  const auto res = jit_run_i64(R"TULIA(
         fun start(b: bigint) -> Task![i64] {
             const f = fun[b](x: i64) -> i64 { return b as i64 + x; };
             return cor f(2);
@@ -625,13 +625,13 @@ TEST_CASE("Coroutines run function values", "[codegen][e2e][closures][coro][timi
             const u = start(9);
             return wait u;
         }
-    )SLANG");
+    )TULIA");
   REQUIRE(res.has_value());
   CHECK(*res == 11);
 }
 
 TEST_CASE("An Any outlives the function that filled it", "[codegen][e2e][any]") {
-  const auto res = jit_run_i64(R"SLANG(
+  const auto res = jit_run_i64(R"TULIA(
         fun mk(n: i64) -> Any {
             if n == 0 { return "hello"; }
             if n == 1 { return (1, 2, 3); }
@@ -657,7 +657,7 @@ TEST_CASE("An Any outlives the function that filled it", "[codegen][e2e][any]") 
             }
             return total;
         }
-    )SLANG");
+    )TULIA");
   REQUIRE(res.has_value());
   CHECK(*res == 5625);
 }

@@ -7,14 +7,14 @@
 #include "chosen_target.hpp"
 #include "core_module.hpp"
 
-#include "slang/codegen/ir_emitter.hpp"
-#include "slang/codegen/llvm_context.hpp"
-#include "slang/codegen/object_emitter.hpp"
-#include "slang/codegen/pass_pipeline.hpp"
-#include "slang/codegen/target_cpu.hpp"
-#include "slang/diag/diagnostic.hpp"
-#include "slang/parser/parser.hpp"
-#include "slang/source/source_buffer.hpp"
+#include "tulia/codegen/ir_emitter.hpp"
+#include "tulia/codegen/llvm_context.hpp"
+#include "tulia/codegen/object_emitter.hpp"
+#include "tulia/codegen/pass_pipeline.hpp"
+#include "tulia/codegen/target_cpu.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/parser/parser.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <llvm/IR/Function.h>
@@ -29,15 +29,15 @@
 #include <unistd.h>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 namespace {
 
 /// @brief Lists the programs of `tests/lang` that need no other module than `std.core`.
 /// @return Their paths.
 std::vector<std::filesystem::path> programs_without_imports() {
   std::vector<std::filesystem::path> found;
-  for (const auto& entry : std::filesystem::recursive_directory_iterator(SLANG_LANGUAGE_TESTS)) {
-    if (!entry.path().string().ends_with(".run.sl"))
+  for (const auto& entry : std::filesystem::recursive_directory_iterator(TULIA_LANGUAGE_TESTS)) {
+    if (!entry.path().string().ends_with(".run.tul"))
       continue;
     std::ifstream file(entry.path());
     const std::string text(std::istreambuf_iterator<char>(file), {});
@@ -77,7 +77,7 @@ std::string compile(const std::filesystem::path& path) {
   if (const auto done = run_optimization_pipeline(**module, OptLevel::O0); !done)
     return done.error();
   const std::filesystem::path object =
-      std::filesystem::temp_directory_path() / ("slang_target_" + std::to_string(::getpid()));
+      std::filesystem::temp_directory_path() / ("tulia_target_" + std::to_string(::getpid()));
   const auto written = emit_object_file(**module, object);
   std::error_code ignored;
   std::filesystem::remove(object, ignored);
@@ -96,10 +96,10 @@ enum class StructsInC : std::uint8_t {
 void check_programs(StructsInC structs) {
   const std::vector<std::filesystem::path> programs = programs_without_imports();
   CHECK(programs.size() > 100);
-  CHECK(std::ranges::contains(programs, "c_structs.run.sl", &std::filesystem::path::filename));
+  CHECK(std::ranges::contains(programs, "c_structs.run.tul", &std::filesystem::path::filename));
   for (const std::filesystem::path& program : programs) {
     INFO(program.string());
-    if (structs == StructsInC::Unknown && program.filename() == "c_structs.run.sl")
+    if (structs == StructsInC::Unknown && program.filename() == "c_structs.run.tul")
       CHECK(compile(program) != "");
     else
       CHECK(compile(program) == "");
@@ -109,18 +109,18 @@ void check_programs(StructsInC structs) {
 } // namespace
 
 // One case for each, so that they can run at the same time.
-#define SLANG_CHECK_PROGRAMS_FOR(name, triple, structs)                                            \
+#define TULIA_CHECK_PROGRAMS_FOR(name, triple, structs)                                            \
   TEST_CASE("Valid code for " name, "[codegen][target]") {                                         \
     const ChosenTarget chosen(triple);                                                             \
     check_programs(structs);                                                                       \
   }
 
-SLANG_CHECK_PROGRAMS_FOR("aarch64", "aarch64-linux-gnu", StructsInC::Known)
-SLANG_CHECK_PROGRAMS_FOR("i686", "i686-linux-gnu", StructsInC::Unknown)
-SLANG_CHECK_PROGRAMS_FOR("armv7", "armv7-linux-gnueabihf", StructsInC::Unknown)
-SLANG_CHECK_PROGRAMS_FOR("riscv64", "riscv64-linux-gnu", StructsInC::Unknown)
-SLANG_CHECK_PROGRAMS_FOR("s390x", "s390x-linux-gnu", StructsInC::Unknown)
+TULIA_CHECK_PROGRAMS_FOR("aarch64", "aarch64-linux-gnu", StructsInC::Known)
+TULIA_CHECK_PROGRAMS_FOR("i686", "i686-linux-gnu", StructsInC::Unknown)
+TULIA_CHECK_PROGRAMS_FOR("armv7", "armv7-linux-gnueabihf", StructsInC::Unknown)
+TULIA_CHECK_PROGRAMS_FOR("riscv64", "riscv64-linux-gnu", StructsInC::Unknown)
+TULIA_CHECK_PROGRAMS_FOR("s390x", "s390x-linux-gnu", StructsInC::Unknown)
 
-#undef SLANG_CHECK_PROGRAMS_FOR
+#undef TULIA_CHECK_PROGRAMS_FOR
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

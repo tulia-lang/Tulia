@@ -11,13 +11,13 @@
 #include "syntax_queries.hpp"
 #include "zero_needs.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/statements.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/statements.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
 
 #include <cstddef>
 #include <map>
@@ -29,9 +29,9 @@
 #include <utility>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 bool Bounds::check_generic_bounds(std::span<const ast::GenericParam> gparams,
                                   const std::vector<TypeId>& gargs,
@@ -257,4 +257,4 @@ void Bounds::check_generic_functions() {
   }
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

@@ -1,7 +1,7 @@
 /// @file
 /// @brief Expressions that have no file of their own.
 
-#include "slang/hir/expressions.hpp"
+#include "tulia/hir/expressions.hpp"
 
 #include "calls.hpp"
 #include "channel_emitter.hpp"
@@ -11,10 +11,10 @@
 #include "packed.hpp"
 #include "relocation.hpp"
 
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/hir/packed.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/hir/packed.hpp"
 
 #include <llvm/IR/BasicBlock.h>
 #include <llvm/IR/Constants.h>
@@ -28,9 +28,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 /// @brief Operands that are computed one after the other.
 struct IrEmitter::Operands {
@@ -80,7 +80,7 @@ llvm::Value* IrEmitter::emit_expr_kind(const HirExpr& node) {
         } else if constexpr (std::is_same_v<T, HirCharLit>) {
           return llvm::ConstantInt::get(i32_ty_, e.codepoint);
         } else if constexpr (std::is_same_v<T, HirStringLit>) {
-          return make_slang_str(e.value);
+          return make_tulia_str(e.value);
         } else if constexpr (std::is_same_v<T, HirBoolLit>) {
           return llvm::ConstantInt::get(i1_ty_, e.value ? 1 : 0);
         } else if constexpr (std::is_same_v<T, HirLocalRef>) {
@@ -202,7 +202,7 @@ void IrEmitter::emit_text_cut(llvm::Value* text, llvm::Value* length, llvm::Valu
                             llvm::ConstantInt::get(i8_ty_, 0x80)),
       wrong, fine);
   builder_.SetInsertPoint(wrong);
-  builder_.CreateCall(rt_fn("slang_rt_text_cut"),
+  builder_.CreateCall(rt_fn("tulia_rt_text_cut"),
                       {text, for_runtime(length), for_runtime(at), make_global_cstr(place_line())});
   builder_.CreateUnreachable();
   builder_.SetInsertPoint(fine);
@@ -264,7 +264,7 @@ llvm::Value* IrEmitter::emit_addr_of(const HirAddrOf& e, TypeId type) {
   if (const auto* pt = std::get_if<PointerType>(&hir_.types.get(type).kind)) {
     if (pt->is_region_fat) {
       llvm::Value* reg = builder_.CreateLoad(ptr_ty_, active_region_slot_);
-      llvm::Value* gen = builder_.CreateCall(rt_fn("slang_rt_region_gen"), {reg});
+      llvm::Value* gen = builder_.CreateCall(rt_fn("tulia_rt_region_gen"), {reg});
       llvm::Value* fat = llvm::UndefValue::get(fat_ptr_ty_);
       fat = builder_.CreateInsertValue(fat, raw_ptr, 0);
       fat = builder_.CreateInsertValue(fat, reg, 1);
@@ -445,4 +445,4 @@ IrEmitter::emit_operands(const std::vector<std::unique_ptr<HirExpr>>& exprs,
   return std::move(all.values);
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

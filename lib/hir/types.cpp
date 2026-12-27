@@ -1,17 +1,17 @@
 /// @file
-/// @brief Implementation of slang::hir::TypeTable.
+/// @brief Implementation of tulia::hir::TypeTable.
 
-#include "slang/hir/types.hpp"
+#include "tulia/hir/types.hpp"
 
-#include "slang/ast/prelude.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/prelude.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <charconv>
 
-namespace slang::hir {
+namespace tulia::hir {
 
 namespace {
 
@@ -503,4 +503,4 @@ std::string TypeTable::mangle(std::string_view base, const std::vector<TypeId>& 
   return out;
 }
 
-} // namespace slang::hir
+} // namespace tulia::hir

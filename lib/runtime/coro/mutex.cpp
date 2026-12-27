@@ -5,13 +5,13 @@
 
 #include "lock_order.hpp"
 
-#include "slang/runtime/rt_panic.h"
+#include "tulia/runtime/rt_panic.h"
 
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 using sync::LockScope;
 
@@ -92,7 +92,7 @@ bool Mutex::acquire_or_link(WaitNode& node, std::int64_t waits_since) {
     }
   }
   if (waits_for_itself)
-    slang_rt_panic("RT0023", "this coroutine has locked the mutex already");
+    tulia_rt_panic("RT0023", "this coroutine has locked the mutex already");
   return false;
 }
 
@@ -194,4 +194,4 @@ bool LockOperation::finish(std::int64_t& waits_since) {
   return true;
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

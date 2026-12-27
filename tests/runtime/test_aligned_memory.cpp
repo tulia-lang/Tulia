@@ -7,10 +7,10 @@
 #include "aligned_memory.hpp"
 #include "coro/coroutine_memory.hpp"
 
-#include "slang/runtime/rt_coro.h"
-#include "slang/runtime/rt_os.h"
-#include "slang/runtime/rt_region.h"
-#include "slang/runtime/rt_shared.h"
+#include "tulia/runtime/rt_coro.h"
+#include "tulia/runtime/rt_os.h"
+#include "tulia/runtime/rt_region.h"
+#include "tulia/runtime/rt_shared.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -26,7 +26,7 @@
 
 namespace {
 
-using slang::rt::is_aligned;
+using tulia::rt::is_aligned;
 
 /// Below, at, and above what `malloc` gives, up to a page.
 constexpr std::array<std::size_t, 7> kAligns{1, 8, 16, 32, 64, 256, 4096};
@@ -74,7 +74,7 @@ void count_destroyed(void* payload) {
 } // namespace
 
 TEST_CASE("align_up gives the next multiple", "[runtime][memory]") {
-  using slang::rt::align_up;
+  using tulia::rt::align_up;
   CHECK(align_up(0, 16) == 0);
   CHECK(align_up(1, 16) == 16);
   CHECK(align_up(16, 16) == 16);
@@ -87,13 +87,13 @@ TEST_CASE("Heap memory is aligned as asked for, also after it grew", "[runtime][
     for (const std::size_t size : kSizes) {
       for (int i = 0; i < kAtOnce; ++i) {
         const auto bytes = static_cast<std::int64_t>(size);
-        const Block block = marked(slang_rt_mem_alloc(bytes, align), size, align, blocks.size());
+        const Block block = marked(tulia_rt_mem_alloc(bytes, align), size, align, blocks.size());
         auto* const grown =
-            static_cast<unsigned char*>(slang_rt_mem_realloc(block.bytes, size, bytes * 3, align));
+            static_cast<unsigned char*>(tulia_rt_mem_realloc(block.bytes, size, bytes * 3, align));
         CHECK(is_aligned(grown, align));
         CHECK(all_are(grown, size, block.mark));
         auto* const shrunk =
-            static_cast<unsigned char*>(slang_rt_mem_realloc(grown, size * 3, 1, align));
+            static_cast<unsigned char*>(tulia_rt_mem_realloc(grown, size * 3, 1, align));
         CHECK(is_aligned(shrunk, align));
         CHECK(shrunk[0] == block.mark);
         blocks.push_back(shrunk);
@@ -101,20 +101,20 @@ TEST_CASE("Heap memory is aligned as asked for, also after it grew", "[runtime][
     }
   }
   for (void* const block : blocks)
-    slang_rt_mem_free(block);
+    tulia_rt_mem_free(block);
 }
 
 TEST_CASE("Memory that cannot be had is no block", "[runtime][memory]") {
-  CHECK(slang::rt::allocate_aligned(SIZE_MAX - 8, 64) == nullptr);
-  CHECK(slang::rt::allocate_zeroed(SIZE_MAX - 8, 4096) == nullptr);
+  CHECK(tulia::rt::allocate_aligned(SIZE_MAX - 8, 64) == nullptr);
+  CHECK(tulia::rt::allocate_zeroed(SIZE_MAX - 8, 4096) == nullptr);
 }
 
 TEST_CASE("Region memory is aligned as asked for and never overlaps", "[runtime][region]") {
-  SlangRegion* const region = slang_rt_region_new();
+  TuliaRegion* const region = tulia_rt_region_new();
   std::vector<Block> live;
   std::size_t made = 0;
   const auto allocate = [&](std::size_t size, std::size_t align) {
-    live.push_back(marked(slang_rt_region_alloc(region, size, align), size, align, made++));
+    live.push_back(marked(tulia_rt_region_alloc(region, size, align), size, align, made++));
   };
   // Freed blocks of every size and alignment wait for the next round, which must not take one that
   // is too small or stands wrong.
@@ -132,26 +132,26 @@ TEST_CASE("Region memory is aligned as asked for and never overlaps", "[runtime]
       if (i % 3 == 0)
         kept.push_back(live[i]);
       else
-        slang_rt_region_free(region, live[i].bytes, live[i].size);
+        tulia_rt_region_free(region, live[i].bytes, live[i].size);
     }
     live = std::move(kept);
   }
   for (const Block& block : live) {
     auto* const grown = static_cast<unsigned char*>(
-        slang_rt_region_realloc(region, block.bytes, block.size, block.size * 3, block.align));
+        tulia_rt_region_realloc(region, block.bytes, block.size, block.size * 3, block.align));
     CHECK(is_aligned(grown, block.align));
     CHECK(all_are(grown, block.size, block.mark));
     CHECK(all_are(grown + block.size, block.size * 2, 0));
   }
-  slang_rt_region_drop(region);
+  tulia_rt_region_drop(region);
 }
 
 TEST_CASE("A region uses a freed block with a large alignment again", "[runtime][region]") {
-  SlangRegion* const region = slang_rt_region_new();
-  void* const first = slang_rt_region_alloc(region, 96, 64);
-  slang_rt_region_free(region, first, 96);
-  CHECK(slang_rt_region_alloc(region, 128, 64) == first);
-  slang_rt_region_drop(region);
+  TuliaRegion* const region = tulia_rt_region_new();
+  void* const first = tulia_rt_region_alloc(region, 96, 64);
+  tulia_rt_region_free(region, first, 96);
+  CHECK(tulia_rt_region_alloc(region, 128, 64) == first);
+  tulia_rt_region_drop(region);
 }
 
 TEST_CASE("A shared box is aligned, counted, and freed whatever its type", "[runtime][memory]") {
@@ -160,7 +160,7 @@ TEST_CASE("A shared box is aligned, counted, and freed whatever its type", "[run
   for (const std::size_t align : kAligns) {
     for (int i = 0; i < kAtOnce; ++i) {
       void* const payload =
-          slang_rt_shared_new(static_cast<std::int64_t>(align), align, &count_destroyed);
+          tulia_rt_shared_new(static_cast<std::int64_t>(align), align, &count_destroyed);
       CHECK(is_aligned(payload, align));
       std::memset(payload, 7, align);
       boxes.push_back(payload);
@@ -169,13 +169,13 @@ TEST_CASE("A shared box is aligned, counted, and freed whatever its type", "[run
   // The size of the count has no part in where the block starts.
   for (void* const payload : boxes) {
     for (int i = 0; i < 300; ++i)
-      slang_rt_shared_retain(payload);
+      tulia_rt_shared_retain(payload);
     for (int i = 0; i < 300; ++i)
-      slang_rt_shared_drop(payload);
+      tulia_rt_shared_drop(payload);
   }
   CHECK(g_destroyed == 0);
   for (void* const payload : boxes)
-    slang_rt_shared_drop(payload);
+    tulia_rt_shared_drop(payload);
   CHECK(g_destroyed == std::ssize(boxes));
 }
 
@@ -188,27 +188,27 @@ TEST_CASE("Values in a channel are aligned as asked for", "[runtime][coro]") {
   for (const std::size_t align : kAligns) {
     wanted = align;
     for (int i = 0; i < kAtOnce; ++i) {
-      SlangChan* const channel = slang_rt_chan_new(3, align, align, [](void* value) {
+      TuliaChan* const channel = tulia_rt_chan_new(3, align, align, [](void* value) {
         CHECK(is_aligned(value, wanted));
         CHECK(*static_cast<unsigned char*>(value) == 7);
         ++destroyed;
       });
       std::vector<unsigned char> value(align, 7);
       for (int n = 0; n < 3; ++n, ++made)
-        slang_rt_chan_send(channel, value.data());
-      slang_rt_chan_drop(channel);
+        tulia_rt_chan_send(channel, value.data());
+      tulia_rt_chan_drop(channel);
     }
   }
   CHECK(destroyed == made);
 }
 
 TEST_CASE("The result of a task is aligned as asked for", "[runtime][coro]") {
-  using slang::rt::Task;
+  using tulia::rt::Task;
   g_destroyed = 0;
   std::vector<Task*> tasks;
   for (const std::size_t align : kAligns) {
     for (int i = 0; i < kAtOnce; ++i) {
-      Task& task = slang::rt::new_task(align * 2, align, &count_destroyed);
+      Task& task = tulia::rt::new_task(align * 2, align, &count_destroyed);
       auto* const result = static_cast<unsigned char*>(task.result());
       CHECK(is_aligned(result, align));
       CHECK(result >= reinterpret_cast<unsigned char*>(&task + 1));

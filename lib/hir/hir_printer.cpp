@@ -1,17 +1,17 @@
 /// @file
-/// @brief Implementation of the Typed HIR pretty-printer (`slangc dump hir`).
+/// @brief Implementation of the Typed HIR pretty-printer (`tulia dump hir`).
 
-#include "slang/hir/hir_printer.hpp"
+#include "tulia/hir/hir_printer.hpp"
 
-#include "slang/ast/types.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/module.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/module.hpp"
 
 #include <sstream>
 #include <type_traits>
 
-namespace slang::hir {
+namespace tulia::hir {
 
 namespace {
 
@@ -507,4 +507,4 @@ std::string format_hir(const HirModule& module) {
   return os.str();
 }
 
-} // namespace slang::hir
+} // namespace tulia::hir

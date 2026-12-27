@@ -3,10 +3,10 @@
 
 #include "intrinsics.hpp"
 
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/support/format.hpp"
-#include "slang/support/spelling.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/spelling.hpp"
 
 #include <algorithm>
 #include <array>
@@ -15,9 +15,9 @@
 #include <string_view>
 #include <variant>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 using diag::Code;
 
 namespace {
@@ -316,4 +316,4 @@ void validate_intrinsic_signature(ModuleAnalyzer& sema, const FnSig& sig, std::s
   }
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

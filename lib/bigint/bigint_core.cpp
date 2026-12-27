@@ -8,7 +8,7 @@
 #include <cmath>
 #include <limits>
 
-namespace slang::bigint {
+namespace tulia::bigint {
 
 BigInt::BigInt() noexcept = default;
 
@@ -236,4 +236,4 @@ std::strong_ordering operator<=>(const BigInt& lhs, std::int64_t rhs) noexcept {
   return lhs <=> BigInt(rhs);
 }
 
-} // namespace slang::bigint
+} // namespace tulia::bigint

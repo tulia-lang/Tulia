@@ -9,8 +9,8 @@
 #include "comparison.hpp"
 #include "ir_emitter_impl.hpp"
 
-#include "slang/hir/expressions.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/support/format.hpp"
 
 #include <llvm/IR/Constants.h>
 #include <llvm/IR/DerivedTypes.h>
@@ -20,9 +20,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 void Hashing::emit_hash_word(llvm::Value* word, llvm::Value* hasher) {
   e_.builder_.CreateCall(e_.fn_map_.at("std.core.Hasher.write_u64"),
@@ -62,7 +62,7 @@ void Hashing::emit_hash_at(TypeId type, llvm::Value* place, llvm::Value* hasher,
       emit_hash_word(at == 0 ? value : e_.builder_.CreateLShr(value, at), hasher);
     return;
   }
-  const std::string name = support::format("__slang_hash_{}", e_.hir_.types.to_string(type));
+  const std::string name = support::format("__tulia_hash_{}", e_.hir_.types.to_string(type));
   llvm::Function* glue = e_.compare_glue_[name];
   if (glue == nullptr) {
     glue = e_.emit_helper_fn(name, e_.void_ty_, {e_.ptr_ty_, e_.ptr_ty_}, [&](llvm::Function* fn) {
@@ -127,4 +127,4 @@ llvm::Value* Hashing::emit_key_call(const HirCall& call, std::string_view name,
                                   llvm::ConstantInt::get(e_.i32_ty_, 0));
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

@@ -3,8 +3,8 @@
 
 #include "targets.hpp"
 
-#include "slang/driver/driver.hpp"
-#include "slang/support/process.hpp"
+#include "tulia/driver/driver.hpp"
+#include "tulia/support/process.hpp"
 
 #include <algorithm>
 #include <array>
@@ -21,7 +21,7 @@
 #include <utility>
 #include <vector>
 
-namespace slang::fuzz {
+namespace tulia::fuzz {
 
 namespace {
 
@@ -89,12 +89,12 @@ bool is_sixteenth(const std::string& source) {
 /// @brief Returns the compiler to start for a program.
 ///
 /// That of this build has checks inside, which take most of the time. The environment variable
-/// `SLANG_FUZZ_FAST_SLANGC` names a quicker one for most programs.
+/// `TULIA_FUZZ_FAST_COMPILER` names a quicker one for most programs.
 /// @param source The program.
 /// @return Its path.
 std::string compiler_for(const std::string& source) {
-  const char* fast = std::getenv("SLANG_FUZZ_FAST_SLANGC");
-  return fast != nullptr && *fast != '\0' && !is_sixteenth(source) ? fast : SLANG_FUZZ_SLANGC;
+  const char* fast = std::getenv("TULIA_FUZZ_FAST_COMPILER");
+  return fast != nullptr && *fast != '\0' && !is_sixteenth(source) ? fast : TULIA_FUZZ_COMPILER;
 }
 
 /// @brief Builds an executable and runs it.
@@ -102,7 +102,7 @@ std::string compiler_for(const std::string& source) {
 /// @param source The program.
 /// @return How the compiler ended if it failed, otherwise the program.
 Outcome build_and_run(std::vector<std::string> flags, const std::string& source) {
-  const fs::path exe = fs::temp_directory_path() / ("slang_fuzz_" + std::to_string(::getpid()));
+  const fs::path exe = fs::temp_directory_path() / ("tulia_fuzz_" + std::to_string(::getpid()));
   // Generated programs declare more than they use.
   flags.insert(flags.begin(), {compiler_for(source), "build", "--allow-unused"});
   flags.insert(flags.end(), {"-o", exe.string(), "-"});
@@ -192,7 +192,7 @@ int compile(driver::Command command, const std::string& text, std::ostream& out,
   options.command = command;
   options.allow_unused = true; // Generated programs declare more than they use.
   options.emit = emit;
-  options.std_path = SLANG_SOURCE_STD_DIR;
+  options.std_path = TULIA_SOURCE_STD_DIR;
   // Without the lines of the input, which may look like an error.
   options.error_format = diag::ErrorFormat::Short;
   options.input_files = {"-"};
@@ -233,11 +233,11 @@ std::string check_references(const std::string& source) {
 std::string check_program(const std::string& source) {
   // One question in eight whether to yield is then answered with yes, always the same ones, so that
   // loops are left and entered again.
-  ::setenv("SLANG_SCHED_SEED", "7", 0);
+  ::setenv("TULIA_SCHED_SEED", "7", 0);
   const auto plain = run({compiler_for(source), "run", "-O0", "-"}, source);
   if (!plain.failure.empty())
     return plain.failure;
-  // An executable, because `slangc run` also checks for overflow with `-O3`.
+  // An executable, because `tulia run` also checks for overflow with `-O3`.
   const auto optimized = build_and_run({"-O3"}, source);
   if (!optimized.failure.empty())
     return optimized.failure;
@@ -370,4 +370,4 @@ std::string change_tokens(std::string_view text, std::string_view other, Choices
   return changed;
 }
 
-} // namespace slang::fuzz
+} // namespace tulia::fuzz

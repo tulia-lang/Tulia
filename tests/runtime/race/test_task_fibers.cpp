@@ -21,8 +21,8 @@
 #include <unistd.h>
 #include <vector>
 
-using namespace slang::rt;
-using namespace slang::rt::test;
+using namespace tulia::rt;
+using namespace tulia::rt::test;
 
 namespace {
 std::atomic<int> g_reports{0};

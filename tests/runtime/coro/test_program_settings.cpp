@@ -12,7 +12,7 @@
 #include <cstdlib>
 #include <string>
 
-namespace slang::rt::test {
+namespace tulia::rt::test {
 namespace {
 
 /// @brief Sets a variable of the environment until the end of the scope.
@@ -42,12 +42,12 @@ private:
 } // namespace
 
 TEST_CASE("The number of workers is what was asked for", "[coro][settings]") {
-  const ScopedVariable threads("SLANG_MAX_THREADS", "1000000");
+  const ScopedVariable threads("TULIA_MAX_THREADS", "1000000");
   for (const std::uint32_t workers : {1U, 4U, 1024U, 2000U, 100000U}) {
-    const ScopedVariable variable("SLANG_WORKERS", std::to_string(workers));
+    const ScopedVariable variable("TULIA_WORKERS", std::to_string(workers));
     CHECK(read_program_settings().limits.cores == workers);
   }
-  const ScopedVariable none("SLANG_WORKERS", "0");
+  const ScopedVariable none("TULIA_WORKERS", "0");
   CHECK(read_program_settings().limits.cores >= 1);
 }
 
@@ -80,4 +80,4 @@ TEST_CASE("Allowed cores are counted on a machine of any size", "[coro][settings
 }
 #endif
 
-} // namespace slang::rt::test
+} // namespace tulia::rt::test

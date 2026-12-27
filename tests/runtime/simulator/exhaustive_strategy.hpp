@@ -11,8 +11,8 @@
 /// The search repeats the run with the last decision changed that has an alternative left. This
 /// only works when a scenario does the same thing for the same decisions; when it does not,
 /// has_diverged() says so.
-#ifndef SLANG_TESTS_SIMULATOR_EXHAUSTIVE_STRATEGY_HPP
-#define SLANG_TESTS_SIMULATOR_EXHAUSTIVE_STRATEGY_HPP
+#ifndef TULIA_TESTS_SIMULATOR_EXHAUSTIVE_STRATEGY_HPP
+#define TULIA_TESTS_SIMULATOR_EXHAUSTIVE_STRATEGY_HPP
 
 #include "strategy.hpp"
 
@@ -20,7 +20,7 @@
 #include <string_view>
 #include <vector>
 
-namespace slang::rt::sim {
+namespace tulia::rt::sim {
 
 /// @brief Depth-first search over all decisions.
 class ExhaustiveStrategy final : public Strategy {
@@ -69,6 +69,6 @@ private:
   bool diverged_ = false;
 };
 
-} // namespace slang::rt::sim
+} // namespace tulia::rt::sim
 
-#endif // SLANG_TESTS_SIMULATOR_EXHAUSTIVE_STRATEGY_HPP
+#endif // TULIA_TESTS_SIMULATOR_EXHAUSTIVE_STRATEGY_HPP

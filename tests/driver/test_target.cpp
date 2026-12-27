@@ -5,7 +5,7 @@
 #include "parsed_options.hpp"
 #include "processors.hpp"
 
-#include "slang/driver/driver.hpp"
+#include "tulia/driver/driver.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -17,13 +17,13 @@
 #include <string>
 #include <system_error>
 
-using slang::driver::Command;
-using slang::driver::DriverOptions;
-using slang::driver::Emit;
-using slang::driver_tests::kOtherArchitecture;
-using slang::driver_tests::kOtherProcessor;
-using slang::driver_tests::kOtherSystem;
-using slang::driver_tests::kThisSystem;
+using tulia::driver::Command;
+using tulia::driver::DriverOptions;
+using tulia::driver::Emit;
+using tulia::driver_tests::kOtherArchitecture;
+using tulia::driver_tests::kOtherProcessor;
+using tulia::driver_tests::kOtherSystem;
+using tulia::driver_tests::kThisSystem;
 
 namespace {
 
@@ -50,10 +50,10 @@ Outcome drive(Command command, Emit emit, const std::string& target, const std::
   opts.emit = emit;
   opts.target = target;
   opts.target_cpu = cpu;
-  opts.std_path = SLANG_SOURCE_STD_DIR;
+  opts.std_path = TULIA_SOURCE_STD_DIR;
   opts.deny_warnings = deny_warnings;
   opts.input_files = {"-"};
-  slang::driver::Driver driver(opts);
+  tulia::driver::Driver driver(opts);
   std::istringstream in(source);
   std::ostringstream out;
   std::ostringstream err;
@@ -106,56 +106,56 @@ TEST_CASE("target: unknown, 32-bit and unusable choices are refused", "[driver][
 TEST_CASE("target: a program for another system is linked with that system's runtime",
           "[driver][target][link]") {
   namespace fs = std::filesystem;
-  const fs::path dir = slang::test_support::unique_temp_dir("slang_cross_link_test");
+  const fs::path dir = tulia::test_support::unique_temp_dir("tulia_cross_link_test");
   std::error_code ec;
   fs::remove_all(dir, ec);
   const fs::path libraries = dir / "lib";
   const fs::path for_other = libraries / kOtherSystem;
   fs::create_directories(for_other);
-  std::ofstream(dir / "main.sl") << "fun main() { println(\"hi\"); }\n";
+  std::ofstream(dir / "main.tul") << "fun main() { println(\"hi\"); }\n";
   // Stands in for a compiler that links for the other system: it writes down what it was asked to
   // do, and makes the file that is named after `-o`.
   std::ofstream(dir / "linker") << "#!/bin/sh\nprintf '%s\\n' \"$@\" > '"
                                 << (dir / "asked").string()
                                 << "'\nwhile [ \"$1\" != -o ]; do shift; done\n: > \"$2\"\n";
   fs::permissions(dir / "linker", fs::perms::owner_all);
-  REQUIRE(::setenv("SLANG_LIB_DIR", libraries.c_str(), 1) == 0);
+  REQUIRE(::setenv("TULIA_LIB_DIR", libraries.c_str(), 1) == 0);
 
   const std::string target_option = std::string("--target=") + kOtherSystem;
   const auto build = [&] {
-    auto opts = slang::driver_tests::parse({"build", target_option.c_str()});
+    auto opts = tulia::driver_tests::parse({"build", target_option.c_str()});
     REQUIRE(opts.has_value());
-    opts->input_files = {(dir / "main.sl").string()};
+    opts->input_files = {(dir / "main.tul").string()};
     opts->output_path = (dir / "program").string();
     opts->linker = (dir / "linker").string();
     std::istringstream in;
     std::ostringstream out;
     std::ostringstream err;
-    const int status = slang::driver::Driver(*opts).run(in, out, err);
+    const int status = tulia::driver::Driver(*opts).run(in, out, err);
     return Outcome{.status = status, .out = out.str(), .err = err.str()};
   };
 
   // Archives of this machine would not do, and the message says where the right ones belong.
-  std::ofstream(libraries / "libslang_rt.a") << "";
-  std::ofstream(libraries / "libslang_bigint.a") << "";
+  std::ofstream(libraries / "libtulia_rt.a") << "";
+  std::ofstream(libraries / "libtulia_bigint.a") << "";
   const Outcome missing = build();
   CHECK(missing.status == 1);
-  CHECK(missing.err.contains("libslang_rt.a"));
+  CHECK(missing.err.contains("libtulia_rt.a"));
   CHECK(missing.err.contains(kOtherSystem));
   CHECK_FALSE(fs::exists(dir / "asked"));
 
-  std::ofstream(for_other / "libslang_rt.a") << "";
-  std::ofstream(for_other / "libslang_bigint.a") << "";
+  std::ofstream(for_other / "libtulia_rt.a") << "";
+  std::ofstream(for_other / "libtulia_bigint.a") << "";
   const Outcome linked = build();
   INFO(linked.err);
   CHECK(linked.status == 0);
   std::ifstream file(dir / "asked");
   const std::string asked{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
-  CHECK(asked.contains((for_other / "libslang_rt.a").string() + "\n"));
-  CHECK(asked.contains((for_other / "libslang_bigint.a").string() + "\n"));
-  CHECK_FALSE(asked.contains((libraries / "libslang_rt.a").string() + "\n"));
+  CHECK(asked.contains((for_other / "libtulia_rt.a").string() + "\n"));
+  CHECK(asked.contains((for_other / "libtulia_bigint.a").string() + "\n"));
+  CHECK_FALSE(asked.contains((libraries / "libtulia_rt.a").string() + "\n"));
 
-  ::unsetenv("SLANG_LIB_DIR");
+  ::unsetenv("TULIA_LIB_DIR");
   fs::remove_all(dir, ec);
 }
 
@@ -164,11 +164,11 @@ TEST_CASE("target: this machine written out is still this machine", "[driver][ta
 }
 
 TEST_CASE("target: --linker names a compiler and belongs to build", "[driver][target]") {
-  const auto named = slang::driver_tests::parse({"build", "--linker=clang++", "main.sl"});
+  const auto named = tulia::driver_tests::parse({"build", "--linker=clang++", "main.tul"});
   REQUIRE(named.has_value());
   CHECK(named->linker == "clang++");
-  CHECK_FALSE(slang::driver_tests::parse({"build", "--linker=", "main.sl"}).has_value());
-  CHECK_FALSE(slang::driver_tests::parse({"run", "--linker=clang++", "main.sl"}).has_value());
+  CHECK_FALSE(tulia::driver_tests::parse({"build", "--linker=", "main.tul"}).has_value());
+  CHECK_FALSE(tulia::driver_tests::parse({"run", "--linker=clang++", "main.tul"}).has_value());
 }
 
 TEST_CASE("target: a system that nobody has tried gives a warning", "[driver][target]") {

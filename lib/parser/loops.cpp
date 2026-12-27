@@ -3,14 +3,14 @@
 
 #include "parser_internal.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/statements.hpp"
-#include "slang/parser/parser.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/statements.hpp"
+#include "tulia/parser/parser.hpp"
 
 #include <string_view>
 #include <variant>
 
-namespace slang::parser {
+namespace tulia::parser {
 
 const ast::Stmt* Parser::parse_for_stmt(ast::BumpArena& arena, std::string_view label) {
   const auto start = advance().span.start; // 'for'
@@ -112,4 +112,4 @@ const ast::Stmt* Parser::parse_loop_step(ast::BumpArena& arena) {
                    ast::AssignStmt{.op = *op, .target = expr, .value = value});
 }
 
-} // namespace slang::parser
+} // namespace tulia::parser

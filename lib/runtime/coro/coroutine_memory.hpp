@@ -3,14 +3,14 @@
 ///
 /// Purpose: hides that a worker reuses its own blocks (FrameMemory) and other threads go to the
 /// system's allocator. Blocks may be freed on another thread than they came from.
-#ifndef SLANG_RUNTIME_CORO_COROUTINE_MEMORY_HPP
-#define SLANG_RUNTIME_CORO_COROUTINE_MEMORY_HPP
+#ifndef TULIA_RUNTIME_CORO_COROUTINE_MEMORY_HPP
+#define TULIA_RUNTIME_CORO_COROUTINE_MEMORY_HPP
 
 #include "task.hpp"
 
 #include <cstddef>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief Memory for a frame.
 /// @param bytes Size.
@@ -32,6 +32,6 @@ void free_block(void* block, std::size_t bytes) noexcept;
 [[nodiscard]] Task& new_task(std::size_t result_bytes, std::size_t result_align,
                              ResultDestructor destroy_result);
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_COROUTINE_MEMORY_HPP
+#endif // TULIA_RUNTIME_CORO_COROUTINE_MEMORY_HPP

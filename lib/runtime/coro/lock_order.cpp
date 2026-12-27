@@ -6,14 +6,14 @@
 #include "race_view.hpp"
 #include "turn_hooks.hpp"
 
-#include "slang/runtime/rt_panic.h"
+#include "tulia/runtime/rt_panic.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
 #include <string>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 using sync::LockScope;
 
@@ -128,7 +128,7 @@ void check_lock_order(const void* lock, std::uintptr_t place) {
     text += "  and then another one here:\n" + describe_stack(step.taken_at);
     text.pop_back(); // the last line's end
   }
-  slang_rt_panic("RT0028", text.c_str());
+  tulia_rt_panic("RT0028", text.c_str());
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

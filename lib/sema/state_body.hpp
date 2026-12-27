@@ -1,15 +1,15 @@
 /// @file
 /// @brief Per-function body lowering state (scopes, locals, regions, active function).
 
-#ifndef SLANG_LIB_SEMA_STATE_BODY_HPP
-#define SLANG_LIB_SEMA_STATE_BODY_HPP
+#ifndef TULIA_LIB_SEMA_STATE_BODY_HPP
+#define TULIA_LIB_SEMA_STATE_BODY_HPP
 
 #include "analyzer_types.hpp"
 
-#include "slang/ast/fwd.hpp"
-#include "slang/hir/fwd.hpp"
-#include "slang/hir/types.hpp"
-#include "slang/support/target_features.hpp"
+#include "tulia/ast/fwd.hpp"
+#include "tulia/hir/fwd.hpp"
+#include "tulia/hir/types.hpp"
+#include "tulia/support/target_features.hpp"
 
 #include <cstddef>
 #include <map>
@@ -17,9 +17,9 @@
 #include <string>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 /// @brief Active function lowering context: scopes, locals, regions, and `Self`.
 struct BodyState {
@@ -56,6 +56,6 @@ struct BodyState {
   std::set<std::string> cur_target_features_;
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_STATE_BODY_HPP
+#endif // TULIA_LIB_SEMA_STATE_BODY_HPP

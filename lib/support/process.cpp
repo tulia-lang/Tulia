@@ -1,9 +1,9 @@
 /// @file
-/// @brief Implementation of slang::support::run_process with posix_spawn.
+/// @brief Implementation of tulia::support::run_process with posix_spawn.
 
-#include "slang/support/process.hpp"
+#include "tulia/support/process.hpp"
 
-#include "slang/support/format.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <array>
@@ -21,7 +21,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-namespace slang::support {
+namespace tulia::support {
 
 namespace {
 
@@ -258,4 +258,4 @@ std::expected<ProcessResult, std::string> run_process(const ProcessRequest& requ
   return result;
 }
 
-} // namespace slang::support
+} // namespace tulia::support

@@ -3,12 +3,12 @@
 
 #include "borrow_pass.hpp"
 
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -21,13 +21,13 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 bool BorrowPass::lends_args(const HirCall& call) const {
   const std::string& name = call.callee_name;
-  if (name.empty() || name == "$slang_drop" || name == "dbg" || name == "$slang_region_alloc")
+  if (name.empty() || name == "$tulia_drop" || name == "dbg" || name == "$tulia_region_alloc")
     return false;
   // Where a generic body is checked, the instances that it calls are not made.
   if (params_are_values_ && name.contains(kInstanceMark))
@@ -37,8 +37,8 @@ bool BorrowPass::lends_args(const HirCall& call) const {
 }
 
 Loans BorrowPass::eval_kind(const HirExpr& expr, const HirCall& call) {
-  const bool goes_on = call.callee_name == "$slang_check";
-  if (goes_on || call.callee_name == "$slang_assert") {
+  const bool goes_on = call.callee_name == "$tulia_check";
+  if (goes_on || call.callee_name == "$tulia_assert") {
     (void)eval(call.args[0].get());
     // The message is made only when the condition does not hold.
     const Flow holds = flow_;
@@ -78,7 +78,7 @@ Loans BorrowPass::eval_kind(const HirExpr& expr, const HirCall& call) {
     Loans& loans = values[i].loans;
     // A builtin may hand back a view of an owned value it was lent.
     if (lends && type_needs_drop(mod_, arg->type) && !holds_reference(arg->type)) {
-      const bool changes = i == 0 && call.callee_name == "$slang_drop";
+      const bool changes = i == 0 && call.callee_name == "$tulia_drop";
       loans = place_loans(*arg, changes);
       if (changes) {
         for (Loan& l : loans)
@@ -98,7 +98,7 @@ Loans BorrowPass::eval_kind(const HirExpr& expr, const HirCall& call) {
 
   // Allocating in a region leaves what it already holds in place, and the length of a slice is in
   // the slice, not in what it lends.
-  if (call.callee_name != "$slang_region_alloc" && call.callee_name != "$slang_slice_len")
+  if (call.callee_name != "$tulia_region_alloc" && call.callee_name != "$tulia_slice_len")
     hand_on_mut(values);
   check_call_conflicts(values, expr.span);
   for (PassedValue& v : values) {
@@ -110,20 +110,20 @@ Loans BorrowPass::eval_kind(const HirExpr& expr, const HirCall& call) {
     Loans held = held_behind(v.type, v.loans);
     check_use(held, "what this leads to", v.expr->span);
   }
-  if (call.callee_name == "$slang_panic") {
+  if (call.callee_name == "$tulia_panic") {
     flow_.reachable = false;
     return {};
   }
   store_passed(values, hidden_values(call), call.callee_name == kInterfaceCall);
 
-  if (call.callee_name == "slang_rt_task_detach" && !values.empty() && values[0].expr != nullptr) {
+  if (call.callee_name == "tulia_rt_task_detach" && !values.empty() && values[0].expr != nullptr) {
     check_sendable(values[0].loans, values[0].expr->span, "a detached coroutine");
     if (const auto* lref = std::get_if<HirLocalRef>(&values[0].expr->kind);
         lref != nullptr && lref->local_id < flow_.loans.size()) {
       flow_.loans[lref->local_id].clear();
     }
   }
-  if (call.callee_name == "slang_rt_task_cancel" && !values.empty() && values[0].expr != nullptr) {
+  if (call.callee_name == "tulia_rt_task_cancel" && !values.empty() && values[0].expr != nullptr) {
     if (const auto* lref = std::get_if<HirLocalRef>(&values[0].expr->kind);
         lref != nullptr && lref->local_id < flow_.loans.size()) {
       flow_.loans[lref->local_id].clear();
@@ -516,4 +516,4 @@ Loans BorrowPass::hidden_values(const HirCall& call) {
   return found != hidden_.end() ? in_open_region(found->second) : Loans{};
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

@@ -1,17 +1,17 @@
 /// @file
-/// @brief Implementation of slang::module `slang.lock` lockfile parser.
+/// @brief Implementation of tulia::module `tulia.lock` lockfile parser.
 
-#include "slang/module/lockfile.hpp"
+#include "tulia/module/lockfile.hpp"
 
-#include "slang/support/file_read.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/support/file_read.hpp"
+#include "tulia/support/format.hpp"
 
 #include <cctype>
 #include <charconv>
 #include <fstream>
 #include <iterator>
 
-namespace slang::module {
+namespace tulia::module {
 
 namespace {
 
@@ -97,7 +97,7 @@ std::expected<Lockfile, std::string> parse_lockfile(std::string_view content) {
       } else {
         const std::size_t eq = line.find('=');
         if (eq == std::string_view::npos) {
-          return std::unexpected(support::format("slang.lock:{}: expected 'key = value'", line_no));
+          return std::unexpected(support::format("tulia.lock:{}: expected 'key = value'", line_no));
         }
         const std::string_view key = trim(line.substr(0, eq));
         const std::string_view val = trim(line.substr(eq + 1));
@@ -108,24 +108,24 @@ std::expected<Lockfile, std::string> parse_lockfile(std::string_view content) {
             const auto [ptr, ec] = std::from_chars(val.data(), val.data() + val.size(), v);
             if (ec != std::errc{} || ptr != val.data() + val.size()) {
               return std::unexpected(
-                  support::format("slang.lock:{}: invalid integer version '{}'", line_no, val));
+                  support::format("tulia.lock:{}: invalid integer version '{}'", line_no, val));
             }
             lock.version = v;
           } else {
             return std::unexpected(
-                support::format("slang.lock:{}: unexpected top-level key '{}'", line_no, key));
+                support::format("tulia.lock:{}: unexpected top-level key '{}'", line_no, key));
           }
         } else {
           if (key == "deps") {
             auto arr = parse_string_array(val);
             if (!arr) {
-              return std::unexpected(support::format("slang.lock:{}: {}", line_no, arr.error()));
+              return std::unexpected(support::format("tulia.lock:{}: {}", line_no, arr.error()));
             }
             current_pkg->deps = std::move(*arr);
           } else {
             auto str = parse_quoted(val);
             if (!str) {
-              return std::unexpected(support::format("slang.lock:{}: {}", line_no, str.error()));
+              return std::unexpected(support::format("tulia.lock:{}: {}", line_no, str.error()));
             }
             if (key == "name")
               current_pkg->name = *str;
@@ -153,4 +153,4 @@ std::expected<Lockfile, std::string> load_lockfile_file(const std::filesystem::p
   return parse_lockfile(*content);
 }
 
-} // namespace slang::module
+} // namespace tulia::module

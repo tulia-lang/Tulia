@@ -1,8 +1,8 @@
 /// @file
 /// @brief Compares the codes, the specification, the error pages, and the tests.
 
-#ifndef SLANG_TESTS_LANG_CONSISTENCY_HPP
-#define SLANG_TESTS_LANG_CONSISTENCY_HPP
+#ifndef TULIA_TESTS_LANG_CONSISTENCY_HPP
+#define TULIA_TESTS_LANG_CONSISTENCY_HPP
 
 #include <filesystem>
 #include <map>
@@ -11,7 +11,7 @@
 #include <string_view>
 #include <vector>
 
-namespace slang::lang_test {
+namespace tulia::lang_test {
 
 /// @brief What a repository says about its codes and rules.
 struct Inventory {
@@ -41,6 +41,6 @@ struct Inventory {
 [[nodiscard]] std::vector<std::string> compare_gaps(const std::vector<std::string>& gaps,
                                                     std::string_view known);
 
-} // namespace slang::lang_test
+} // namespace tulia::lang_test
 
-#endif // SLANG_TESTS_LANG_CONSISTENCY_HPP
+#endif // TULIA_TESTS_LANG_CONSISTENCY_HPP

@@ -32,7 +32,7 @@
 #     gcc-sanitizers
 #               a build with GCC and its sanitizers, and its tests: before a release, and on
 #               GitHub with the full checks
-#   SLANG_TEST_KEY=<n>  the key of an earlier run, to repeat it: the same random programs, and the
+#   TULIA_TEST_KEY=<n>  the key of an earlier run, to repeat it: the same random programs, and the
 #               same order of tests. Each run otherwise takes a new one and prints it
 #   QUICK=1     repeat no tests
 #   KEEP_GOING=1  run the tests although something before them has failed
@@ -62,8 +62,8 @@ ctest_args=("$@")
 if [[ $# == 0 ]]; then ctest_args=(-j "$(nproc)"); fi
 
 # Everything random starts from this number, see docs/testing.md
-export SLANG_TEST_KEY="${SLANG_TEST_KEY:-$((RANDOM * 32768 + RANDOM + 1))}"
-readonly key="$SLANG_TEST_KEY"
+export TULIA_TEST_KEY="${TULIA_TEST_KEY:-$((RANDOM * 32768 + RANDOM + 1))}"
+readonly key="$TULIA_TEST_KEY"
 
 say() { printf '%-9s %s\n' "$1" "$2"; }
 
@@ -119,9 +119,9 @@ run_tests() {
     say skipped "test $what: it was not built"
     return 1
   fi
-  if ! check "test $what" "test-$log" env SLANG_TEST_KEY="$number" ctest --preset "$name" \
+  if ! check "test $what" "test-$log" env TULIA_TEST_KEY="$number" ctest --preset "$name" \
     "${ctest_args[@]}" --schedule-random --schedule-random-seed "$number" "$@"; then
-    say "" "to repeat a test: SLANG_TEST_KEY=$number ctest --preset $name -R '^<its name>\$'"
+    say "" "to repeat a test: TULIA_TEST_KEY=$number ctest --preset $name -R '^<its name>\$'"
     return 1
   fi
 }
@@ -144,11 +144,11 @@ build_with_gcc() {
 # sanitized <flag>: runs compiled programs under AddressSanitizer or
 # ThreadSanitizer
 sanitized() {
-  local flag="$1" tests=debug/tests/lang/slang_lang_tests
+  local flag="$1" tests=debug/tests/lang/tulia_lang_tests
   check "tests/lang with $flag" "lang$flag" "$tests" "$flag" tests/lang
   check "examples with $flag" "examples$flag" \
     "$tests" "$flag" --examples docs std README.md
-  check "std with $flag" "std$flag" debug/tools/slangc/slangc test "$flag" std
+  check "std with $flag" "std$flag" debug/tools/tulia/tulia test "$flag" std
 }
 
 look_style() { check "formatting" format scripts/format.sh --check; }
@@ -204,26 +204,26 @@ build_gcc() { build_with_gcc build short-gcc; }
 
 test_gcc() {
   if ! has_gcc; then return; fi
-  SLANG_SIM_RANDOM_ONLY=1 run_tests short-gcc "$((key + 100000))" gcc gcc
+  TULIA_SIM_RANDOM_ONLY=1 run_tests short-gcc "$((key + 100000))" gcc gcc
 }
 
 build_gcc-sanitizers() { build_with_gcc build debug-gcc; }
 
 test_gcc-sanitizers() {
   if ! has_gcc; then return; fi
-  SLANG_SIM_RANDOM_ONLY=1 run_tests debug-gcc "$((key + 300000))" gcc-sanitizers \
+  TULIA_SIM_RANDOM_ONLY=1 run_tests debug-gcc "$((key + 300000))" gcc-sanitizers \
     "gcc with sanitizers"
 }
 
 build_release() { build release; }
 
-test_release() { SLANG_SIM_RANDOM_ONLY=1 run_tests release "$((key + 200000))" release release; }
+test_release() { TULIA_SIM_RANDOM_ONLY=1 run_tests release "$((key + 200000))" release release; }
 
 build_stress() { build release; }
 
 # Without a sanitizer, whose checks put the threads in an order of their own
 test_stress() {
-  check "coroutine programs, 20 rounds" stress release/tests/lang/slang_lang_tests \
+  check "coroutine programs, 20 rounds" stress release/tests/lang/tulia_lang_tests \
     -j$((2 * $(nproc))) --rounds=20 tests/lang/coroutines
 }
 
@@ -281,14 +281,14 @@ test_short-language() {
   if [[ ! -s "$logs/tests-short-language.txt" ]]; then return; fi
   test_short_tests short language
   check "tests/lang/coroutines with --race" short-race \
-    build/short/tests/lang/slang_lang_tests --race tests/lang/coroutines
+    build/short/tests/lang/tulia_lang_tests --race tests/lang/coroutines
 }
 
 build_short-gcc() { build_with_gcc build_short_tests short-gcc all; }
 
 test_short-gcc() {
   if ! has_gcc; then return; fi
-  SLANG_SIM_RANDOM_ONLY=1 test_short_tests short-gcc all
+  TULIA_SIM_RANDOM_ONLY=1 test_short_tests short-gcc all
 }
 
 # stage <name>: calls what the parts do at this stage, if anything
@@ -313,7 +313,7 @@ for part in $parts; do
 done
 
 echo "$key" > "$logs/key.log"
-say key "$key (SLANG_TEST_KEY=$key repeats the random programs and the order of tests)"
+say key "$key (TULIA_TEST_KEY=$key repeats the random programs and the order of tests)"
 say machine "$(describe_machine)"
 stage look
 stage build

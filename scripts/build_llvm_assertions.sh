@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Fetch, verify, and build pinned LLVM 21.1.8 with assertions enabled into a
 # git-ignored directory (default: build/llvm-assertions, overridable via
-# SLANG_LLVM_ASSERTIONS_DIR). Only the libraries and targets used by
-# simple_lang are built, and parallelism is bounded by available RAM.
+# TULIA_LLVM_ASSERTIONS_DIR). Only the libraries and targets used by
+# Tulia are built, and parallelism is bounded by available RAM.
 set -euo pipefail
 
 LLVM_VERSION="21.1.8"
@@ -11,9 +11,9 @@ LLVM_URL="https://github.com/llvm/llvm-project/releases/download/llvmorg-${LLVM_
 LLVM_SHA256="4633a23617fa31a3ea51242586ea7fb1da7140e426bd62fc164261fe036aa142"
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-INSTALL_DIR="${SLANG_LLVM_ASSERTIONS_DIR:-${REPO_ROOT}/build/llvm-assertions}"
-WORK_DIR="${SLANG_LLVM_ASSERTIONS_BUILD_DIR:-${INSTALL_DIR}.work}"
-TARGETS="${SLANG_LLVM_TARGETS:-X86;AArch64;ARM}"
+INSTALL_DIR="${TULIA_LLVM_ASSERTIONS_DIR:-${REPO_ROOT}/build/llvm-assertions}"
+WORK_DIR="${TULIA_LLVM_ASSERTIONS_BUILD_DIR:-${INSTALL_DIR}.work}"
+TARGETS="${TULIA_LLVM_TARGETS:-X86;AArch64;ARM}"
 
 if [[ -x "${INSTALL_DIR}/bin/llvm-config" ]] &&
   [[ "$("${INSTALL_DIR}/bin/llvm-config" --version)" == "${LLVM_VERSION}" ]] &&

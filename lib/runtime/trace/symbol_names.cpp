@@ -5,7 +5,7 @@
 
 #include <cstddef>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 namespace {
 
@@ -45,7 +45,7 @@ std::string source_name(std::string_view symbol) {
   }
   if (symbol.starts_with("_."))
     symbol.remove_prefix(2);
-  if (symbol == "__slang_main") // The program's `main`, beside the C entry.
+  if (symbol == "__tulia_main") // The program's `main`, beside the C entry.
     return "main";
   std::string out;
   std::size_t start = 0;
@@ -83,8 +83,8 @@ std::string source_name(std::string_view symbol) {
 }
 
 bool is_runtime_symbol(std::string_view name) {
-  return name.starts_with("slang_rt_") || name.starts_with("_Z") || name.starts_with("_Unwind") ||
+  return name.starts_with("tulia_rt_") || name.starts_with("_Z") || name.starts_with("_Unwind") ||
          name.starts_with("__libc") || name == "abort";
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

@@ -5,7 +5,7 @@
 
 #include "replay_text.hpp"
 
-namespace slang::rt::sim {
+namespace tulia::rt::sim {
 
 namespace {
 
@@ -100,4 +100,4 @@ bool RandomStrategy::fail_weakly() {
   return next_random() % kWeakFailureRate == 0;
 }
 
-} // namespace slang::rt::sim
+} // namespace tulia::rt::sim

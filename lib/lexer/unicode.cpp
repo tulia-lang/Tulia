@@ -7,7 +7,7 @@
 #include <span>
 #include <vector>
 
-namespace slang::lexer {
+namespace tulia::lexer {
 namespace {
 
 #include "unicode_ids.inc"
@@ -224,4 +224,4 @@ std::string_view unicode_version() noexcept {
   return kUnicodeVersion;
 }
 
-} // namespace slang::lexer
+} // namespace tulia::lexer

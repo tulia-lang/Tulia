@@ -1,7 +1,7 @@
 /// @file
 /// @brief Expressions that have no file of their own.
 
-#include "slang/ast/expressions.hpp"
+#include "tulia/ast/expressions.hpp"
 
 #include "bounds.hpp"
 #include "builtins.hpp"
@@ -14,10 +14,10 @@
 #include "patterns.hpp"
 #include "syntax_queries.hpp"
 
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -27,9 +27,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::unique_ptr<HirExpr> ModuleAnalyzer::lower_expr(const ast::Expr* expr, TypeId expected) {
   auto res = lower_expr_inner(expr, expected);
@@ -285,4 +285,4 @@ std::unique_ptr<HirExpr> ModuleAnalyzer::error_expr(source::SourceSpan span) {
   });
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

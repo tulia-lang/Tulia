@@ -1,8 +1,8 @@
-#include "slang/diag/codes.hpp"
-#include "slang/diag/diagnostic.hpp"
-#include "slang/lexer/lexer.hpp"
-#include "slang/source/source_buffer.hpp"
-#include "slang/support/logger.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/lexer/lexer.hpp"
+#include "tulia/source/source_buffer.hpp"
+#include "tulia/support/logger.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -13,16 +13,16 @@
 #include <string_view>
 #include <vector>
 
-using namespace slang::lexer;
-using namespace slang::source;
-using namespace slang::diag;
-using namespace slang::support;
+using namespace tulia::lexer;
+using namespace tulia::source;
+using namespace tulia::diag;
+using namespace tulia::support;
 
 namespace {
 
 std::vector<Token> lex_text(std::string text, DiagnosticEngine& diag, LexerOptions opts = {},
                             Logger* logger = nullptr) {
-  SourceBuffer buf("test.sl", std::move(text));
+  SourceBuffer buf("test.tul", std::move(text));
   Lexer lexer(buf, diag, logger, opts);
   return lexer.tokenize_all();
 }
@@ -293,14 +293,14 @@ TEST_CASE("Lexer reports structured caret diagnostics for malformed tokens and r
   Logger logger(LoggerConfig{.level = LogLevel::Debug, .categories = LogCategory::Lexer},
                 &log_sink);
 
-  SourceBuffer buf("bad.sl", "const a = 0b102;\n"
-                             "const b = 1.5e;\n"
-                             "const c = '';\n"
-                             "const d = 'ab';\n"
-                             "const e = \"\\u{D800}\";\n"
-                             "const s = f\"bad } brace\";\n"
-                             "const u = \"unclosed\n"
-                             "/* still open");
+  SourceBuffer buf("bad.tul", "const a = 0b102;\n"
+                              "const b = 1.5e;\n"
+                              "const c = '';\n"
+                              "const d = 'ab';\n"
+                              "const e = \"\\u{D800}\";\n"
+                              "const s = f\"bad } brace\";\n"
+                              "const u = \"unclosed\n"
+                              "/* still open");
   DiagnosticEngine diag;
   Lexer lexer(buf, diag, &logger);
   const auto toks = lexer.tokenize_all();
@@ -408,7 +408,7 @@ TEST_CASE("A file that is not UTF-8 is reported once, wherever its first wrong b
 }
 
 TEST_CASE("The grammar has every keyword", "[lexer][keywords][docs]") {
-  for (const char* path : {SLANG_GRAMMAR, SLANG_LEXER_GRAMMAR}) {
+  for (const char* path : {TULIA_GRAMMAR, TULIA_LEXER_GRAMMAR}) {
     CAPTURE(path);
     std::ifstream file(path);
     const std::string grammar((std::istreambuf_iterator<char>(file)), {});

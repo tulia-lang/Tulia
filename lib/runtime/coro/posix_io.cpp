@@ -5,7 +5,7 @@
 #include "descriptor.hpp"
 #include "system_io.hpp"
 
-#include "slang/runtime/rt_io.h"
+#include "tulia/runtime/rt_io.h"
 
 #include <cerrno>
 #include <csignal>
@@ -13,20 +13,20 @@
 #include <poll.h>
 #include <unistd.h>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 namespace {
 
 /// @brief Calls until no signal has interrupted it.
 /// @param call System call that gives a count, or -1 and sets errno.
-/// @return The count, SLANG_IO_NOT_NOW, or the error negated.
+/// @return The count, TULIA_IO_NOT_NOW, or the error negated.
 template <class Call> std::int64_t count_or_error(Call call) noexcept {
   for (;;) {
     const ssize_t count = call();
     if (count >= 0)
       return count;
     if (errno == EAGAIN) // on Linux and macOS, also EWOULDBLOCK
-      return SLANG_IO_NOT_NOW;
+      return TULIA_IO_NOT_NOW;
     if (errno != EINTR)
       return -errno;
   }
@@ -109,4 +109,4 @@ void wait_until_ready(int fd, Side side) noexcept {
   (void)poll_one(fd, side, -1);
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

@@ -5,7 +5,7 @@
 
 #include "coro_loop_outline.hpp"
 
-#include "slang/hir/module.hpp"
+#include "tulia/hir/module.hpp"
 
 #include <llvm/IR/Attributes.h>
 #include <llvm/IR/DataLayout.h>
@@ -17,7 +17,7 @@
 #include <variant>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 namespace {
 
@@ -137,4 +137,4 @@ void mark_coro_alias_hints(llvm::Function& coro_fn, const hir::HirFunction& fn,
     coro_fn.addFnAttr(kCoroReadOnlyParamsAttr, std::to_string(readonly_mask));
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
