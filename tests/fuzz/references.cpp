@@ -375,13 +375,13 @@ constexpr auto kActions = std::to_array<std::string_view>(
      "println({v:bag}.items[0][..]);",
      "println({v:bag}.map[\"key\"][..]);",
      "println({v:bag}.q[0][..]);",
-     "{ const t = cor send_echo({v:ch}, {e:text}); select { const r <- {v:ch} { println(r); } } "
-     "wait t; }",
+     "{ const ch_l = {v:ch}; const t = cor send_echo(ch_l, {e:text}); "
+     "select { const r <- ch_l { println(r); } } wait t; }",
      "{ const cap = {e:text}; const fn_c = fun[move cap]() -> String { return move cap; }; "
      "const t = cor fn_c(); println(wait t); }",
-     "{ const t = cor fun(c: Chan![String]) { const s = region r { "
+     "{ const ch_l = {v:ch}; const t = cor fun(c: Chan![String]) { const s = region r { "
      "var v = collections.Vec![String]@(region: r)(); v.push(String(\"reg\")); "
-     "yield String(v[0][..]); }; c <- move s; }({v:ch}); println(<- {v:ch}); wait t; }",
+     "yield String(v[0][..]); }; c <- move s; }(ch_l); println(<- ch_l); wait t; }",
      "if var Option.Some(iv) = Option![String].Some({e:text}) { iv.extend(\"!\"); println(iv); }",
      "if var Option.Some(iv) = {v:opt}.take() { iv.extend(\"!\"); println(iv); }"});
 
