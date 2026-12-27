@@ -21,6 +21,12 @@ extern "C" fun tulia_rt_os_chmod(path: RawPtr, path_len: i64, mode: u32) -> i32;
 extern "C" fun tulia_rt_os_fchmod(fd: i32, mode: u32) -> i32;
 extern "C" fun tulia_rt_os_stat(path: RawPtr, path_len: i64, out_size: *mut i64, out_mode: *mut u32, out_kind: *mut i32, out_mtime_ns: *mut i64) -> i32;
 extern "C" fun tulia_rt_os_fstat(fd: i32, out_size: *mut i64, out_mode: *mut u32, out_kind: *mut i32, out_mtime_ns: *mut i64) -> i32;
+extern "C" fun tulia_rt_os_lstat(path: RawPtr, path_len: i64, out_size: *mut i64, out_mode: *mut u32, out_kind: *mut i32, out_mtime_ns: *mut i64) -> i32;
+extern "C" fun tulia_rt_os_symlink(target: RawPtr, target_len: i64, link_path: RawPtr, link_len: i64) -> i32;
+extern "C" fun tulia_rt_os_readlink(path: RawPtr, path_len: i64, buf: RawPtr, cap: i64) -> i64;
+extern "C" fun tulia_rt_os_opendir(path: RawPtr, path_len: i64, out_handle: *mut RawPtr) -> i32;
+extern "C" fun tulia_rt_os_readdir(handle: RawPtr, buf: RawPtr, cap: i64, out_kind: *mut i32) -> i64;
+extern "C" fun tulia_rt_os_closedir(handle: RawPtr) -> i32;
 extern "C" fun tulia_rt_os_getrandom(buf: RawPtr, len: i64) -> i64;
 extern "C" fun tulia_rt_os_map(fd: i32, len: i64, out: *mut RawPtr) -> i32;
 extern "C" fun tulia_rt_os_unmap(at: RawPtr, len: i64) -> i32;
@@ -55,12 +61,13 @@ pub struct Permissions {
 
 pub struct Metadata {
     pub size: u64;
-    /// Permission bits only; the file type is in `is_file` and `is_dir`.
+    /// Permission bits only; the file type is in `is_file`, `is_dir`, and `is_symlink`.
     pub mode: u32;
     /// Last modification, in nanoseconds since the Unix epoch.
     pub mtime_ns: i64;
     pub is_file: bool;
     pub is_dir: bool;
+    pub is_symlink: bool;
 }
 
 /// How to open a file. Start from `read`, `create`, `append`, or `rw`, then
@@ -119,6 +126,61 @@ pub struct File {
 
     pub fun open_rw(path: str) -> Result![Self, io.IoError] {
         return File.open_with(path, OpenOptions.rw());
+    }
+
+    /// Copies the contents and permission bits of `src` to `dst`, returning bytes copied.
+    pub fun copy(src: str, dst: str) -> Result![u64, io.IoError] {
+        var in_f = File.open(src)?;
+        const mode = in_f.metadata()?.mode;
+        var out_f = File.open_with(dst, OpenOptions.create().mode(mode))?;
+        var buf: [65536]u8;
+        var total: u64 = 0;
+        for {
+            const n = in_f.read(buf[..])?;
+            if n == 0 {
+                break;
+            }
+            out_f.write_all(buf[0..n])?;
+            total += n as u64;
+        }
+        out_f.set_permissions(Permissions(mode))?;
+        out_f.close()?;
+        return Result![u64, io.IoError].Ok(total);
+    }
+
+    /// Moves a file, replacing `new_path` when it exists.
+    pub fun rename(old_path: str, new_path: str) -> Result![(), io.IoError] {
+        return rename(old_path, new_path);
+    }
+
+    /// Removes (unlinks) a file or symbolic link.
+    pub fun remove(path: str) -> Result![(), io.IoError] {
+        return remove(path);
+    }
+
+    /// Whether `path` exists (following symbolic links).
+    pub fun exists(path: str) -> bool {
+        return metadata(path).is_ok();
+    }
+
+    /// Queries metadata for `path` (following symbolic links).
+    pub fun stat(path: str) -> Result![Metadata, io.IoError] {
+        return metadata(path);
+    }
+
+    /// Queries metadata for `path` without following a final symbolic link.
+    pub fun symlink_metadata(path: str) -> Result![Metadata, io.IoError] {
+        return symlink_metadata(path);
+    }
+
+    /// Creates a symbolic link at `link_path` pointing to `target`.
+    pub fun symlink(target: str, link_path: str) -> Result![(), io.IoError] {
+        return symlink(target, link_path);
+    }
+
+    /// Reads the target of symbolic link `path`.
+    pub fun read_link(path: str) -> Result![String, io.IoError] {
+        return read_link(path);
     }
 
     pub fun raw_fd(self: *Self) -> i32 {
@@ -283,7 +345,306 @@ fun make_metadata(size: i64, mode: u32, kind: i32, mtime_ns: i64) -> Metadata {
         mtime_ns: mtime_ns,
         is_file: kind == 2,
         is_dir: kind == 1,
+        is_symlink: kind == 3,
     };
+}
+
+/// Joins a directory path and child name with `/` when needed.
+fun join_child(dir: str, name: str) -> String {
+    if dir.len() == 0 or dir == "." {
+        return String(name);
+    }
+    if dir.ends_with("/") {
+        return String.concat(dir, name);
+    }
+    return String.concat(dir, "/", name);
+}
+
+/// One entry yielded by `Dir.entries()` / `ReadDir`.
+pub struct DirEntry {
+    entry_name: String;
+    full_path: String;
+    kind: i32;
+
+    /// The entry's file name (without parent directory).
+    pub fun name(self: *Self) -> str {
+        return self.entry_name[..];
+    }
+
+    /// The full path to the entry.
+    pub fun path(self: *Self) -> str {
+        return self.full_path[..];
+    }
+
+    pub fun is_dir(self: *Self) -> bool {
+        return self.kind == 1;
+    }
+
+    pub fun is_file(self: *Self) -> bool {
+        return self.kind == 2;
+    }
+
+    pub fun is_symlink(self: *Self) -> bool {
+        return self.kind == 3;
+    }
+}
+
+/// Streaming iterator over directory entries, closing the OS directory handle on drop.
+pub struct ReadDir {
+    handle: RawPtr;
+    base: String;
+
+    /// Returns the next entry, or `None` when the directory ends.
+    @[unsafe]
+    pub fun next(self: *mut Self) -> Option![Result![DirEntry, io.IoError]] {
+        if (self.handle as usize) == 0 {
+            return Option![Result![DirEntry, io.IoError]].None;
+        }
+        var buf: [4096]u8;
+        var kind: i32 = 0;
+        const n = tulia_rt_os_readdir(self.handle, buf.&mut as RawPtr, 4096, kind.&mut);
+        if n == 0 {
+            _ = tulia_rt_os_closedir(self.handle);
+            self.handle = 0 as RawPtr;
+            return Option![Result![DirEntry, io.IoError]].None;
+        }
+        if n < 0 {
+            return Option![Result![DirEntry, io.IoError]].Some(
+                Result![DirEntry, io.IoError].Err(io.io_error_from_errno(n as i32))
+            );
+        }
+        const name_str = match str.from_utf8(buf[0..n as usize]) {
+            Result.Ok(s) => s,
+            Result.Err(_) => {
+                return Option![Result![DirEntry, io.IoError]].Some(
+                    Result![DirEntry, io.IoError].Err(io.IoError.InvalidInput)
+                );
+            },
+        };
+        const full = join_child(self.base[..], name_str);
+        if kind == 0 {
+            match symlink_metadata(full[..]) {
+                Result.Ok(m) => {
+                    if m.is_dir {
+                        kind = 1;
+                    } else if m.is_file {
+                        kind = 2;
+                    } else if m.is_symlink {
+                        kind = 3;
+                    }
+                },
+                Result.Err(_) => {},
+            }
+        }
+        return Option![Result![DirEntry, io.IoError]].Some(
+            Result![DirEntry, io.IoError].Ok(DirEntry.{
+                entry_name: String(name_str),
+                full_path: full,
+                kind: kind,
+            })
+        );
+    }
+
+    @[unsafe]
+    pub fun drop(self: *mut Self) {
+        if (self.handle as usize) != 0 {
+            _ = tulia_rt_os_closedir(self.handle);
+            self.handle = 0 as RawPtr;
+        }
+    }
+}
+
+/// Handle to a filesystem directory, supporting listing, child file/subdir operations, and
+/// recursive creation or removal.
+pub struct Dir {
+    dir_path: String;
+
+    /// Opens an existing directory, failing if `path` does not exist or is not a directory.
+    pub fun open(path: str) -> Result![Self, io.IoError] {
+        const meta = metadata(path)?;
+        if not meta.is_dir {
+            return Result![Self, io.IoError].Err(io.IoError.InvalidInput);
+        }
+        return Result![Self, io.IoError].Ok(Dir.{ dir_path: String(path) });
+    }
+
+    /// Creates a new directory at `path` and returns a `Dir` handle to it.
+    pub fun create(path: str, mode: u32 = 0o755) -> Result![Self, io.IoError] {
+        create_dir(path, mode: mode)?;
+        return Result![Self, io.IoError].Ok(Dir.{ dir_path: String(path) });
+    }
+
+    /// Creates `path` and all missing parent directories, succeeding if `path` is already a
+    /// directory.
+    pub fun create_all(path: str, mode: u32 = 0o755) -> Result![Self, io.IoError] {
+        create_dir_all(path, mode: mode)?;
+        return Result![Self, io.IoError].Ok(Dir.{ dir_path: String(path) });
+    }
+
+    /// Removes an empty directory at `path`.
+    pub fun remove(path: str) -> Result![(), io.IoError] {
+        return remove_dir(path);
+    }
+
+    /// Recursively removes a directory and all its contents without following symbolic links.
+    pub fun remove_all(path: str) -> Result![(), io.IoError] {
+        return remove_dir_all(path);
+    }
+
+    /// Returns this directory's path.
+    pub fun path(self: *Self) -> str {
+        return self.dir_path[..];
+    }
+
+    /// Returns a streaming iterator over this directory's entries (excluding `.` and `..`).
+    pub fun entries(self: *Self) -> Result![ReadDir, io.IoError] {
+        return read_dir(self.dir_path[..]);
+    }
+
+    /// Opens an existing file inside this directory for reading.
+    pub fun open_file(self: *Self, name: str) -> Result![File, io.IoError] {
+        const full = join_child(self.dir_path[..], name);
+        return File.open(full[..]);
+    }
+
+    /// Creates or truncates a file inside this directory.
+    pub fun create_file(self: *Self, name: str) -> Result![File, io.IoError] {
+        const full = join_child(self.dir_path[..], name);
+        return File.create(full[..]);
+    }
+
+    /// Creates a subdirectory inside this directory.
+    pub fun create_subdir(self: *Self, name: str, mode: u32 = 0o755) -> Result![Self, io.IoError] {
+        const full = join_child(self.dir_path[..], name);
+        return Dir.create(full[..], mode: mode);
+    }
+
+    /// Removes a file or symbolic link inside this directory.
+    pub fun remove_file(self: *Self, name: str) -> Result![(), io.IoError] {
+        const full = join_child(self.dir_path[..], name);
+        return remove(full[..]);
+    }
+
+    /// Removes an empty subdirectory inside this directory.
+    pub fun remove_subdir(self: *Self, name: str) -> Result![(), io.IoError] {
+        const full = join_child(self.dir_path[..], name);
+        return remove_dir(full[..]);
+    }
+
+    /// Whether a child `name` exists inside this directory.
+    pub fun exists(self: *Self, name: str) -> bool {
+        const full = join_child(self.dir_path[..], name);
+        return metadata(full[..]).is_ok();
+    }
+}
+
+/// Opens a streaming directory iterator for `path` (excluding `.` and `..`).
+@[unsafe]
+pub fun read_dir(path: str) -> Result![ReadDir, io.IoError] {
+    var handle = 0 as RawPtr;
+    status(tulia_rt_os_opendir(str_ptr(path), path.len() as i64, handle.&mut))?;
+    return Result![ReadDir, io.IoError].Ok(ReadDir.{ handle: handle, base: String(path) });
+}
+
+/// Creates `path` and every missing parent directory.
+pub fun create_dir_all(path: str, mode: u32 = 0o755) -> Result![(), io.IoError] {
+    if path.len() == 0 {
+        return Result![(), io.IoError].Err(io.IoError.InvalidInput);
+    }
+    match metadata(path) {
+        Result.Ok(m) => {
+            if m.is_dir {
+                return Result![(), io.IoError].Ok(());
+            }
+            return Result![(), io.IoError].Err(io.IoError.AlreadyExists);
+        },
+        Result.Err(_) => {},
+    }
+    const b = path as []u8;
+    var i: usize = 0;
+    if b[0] == 47 {
+        i = 1;
+    }
+    for i < b.len() {
+        for i < b.len() and b[i] != 47 {
+            i += 1;
+        }
+        const prefix = path[0..i];
+        if prefix.len() > 0 {
+            match create_dir(prefix, mode: mode) {
+                Result.Ok(_) => {},
+                Result.Err(e) => {
+                    const exists = match e { io.IoError.AlreadyExists => true, _ => false, };
+                    if not exists {
+                        return Result![(), io.IoError].Err(e);
+                    }
+                    const m = metadata(prefix)?;
+                    if not m.is_dir {
+                        return Result![(), io.IoError].Err(io.IoError.AlreadyExists);
+                    }
+                },
+            }
+        }
+        for i < b.len() and b[i] == 47 {
+            i += 1;
+        }
+    }
+    return Result![(), io.IoError].Ok(());
+}
+
+/// Recursively removes `path` and its contents without following symbolic links.
+pub fun remove_dir_all(path: str) -> Result![(), io.IoError] {
+    const meta = symlink_metadata(path)?;
+    if meta.is_symlink or not meta.is_dir {
+        return remove(path);
+    }
+    var it = read_dir(path)?;
+    for entry_res <- it {
+        const entry = (move entry_res)?;
+        if entry.is_dir() and not entry.is_symlink() {
+            remove_dir_all(entry.path())?;
+        } else {
+            remove(entry.path())?;
+        }
+    }
+    return remove_dir(path);
+}
+
+/// Copies the file at `src` to `dst`, returning bytes copied.
+pub fun copy(src: str, dst: str) -> Result![u64, io.IoError] {
+    return File.copy(src, dst);
+}
+
+/// Creates a symbolic link at `link_path` pointing to `target`.
+@[unsafe]
+pub fun symlink(target: str, link_path: str) -> Result![(), io.IoError] {
+    return status(tulia_rt_os_symlink(str_ptr(target), target.len() as i64,
+                                      str_ptr(link_path), link_path.len() as i64));
+}
+
+/// Reads the target of symbolic link `path`.
+@[unsafe]
+pub fun read_link(path: str) -> Result![String, io.IoError] {
+    var buf: [4096]u8;
+    const n = tulia_rt_os_readlink(str_ptr(path), path.len() as i64, buf.&mut as RawPtr, 4096);
+    if n < 0 {
+        return Result![String, io.IoError].Err(io.io_error_from_errno(n as i32));
+    }
+    return match str.from_utf8(buf[0..n as usize]) {
+        Result.Ok(s) => Result![String, io.IoError].Ok(String(s)),
+        Result.Err(_) => Result![String, io.IoError].Err(io.IoError.InvalidInput),
+    };
+}
+
+/// Queries metadata for `path` without following a final symbolic link.
+@[unsafe]
+pub fun symlink_metadata(path: str) -> Result![Metadata, io.IoError] {
+    var size: i64 = 0;
+    var mode: u32 = 0;
+    var kind: i32 = 0;
+    var mtime: i64 = 0;
+    status(tulia_rt_os_lstat(str_ptr(path), path.len() as i64, size.&mut, mode.&mut, kind.&mut, mtime.&mut))?;
+    return Result![Metadata, io.IoError].Ok(make_metadata(size, mode, kind, mtime));
 }
 
 /// Moves a file, replacing `new_path` when it exists.

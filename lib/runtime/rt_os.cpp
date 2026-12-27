@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <dirent.h>
 #include <fcntl.h>
 #include <string>
 #include <sys/mman.h>
@@ -85,7 +86,7 @@ void fill_stat(const struct stat& st, int64_t* out_size, uint32_t* out_mode, int
   if (out_mode != nullptr)
     *out_mode = static_cast<uint32_t>(st.st_mode & 07777U);
   if (out_kind != nullptr)
-    *out_kind = S_ISDIR(st.st_mode) ? 1 : (S_ISREG(st.st_mode) ? 2 : 0);
+    *out_kind = S_ISDIR(st.st_mode) ? 1 : (S_ISREG(st.st_mode) ? 2 : (S_ISLNK(st.st_mode) ? 3 : 0));
   if (out_mtime_ns != nullptr)
     *out_mtime_ns = static_cast<int64_t>(st.st_mtim.tv_sec) * 1'000'000'000 +
                     static_cast<int64_t>(st.st_mtim.tv_nsec);
@@ -290,6 +291,91 @@ int32_t tulia_rt_os_fstat(int32_t fd, int64_t* out_size, uint32_t* out_mode, int
     return -errno;
   fill_stat(st, out_size, out_mode, out_kind, out_mtime_ns);
   return 0;
+}
+
+int32_t tulia_rt_os_lstat(const char* path, int64_t path_len, int64_t* out_size, uint32_t* out_mode,
+                          int32_t* out_kind, int64_t* out_mtime_ns) {
+  const std::string p = to_cstr(path, path_len);
+  if (has_nul(p))
+    return -EINVAL;
+  struct stat st{};
+  if (::lstat(p.c_str(), &st) < 0)
+    return -errno;
+  fill_stat(st, out_size, out_mode, out_kind, out_mtime_ns);
+  return 0;
+}
+
+int32_t tulia_rt_os_symlink(const char* target, int64_t target_len, const char* link_path,
+                            int64_t link_len) {
+  const std::string t = to_cstr(target, target_len);
+  const std::string l = to_cstr(link_path, link_len);
+  if (has_nul(t) || has_nul(l))
+    return -EINVAL;
+  return ret_errno(::symlink(t.c_str(), l.c_str()));
+}
+
+int64_t tulia_rt_os_readlink(const char* path, int64_t path_len, uint8_t* buf, int64_t cap) {
+  if (buf == nullptr || cap <= 0)
+    return -EINVAL;
+  const std::string p = to_cstr(path, path_len);
+  if (has_nul(p))
+    return -EINVAL;
+  const ssize_t n =
+      ::readlink(p.c_str(), reinterpret_cast<char*>(buf), static_cast<size_t>(cap));
+  if (n < 0)
+    return -errno;
+  if (n >= cap)
+    return -ERANGE;
+  return static_cast<int64_t>(n);
+}
+
+int32_t tulia_rt_os_opendir(const char* path, int64_t path_len, void** out_handle) {
+  if (out_handle == nullptr)
+    return -EINVAL;
+  const std::string p = to_cstr(path, path_len);
+  if (has_nul(p))
+    return -EINVAL;
+  DIR* dir = ::opendir(p.c_str());
+  if (dir == nullptr)
+    return -errno;
+  *out_handle = dir;
+  return 0;
+}
+
+int64_t tulia_rt_os_readdir(void* handle, uint8_t* buf, int64_t cap, int32_t* out_kind) {
+  if (handle == nullptr || buf == nullptr || cap <= 0)
+    return -EINVAL;
+  auto* dir = static_cast<DIR*>(handle);
+  for (;;) {
+    errno = 0;
+    struct dirent* ent = ::readdir(dir);
+    if (ent == nullptr)
+      return errno != 0 ? -errno : 0;
+    const char* name = ent->d_name;
+    if (std::strcmp(name, ".") == 0 || std::strcmp(name, "..") == 0)
+      continue;
+    const size_t nlen = std::strlen(name);
+    if (nlen > static_cast<size_t>(cap))
+      return -ERANGE;
+    std::memcpy(buf, name, nlen);
+    if (out_kind != nullptr) {
+      int32_t kind = 0;
+      if (ent->d_type == DT_DIR)
+        kind = 1;
+      else if (ent->d_type == DT_REG)
+        kind = 2;
+      else if (ent->d_type == DT_LNK)
+        kind = 3;
+      *out_kind = kind;
+    }
+    return static_cast<int64_t>(nlen);
+  }
+}
+
+int32_t tulia_rt_os_closedir(void* handle) {
+  if (handle == nullptr)
+    return 0;
+  return ret_errno(::closedir(static_cast<DIR*>(handle)));
 }
 
 int64_t tulia_rt_os_getenv_buf(const char* name, int64_t name_len, uint8_t* buf, int64_t cap) {
