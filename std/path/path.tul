@@ -1,0 +1,418 @@
+/// @file std/path/path.tul
+/// @brief Raw-byte OS paths: borrowed `Path` and owned, mutable `PathBuf`.
+///
+/// Paths store raw bytes (`[]u8` / `Vec![u8]`) so non-UTF-8 OS paths are preserved losslessly.
+/// `PathBuf` implements `op borrow -> Path`, so every `Path` inspection method can be called
+/// directly on a `PathBuf`.
+
+import std.core;
+import std.collections;
+
+const SEP: u8 = 47; // '/'
+const DOT: u8 = 46; // '.'
+
+/// Strips trailing `/` bytes while keeping a leading `/` for root paths.
+fun strip_trailing_seps(b: []u8) -> []u8 {
+    var end = b.len();
+    for end > 1 and b[end - 1] == SEP {
+        end -= 1;
+    }
+    return b[0..end];
+}
+
+/// Returns the index of the last `/` in `b`, or `None`.
+fun rfind_sep(b: []u8) -> Option![usize] {
+    var i = b.len();
+    for i > 0 {
+        i -= 1;
+        if b[i] == SEP {
+            return Option![usize].Some(i);
+        }
+    }
+    return Option![usize].None;
+}
+
+/// Returns the index of the last `.` in a file name that separates stem and extension (ignoring
+/// leading dots like `.gitignore`).
+fun split_ext_dot(name: []u8) -> Option![usize] {
+    var i = name.len();
+    for i > 1 {
+        i -= 1;
+        if name[i] == DOT {
+            return Option![usize].Some(i);
+        }
+    }
+    return Option![usize].None;
+}
+
+/// Borrowed view of a filesystem path (may contain non-UTF-8 bytes).
+pub struct Path {
+    bytes: []u8;
+
+    /// Wraps a UTF-8 `str` as a `Path`.
+    pub fun from_str(s: str) -> Self {
+        return Path.{ bytes: s as []u8 };
+    }
+
+    /// Wraps raw path bytes as a `Path`.
+    pub fun from_bytes(b: []u8) -> Self {
+        return Path.{ bytes: b };
+    }
+
+    /// Returns the raw underlying bytes.
+    pub fun as_bytes(self: *Self) -> []u8 {
+        return self.bytes;
+    }
+
+    /// Returns the path as UTF-8 `str`, or `None` if it contains invalid UTF-8.
+    pub fun as_str(self: *Self) -> Option![str] {
+        return match str.from_utf8(self.bytes) {
+            Result.Ok(s) => Option![str].Some(s),
+            Result.Err(_) => Option![str].None,
+        };
+    }
+
+    pub fun is_empty(self: *Self) -> bool {
+        return self.bytes.len() == 0;
+    }
+
+    pub fun is_absolute(self: *Self) -> bool {
+        return self.bytes.len() > 0 and self.bytes[0] == SEP;
+    }
+
+    pub fun is_relative(self: *Self) -> bool {
+        return not self.is_absolute();
+    }
+
+    /// Returns the parent directory path, or `None` for `""` and `"/"`.
+    pub fun parent(self: *Self) -> Option![Path] {
+        const clean = strip_trailing_seps(self.bytes);
+        if clean.len() == 0 {
+            return Option![Path].None;
+        }
+        if clean.len() == 1 and clean[0] == SEP {
+            return Option![Path].None;
+        }
+        return match rfind_sep(clean) {
+            Option.Some(pos) => if pos == 0 {
+                yield Option![Path].Some(Path.{ bytes: clean[0..1] });
+            } else {
+                yield Option![Path].Some(Path.{ bytes: strip_trailing_seps(clean[0..pos]) });
+            },
+            Option.None => Option![Path].Some(Path.{ bytes: clean[0..0] }),
+        };
+    }
+
+    /// Returns the final component of the path, or `None` for empty, `"/"`, or trailing `".."`.
+    pub fun file_name(self: *Self) -> Option![Path] {
+        const clean = strip_trailing_seps(self.bytes);
+        if clean.len() == 0 {
+            return Option![Path].None;
+        }
+        if clean.len() == 1 and clean[0] == SEP {
+            return Option![Path].None;
+        }
+        const comp = match rfind_sep(clean) {
+            Option.Some(pos) => clean[pos + 1..clean.len()],
+            Option.None => clean,
+        };
+        if (comp.len() == 1 and comp[0] == DOT) or (comp.len() == 2 and comp[0] == DOT and comp[1] == DOT) {
+            return Option![Path].None;
+        }
+        return Option![Path].Some(Path.{ bytes: comp });
+    }
+
+    /// Returns the file name without its final extension (e.g. `"foo.tar.gz"` -> `"foo.tar"`).
+    pub fun file_stem(self: *Self) -> Option![Path] {
+        const name = match self.file_name() {
+            Option.Some(n) => n.bytes,
+            Option.None => { return Option![Path].None; },
+        };
+        return match split_ext_dot(name) {
+            Option.Some(dot) => Option![Path].Some(Path.{ bytes: name[0..dot] }),
+            Option.None => Option![Path].Some(Path.{ bytes: name }),
+        };
+    }
+
+    /// Returns the final extension without the leading `.`, or `None`.
+    pub fun extension(self: *Self) -> Option![Path] {
+        const name = match self.file_name() {
+            Option.Some(n) => n.bytes,
+            Option.None => { return Option![Path].None; },
+        };
+        return match split_ext_dot(name) {
+            Option.Some(dot) => Option![Path].Some(Path.{ bytes: name[dot + 1..name.len()] }),
+            Option.None => Option![Path].None,
+        };
+    }
+
+    /// Whether `self` begins with component-aligned prefix `prefix`.
+    pub fun starts_with(self: *Self, prefix: Path) -> bool {
+        const a = strip_trailing_seps(self.bytes);
+        const b = strip_trailing_seps(prefix.bytes);
+        if b.len() == 0 {
+            return true;
+        }
+        if b.len() > a.len() {
+            return false;
+        }
+        for var i: usize = 0; i < b.len(); i += 1 {
+            if a[i] != b[i] {
+                return false;
+            }
+        }
+        if b.len() == a.len() or (b.len() == 1 and b[0] == SEP) {
+            return true;
+        }
+        return a[b.len()] == SEP;
+    }
+
+    /// Whether `self` ends with component-aligned suffix `suffix`.
+    pub fun ends_with(self: *Self, suffix: Path) -> bool {
+        const a = strip_trailing_seps(self.bytes);
+        const b = strip_trailing_seps(suffix.bytes);
+        if b.len() == 0 {
+            return true;
+        }
+        if b.len() > a.len() {
+            return false;
+        }
+        const off = a.len() - b.len();
+        for var i: usize = 0; i < b.len(); i += 1 {
+            if a[off + i] != b[i] {
+                return false;
+            }
+        }
+        return off == 0 or a[off - 1] == SEP;
+    }
+
+    /// Creates an owned `PathBuf` copy of `self`.
+    pub fun to_owned(self: *Self) -> PathBuf {
+        return PathBuf.from_bytes(self.bytes);
+    }
+
+    /// Joins `part` onto `self`, returning a new `PathBuf`.
+    pub fun join(self: *Self, part: Path) -> PathBuf {
+        var out = self.to_owned();
+        out.push_path(part);
+        return out;
+    }
+
+    /// Joins a `str` onto `self`, returning a new `PathBuf`.
+    pub fun join_str(self: *Self, part: str) -> PathBuf {
+        var out = self.to_owned();
+        out.push(part);
+        return out;
+    }
+
+    /// Lexically resolves `.` and `..` components without accessing the filesystem.
+    pub fun normalize(self: *Self) -> PathBuf {
+        const abs = self.is_absolute();
+        var stack = collections.Vec![(usize, usize)]();
+        var i: usize = 0;
+        const b = self.bytes;
+        for i < b.len() {
+            for i < b.len() and b[i] == SEP {
+                i += 1;
+            }
+            const start = i;
+            for i < b.len() and b[i] != SEP {
+                i += 1;
+            }
+            const len = i - start;
+            if len == 0 {
+                continue;
+            }
+            if len == 1 and b[start] == DOT {
+                continue;
+            }
+            if len == 2 and b[start] == DOT and b[start + 1] == DOT {
+                if stack.len() > 0 {
+                    const (ps, pl) = stack[stack.len() - 1];
+                    const top_is_dotdot = pl == 2 and b[ps] == DOT and b[ps + 1] == DOT;
+                    if not top_is_dotdot {
+                        _ = stack.pop();
+                        continue;
+                    }
+                }
+                if not abs {
+                    stack.push((start, len));
+                }
+                continue;
+            }
+            stack.push((start, len));
+        }
+        var out = PathBuf();
+        if abs {
+            out.bytes.push(SEP);
+        }
+        for var idx: usize = 0; idx < stack.len(); idx += 1 {
+            if idx > 0 {
+                out.bytes.push(SEP);
+            }
+            const (s, l) = stack[idx];
+            out.bytes.extend(b[s..s + l]);
+        }
+        if out.bytes.is_empty() and not abs {
+            out.bytes.push(DOT);
+        }
+        return out;
+    }
+
+    op ==(self: *Self, other: *Self) -> bool {
+        if self.bytes.len() != other.bytes.len() {
+            return false;
+        }
+        for var i: usize = 0; i < self.bytes.len(); i += 1 {
+            if self.bytes[i] != other.bytes[i] {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    pub fun fmt(self: *Self, buf: *mut FmtBuf) {
+        match self.as_str() {
+            Option.Some(s) => buf.write_str(s),
+            Option.None => buf.write_str("<non-utf8 path>"),
+        }
+    }
+}
+
+/// Owned, mutable filesystem path backed by raw bytes (`Vec![u8]`).
+pub struct PathBuf {
+    bytes: collections.Vec![u8];
+
+    /// Creates an empty `PathBuf`.
+    pub fun new() -> Self {
+        return PathBuf.{ bytes: collections.Vec![u8]() };
+    }
+
+    /// Creates a `PathBuf` initialized from UTF-8 `s`.
+    pub fun from_str(s: str) -> Self {
+        var v = collections.Vec![u8](cap: s.len());
+        v.extend(s as []u8);
+        return PathBuf.{ bytes: v };
+    }
+
+    /// Creates a new `PathBuf` by copying raw bytes `b`.
+    pub fun from_bytes(b: []u8) -> Self {
+        var v = collections.Vec![u8](cap: b.len());
+        v.extend(b);
+        return PathBuf.{ bytes: v };
+    }
+
+    /// Borrows this `PathBuf` as a `Path`.
+    pub fun as_path(self: *Self) -> Path {
+        return Path.{ bytes: self.bytes[..] };
+    }
+
+    op borrow(self: *Self) -> []u8 {
+        return self.bytes[..];
+    }
+
+    /// Returns the raw underlying bytes.
+    pub fun as_bytes(self: *Self) -> []u8 {
+        return self.bytes[..];
+    }
+
+    /// Returns the path as UTF-8 `str`, or `None` if it contains invalid UTF-8.
+    pub fun as_str(self: *Self) -> Option![str] {
+        return self.as_path().as_str();
+    }
+
+    pub fun is_empty(self: *Self) -> bool { return self.as_path().is_empty(); }
+    pub fun is_absolute(self: *Self) -> bool { return self.as_path().is_absolute(); }
+    pub fun is_relative(self: *Self) -> bool { return self.as_path().is_relative(); }
+    pub fun parent(self: *Self) -> Option![Path] { return self.as_path().parent(); }
+    pub fun file_name(self: *Self) -> Option![Path] { return self.as_path().file_name(); }
+    pub fun file_stem(self: *Self) -> Option![Path] { return self.as_path().file_stem(); }
+    pub fun extension(self: *Self) -> Option![Path] { return self.as_path().extension(); }
+    pub fun starts_with(self: *Self, prefix: Path) -> bool { return self.as_path().starts_with(prefix); }
+    pub fun ends_with(self: *Self, suffix: Path) -> bool { return self.as_path().ends_with(suffix); }
+    pub fun join(self: *Self, part: Path) -> PathBuf { return self.as_path().join(part); }
+    pub fun join_str(self: *Self, part: str) -> PathBuf { return self.as_path().join_str(part); }
+    pub fun normalize(self: *Self) -> PathBuf { return self.as_path().normalize(); }
+
+    /// Appends `part` to `self`, inserting `/` if needed; replaces `self` if `part` is absolute.
+    pub fun push_path(self: *mut Self, part: Path) {
+        if part.is_absolute() {
+            self.bytes.clear();
+            self.bytes.extend(part.bytes);
+            return;
+        }
+        if part.is_empty() {
+            return;
+        }
+        if self.bytes.len() > 0 and self.bytes[self.bytes.len() - 1] != SEP {
+            self.bytes.push(SEP);
+        }
+        self.bytes.extend(part.bytes);
+    }
+
+    /// Appends a `str` component or relative path to `self`.
+    pub fun push(self: *mut Self, part: str) {
+        self.push_path(Path.from_str(part));
+    }
+
+    /// Truncates `self` to its `parent()`. Returns `false` if there is no parent.
+    pub fun pop(self: *mut Self) -> bool {
+        const new_len = match self.as_path().parent() {
+            Option.Some(p) => p.bytes.len(),
+            Option.None => { return false; },
+        };
+        self.bytes.truncate(new_len);
+        return true;
+    }
+
+    /// Replaces the final file name component with `name` (or pushes `name` if none).
+    pub fun set_file_name(self: *mut Self, name: str) {
+        if self.as_path().file_name().is_some() {
+            _ = self.pop();
+        }
+        self.push(name);
+    }
+
+    /// Replaces or adds the file extension (`""` removes the extension). Returns `false` if there
+    /// is no file name.
+    pub fun set_extension(self: *mut Self, ext: str) -> bool {
+        const clean_len = strip_trailing_seps(self.bytes[..]).len();
+        self.bytes.truncate(clean_len);
+        if self.as_path().file_name().is_none() {
+            return false;
+        }
+        const start = match rfind_sep(self.bytes[..]) {
+            Option.Some(pos) => pos + 1,
+            Option.None => 0,
+        };
+        const name = self.bytes[start..self.bytes.len()];
+        match split_ext_dot(name) {
+            Option.Some(dot) => self.bytes.truncate(start + dot),
+            Option.None => {},
+        }
+        if ext.len() > 0 {
+            self.bytes.push(DOT);
+            self.bytes.extend(ext as []u8);
+        }
+        return true;
+    }
+
+    /// Empties the path buffer, keeping its allocation.
+    pub fun clear(self: *mut Self) {
+        self.bytes.clear();
+    }
+
+    op ==(self: *Self, other: *Self) -> bool {
+        return self.as_path() == other.as_path();
+    }
+
+    pub fun fmt(self: *Self, buf: *mut FmtBuf) {
+        self.as_path().fmt(buf);
+    }
+}
+
+fits core.Dup for PathBuf {
+    fun dup(self: *Self) -> Self {
+        return PathBuf.from_bytes(self.bytes[..]);
+    }
+}
