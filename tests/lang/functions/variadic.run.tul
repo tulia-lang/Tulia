@@ -129,7 +129,7 @@ fun main() {
     var vec = collections.Vec![i64]();
     vec.push(10);
     vec.push(20);
-    println(f"{sum(...fixed)} {sum(...tul)} {sum(...msl)} {sum(...vec[..])}");
+    println(f"{sum(...fixed)} {sum(...sl)} {sum(...msl)} {sum(...vec[..])}");
 
     // Non-Copy spread borrows without moving
     const words = [String("hi"), String("there")];
@@ -150,7 +150,7 @@ fun main() {
     println(f"{res} {log}");
 
     // Generic inference (positional, spread, literals, static owner inference)
-    println(f"{first(7, 8)} {first("ok")} {first(...fixed)} {first(...tul)}");
+    println(f"{first(7, 8)} {first("ok")} {first(...fixed)} {first(...sl)}");
     println(f"{count_with_first(1 as i32, 2, 3)} {Holder.from_all(10, 20, 30).total}");
 
     // Function value signature takes []T
