@@ -23,6 +23,7 @@
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <utility>
 
 namespace {
 
@@ -354,9 +355,9 @@ int64_t tulia_rt_os_readdir(void* handle, uint8_t* buf, int64_t cap, int32_t* ou
     if (std::strcmp(name, ".") == 0 || std::strcmp(name, "..") == 0)
       continue;
     const size_t nlen = std::strlen(name);
-    if (nlen > static_cast<size_t>(cap))
+    if (std::cmp_greater(nlen, cap))
       return -ERANGE;
-    std::memcpy(buf, name, nlen);
+    std::copy_n(reinterpret_cast<const uint8_t*>(name), nlen, buf);
     if (out_kind != nullptr) {
       int32_t kind = 0;
       if (ent->d_type == DT_DIR)

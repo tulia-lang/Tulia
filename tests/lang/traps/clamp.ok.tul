@@ -1,0 +1,7 @@
+// Accepted twin of `clamp.bad_bounds.trap.tul`: valid `clamp` bounds succeed.
+
+fun main() {
+    assert((5).clamp(0, 10) == 5);
+    assert((15).clamp(0, 10) == 10);
+    assert((-3).clamp(0, 10) == 0);
+}

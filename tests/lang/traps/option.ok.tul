@@ -1,0 +1,6 @@
+// Accepted twin of `option.expect.trap.tul`: `expect` on `Some` returns the value.
+
+fun main() {
+    const x: Option![i64] = Option![i64].Some(42);
+    assert(x.expect("present") == 42);
+}

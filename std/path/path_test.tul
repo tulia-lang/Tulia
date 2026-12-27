@@ -20,7 +20,7 @@ fun path_components_and_predicates() {
     assert(root.is_absolute() and root.parent().is_none() and root.file_name().is_none());
     const empty = Path.from_str("");
     assert(empty.is_empty() and empty.is_relative() and empty.parent().is_none());
-    const dotfile = Path.from_str("/home/.gitignore");
+    const dotfile = Path.from_str("/work/.gitignore");
     assert(dotfile.file_name().expect("name").as_str().expect("utf8") == ".gitignore");
     assert(dotfile.file_stem().expect("stem").as_str().expect("utf8") == ".gitignore");
     assert(dotfile.extension().is_none());
