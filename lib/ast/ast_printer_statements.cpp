@@ -3,10 +3,10 @@
 
 #include "ast_printer_impl.hpp"
 
-#include "slang/ast/patterns.hpp"
-#include "slang/ast/statements.hpp"
+#include "tulia/ast/patterns.hpp"
+#include "tulia/ast/statements.hpp"
 
-namespace slang::ast::detail {
+namespace tulia::ast::detail {
 
 void AstPrinter::write_pattern(const Pattern* pat) {
   if (pat == nullptr) {
@@ -204,4 +204,4 @@ void AstPrinter::write_stmt(const Stmt* stmt, int indent) {
       stmt->kind);
 }
 
-} // namespace slang::ast::detail
+} // namespace tulia::ast::detail

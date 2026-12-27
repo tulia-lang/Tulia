@@ -1,11 +1,11 @@
 /// @file
 /// @brief Declared functions, constants, and generated glue caches.
 
-#ifndef SLANG_LIB_CODEGEN_STATE_DECLS_HPP
-#define SLANG_LIB_CODEGEN_STATE_DECLS_HPP
+#ifndef TULIA_LIB_CODEGEN_STATE_DECLS_HPP
+#define TULIA_LIB_CODEGEN_STATE_DECLS_HPP
 
-#include "slang/hir/fwd.hpp"
-#include "slang/hir/types.hpp"
+#include "tulia/hir/fwd.hpp"
+#include "tulia/hir/types.hpp"
 
 #include <llvm/IR/Function.h>
 #include <llvm/IR/GlobalVariable.h>
@@ -14,9 +14,9 @@
 #include <string>
 #include <unordered_map>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 /// @brief The LLVM functions of a module, each declared when first asked for.
 ///
@@ -116,6 +116,6 @@ struct DeclState {
   std::size_t thunk_counter_ = 0; ///< Number of the next function around a started call.
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_STATE_DECLS_HPP
+#endif // TULIA_LIB_CODEGEN_STATE_DECLS_HPP

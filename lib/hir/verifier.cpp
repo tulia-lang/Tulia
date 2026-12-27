@@ -1,16 +1,16 @@
 /// @file
 /// @brief HIR verifier: types, functions and statements. The rules are in `docs/hir.md`.
 
-#include "slang/hir/verifier.hpp"
+#include "tulia/hir/verifier.hpp"
 
 #include "verifier_pass.hpp"
 
-#include "slang/ast/operators.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/module.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/support/format.hpp"
 
 #include <cstddef>
 #include <optional>
@@ -20,7 +20,7 @@
 #include <variant>
 #include <vector>
 
-namespace slang::hir {
+namespace tulia::hir {
 
 std::optional<std::string> Verifier::run() {
   for (const auto& fn : mod_.functions)
@@ -362,4 +362,4 @@ std::optional<std::string> find_broken_rule(const HirModule& mod) {
   return Verifier(mod).run();
 }
 
-} // namespace slang::hir
+} // namespace tulia::hir

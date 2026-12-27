@@ -1,17 +1,17 @@
 /// @file
 /// @brief The token cursor, error recovery, and the entry points of the parser.
 
-#include "slang/parser/parser.hpp"
+#include "tulia/parser/parser.hpp"
 
 #include "parser_internal.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/expressions.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/lexer/lexer.hpp"
-#include "slang/support/format.hpp"
-#include "slang/support/logger.hpp"
-#include "slang/support/spelling.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/lexer/lexer.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/logger.hpp"
+#include "tulia/support/spelling.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -21,13 +21,13 @@
 #include <utility>
 #include <vector>
 
-namespace slang::parser {
+namespace tulia::parser {
 
 using diag::Code;
 
 Parser::Parser(const source::SourceBuffer& buffer, diag::DiagnosticEngine& diag,
                support::Logger* logger)
-    : diag_(diag), logger_(logger), is_test_file_(buffer.name().ends_with("_test.sl")) {
+    : diag_(diag), logger_(logger), is_test_file_(buffer.name().ends_with("_test.tul")) {
   lexer::Lexer lex(buffer, diag_, logger_,
                    lexer::LexerOptions{.emit_comments = false, .emit_doc_comments = true});
   tokens_ = lex.tokenize_all();
@@ -461,4 +461,4 @@ const ast::Expr* Parser::parse_single_expr(ast::BumpArena& arena) {
   return parse_expr(arena, 1);
 }
 
-} // namespace slang::parser
+} // namespace tulia::parser

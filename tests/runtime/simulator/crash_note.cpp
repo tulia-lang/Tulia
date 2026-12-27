@@ -3,22 +3,22 @@
 
 #include "crash_note.hpp"
 
-#include "slang/support/compiler.h"
+#include "tulia/support/compiler.h"
 
 #include <cstdio>
 #include <utility>
 
-#if SLANG_HAS_ASAN
+#if TULIA_HAS_ASAN
 #include <sanitizer/common_interface_defs.h>
 #endif
 
-namespace slang::rt::sim {
+namespace tulia::rt::sim {
 
 CrashNote* CrashNote::active_ = nullptr;
 
 CrashNote::CrashNote(std::function<std::string()> write_note) : write_note_(std::move(write_note)) {
   active_ = this;
-#if SLANG_HAS_ASAN
+#if TULIA_HAS_ASAN
   __sanitizer_set_death_callback(&CrashNote::print);
 #endif
   // Without AddressSanitizer a bad access is not caught here: the handler would need a stack of its
@@ -31,7 +31,7 @@ CrashNote::CrashNote(std::function<std::string()> write_note) : write_note_(std:
 
 CrashNote::~CrashNote() {
   ::sigaction(SIGABRT, &previous_abort_, nullptr);
-#if SLANG_HAS_ASAN
+#if TULIA_HAS_ASAN
   __sanitizer_set_death_callback(nullptr);
 #endif
   active_ = nullptr;
@@ -51,4 +51,4 @@ void CrashNote::on_abort(int signal) {
   ::signal(signal, SIG_DFL);
 }
 
-} // namespace slang::rt::sim
+} // namespace tulia::rt::sim

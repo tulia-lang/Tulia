@@ -6,10 +6,10 @@
 
 #include "generics.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <array>
@@ -18,9 +18,9 @@
 #include <utility>
 #include <variant>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 namespace {
 
@@ -109,7 +109,7 @@ std::unique_ptr<HirExpr> IntegerMethods::lower(std::unique_ptr<HirExpr>& recv, T
   }
 
   HirCall hc;
-  hc.callee_name = support::format("$slang_{}", fld.field);
+  hc.callee_name = support::format("$tulia_{}", fld.field);
   if (recv->type != recv_ty) {
     const auto at = recv->span;
     recv = std::make_unique<HirExpr>(HirExpr{
@@ -138,4 +138,4 @@ std::unique_ptr<HirExpr> IntegerMethods::lower(std::unique_ptr<HirExpr>& recv, T
   return std::make_unique<HirExpr>(HirExpr{.type = result, .span = span, .kind = std::move(hc)});
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

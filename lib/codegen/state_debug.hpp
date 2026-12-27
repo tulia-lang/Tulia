@@ -1,10 +1,10 @@
 /// @file
 /// @brief Debug info builder and active DWARF scope state.
 
-#ifndef SLANG_LIB_CODEGEN_STATE_DEBUG_HPP
-#define SLANG_LIB_CODEGEN_STATE_DEBUG_HPP
+#ifndef TULIA_LIB_CODEGEN_STATE_DEBUG_HPP
+#define TULIA_LIB_CODEGEN_STATE_DEBUG_HPP
 
-#include "slang/source/source_buffer.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <llvm/IR/DIBuilder.h>
 #include <llvm/IR/DebugInfoMetadata.h>
@@ -12,7 +12,7 @@
 #include <memory>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 /// @brief DWARF debug-info builder, compile unit, files, and active subprogram.
 struct DebugState {
@@ -26,6 +26,6 @@ struct DebugState {
   llvm::DISubprogram* cur_di_sp_ = nullptr;
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_STATE_DEBUG_HPP
+#endif // TULIA_LIB_CODEGEN_STATE_DEBUG_HPP

@@ -1,16 +1,16 @@
 /// @file
-/// @brief Implementation of slang::diag::DiagnosticEngine and caret snippet renderer.
+/// @brief Implementation of tulia::diag::DiagnosticEngine and caret snippet renderer.
 
-#include "slang/diag/diagnostic.hpp"
+#include "tulia/diag/diagnostic.hpp"
 
-#include "slang/diag/codes.hpp"
+#include "tulia/diag/codes.hpp"
 
 #include <algorithm>
 #include <iomanip>
 #include <iterator>
 #include <utility>
 
-namespace slang::diag {
+namespace tulia::diag {
 
 namespace {
 
@@ -248,4 +248,4 @@ void render_short(const Diagnostic& diag, const source::SourceBuffer& source, st
   out << '\n';
 }
 
-} // namespace slang::diag
+} // namespace tulia::diag

@@ -4,7 +4,7 @@
 #include "../support/temp_dir.hpp"
 #include "std_program.hpp"
 
-#include "slang/driver/driver.hpp"
+#include "tulia/driver/driver.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -15,13 +15,13 @@
 #include <sstream>
 #include <string>
 
-using namespace slang::driver;
-using namespace slang::support;
+using namespace tulia::driver;
+using namespace tulia::support;
 
 TEST_CASE("Invalid indexes, slices, and divisors stop the program", "[driver][e2e][safety]") {
   // A trap aborts, which the shell reports as 134.
   const auto stops = [](const std::string& body) {
-    return run_std_program("slang_trap_test", "fun main() -> i32 { " + body + " }\n") == 134;
+    return run_std_program("tulia_trap_test", "fun main() -> i32 { " + body + " }\n") == 134;
   };
   CHECK(stops("var a = [1, 2, 3]; var i = 3; return a[i] as i32;"));
   CHECK(stops("var a = [1, 2, 3]; var i = -1; a[i] = 9; return 0;"));
@@ -33,7 +33,7 @@ TEST_CASE("Invalid indexes, slices, and divisors stop the program", "[driver][e2
   CHECK(stops("var d = 0; return (5 / d) as i32;"));
   CHECK(stops("var d: u8 = 0; return (5 % d) as i32;"));
 
-  CHECK(run_std_program("slang_arith_edge_test", R"SL(fun main() -> i32 {
+  CHECK(run_std_program("tulia_arith_edge_test", R"SL(fun main() -> i32 {
     var min: i8 = -128;
     var minus: i8 = -1;
     if min.checked_div(minus).is_some() or min % minus != 0 { return 1; }
@@ -57,7 +57,7 @@ TEST_CASE("Invalid indexes, slices, and divisors stop the program", "[driver][e2
 }
 
 TEST_CASE("Unit values can be passed, stored, and returned like any other", "[driver][std][e2e]") {
-  CHECK(run_std_program("slang_std_unit_test", R"SL(import std.core;
+  CHECK(run_std_program("tulia_std_unit_test", R"SL(import std.core;
 struct Pair![A, B] { a: A; b: B; }
 fun id![T](x: T) -> T { return x; }
 fun noop(x: (), n: i64) -> i64 { return n; }
@@ -77,7 +77,7 @@ fun main() -> i64 {
 
 TEST_CASE("Byte strings, repeated arrays, counted loops, and bigint bit operators",
           "[driver][e2e][language]") {
-  CHECK(run_std_program("slang_language_pieces_test", R"SL(fun sum(s: []u8) -> i64 {
+  CHECK(run_std_program("tulia_language_pieces_test", R"SL(fun sum(s: []u8) -> i64 {
     var total: i64 = 0;
     for b <- s { total += b as i64; }
     return total;
@@ -121,7 +121,7 @@ fun main() -> i32 {
 }
 
 TEST_CASE("Writes through []mut T reach the lent array", "[driver][e2e][language]") {
-  CHECK(run_std_program("slang_mut_slice_test", R"SL(import std.collections;
+  CHECK(run_std_program("tulia_mut_slice_test", R"SL(import std.collections;
 
 fun fill![T: Copy](s: []mut T, value: T) {
     for i <- 0..s.len() { s[i] = value; }
@@ -151,7 +151,7 @@ fun main() -> i32 {
 }
 
 TEST_CASE("Module constants keep their value and type", "[driver][e2e][language]") {
-  CHECK(run_std_program("slang_const_array_test", R"SL(const N = 4;
+  CHECK(run_std_program("tulia_const_array_test", R"SL(const N = 4;
 const T: [3]u32 = [1, 2, 0xFFFFFFFF];
 const Z = [0 as u8; 4096];
 const F: [N]f32 = [1, 2.5, 3, 4];
@@ -188,7 +188,7 @@ fun main() -> i32 {
 }
 
 TEST_CASE("A String owns its text and is lent as str", "[driver][e2e][string]") {
-  CHECK(run_std_program("slang_string_test", R"SL(import std.collections;
+  CHECK(run_std_program("tulia_string_test", R"SL(import std.collections;
 
 struct Person { name: String; age: i64; }
 
@@ -257,7 +257,7 @@ fun main() -> i32 {
 }
 
 TEST_CASE("Values moved out of a region block are copied out of it", "[driver][std][e2e][region]") {
-  CHECK(run_std_program("slang_relocate_test", R"SL(import std.core;
+  CHECK(run_std_program("tulia_relocate_test", R"SL(import std.core;
 import std.collections;
 
 struct Person { name: String; tags: collections.Vec![String]; }
@@ -362,7 +362,7 @@ fun main() -> i32 {
 TEST_CASE("Owned values build recursive types and leave regions", "[driver][std][e2e][region]") {
   // A tree of Owned nodes is freed without leaks (LSan in debug builds), and one built in a region
   // is relocated when it is yielded out.
-  CHECK(run_std_program("slang_owned_test", R"SL(import std.core;
+  CHECK(run_std_program("tulia_owned_test", R"SL(import std.core;
 
 struct Node {
     value: i64;
@@ -408,7 +408,7 @@ fun main() -> i32 {
 
 TEST_CASE("Graphs live in a region and may point at each other",
           "[driver][std][e2e][region][borrow]") {
-  CHECK(run_std_program("slang_ring_test", R"SL(import std.core;
+  CHECK(run_std_program("tulia_ring_test", R"SL(import std.core;
 
 struct Node {
     value: i64;
@@ -459,16 +459,16 @@ fun main() -> i32 {
 TEST_CASE("A stored Region is reused by every block that activates it",
           "[driver][std][e2e][region]") {
   namespace fs = std::filesystem;
-  const fs::path std_dir = SLANG_SOURCE_STD_DIR;
+  const fs::path std_dir = TULIA_SOURCE_STD_DIR;
 
   // Builds and runs the program with `rounds` requests; returns how many slabs regions took from
   // the pool or the system.
   const auto slabs_for = [&](int rounds) -> long {
-    const fs::path tmp = slang::test_support::unique_temp_dir(std::format("slang_pool_{}", rounds));
+    const fs::path tmp = tulia::test_support::unique_temp_dir(std::format("tulia_pool_{}", rounds));
     std::error_code ec;
     fs::remove_all(tmp, ec);
     fs::create_directories(tmp, ec);
-    std::ofstream(tmp / "main.sl") << std::format(R"SL(import std.core;
+    std::ofstream(tmp / "main.tul") << std::format(R"SL(import std.core;
 import std.collections;
 import std.json;
 
@@ -498,14 +498,14 @@ fun main() -> i32 {{
     return 0;
 }}
 )SL",
-                                                  rounds);
+                                                   rounds);
     DriverOptions opts;
-    opts.command = slang::driver::Command::Build;
+    opts.command = tulia::driver::Command::Build;
     opts.allow_unused = true; // Not what this test is about.
     opts.profile_region = true;
     opts.std_path = std_dir.string();
     opts.output_path = (tmp / "program").string();
-    opts.input_files = {(tmp / "main.sl").string()};
+    opts.input_files = {(tmp / "main.tul").string()};
     Driver driver(opts);
     std::istringstream in;
     std::ostringstream out;
@@ -513,7 +513,7 @@ fun main() -> i32 {{
     REQUIRE(driver.run(in, out, err) == 0);
     const fs::path prof = tmp / "prof.json";
     const std::string cmd =
-        "SLANG_PROFILE_OUT=\"" + prof.string() + "\" \"" + (tmp / "program").string() + "\"";
+        "TULIA_PROFILE_OUT=\"" + prof.string() + "\" \"" + (tmp / "program").string() + "\"";
     const int rc = std::system(cmd.c_str());
     CHECK(WIFEXITED(rc));
     CHECK(WEXITSTATUS(rc) == 0);

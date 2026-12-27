@@ -1,5 +1,5 @@
 /// @file
-/// @brief Persistent `slangc --batch` worker process implementation.
+/// @brief Persistent `tulia --batch` worker process implementation.
 
 #include "batch_worker.hpp"
 
@@ -19,7 +19,7 @@
 
 extern char** environ; // NOLINT(readability-redundant-declaration): glibc declares it
 
-namespace slang::lang_test {
+namespace tulia::lang_test {
 
 namespace {
 
@@ -98,8 +98,8 @@ std::size_t memory_of(int pid) {
 
 } // namespace
 
-BatchWorker::BatchWorker(std::filesystem::path slangc, std::size_t most_memory)
-    : slangc_(std::move(slangc)), most_memory_(most_memory) {}
+BatchWorker::BatchWorker(std::filesystem::path tulia, std::size_t most_memory)
+    : tulia_(std::move(tulia)), most_memory_(most_memory) {}
 
 BatchWorker::~BatchWorker() {
   reset(false);
@@ -154,7 +154,7 @@ std::expected<void, std::string> BatchWorker::ensure_started() {
   ::posix_spawn_file_actions_addclose(&actions, out_pipe[0]);
   ::posix_spawn_file_actions_addclose(&actions, out_pipe[1]);
 
-  std::string exe = slangc_.string();
+  std::string exe = tulia_.string();
   std::string flag = "--batch";
   char* argv[] = {exe.data(), flag.data(), nullptr};
   pid_t child = -1;
@@ -250,4 +250,4 @@ BatchWorker::run(std::span<const std::string> args, const std::filesystem::path&
   };
 }
 
-} // namespace slang::lang_test
+} // namespace tulia::lang_test

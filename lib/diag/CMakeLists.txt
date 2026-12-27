@@ -9,10 +9,10 @@ add_custom_command(
     VERBATIM
 )
 
-add_library(slang_diag STATIC ${error_pages_inc} codes.cpp diagnostic.cpp explain.cpp)
-target_link_libraries(slang_diag PUBLIC slang_source PRIVATE slang_compiler_options)
+add_library(tulia_diag STATIC ${error_pages_inc} codes.cpp diagnostic.cpp explain.cpp)
+target_link_libraries(tulia_diag PUBLIC tulia_source PRIVATE tulia_compiler_options)
 target_include_directories(
-    slang_diag
+    tulia_diag
     PUBLIC ${PROJECT_SOURCE_DIR}/include
     PRIVATE ${CMAKE_CURRENT_BINARY_DIR}
 )

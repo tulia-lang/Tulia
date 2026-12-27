@@ -1,12 +1,12 @@
 /// @file
 /// @brief Active function lowering state (allocas, cleanups, control targets).
 
-#ifndef SLANG_LIB_CODEGEN_STATE_FN_HPP
-#define SLANG_LIB_CODEGEN_STATE_FN_HPP
+#ifndef TULIA_LIB_CODEGEN_STATE_FN_HPP
+#define TULIA_LIB_CODEGEN_STATE_FN_HPP
 
 #include "scope_exits.hpp"
 
-#include "slang/hir/fwd.hpp"
+#include "tulia/hir/fwd.hpp"
 
 #include <llvm/IR/Function.h>
 #include <llvm/IR/Instructions.h>
@@ -15,9 +15,9 @@
 #include <cstddef>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 /// @brief Per-function LLVM emission state: locals, cleanups, regions, and loops.
 struct FnState {
@@ -63,6 +63,6 @@ struct FnState {
                                                    /// @}
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_STATE_FN_HPP
+#endif // TULIA_LIB_CODEGEN_STATE_FN_HPP

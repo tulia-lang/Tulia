@@ -1,19 +1,19 @@
 /// @file
 /// @brief Implementation of AST operator formatting and deterministic AST pretty-printer.
 
-#include "slang/ast/ast_printer.hpp"
+#include "tulia/ast/ast_printer.hpp"
 
 #include "ast_printer_impl.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/operators.hpp"
-#include "slang/ast/types.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/ast/types.hpp"
 
 #include <sstream>
 #include <type_traits>
 
-namespace slang::ast {
+namespace tulia::ast {
 
 std::string_view to_string(UnaryOp op) noexcept {
   switch (op) {
@@ -388,4 +388,4 @@ std::string format_expr(const Expr* expr) {
   return os.str();
 }
 
-} // namespace slang::ast
+} // namespace tulia::ast

@@ -12,12 +12,12 @@
 #include "syntax_queries.hpp"
 #include "zero_needs.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -32,9 +32,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 namespace {
 
@@ -491,4 +491,4 @@ Generics::infer_generic_args(std::span<const ast::GenericParam> generics,
   return out;
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

@@ -1,13 +1,13 @@
 /// @file
 /// @brief Region-escape relocation glue emission.
 
-#ifndef SLANG_LIB_CODEGEN_RELOCATION_HPP
-#define SLANG_LIB_CODEGEN_RELOCATION_HPP
+#ifndef TULIA_LIB_CODEGEN_RELOCATION_HPP
+#define TULIA_LIB_CODEGEN_RELOCATION_HPP
 
 #include "emitter_state.hpp"
 
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/module.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/module.hpp"
 
 #include <llvm/IR/BasicBlock.h>
 #include <llvm/IR/Function.h>
@@ -21,7 +21,7 @@
 #include <string_view>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 class IrEmitter;
 
@@ -153,7 +153,7 @@ public:
 
   /// @brief Emits `r.alloc(value)`: moves the value into the active region and has the region
   ///        destroy it when it ends.
-  /// @param call Call of `$slang_region_alloc` with `r` and the value.
+  /// @param call Call of `$tulia_region_alloc` with `r` and the value.
   /// @return Pointer to the value in the region.
   llvm::Value* emit_region_alloc(const HirCall& call);
 
@@ -161,6 +161,6 @@ private:
   IrEmitter& e_;
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_RELOCATION_HPP
+#endif // TULIA_LIB_CODEGEN_RELOCATION_HPP

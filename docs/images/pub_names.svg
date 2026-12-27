@@ -4,7 +4,7 @@
 <defs><marker id="head-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-blue"/></marker><marker id="head-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-emerald"/></marker><marker id="head-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-rose"/></marker></defs>
 <rect width="880" height="298" rx="12" class="canvas"/>
 <rect x="20" y="20" width="442.175" height="258" rx="8" class="group"/>
-<text x="36.0" y="47" font-size="14" font-weight="700" textLength="59.0" lengthAdjust="spacingAndGlyphs" class="mono fill-slate">main.sl</text>
+<text x="36.0" y="47" font-size="14" font-weight="700" textLength="67.4" lengthAdjust="spacingAndGlyphs" class="mono fill-slate">main.tul</text>
 <rect x="486.175" y="20" width="373.825" height="258" rx="8" class="group"/>
 <text x="502.2" y="47" font-size="14" font-weight="700" textLength="73.4" lengthAdjust="spacingAndGlyphs" class="fill-slate">the module</text>
 <text x="579.7" y="47" font-size="14" font-weight="700" textLength="50.6" lengthAdjust="spacingAndGlyphs" class="mono fill-slate">prices</text>

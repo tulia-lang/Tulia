@@ -14,8 +14,8 @@
 ///  - `Atomic` has no `wait` and `notify`: the runtime sleeps on a Signal only, and code that tries
 ///    does not compile here.
 ///  - Thread::start() ignores the size of the stack and never fails.
-#ifndef SLANG_TESTS_SIMULATOR_SIMULATED_SYNC_HPP
-#define SLANG_TESTS_SIMULATOR_SIMULATED_SYNC_HPP
+#ifndef TULIA_TESTS_SIMULATOR_SIMULATED_SYNC_HPP
+#define TULIA_TESTS_SIMULATOR_SIMULATED_SYNC_HPP
 
 #include "simulated_atomic.hpp" // IWYU pragma: export
 #include "simulation.hpp"
@@ -24,13 +24,13 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace slang::rt::sync {
+namespace tulia::rt::sync {
 
 /// @brief Mutual exclusion. As large as the real one, so that layouts are the same.
 ///
 /// Whoever waits can get it next, in any order. Releasing it without holding it, taking it twice,
 /// and destroying it while it is held or waited for are findings.
-class SLANG_CAPABILITY("lock") Lock {
+class TULIA_CAPABILITY("lock") Lock {
 public:
   Lock() = default;
   Lock(const Lock&) = delete;
@@ -38,12 +38,12 @@ public:
   ~Lock();
 
   /// @brief Takes the lock, waiting for whoever holds it.
-  void acquire() noexcept SLANG_ACQUIRE();
+  void acquire() noexcept TULIA_ACQUIRE();
   /// @brief Takes the lock if nobody holds it.
   /// @return Whether it is held now.
-  [[nodiscard]] bool try_acquire() noexcept SLANG_TRY_ACQUIRE(true);
+  [[nodiscard]] bool try_acquire() noexcept TULIA_TRY_ACQUIRE(true);
   /// @brief Gives the lock back.
-  void release() noexcept SLANG_RELEASE();
+  void release() noexcept TULIA_RELEASE();
 
 private:
   [[nodiscard]] sim::WaitReason wait_reason() const {
@@ -135,6 +135,6 @@ void give_way() noexcept;
 /// @return Nanoseconds; never less than before. 0 outside of a scenario.
 std::int64_t now_ns() noexcept;
 
-} // namespace slang::rt::sync
+} // namespace tulia::rt::sync
 
-#endif // SLANG_TESTS_SIMULATOR_SIMULATED_SYNC_HPP
+#endif // TULIA_TESTS_SIMULATOR_SIMULATED_SYNC_HPP

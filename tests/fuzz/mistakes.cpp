@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace slang::fuzz {
+namespace tulia::fuzz {
 namespace {
 
 /// @brief A way to break a rule.
@@ -232,4 +232,4 @@ Mistake make_mistake(Choices& choices, Tally& tally) {
                           std::ranges::count(std::string_view(program).substr(0, mark), '\n'))};
 }
 
-} // namespace slang::fuzz
+} // namespace tulia::fuzz

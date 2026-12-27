@@ -8,8 +8,8 @@
 
 #include <string>
 
-using namespace slang::diag;
-using namespace slang::sema_tests;
+using namespace tulia::diag;
+using namespace tulia::sema_tests;
 
 TEST_CASE("A wrong name is reported once, not again where it is sliced", "[sema][diag]") {
   CHECK(error_codes("fun f() { const s = nope[..]; }") == "S0006");
@@ -66,8 +66,8 @@ TEST_CASE("A misspelled name gets the nearest one as a hint", "[sema][diag]") {
 }
 
 TEST_CASE("Names are respelled word by word", "[sema][names]") {
-  using slang::sema::NameCase;
-  using slang::sema::respell;
+  using tulia::sema::NameCase;
+  using tulia::sema::respell;
   CHECK(respell("JSONValue", NameCase::Pascal) == "JsonValue");
   CHECK(respell("json_value", NameCase::Pascal) == "JsonValue");
   CHECK(respell("userName", NameCase::Snake) == "user_name");

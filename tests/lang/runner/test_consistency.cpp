@@ -14,11 +14,11 @@
 #include <string>
 #include <vector>
 
-using namespace slang::lang_test;
+using namespace tulia::lang_test;
 
 TEST_CASE("Every code and rule has its tests and its page, and the book is whole", "[lang]") {
-  const std::filesystem::path root = SLANG_TEST_SOURCE_DIR;
-  if (std::getenv("SLANG_BLESS") != nullptr)
+  const std::filesystem::path root = TULIA_TEST_SOURCE_DIR;
+  if (std::getenv("TULIA_BLESS") != nullptr)
     write_error_lists(root);
   std::vector<std::string> gaps = find_gaps(take_inventory(root));
   std::ranges::move(find_book_gaps(root), std::back_inserter(gaps));

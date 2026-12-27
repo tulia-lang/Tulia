@@ -12,3 +12,6 @@ fecda25eb279fc26eecc9f1176cbd484fd5f4095
 
 # style: format the CMake files with cmake-format
 f2953594d5c7b16f40aeb2f9c1ebd189c2264756
+
+# refactor!: rename simple_lang (slang) to Tulia
+2c4dfeced476dc54200f333063d3ab4c8b487d65

@@ -13,8 +13,8 @@
 /// How a new deadline cannot be missed: whoever adds one first adds it and then looks until when
 /// the watcher sleeps; the watcher first says until when it will sleep and then looks at the
 /// deadlines again.
-#ifndef SLANG_RUNTIME_CORO_OUTSIDE_EVENTS_HPP
-#define SLANG_RUNTIME_CORO_OUTSIDE_EVENTS_HPP
+#ifndef TULIA_RUNTIME_CORO_OUTSIDE_EVENTS_HPP
+#define TULIA_RUNTIME_CORO_OUTSIDE_EVENTS_HPP
 
 #include "descriptor.hpp"
 #include "poller.hpp"
@@ -27,7 +27,7 @@
 #include <memory>
 #include <span>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief Timers and descriptors, and sleeping until there is something. See the head of this file.
 class OutsideEvents {
@@ -114,6 +114,6 @@ private:
   sync::Atomic<std::uint32_t> claims_under_way_{0};
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_OUTSIDE_EVENTS_HPP
+#endif // TULIA_RUNTIME_CORO_OUTSIDE_EVENTS_HPP

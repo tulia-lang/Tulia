@@ -1,14 +1,14 @@
 /// @file
 /// @brief Lets a signal handler leave `errno` as it found it.
 
-#ifndef SLANG_RUNTIME_CORO_KEPT_ERRNO_HPP
-#define SLANG_RUNTIME_CORO_KEPT_ERRNO_HPP
+#ifndef TULIA_RUNTIME_CORO_KEPT_ERRNO_HPP
+#define TULIA_RUNTIME_CORO_KEPT_ERRNO_HPP
 
 #include "../rt_unwatched.hpp"
 
 #include <cerrno>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief While it lives, `errno` may change; then it is as before.
 ///
@@ -17,9 +17,9 @@ namespace slang::rt {
 /// just read `errno`, and must not see this.
 class KeptErrno {
 public:
-  SLANG_RT_UNWATCHED KeptErrno() noexcept : before_(errno) {}
+  TULIA_RT_UNWATCHED KeptErrno() noexcept : before_(errno) {}
 
-  SLANG_RT_UNWATCHED ~KeptErrno() {
+  TULIA_RT_UNWATCHED ~KeptErrno() {
     errno = before_;
   }
 
@@ -30,6 +30,6 @@ private:
   const int before_;
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_KEPT_ERRNO_HPP
+#endif // TULIA_RUNTIME_CORO_KEPT_ERRNO_HPP

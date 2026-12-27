@@ -1,8 +1,8 @@
 /// @file
 /// @brief Language tests: programs that say in comments what must happen.
 
-#ifndef SLANG_TESTS_LANG_LANG_TEST_HPP
-#define SLANG_TESTS_LANG_LANG_TEST_HPP
+#ifndef TULIA_TESTS_LANG_LANG_TEST_HPP
+#define TULIA_TESTS_LANG_LANG_TEST_HPP
 
 #include "matrix.hpp"
 
@@ -15,11 +15,11 @@
 #include <string_view>
 #include <vector>
 
-namespace slang::lang_test {
+namespace tulia::lang_test {
 
 class BatchWorker;
 
-/// @brief What a test must show, taken from its name (`x.reject.sl`).
+/// @brief What a test must show, taken from its name (`x.reject.tul`).
 enum class Kind : std::uint8_t {
   Ok,     ///< Compiles without an error or a warning.
   Reject, ///< Gives exactly the codes marked in it.
@@ -40,11 +40,11 @@ struct Finding {
 
 /// @brief A file that an example needs beside its own.
 struct ExampleFile {
-  std::filesystem::path name; ///< Where it lies, e.g. `shapes/area.sl`.
+  std::filesystem::path name; ///< Where it lies, e.g. `shapes/area.tul`.
   std::string source;         ///< Its content.
 };
 
-/// @brief One test: a file, a directory with a `slang.toml`, or an example in a document.
+/// @brief One test: a file, a directory with a `tulia.toml`, or an example in a document.
 struct LangTest {
   std::filesystem::path path = {};     ///< The file or directory.
   std::filesystem::path entry = {};    ///< The file with `main`.
@@ -60,7 +60,7 @@ struct LangTest {
   std::chrono::seconds timeout{120};
   std::vector<Setting> matrix = {};    ///< `matrix:` settings of further runs.
   std::string processor = {};          ///< `processor:` that it is about; empty for any.
-  bool is_test_files = false;          ///< Compiled and run with `slangc test`.
+  bool is_test_files = false;          ///< Compiled and run with `tulia test`.
   std::vector<Finding> expected = {};  ///< Codes marked with `//~`.
   std::string source = {};             ///< Program of an example.
   std::vector<ExampleFile> files = {}; ///< Other files of that program.
@@ -80,12 +80,12 @@ struct LangTest {
 
 /// @brief Programs and settings that tests need.
 struct Tools {
-  std::filesystem::path slangc = {};    ///< Compiler to test.
-  std::filesystem::path filecheck = {}; ///< LLVM's FileCheck, for `x.ir.sl`.
+  std::filesystem::path tulia = {};     ///< Compiler to test.
+  std::filesystem::path filecheck = {}; ///< LLVM's FileCheck, for `x.ir.tul`.
   std::string sanitizer = {};           ///< `--asan` or `--race`: run programs built with it.
   bool bless = false;                   ///< Rewrite `x.out` files instead of comparing.
   int rounds = 1;                       ///< How often a program runs with each setting.
-  BatchWorker* worker = nullptr;        ///< Optional persistent `slangc --batch` worker.
+  BatchWorker* worker = nullptr;        ///< Optional persistent `tulia --batch` worker.
 };
 
 /// @brief What `find_tests` found.
@@ -98,31 +98,31 @@ struct TestList {
 ///
 /// A rejected or trapping program without an accepted twin beside it is a problem. The twin has the
 /// same name up to the first dot. In documents (`x.md`) every example is a test; see doc_tests().
-/// @param root Directory, file, or directory with a `slang.toml`.
+/// @param root Directory, file, or directory with a `tulia.toml`.
 /// @return Tests and problems.
 [[nodiscard]] TestList find_tests(const std::filesystem::path& root);
 
 /// @brief Reads what a test file expects.
 ///
-/// A project with files named `*_test.sl` is given to `slangc test`.
-/// @param path A test file, or a directory with a `slang.toml`.
+/// A project with files named `*_test.tul` is given to `tulia test`.
+/// @param path A test file, or a directory with a `tulia.toml`.
 /// @return The test, or what is wrong with it.
 [[nodiscard]] std::expected<LangTest, std::string> read_test(const std::filesystem::path& path);
 
 /// @brief Reads the examples of a document.
 ///
-/// The words after "slang" on the first line of a block say what it must do: `reject=S0041,S0042`
+/// The words after "tulia" on the first line of a block say what it must do: `reject=S0041,S0042`
 /// gives exactly these codes, `run` runs to its end and prints what a block "text output" after it
 /// shows, `trap=RT0010` stops with that code, `test` is a test file whose tests pass, and
 /// `ignore=reason` is left out. Without any it compiles, and with a `main` also ends with status
-/// 0, or with that of `exit=1`. `file=shapes/area.sl` is a file of the
-/// next example that has no such mark, which is then the `main.sl` of a project.
-/// @param path A Markdown file, or a `.sl` file with examples in its `///`
+/// 0, or with that of `exit=1`. `file=shapes/area.tul` is a file of the
+/// next example that has no such mark, which is then the `main.tul` of a project.
+/// @param path A Markdown file, or a `.tul` file with examples in its `///`
 ///             comments.
 /// @return Tests named `file.md:line`, and blocks with a wrong mark.
 [[nodiscard]] TestList doc_tests(const std::filesystem::path& path);
 
-/// @brief Reads the examples of all documents and `.sl` files in a directory.
+/// @brief Reads the examples of all documents and `.tul` files in a directory.
 /// @param root Directory or file.
 /// @return Tests as from doc_tests().
 [[nodiscard]] TestList find_examples(const std::filesystem::path& root);
@@ -141,6 +141,6 @@ struct TestList {
 /// @return Its content; empty when it cannot be read.
 [[nodiscard]] std::string read_file(const std::filesystem::path& path);
 
-} // namespace slang::lang_test
+} // namespace tulia::lang_test
 
-#endif // SLANG_TESTS_LANG_LANG_TEST_HPP
+#endif // TULIA_TESTS_LANG_LANG_TEST_HPP

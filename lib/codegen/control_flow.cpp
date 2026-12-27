@@ -7,12 +7,12 @@
 #include "ir_emitter_impl.hpp"
 #include "relocation.hpp"
 
-#include "slang/ast/operators.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/statements.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/statements.hpp"
 
 #include <llvm/IR/BasicBlock.h>
 #include <llvm/IR/Constants.h>
@@ -28,9 +28,9 @@
 #include <string_view>
 #include <variant>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 void IrEmitter::emit_for(const HirFor& f) {
   // Scope of the loop header: init variables and iterable temporaries.
@@ -522,10 +522,10 @@ llvm::Value* IrEmitter::emit_region_expr(const HirRegionExpr& re, TypeId res_ty)
     // A stored `Region`: the block borrows it and empties it at the end.
     reg = builder_.CreateLoad(ptr_ty_, emit_borrow(re.from.get()), "pool");
   } else if (re.cap != nullptr) {
-    reg = builder_.CreateCall(rt_fn("slang_rt_region_with_cap"),
+    reg = builder_.CreateCall(rt_fn("tulia_rt_region_with_cap"),
                               {coerce_to_i64(emit_expr(re.cap.get()), re.cap->type)});
   } else {
-    reg = builder_.CreateCall(rt_fn("slang_rt_region_new"), {});
+    reg = builder_.CreateCall(rt_fn("tulia_rt_region_new"), {});
   }
   builder_.CreateStore(reg, active_region_slot_);
   llvm::AllocaInst* reg_slot = spill(reg, "region.own");
@@ -551,4 +551,4 @@ llvm::Value* IrEmitter::emit_region_expr(const HirRegionExpr& re, TypeId res_ty)
   return res;
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

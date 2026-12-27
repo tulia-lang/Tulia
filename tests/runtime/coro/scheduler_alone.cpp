@@ -9,26 +9,26 @@
 #include "running_calls.hpp"
 #include "turn_hooks.hpp"
 
-#include "slang/runtime/rt_panic.h"
+#include "tulia/runtime/rt_panic.h"
 
-namespace slang::rt::test {
+namespace tulia::rt::test {
 std::function<void(std::string_view)> g_on_trap;
 std::function<void(const std::string&)> g_on_message;
 std::size_t g_process_threads = 0;
-} // namespace slang::rt::test
+} // namespace tulia::rt::test
 
 // Stand in for functions of the runtime, whose headers document them.
 /// @cond
-extern "C" void slang_rt_panic(const char* code, const char* message) {
-  if (slang::rt::test::g_on_trap)
-    slang::rt::test::g_on_trap(code);
+extern "C" void tulia_rt_panic(const char* code, const char* message) {
+  if (tulia::rt::test::g_on_trap)
+    tulia::rt::test::g_on_trap(code);
   else
-    slang::rt::sim::check_failed(message, __FILE__, __LINE__);
+    tulia::rt::sim::check_failed(message, __FILE__, __LINE__);
 }
 
 /// @endcond
 
-namespace slang::rt {
+namespace tulia::rt {
 
 std::int64_t number_of_this_thread() noexcept {
   return 1;
@@ -71,4 +71,4 @@ std::string describe_stack(std::span<const CallPlace> /*calls*/) {
 
 void on_task_destroyed(Task& /*task*/) noexcept {}
 
-} // namespace slang::rt
+} // namespace tulia::rt

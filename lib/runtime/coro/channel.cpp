@@ -5,7 +5,7 @@
 
 #include "../aligned_memory.hpp"
 
-#include "slang/runtime/rt_panic.h"
+#include "tulia/runtime/rt_panic.h"
 
 #include <algorithm>
 #include <cassert>
@@ -13,7 +13,7 @@
 #include <cstring>
 #include <new>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 using sync::LockScope;
 
@@ -26,7 +26,7 @@ Channel& Channel::make(std::size_t capacity, std::size_t value_bytes, std::size_
       slots_bytes < SIZE_MAX - slots_offset)
     block = allocate_aligned(slots_offset + slots_bytes, std::max(alignof(Channel), value_align));
   if (block == nullptr) {
-    slang_rt_panic("RT0003", "out of memory for a channel");
+    tulia_rt_panic("RT0003", "out of memory for a channel");
     std::abort(); // only the handler of a test comes back
   }
   std::byte* const slots = static_cast<std::byte*>(block) + slots_offset;
@@ -144,7 +144,7 @@ bool Channel::is_closed() {
 }
 
 void fail_send_on_closed_channel() {
-  slang_rt_panic("RT0007", "send on closed channel");
+  tulia_rt_panic("RT0007", "send on closed channel");
 }
 
 bool ReceiveOperation::start(Channel* channel, void* value) {
@@ -205,4 +205,4 @@ bool SendOperation::finish(Nothing& /*out*/) {
   return end();
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

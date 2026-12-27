@@ -14,7 +14,7 @@
 #include <cassert>
 #include <utility>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 namespace {
 struct CurrentWorkerTag;
@@ -132,7 +132,7 @@ void Worker::run_until_stop(Task& task) {
 }
 
 // Hiding would cost more than the question, which every turn of a loop asks.
-SLANG_RT_UNWATCHED bool Worker::should_yield() noexcept {
+TULIA_RT_UNWATCHED bool Worker::should_yield() noexcept {
   const SchedulerSettings& settings = scheduler_.settings();
   if (settings.seed != 0)
     return random() % kChecksPerRandomYield == 0;
@@ -185,7 +185,7 @@ WorkerPool& Worker::pool() noexcept {
   return scheduler_.pool();
 }
 
-SLANG_RT_UNWATCHED std::uint64_t Worker::random() noexcept {
+TULIA_RT_UNWATCHED std::uint64_t Worker::random() noexcept {
   // xorshift64*: a few instructions, and good enough to spread work.
   random_state_ ^= random_state_ >> 12;
   random_state_ ^= random_state_ << 25;
@@ -213,4 +213,4 @@ BlockingScope::~BlockingScope() {
   worker_->is_in_blocking_call = false;
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

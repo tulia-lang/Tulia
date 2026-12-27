@@ -4,8 +4,8 @@
 /// Both end with the handle gone. `wait t` can be cancelled, and then leaves the handle to its
 /// caller, who has to drop it. Dropping cancels the other task and waits until its destructors have
 /// run, and cannot be cancelled itself, so that no task outlives the one that owns it.
-#ifndef SLANG_RUNTIME_CORO_TASK_JOIN_HPP
-#define SLANG_RUNTIME_CORO_TASK_JOIN_HPP
+#ifndef TULIA_RUNTIME_CORO_TASK_JOIN_HPP
+#define TULIA_RUNTIME_CORO_TASK_JOIN_HPP
 
 #include "task.hpp"
 #include "timer_heap.hpp"
@@ -13,7 +13,7 @@
 
 #include <cstdint>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief `wait t`: waits until a task is done and takes its result.
 class JoinOperation : public WaitOperation {
@@ -102,6 +102,6 @@ private:
   WaitNode node_;
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_TASK_JOIN_HPP
+#endif // TULIA_RUNTIME_CORO_TASK_JOIN_HPP

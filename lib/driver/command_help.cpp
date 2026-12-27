@@ -1,15 +1,15 @@
 /// @file
-/// @brief The help of `slangc` and of each command, made from command_table.hpp.
+/// @brief The help of `tulia` and of each command, made from command_table.hpp.
 
 #include "command_table.hpp"
 
-#include "slang/driver/driver.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/driver/driver.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <optional>
 
-namespace slang::driver {
+namespace tulia::driver {
 
 namespace {
 
@@ -82,7 +82,7 @@ void print_options(std::ostream& out, Commands commands) {
 void print_usage(std::ostream& out, std::optional<Command> topic) {
   if (topic && *topic != Command::Version) {
     const CommandInfo& c = info(*topic);
-    out << "Usage: slangc " << c.name << " [options] " << c.args << "\n\n" << c.summary << ".\n";
+    out << "Usage: tulia " << c.name << " [options] " << c.args << "\n\n" << c.summary << ".\n";
     if (!c.details.empty())
       print_paragraph(out, c.details);
     out << "\nOptions:\n";
@@ -91,17 +91,17 @@ void print_usage(std::ostream& out, std::optional<Command> topic) {
       out << "\nA file named '-' is read from standard input.\n";
     return;
   }
-  out << "Usage: slangc <command> [options] [files]\n\nCommands:\n";
+  out << "Usage: tulia <command> [options] [files]\n\nCommands:\n";
   for (const CommandInfo& c : kCommands)
     print_entry(out, support::format("{} {}", c.name, c.args), c.summary);
   out << "\nOptions of every command:\n";
   print_options(out, kAll);
-  print_entry(out, "--version", "Show the version of slangc");
-  out << "\n'slangc help <command>' shows the options of a command.\n";
+  print_entry(out, "--version", "Show the version of tulia");
+  out << "\n'tulia help <command>' shows the options of a command.\n";
 }
 
 std::string version_text() {
-  return support::format("slangc {}", SLANG_VERSION);
+  return support::format("tulia {}", TULIA_VERSION);
 }
 
-} // namespace slang::driver
+} // namespace tulia::driver

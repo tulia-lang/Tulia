@@ -6,8 +6,8 @@
 /// adds. A frame prints what exists for it, so code built at other trace levels, or written in C,
 /// mixes freely.
 
-#ifndef SLANG_RUNTIME_RT_TRACE_HPP
-#define SLANG_RUNTIME_RT_TRACE_HPP
+#ifndef TULIA_RUNTIME_RT_TRACE_HPP
+#define TULIA_RUNTIME_RT_TRACE_HPP
 
 #include "call_place.hpp"
 
@@ -17,7 +17,7 @@
 #include <span>
 #include <string>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief What is known about one frame.
 struct TraceFrame {
@@ -74,6 +74,6 @@ void swap_trace_stack(void*& slot) noexcept;
 /// @param slot Per-coroutine opaque trace-stack pointer (NULL-safe).
 void destroy_trace_stack(void* slot) noexcept;
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_RT_TRACE_HPP
+#endif // TULIA_RUNTIME_RT_TRACE_HPP

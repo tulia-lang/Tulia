@@ -1,7 +1,7 @@
 /// @file
 /// @brief Non-blocking sockets. Waiting for them is in rt_io.h.
 
-#include "slang/runtime/rt_net.h"
+#include "tulia/runtime/rt_net.h"
 
 #include "fault_inject.hpp"
 
@@ -32,8 +32,8 @@ int set_nonblock_cloexec(int fd) noexcept {
 /// @cond
 extern "C" {
 
-int32_t slang_rt_os_socket(int32_t domain, int32_t type, int32_t proto) {
-  if (slang::rt::fault::should_fail(slang::rt::fault::Kind::Fd))
+int32_t tulia_rt_os_socket(int32_t domain, int32_t type, int32_t proto) {
+  if (tulia::rt::fault::should_fail(tulia::rt::fault::Kind::Fd))
     return -EMFILE;
   const int af = (domain == 2) ? AF_INET6 : AF_INET;
   const int stype = (type == 2) ? SOCK_DGRAM : SOCK_STREAM;
@@ -41,7 +41,7 @@ int32_t slang_rt_os_socket(int32_t domain, int32_t type, int32_t proto) {
   return fd < 0 ? -errno : fd;
 }
 
-int32_t slang_rt_os_bind_v4(int32_t fd, uint32_t ip_be, uint32_t port) {
+int32_t tulia_rt_os_bind_v4(int32_t fd, uint32_t ip_be, uint32_t port) {
   struct sockaddr_in addr{};
   addr.sin_family = AF_INET;
   addr.sin_addr.s_addr = ip_be;
@@ -49,12 +49,12 @@ int32_t slang_rt_os_bind_v4(int32_t fd, uint32_t ip_be, uint32_t port) {
   return ::bind(fd, reinterpret_cast<const struct sockaddr*>(&addr), sizeof(addr)) < 0 ? -errno : 0;
 }
 
-int32_t slang_rt_os_listen(int32_t fd, int32_t backlog) {
+int32_t tulia_rt_os_listen(int32_t fd, int32_t backlog) {
   return ::listen(fd, backlog > 0 ? backlog : 128) < 0 ? -errno : 0;
 }
 
-int32_t slang_rt_os_accept(int32_t fd, uint32_t* out_ip_be, uint16_t* out_port) {
-  if (slang::rt::fault::should_fail(slang::rt::fault::Kind::Fd))
+int32_t tulia_rt_os_accept(int32_t fd, uint32_t* out_ip_be, uint16_t* out_port) {
+  if (tulia::rt::fault::should_fail(tulia::rt::fault::Kind::Fd))
     return -EMFILE;
   struct sockaddr_in peer{};
   socklen_t len = sizeof(peer);
@@ -69,7 +69,7 @@ int32_t slang_rt_os_accept(int32_t fd, uint32_t* out_ip_be, uint16_t* out_port) 
   return cfd;
 }
 
-int32_t slang_rt_os_connect_v4(int32_t fd, uint32_t ip_be, uint32_t port) {
+int32_t tulia_rt_os_connect_v4(int32_t fd, uint32_t ip_be, uint32_t port) {
   struct sockaddr_in addr{};
   addr.sin_family = AF_INET;
   addr.sin_addr.s_addr = ip_be;
@@ -78,13 +78,13 @@ int32_t slang_rt_os_connect_v4(int32_t fd, uint32_t ip_be, uint32_t port) {
                                                                                           : 0;
 }
 
-int64_t slang_rt_os_sendto_v4(int32_t fd, const uint8_t* buf, int64_t len, uint32_t ip_be,
+int64_t tulia_rt_os_sendto_v4(int32_t fd, const uint8_t* buf, int64_t len, uint32_t ip_be,
                               uint32_t port) {
   const auto wanted = static_cast<size_t>(len > 0 ? len : 0);
-  const slang::rt::fault::WriteAction action = slang::rt::fault::check_write(wanted);
-  if (action == slang::rt::fault::WriteAction::Fail)
+  const tulia::rt::fault::WriteAction action = tulia::rt::fault::check_write(wanted);
+  if (action == tulia::rt::fault::WriteAction::Fail)
     return -ENOSPC;
-  const size_t count = action == slang::rt::fault::WriteAction::Partial ? wanted / 2U : wanted;
+  const size_t count = action == tulia::rt::fault::WriteAction::Partial ? wanted / 2U : wanted;
   struct sockaddr_in addr{};
   addr.sin_family = AF_INET;
   addr.sin_addr.s_addr = ip_be;
@@ -94,7 +94,7 @@ int64_t slang_rt_os_sendto_v4(int32_t fd, const uint8_t* buf, int64_t len, uint3
   return n < 0 ? -errno : static_cast<int64_t>(n);
 }
 
-int64_t slang_rt_os_recvfrom_v4(int32_t fd, uint8_t* buf, int64_t len, uint32_t* out_ip_be,
+int64_t tulia_rt_os_recvfrom_v4(int32_t fd, uint8_t* buf, int64_t len, uint32_t* out_ip_be,
                                 uint16_t* out_port) {
   struct sockaddr_in peer{};
   socklen_t plen = sizeof(peer);
@@ -109,7 +109,7 @@ int64_t slang_rt_os_recvfrom_v4(int32_t fd, uint8_t* buf, int64_t len, uint32_t*
   return static_cast<int64_t>(n);
 }
 
-int32_t slang_rt_os_setsockopt_int(int32_t fd, int32_t level, int32_t optname, int32_t val) {
+int32_t tulia_rt_os_setsockopt_int(int32_t fd, int32_t level, int32_t optname, int32_t val) {
   const int lv = (level == 6) ? IPPROTO_TCP : SOL_SOCKET;
   int opt = SO_REUSEADDR;
   if (lv == IPPROTO_TCP && optname == 2)
@@ -119,7 +119,7 @@ int32_t slang_rt_os_setsockopt_int(int32_t fd, int32_t level, int32_t optname, i
   return ::setsockopt(fd, lv, opt, &val, sizeof(val)) < 0 ? -errno : 0;
 }
 
-int32_t slang_rt_os_getsockname_port_v4(int32_t fd) {
+int32_t tulia_rt_os_getsockname_port_v4(int32_t fd) {
   struct sockaddr_in addr{};
   socklen_t len = sizeof(addr);
   if (::getsockname(fd, reinterpret_cast<struct sockaddr*>(&addr), &len) < 0)

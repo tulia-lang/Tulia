@@ -11,12 +11,12 @@
 #include "patterns.hpp"
 #include "syntax_queries.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
-#include "slang/support/target_features.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/target_features.hpp"
 
 #include <functional>
 #include <memory>
@@ -27,9 +27,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::unique_ptr<HirExpr> ModuleAnalyzer::lower_if_expr(const ast::IfExpr& e, TypeId expected,
                                                        source::SourceSpan span) {
@@ -197,4 +197,4 @@ std::unique_ptr<HirExpr> ModuleAnalyzer::lower_region_expr(const ast::RegionExpr
   });
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

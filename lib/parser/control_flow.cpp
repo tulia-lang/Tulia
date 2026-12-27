@@ -3,21 +3,21 @@
 
 #include "parser_internal.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/patterns.hpp"
-#include "slang/ast/statements.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/bigint/bigint.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/parser/parser.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/patterns.hpp"
+#include "tulia/ast/statements.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/bigint/bigint.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/parser/parser.hpp"
+#include "tulia/support/format.hpp"
 
 #include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
 
-namespace slang::parser {
+namespace tulia::parser {
 
 using diag::Code;
 
@@ -326,4 +326,4 @@ const ast::Pattern* Parser::parse_pattern(ast::BumpArena& arena) {
   return arena.make<ast::Pattern>(ast::Pattern{.span = tok.span, .kind = ast::WildcardPattern{}});
 }
 
-} // namespace slang::parser
+} // namespace tulia::parser

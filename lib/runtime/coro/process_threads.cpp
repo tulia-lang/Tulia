@@ -11,15 +11,15 @@
 // Used only below, and defined once for each kind of compiler.
 /// @cond
 #if defined(__SANITIZE_THREAD__) // GCC
-#define SLANG_HAS_THREAD_SANITIZER 1
+#define TULIA_HAS_THREAD_SANITIZER 1
 #elif defined(__has_feature)
-#define SLANG_HAS_THREAD_SANITIZER __has_feature(thread_sanitizer)
+#define TULIA_HAS_THREAD_SANITIZER __has_feature(thread_sanitizer)
 #else
-#define SLANG_HAS_THREAD_SANITIZER 0
+#define TULIA_HAS_THREAD_SANITIZER 0
 #endif
 /// @endcond
 
-namespace slang::rt {
+namespace tulia::rt {
 
 std::size_t count_process_threads() {
 #if defined(__linux__)
@@ -29,7 +29,7 @@ std::size_t count_process_threads() {
     return 0;
   const auto count = static_cast<std::size_t>(
       std::distance(begin(threads), std::filesystem::directory_iterator()));
-#if SLANG_HAS_THREAD_SANITIZER
+#if TULIA_HAS_THREAD_SANITIZER
   // It has a thread of its own, but only once the program has started one.
   return count > 1 ? count - 1 : count;
 #else
@@ -40,4 +40,4 @@ std::size_t count_process_threads() {
 #endif
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

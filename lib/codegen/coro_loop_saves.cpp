@@ -19,7 +19,7 @@
 
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 namespace {
 
@@ -149,4 +149,4 @@ void remove_saved_copies(llvm::Module& module) {
   }
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

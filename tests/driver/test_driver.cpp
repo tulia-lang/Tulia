@@ -5,10 +5,10 @@
 #include "parsed_options.hpp"
 #include "std_program.hpp"
 
-#include "slang/diag/codes.hpp"
-#include "slang/driver/driver.hpp"
-#include "slang/driver/repl.hpp"
-#include "slang/support/logger.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/driver/driver.hpp"
+#include "tulia/driver/repl.hpp"
+#include "tulia/support/logger.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -23,9 +23,9 @@
 #include <utility>
 #include <vector>
 
-using namespace slang::driver;
-using namespace slang::support;
-using slang::driver_tests::parse;
+using namespace tulia::driver;
+using namespace tulia::support;
+using tulia::driver_tests::parse;
 
 namespace {
 
@@ -97,11 +97,11 @@ TEST_CASE("check reports errors and prints nothing else", "[driver]") {
   CHECK(bad.status == 1);
   CHECK(bad.out.empty());
   CHECK(bad.err.contains("error[S0"));
-  CHECK(bad.err.contains("'slangc explain S0"));
+  CHECK(bad.err.contains("'tulia explain S0"));
 
   const Outcome syntax = run_command(Command::Check, "fun f( {");
   CHECK(syntax.status == 1);
-  CHECK_FALSE(syntax.err.contains("slangc explain"));
+  CHECK_FALSE(syntax.err.contains("tulia explain"));
 }
 
 TEST_CASE("A directory left alone is an error, not a crash", "[driver]") {
@@ -119,7 +119,7 @@ TEST_CASE("A directory left alone is an error, not a crash", "[driver]") {
 
 TEST_CASE("A build never replaces its own sources", "[driver]") {
   const std::filesystem::path dir =
-      slang::test_support::unique_temp_dir("slang_output_over_source");
+      tulia::test_support::unique_temp_dir("tulia_output_over_source");
   std::filesystem::create_directories(dir / "helper");
   const auto read = [](const std::string& path) {
     std::ifstream file(path);
@@ -131,9 +131,9 @@ TEST_CASE("A build never replaces its own sources", "[driver]") {
   };
   const std::string helper_text = "pub fun one() -> i64 { return 1; }\n";
   const std::string main_text = "import helper;\nfun main() { println(helper.one()); }\n";
-  write("slang.toml", "[package]\nname = \"demo\"\n");
-  const std::string helper = write("helper/helper.sl", helper_text);
-  const std::string main = write("main.sl", main_text);
+  write("tulia.toml", "[package]\nname = \"demo\"\n");
+  const std::string helper = write("helper/helper.tul", helper_text);
+  const std::string main = write("main.tul", main_text);
   for (const std::string& output : {main, helper}) {
     for (const Emit emit : {Emit::Exe, Emit::Obj, Emit::Ir, Emit::Ast, Emit::Tokens}) {
       // The syntax alone names no imported file.
@@ -181,9 +181,9 @@ TEST_CASE("explain prints the page of a code", "[driver][diag]") {
   CHECK(mixed.err.contains("S9999"));
   CHECK(mixed.out.contains("Output:\n\n    3\n"));
 
-  for (const auto& code : slang::diag::all_codes()) {
+  for (const auto& code : tulia::diag::all_codes()) {
     INFO(code.name);
-    CHECK(slang::diag::error_page(code.code).starts_with("# "));
+    CHECK(tulia::diag::error_page(code.code).starts_with("# "));
   }
 }
 
@@ -239,7 +239,7 @@ TEST_CASE("build --emit=layout shows sizes, unused bytes and stack frames", "[dr
 TEST_CASE(
     "ReplSession evaluates expressions, persists vars/structs/funcs, and handles meta-commands",
     "[driver][repl]") {
-  using slang::driver::ReplSession;
+  using tulia::driver::ReplSession;
 
   ReplSession repl;
   std::ostringstream out;
@@ -291,12 +291,12 @@ TEST_CASE("The result of main becomes the exit status", "[driver][codegen]") {
 import std.io;
 fun main() -> core.Result![(), io.IoError] { return core.Result.Err(io.IoError.NotFound); }
 )SL";
-  CHECK(run_std_program("slang_main_err_test", err_main) == 1);
-  CHECK(run_std_program("slang_main_ok_test", R"SL(import std.core;
+  CHECK(run_std_program("tulia_main_err_test", err_main) == 1);
+  CHECK(run_std_program("tulia_main_ok_test", R"SL(import std.core;
 fun main() -> core.Result![(), str] { return core.Result.Ok(()); }
 )SL") == 0);
-  CHECK(run_std_program("slang_main_void_test", "fun main() { }") == 0);
-  CHECK(run_std_program("slang_main_i32_test", "fun main() -> i32 { return 7; }") == 7);
+  CHECK(run_std_program("tulia_main_void_test", "fun main() { }") == 0);
+  CHECK(run_std_program("tulia_main_i32_test", "fun main() -> i32 { return 7; }") == 7);
 
   const auto run = [](const std::string& src) {
     const Outcome res = run_command(Command::Run, src);
@@ -312,31 +312,31 @@ fun main() -> core.Result![(), str] { return core.Result.Ok(()); }
 
 TEST_CASE("Warnings concern only the code that the author wrote", "[driver][module][warnings]") {
   namespace fs = std::filesystem;
-  const fs::path tmp = slang::test_support::unique_temp_dir("slang_warnings_test");
+  const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_warnings_test");
   std::error_code ec;
   fs::remove_all(tmp, ec);
   fs::create_directories(tmp / "app/util", ec);
-  fs::create_directories(tmp / ".slang/vendor/extpkg/src", ec);
+  fs::create_directories(tmp / ".tulia/vendor/extpkg/src", ec);
   const auto write = [&tmp](const fs::path& path, std::string_view text) {
     std::ofstream(tmp / path) << text;
   };
-  write("slang.toml", "[package]\nname = \"demo\"\nentry = \"app\"\n\n"
+  write("tulia.toml", "[package]\nname = \"demo\"\nentry = \"app\"\n\n"
                       "[dependencies]\nextpkg = \"0.1.0\"\n");
-  write("slang.lock", "version = 1\n\n[[package]]\nname = \"extpkg\"\n"
-                      "version = \"0.1.0\"\nroot = \".slang/vendor/extpkg/src\"\n"
+  write("tulia.lock", "version = 1\n\n[[package]]\nname = \"extpkg\"\n"
+                      "version = \"0.1.0\"\nroot = \".tulia/vendor/extpkg/src\"\n"
                       "deps = []\n");
-  write(".slang/vendor/extpkg/src/ext.sl",
+  write(".tulia/vendor/extpkg/src/ext.tul",
         "pub fun bonus() -> i64 { const unused = 1; return 100; }\n");
-  write("app/util/util.sl", "pub fun two() -> i64 { const unused = 2; return 2; }\n");
-  write("main.sl", "import app.util;\nimport extpkg;\n"
-                   "fun main() -> i64 { return util.two() + extpkg.bonus(); }\n");
+  write("app/util/util.tul", "pub fun two() -> i64 { const unused = 2; return 2; }\n");
+  write("main.tul", "import app.util;\nimport extpkg;\n"
+                    "fun main() -> i64 { return util.two() + extpkg.bonus(); }\n");
 
   const auto check = [&tmp](bool deny) {
     DriverOptions opts;
     opts.command = Command::Check;
-    opts.error_format = slang::diag::ErrorFormat::Short;
+    opts.error_format = tulia::diag::ErrorFormat::Short;
     opts.deny_warnings = deny;
-    opts.input_files = {(tmp / "main.sl").string()};
+    opts.input_files = {(tmp / "main.tul").string()};
     std::istringstream in;
     std::ostringstream out;
     std::ostringstream err;
@@ -345,15 +345,15 @@ TEST_CASE("Warnings concern only the code that the author wrote", "[driver][modu
   };
   const auto [status, err] = check(false);
   CHECK(status == 0);
-  CHECK(err.contains("util.sl:1:24: warning[W0001]"));
-  CHECK(!err.contains("ext.sl"));
+  CHECK(err.contains("util.tul:1:24: warning[W0001]"));
+  CHECK(!err.contains("ext.tul"));
   CHECK(check(true).first == 1);
   fs::remove_all(tmp, ec);
 }
 
 TEST_CASE("Text that --emit names goes to the file of -o", "[driver][cli]") {
   namespace fs = std::filesystem;
-  const fs::path file = slang::test_support::unique_temp_dir("slang_emit_hir") / "hir.txt";
+  const fs::path file = tulia::test_support::unique_temp_dir("tulia_emit_hir") / "hir.txt";
   fs::create_directories(file.parent_path());
   std::error_code ec;
   fs::remove(file, ec);
@@ -428,11 +428,11 @@ TEST_CASE("build stops at names that are never used, unless told to go on", "[dr
 
 TEST_CASE("in-memory std AST cache reuses unchanged files and invalidates on edit", "[driver]") {
   namespace fs = std::filesystem;
-  const fs::path tmp = slang::test_support::unique_temp_dir("slang_std_ast_cache");
+  const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_std_ast_cache");
   const fs::path core_dir = tmp / "core";
   std::error_code ec;
   fs::create_directories(core_dir, ec);
-  const fs::path core_file = core_dir / "core.sl";
+  const fs::path core_file = core_dir / "core.tul";
   {
     std::ofstream out(core_file);
     out << "pub fun helper() -> i64 { return 1; }\n";
@@ -463,19 +463,19 @@ TEST_CASE("in-memory std AST cache reuses unchanged files and invalidates on edi
   fs::remove_all(tmp, ec);
 }
 
-TEST_CASE("slangc --batch and --check-deps match standalone driver output", "[driver]") {
+TEST_CASE("tulia --batch and --check-deps match standalone driver output", "[driver]") {
   namespace fs = std::filesystem;
-  const fs::path tmp = slang::test_support::unique_temp_dir("slang_batch_test");
-  fs::create_directories(tmp / "bad"); // Beside ok.sl, bad.sl would belong to it.
+  const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_batch_test");
+  fs::create_directories(tmp / "bad"); // Beside ok.tul, bad.tul would belong to it.
   const fs::path cache_dir = tmp / "cache";
-  const fs::path ok_sl = tmp / "ok.sl";
-  const fs::path bad_sl = tmp / "bad/bad.sl";
+  const fs::path ok_tul = tmp / "ok.tul";
+  const fs::path bad_tul = tmp / "bad/bad.tul";
   {
-    std::ofstream out(ok_sl);
+    std::ofstream out(ok_tul);
     out << "fun main() { const x = 1; _ = x; }\n";
   }
   {
-    std::ofstream out(bad_sl);
+    std::ofstream out(bad_tul);
     out << "fun f() -> i64 { return true; }\n";
   }
 
@@ -488,10 +488,10 @@ TEST_CASE("slangc --batch and --check-deps match standalone driver output", "[dr
   };
 
   const std::string batch_input =
-      make_req({"slangc", "check", "--cache-dir", cache_dir.string(), ok_sl.string()}) +
+      make_req({"tulia", "check", "--cache-dir", cache_dir.string(), ok_tul.string()}) +
       make_req(
-          {"slangc", "check", "--check-deps", "--cache-dir", cache_dir.string(), ok_sl.string()}) +
-      make_req({"slangc", "check", "--error-format=short", bad_sl.string()});
+          {"tulia", "check", "--check-deps", "--cache-dir", cache_dir.string(), ok_tul.string()}) +
+      make_req({"tulia", "check", "--error-format=short", bad_tul.string()});
 
   auto parsed = parse({"--batch"});
   REQUIRE(parsed.has_value());
@@ -516,15 +516,15 @@ TEST_CASE("Names that the compiler makes never meet those of a program", "[drive
     struct Box![T] { item: T; }
     struct Box__i64 { item: str; }
     fun main__closure_0(x: i64) -> i64 { return x * 100; }
-    fun __slang_align_of() -> usize { return 7; }
-    fun __slang_zero() -> i64 { return 7; }
-    fun __slang_str_as_bytes(x: i64) -> i64 { return x; }
+    fun __tulia_align_of() -> usize { return 7; }
+    fun __tulia_zero() -> i64 { return 7; }
+    fun __tulia_str_as_bytes(x: i64) -> i64 { return x; }
     fun main() {
         assert(same![i64](1) == 1 and same__i64("text") == "text");
         assert(Box![i64].{ item: 5 }.item == 5 and Box__i64.{ item: "own" }.item == "own");
         const add = fun(x: i64) -> i64 { return x + 1; };
         assert(add(1) == 2 and main__closure_0(1) == 100);
-        assert(__slang_align_of() == 7 and __slang_zero() == 7 and __slang_str_as_bytes(3) == 3);
+        assert(__tulia_align_of() == 7 and __tulia_zero() == 7 and __tulia_str_as_bytes(3) == 3);
         assert(align_of![i64]() == 8 and "text".len() == 4);
     }
   )SL");

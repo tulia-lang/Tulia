@@ -5,25 +5,25 @@
 
 #include "core_module.hpp"
 
-#include "slang/codegen/ir_emitter.hpp"
-#include "slang/codegen/jit_engine.hpp"
-#include "slang/codegen/llvm_context.hpp"
-#include "slang/diag/diagnostic.hpp"
-#include "slang/parser/parser.hpp"
-#include "slang/source/source_buffer.hpp"
+#include "tulia/codegen/ir_emitter.hpp"
+#include "tulia/codegen/jit_engine.hpp"
+#include "tulia/codegen/llvm_context.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/parser/parser.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/Module.h>
 
 #include <utility>
 
-using namespace slang::codegen;
-using namespace slang::diag;
-using namespace slang::parser;
-using namespace slang::source;
+using namespace tulia::codegen;
+using namespace tulia::diag;
+using namespace tulia::parser;
+using namespace tulia::source;
 
 std::expected<std::int64_t, std::string> jit_run_i64(std::string src, OptLevel opt) {
-  SourceBuffer buf("e2e.sl", std::move(src));
+  SourceBuffer buf("e2e.tul", std::move(src));
   DiagnosticEngine diag;
   Parser p(buf, diag);
   auto parsed = p.parse_program();
@@ -53,7 +53,7 @@ std::expected<std::int64_t, std::string> jit_run_i64(std::string src, OptLevel o
 std::expected<std::string, std::string> jit_run_str(std::string src) {
   // A function that only passes `main` on has no hidden parameters.
   src += "\nfun show_main(out: *mut String) { out.extend(main() as str); }\n";
-  SourceBuffer buf("e2e_str.sl", std::move(src));
+  SourceBuffer buf("e2e_str.tul", std::move(src));
   DiagnosticEngine diag;
   Parser p(buf, diag);
   auto parsed = p.parse_program();

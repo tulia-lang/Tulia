@@ -9,8 +9,8 @@
 ///
 /// A coroutine that reads must not lock again before it has finished: with a writer waiting in
 /// between it would wait for itself. A writer that locks again is found (`RT0023`).
-#ifndef SLANG_RUNTIME_CORO_RW_LOCK_HPP
-#define SLANG_RUNTIME_CORO_RW_LOCK_HPP
+#ifndef TULIA_RUNTIME_CORO_RW_LOCK_HPP
+#define TULIA_RUNTIME_CORO_RW_LOCK_HPP
 
 #include "lock_order.hpp"
 #include "lock_owner.hpp"
@@ -21,7 +21,7 @@
 #include <algorithm>
 #include <cstdint>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief What somebody wants the lock for. Kept in WaitNode::index while waiting.
 enum class Access : std::uint32_t {
@@ -41,49 +41,49 @@ public:
   ///        the first time (and always 0 for readers).
   /// @return Whether the caller has it now; else @p node is linked.
   [[nodiscard]] bool acquire_or_link(WaitNode& node, std::int64_t waits_since = 0)
-      SLANG_EXCLUDES(lock_);
+      TULIA_EXCLUDES(lock_);
   /// @brief Lets a woken writer check whether it received or can now take the write lock.
   /// @param node Its node, no longer in `waiters_`.
   /// @return Whether it holds the write lock now.
-  [[nodiscard]] bool take_when_woken(const WaitNode& node) SLANG_EXCLUDES(lock_);
+  [[nodiscard]] bool take_when_woken(const WaitNode& node) TULIA_EXCLUDES(lock_);
   /// @brief Takes a waiter out whose operation was cancelled, and lets in those that only it kept
   ///        waiting.
   /// @param node Node given to acquire_or_link().
-  void unlink(WaitNode& node) SLANG_EXCLUDES(lock_);
+  void unlink(WaitNode& node) TULIA_EXCLUDES(lock_);
   /// @brief Fast non-blocking acquire for `read()`/`write()` before entering the suspending path.
   ///
   /// Always returns `false` under `--race` (`kChecksLockOrder`) so lock-order checks run.
   /// @param access What for.
   /// @return Whether the caller has it now.
-  [[nodiscard]] bool try_acquire_fast(Access access) SLANG_EXCLUDES(lock_);
+  [[nodiscard]] bool try_acquire_fast(Access access) TULIA_EXCLUDES(lock_);
   /// @brief Takes it when that needs no waiting.
   /// @param access What for.
   /// @return Whether the caller has it now.
-  [[nodiscard]] bool try_acquire(Access access) SLANG_EXCLUDES(lock_);
+  [[nodiscard]] bool try_acquire(Access access) TULIA_EXCLUDES(lock_);
   /// @brief Gives it back.
   /// @param access What it was taken for.
-  void release(Access access) SLANG_EXCLUDES(lock_);
+  void release(Access access) TULIA_EXCLUDES(lock_);
 
   /// @brief The coroutine that writes, for reports.
   /// @return A reference to no task when nobody writes, or a thread does.
-  [[nodiscard]] TaskReference writing_task() const SLANG_EXCLUDES(lock_) {
+  [[nodiscard]] TaskReference writing_task() const TULIA_EXCLUDES(lock_) {
     const sync::LockScope scope(lock_);
     return task_of(writer_);
   }
 
 private:
-  void take(Access access, LockOwner owner) SLANG_REQUIRES(lock_);
+  void take(Access access, LockOwner owner) TULIA_REQUIRES(lock_);
   /// Lets in from the front of the list whoever fits. Every change that can make room ends with
   /// this.
-  [[nodiscard]] WaitNode* admit_waiters() SLANG_REQUIRES(lock_);
+  [[nodiscard]] WaitNode* admit_waiters() TULIA_REQUIRES(lock_);
 
   mutable sync::Lock lock_;
-  std::uint32_t readers_ SLANG_GUARDED_BY(lock_) = 0;
-  bool has_writer_ SLANG_GUARDED_BY(lock_) = false;
-  LockOwner writer_ SLANG_GUARDED_BY(lock_) = nullptr;
-  bool has_woken_writer_ SLANG_GUARDED_BY(lock_) =
+  std::uint32_t readers_ TULIA_GUARDED_BY(lock_) = 0;
+  bool has_writer_ TULIA_GUARDED_BY(lock_) = false;
+  LockOwner writer_ TULIA_GUARDED_BY(lock_) = nullptr;
+  bool has_woken_writer_ TULIA_GUARDED_BY(lock_) =
       false; ///< woken writer not yet past take_when_woken()
-  WaitList waiters_ SLANG_GUARDED_BY(lock_);
+  WaitList waiters_ TULIA_GUARDED_BY(lock_);
 };
 
 /// @brief `l.read()` and `l.write()`.
@@ -168,6 +168,6 @@ private:
   WaitNode node_;
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_RW_LOCK_HPP
+#endif // TULIA_RUNTIME_CORO_RW_LOCK_HPP

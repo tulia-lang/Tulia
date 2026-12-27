@@ -1,11 +1,11 @@
 /// @file
 /// @brief What a run of the simulator can find.
-#ifndef SLANG_TESTS_SIMULATOR_FINDING_HPP
-#define SLANG_TESTS_SIMULATOR_FINDING_HPP
+#ifndef TULIA_TESTS_SIMULATOR_FINDING_HPP
+#define TULIA_TESTS_SIMULATOR_FINDING_HPP
 
 #include <string>
 
-namespace slang::rt::sim {
+namespace tulia::rt::sim {
 
 /// @brief Kinds of bugs, for tests that expect a certain one.
 enum class FindingKind {
@@ -25,6 +25,6 @@ struct Finding {
   std::string message; ///< What happened, for people.
 };
 
-} // namespace slang::rt::sim
+} // namespace tulia::rt::sim
 
-#endif // SLANG_TESTS_SIMULATOR_FINDING_HPP
+#endif // TULIA_TESTS_SIMULATOR_FINDING_HPP

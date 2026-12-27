@@ -1,10 +1,10 @@
 /// @file
-/// @brief Boundary and extreme-input regression tests for `slangc` limits and slow paths.
+/// @brief Boundary and extreme-input regression tests for `tulia` limits and slow paths.
 
 #include "../support/temp_dir.hpp"
 
-#include "slang/driver/driver.hpp"
-#include "slang/support/compiler.h"
+#include "tulia/driver/driver.hpp"
+#include "tulia/support/compiler.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -26,20 +26,20 @@ namespace {
 
 namespace fs = std::filesystem;
 
-/// @brief Runs `slangc check` on an in-memory program via `<stdin>` with customizable options.
+/// @brief Runs `tulia check` on an in-memory program via `<stdin>` with customizable options.
 /// @param src Complete source text.
 /// @param adjust Optional callback modifying DriverOptions.
 /// @return Pair `{exit_code, stderr_text}`.
 std::pair<int, std::string>
 check_stdin(const std::string& src,
-            const std::function<void(slang::driver::DriverOptions&)>& adjust = {}) {
-  slang::driver::DriverOptions opts;
-  opts.command = slang::driver::Command::Check;
-  opts.std_path = SLANG_SOURCE_STD_DIR;
+            const std::function<void(tulia::driver::DriverOptions&)>& adjust = {}) {
+  tulia::driver::DriverOptions opts;
+  opts.command = tulia::driver::Command::Check;
+  opts.std_path = TULIA_SOURCE_STD_DIR;
   opts.input_files = {"-"};
   if (adjust)
     adjust(opts);
-  slang::driver::Driver driver(opts);
+  tulia::driver::Driver driver(opts);
   std::istringstream in(src);
   std::ostringstream out;
   std::ostringstream err;
@@ -50,7 +50,7 @@ check_stdin(const std::string& src,
 /// @brief Builds a program with @p depth nested `for` loops (each with a `finally` block and a
 ///        moved local) to verify linear-time ownership and borrow analysis.
 /// @param depth Number of nested loops.
-/// @return Complete `simple_lang` source.
+/// @return Complete Tulia source.
 std::string make_nested_loops(int depth) {
   std::string src = "fun main() {\n";
   for (int i = 0; i < depth; ++i) {
@@ -143,22 +143,22 @@ TEST_CASE("Approved compiler limits enforce exact limit and limit+1 boundaries",
     CHECK(stdin_bad == 1);
     CHECK(stdin_bad_err.contains("file-size limit"));
 
-    const fs::path tmp = slang::test_support::unique_temp_dir("slang_file_size_limit");
+    const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_file_size_limit");
     std::error_code ec;
     fs::remove_all(tmp, ec);
     fs::create_directories(tmp, ec);
-    const fs::path ok_file = tmp / "ok.sl";
-    const fs::path bad_file = tmp / "bad.sl";
+    const fs::path ok_file = tmp / "ok.tul";
+    const fs::path bad_file = tmp / "bad.tul";
     std::ofstream(ok_file, std::ios::binary) << exact;
     std::ofstream(bad_file, std::ios::binary) << over;
 
     const auto run_file = [](const fs::path& p) {
-      slang::driver::DriverOptions opts;
-      opts.command = slang::driver::Command::Check;
-      opts.std_path = SLANG_SOURCE_STD_DIR;
+      tulia::driver::DriverOptions opts;
+      opts.command = tulia::driver::Command::Check;
+      opts.std_path = TULIA_SOURCE_STD_DIR;
       opts.file_size_limit = 1024;
       opts.input_files = {p.string()};
-      slang::driver::Driver driver(opts);
+      tulia::driver::Driver driver(opts);
       std::istringstream in;
       std::ostringstream out;
       std::ostringstream err;
@@ -340,20 +340,20 @@ TEST_CASE("Extreme inputs stay fast and bounded in output size", "[driver][limit
   }
 }
 
-TEST_CASE("slangc exits cleanly on OOM instead of aborting", "[driver][limits]") {
-#if SLANG_HAS_ASAN
+TEST_CASE("tulia exits cleanly on OOM instead of aborting", "[driver][limits]") {
+#if TULIA_HAS_ASAN
   WARN("SKIP: AddressSanitizer reserves multi-TB virtual address space, incompatible with "
        "RLIMIT_AS (covered in non-ASan GCC and Release builds)");
 #else
-  // Create a 30 MB dense comment file and invoke slangc with --file-size-limit=0 under a tight
+  // Create a 30 MB dense comment file and invoke tulia with --file-size-limit=0 under a tight
   // address-space cap so allocation fails inside std::new_handler.
-  const fs::path tmp = slang::test_support::unique_temp_dir("slang_compiler_oom");
+  const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_compiler_oom");
   std::error_code ec;
   fs::remove_all(tmp, ec);
   fs::create_directories(tmp, ec);
-  const fs::path huge_sl = tmp / "huge.sl";
+  const fs::path huge_tul = tmp / "huge.tul";
   {
-    std::ofstream out(huge_sl, std::ios::binary);
+    std::ofstream out(huge_tul, std::ios::binary);
     out << "//";
     const std::string block(1024 * 1024, 'a');
     for (int i = 0; i < 64; ++i)
@@ -374,10 +374,10 @@ TEST_CASE("slangc exits cleanly on OOM instead of aborting", "[driver][limits]")
       rl.rlim_cur = std::min<rlim_t>(rl.rlim_max, rlim_t{192} << 20U);
       (void)::setrlimit(RLIMIT_AS, &rl);
     }
-    std::string bin = SLANGC_EXECUTABLE;
+    std::string bin = TULIA_EXECUTABLE;
     std::string cmd = "check";
     std::string opt = "--file-size-limit=0";
-    std::string file = huge_sl.string();
+    std::string file = huge_tul.string();
     char* argv[] = {bin.data(), cmd.data(), opt.data(), file.data(), nullptr};
     ::execv(bin.c_str(), argv);
     ::_exit(127);
@@ -392,7 +392,7 @@ TEST_CASE("slangc exits cleanly on OOM instead of aborting", "[driver][limits]")
   REQUIRE(::waitpid(pid, &status, 0) == pid);
   fs::remove_all(tmp, ec);
 
-  INFO("slangc OOM stderr:\n" << err_text);
+  INFO("tulia OOM stderr:\n" << err_text);
   // Must exit cleanly with status 1 (never SIGABRT / SIGSEGV) and report error[oom].
   CHECK(WIFEXITED(status));
   CHECK(WEXITSTATUS(status) == 1);

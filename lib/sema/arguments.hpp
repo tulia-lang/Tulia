@@ -1,20 +1,20 @@
 /// @file
 /// @brief Finds out which argument of a call is for which parameter.
 
-#ifndef SLANG_LIB_SEMA_ARGUMENTS_HPP
-#define SLANG_LIB_SEMA_ARGUMENTS_HPP
+#ifndef TULIA_LIB_SEMA_ARGUMENTS_HPP
+#define TULIA_LIB_SEMA_ARGUMENTS_HPP
 
 #include "analyzer_types.hpp"
 
-#include "slang/ast/arena.hpp"
-#include "slang/ast/fwd.hpp"
-#include "slang/diag/diagnostic.hpp"
+#include "tulia/ast/arena.hpp"
+#include "tulia/ast/fwd.hpp"
+#include "tulia/diag/diagnostic.hpp"
 
 #include <initializer_list>
 #include <span>
 #include <string_view>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Puts the arguments of a call in the order of the parameters.
 ///
@@ -61,6 +61,6 @@ namespace slang::sema {
                                           std::string_view name, ast::BumpArena& arena,
                                           diag::DiagnosticEngine& diag);
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_ARGUMENTS_HPP
+#endif // TULIA_LIB_SEMA_ARGUMENTS_HPP

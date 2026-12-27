@@ -1,4 +1,4 @@
-#include "slang/bigint/bigint.hpp"
+#include "tulia/bigint/bigint.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -6,8 +6,8 @@
 #include <limits>
 #include <string_view>
 
-using slang::BigInt;
-using slang::BigIntError;
+using tulia::BigInt;
+using tulia::BigIntError;
 
 TEST_CASE("BigInt parses decimal integers and rejects malformed inputs", "[bigint][parse]") {
   CHECK(BigInt{}.is_zero());

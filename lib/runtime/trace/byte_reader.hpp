@@ -1,14 +1,14 @@
 /// @file
 /// @brief Reads numbers and strings from the bytes of an object file, never past their end.
-#ifndef SLANG_RUNTIME_TRACE_BYTE_READER_HPP
-#define SLANG_RUNTIME_TRACE_BYTE_READER_HPP
+#ifndef TULIA_RUNTIME_TRACE_BYTE_READER_HPP
+#define TULIA_RUNTIME_TRACE_BYTE_READER_HPP
 
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <string_view>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief Reads a value of type @p T at @p p, whatever its alignment.
 /// @tparam T Trivially copyable type.
@@ -101,6 +101,6 @@ struct ByteReader {
   }
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_TRACE_BYTE_READER_HPP
+#endif // TULIA_RUNTIME_TRACE_BYTE_READER_HPP

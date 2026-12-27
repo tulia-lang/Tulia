@@ -7,7 +7,7 @@
 
 #include <cstring>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 ElfImage::ElfImage(const unsigned char* data, std::size_t size, std::uintptr_t bias)
     : data_(data), size_(size), bias_(bias) {
@@ -114,6 +114,6 @@ std::uintptr_t ElfImage::symbol_address(const Elf64_Sym& sym) const {
   return static_cast<std::uintptr_t>(base + sym.st_value);
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
 #endif // __linux__

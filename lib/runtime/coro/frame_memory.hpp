@@ -9,8 +9,8 @@
 ///
 /// With AddressSanitizer nothing is kept, or it would miss the use of a freed frame. Nor with
 /// ThreadSanitizer: a task that gets the frame of another would seem to race with it.
-#ifndef SLANG_RUNTIME_CORO_FRAME_MEMORY_HPP
-#define SLANG_RUNTIME_CORO_FRAME_MEMORY_HPP
+#ifndef TULIA_RUNTIME_CORO_FRAME_MEMORY_HPP
+#define TULIA_RUNTIME_CORO_FRAME_MEMORY_HPP
 
 #include "../aligned_memory.hpp"
 #include "frame_sizes.hpp"
@@ -18,7 +18,7 @@
 #include <array>
 #include <cstddef>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief One worker's free frames. See the head of this file.
 class FrameMemory {
@@ -68,6 +68,6 @@ private:
   std::array<SizeClass, kClasses> classes_{};
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_FRAME_MEMORY_HPP
+#endif // TULIA_RUNTIME_CORO_FRAME_MEMORY_HPP

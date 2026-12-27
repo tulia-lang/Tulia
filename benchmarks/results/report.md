@@ -1,19 +1,19 @@
 # Benchmark report
 
 Every language prints the same output for each kernel; `benchmarks/kernels/compare.py`
-stops otherwise. `simple_lang` is built with `-O3 --deny-warnings`, Rust with fat LTO,
+stops otherwise. Tulia is built with `-O3 --deny-warnings`, Rust with fat LTO,
 and Go with its defaults. Numbers are for comparison on one machine, not absolute.
 
 ## Coroutines, channels, and locks
 
 Median of 10 runs after one warm-up, half-spread (`±`), and peak RSS on an idle 4-core
-x86-64 machine (AMD EPYC, Linux 7.0.0-56-generic; `slangc 0.2.0` at commit `08623d4`,
+x86-64 machine (AMD EPYC, Linux 7.0.0-56-generic; `tulia 0.2.0` at commit `08623d4`,
 Go 1.27.4, Rust 1.100.0 with `tokio 1.55.0`, Python 3.15.3). `idle` parks 1,000,000
 tasks in compiled languages and 100,000 in Python (printing fixed `"ok"`).
 
 ### All 4 cores
 
-| Kernel | simple_lang | Go | Rust (`tokio`) | Python (`asyncio`) |
+| Kernel | Tulia | Go | Rust (`tokio`) | Python (`asyncio`) |
 | --- | --- | --- | --- | --- |
 | coro | 0.026 s ±0.012, 6 MB | 0.021 s ±0.011, 7 MB | 0.031 s ±0.030, 8 MB | 0.286 s ±0.052, 26 MB |
 | pingpong | 0.791 s ±0.214, 4 MB | 0.822 s ±0.075, 2 MB | 0.694 s ±0.106, 3 MB | 12.329 s ±0.591, 19 MB |
@@ -23,9 +23,9 @@ tasks in compiled languages and 100,000 in Python (printing fixed `"ok"`).
 | spawn | 0.371 s ±0.099, 4 MB | 0.669 s ±0.241, 8 MB | 0.223 s ±0.019, 3 MB | 4.470 s ±0.158, 19 MB |
 | chan | 0.409 s ±0.082, 4 MB | 0.365 s ±0.134, 2 MB | 0.602 s ±0.557, 2 MB | 4.175 s ±0.265, 19 MB |
 
-### Single worker (`SLANG_WORKERS=1`, `GOMAXPROCS=1`, `TOKIO_WORKER_THREADS=1`)
+### Single worker (`TULIA_WORKERS=1`, `GOMAXPROCS=1`, `TOKIO_WORKER_THREADS=1`)
 
-| Kernel | simple_lang | Go | Rust (`tokio`) |
+| Kernel | Tulia | Go | Rust (`tokio`) |
 | --- | --- | --- | --- |
 | coro | 0.022 s ±0.009, 5 MB | 0.019 s ±0.005, 3 MB | 0.024 s ±0.007, 8 MB |
 | pingpong | 0.416 s ±0.134, 4 MB | 0.753 s ±0.130, 2 MB | 0.352 s ±0.018, 3 MB |
@@ -55,7 +55,7 @@ Highlights:
 Median of 5 runs after one warm-up, peak memory, from an earlier snapshot on one 4-core
 x86-64 machine (WSL2).
 
-| Kernel | simple_lang | Go | Rust |
+| Kernel | Tulia | Go | Rust |
 | --- | --- | --- | --- |
 | big | 0.180 s, 4 MB | 0.038 s, 4 MB | 0.046 s, 2 MB |
 | bignum | 1.363 s, 7 MB | 0.393 s, 9 MB | 1.471 s, 5 MB |
@@ -99,6 +99,6 @@ The target is Rust's speed and at least Go's. Ahead of or level with Go: `coro`,
 
 ```sh
 mise run bench:count            # instruction counts against benchmarks/kernels/baseline.json
-python3 benchmarks/kernels/compare.py --runs 10 --languages slang,go,rust,python coro pingpong fan locks idle spawn chan
-SLANG_WORKERS=1 GOMAXPROCS=1 TOKIO_WORKER_THREADS=1 python3 benchmarks/kernels/compare.py --runs 10 --languages slang,go,rust coro pingpong fan locks idle spawn chan
+python3 benchmarks/kernels/compare.py --runs 10 --languages tulia,go,rust,python coro pingpong fan locks idle spawn chan
+TULIA_WORKERS=1 GOMAXPROCS=1 TOKIO_WORKER_THREADS=1 python3 benchmarks/kernels/compare.py --runs 10 --languages tulia,go,rust coro pingpong fan locks idle spawn chan
 ```

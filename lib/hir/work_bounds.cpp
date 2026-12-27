@@ -1,13 +1,13 @@
 /// @file
 /// @brief Implementation of the bounds for the work of functions.
 
-#include "slang/hir/work_bounds.hpp"
+#include "tulia/hir/work_bounds.hpp"
 
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/module.hpp"
-#include "slang/hir/packed.hpp"
-#include "slang/hir/walk.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/hir/packed.hpp"
+#include "tulia/hir/walk.hpp"
 
 #include <algorithm>
 #include <array>
@@ -16,7 +16,7 @@
 #include <unordered_map>
 #include <variant>
 
-namespace slang::hir {
+namespace tulia::hir {
 namespace {
 
 /// @brief Instructions of an expression without its parts.
@@ -30,19 +30,19 @@ constexpr std::uint64_t kLargestBound = std::uint64_t{1} << 16;
 
 /// @brief Operations of the compiler that run a few instructions.
 constexpr std::array<std::string_view, 23> kShortOperations = {
-    "$slang_active_region", "$slang_align_of",       "$slang_assert",    "$slang_check",
-    "$slang_count_ones",    "$slang_cpu_has",        "$slang_forget",    "$slang_leading_zeros",
-    "$slang_panic",         "$slang_ptr_offset",     "$slang_ptr_read",  "$slang_ptr_write",
-    "$slang_rotl",          "$slang_rotr",           "$slang_size_of",   "$slang_slice_from_raw",
-    "$slang_split_at",      "$slang_slice_len",      "$slang_slice_ptr", "$slang_str_as_bytes",
-    "$slang_string_view",   "$slang_trailing_zeros", "$slang_zero",
+    "$tulia_active_region", "$tulia_align_of",       "$tulia_assert",    "$tulia_check",
+    "$tulia_count_ones",    "$tulia_cpu_has",        "$tulia_forget",    "$tulia_leading_zeros",
+    "$tulia_panic",         "$tulia_ptr_offset",     "$tulia_ptr_read",  "$tulia_ptr_write",
+    "$tulia_rotl",          "$tulia_rotr",           "$tulia_size_of",   "$tulia_slice_from_raw",
+    "$tulia_split_at",      "$tulia_slice_len",      "$tulia_slice_ptr", "$tulia_str_as_bytes",
+    "$tulia_string_view",   "$tulia_trailing_zeros", "$tulia_zero",
 };
 
 /// @brief Beginnings of the names of whole families of them.
 constexpr std::array<std::string_view, 3> kShortFamilies = {
-    "$slang_checked_",
-    "$slang_simd_",
-    "$slang_wrapping_",
+    "$tulia_checked_",
+    "$tulia_simd_",
+    "$tulia_wrapping_",
 };
 
 /// @brief Tells whether an operation of the compiler runs only a few instructions.
@@ -126,7 +126,7 @@ private:
 
   /// @brief Bounds a call of a function whose body is not in the program.
   static std::uint64_t of_unknown(std::string_view name) {
-    return name.starts_with("slang_rt_") ? work_of_runtime_call(name) : kUnbounded;
+    return name.starts_with("tulia_rt_") ? work_of_runtime_call(name) : kUnbounded;
   }
 
   std::uint64_t of_operator(const HirBinary& binary) const {
@@ -177,4 +177,4 @@ void bound_work(HirModule& mod) {
     fn.work_bound = rounded(bounds.of_function(fn));
 }
 
-} // namespace slang::hir
+} // namespace tulia::hir

@@ -7,7 +7,7 @@
 #include "system_io.hpp"
 #include "system_process.hpp"
 
-#include "slang/runtime/rt_io.h"
+#include "tulia/runtime/rt_io.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -28,7 +28,7 @@ extern char** environ; // NOLINT(readability-redundant-declaration): glibc decla
 extern "C" pid_t pidfd_getpid(int descriptor) noexcept;
 #endif
 
-namespace slang::rt {
+namespace tulia::rt {
 
 namespace {
 
@@ -287,9 +287,9 @@ std::int64_t collect_program(int descriptor) noexcept {
   siginfo_t how{};
   while (::waitid(P_PIDFD, static_cast<id_t>(descriptor), &how, WEXITED | WNOHANG) < 0)
     if (errno != EINTR)
-      return errno == EAGAIN ? SLANG_IO_NOT_NOW : -errno;
+      return errno == EAGAIN ? TULIA_IO_NOT_NOW : -errno;
   if (how.si_pid == 0)
-    return SLANG_IO_NOT_NOW;
+    return TULIA_IO_NOT_NOW;
   constexpr std::int64_t kSignals = 256;
   return how.si_code == CLD_EXITED ? how.si_status : kSignals + how.si_status;
 }
@@ -341,4 +341,4 @@ void end_this_process(std::int32_t status) noexcept {
   ::_exit(status);
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

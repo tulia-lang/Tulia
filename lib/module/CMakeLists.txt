@@ -1,5 +1,5 @@
-add_library(slang_module STATIC lockfile.cpp manifest.cpp module_graph.cpp slmod_io.cpp)
+add_library(tulia_module STATIC lockfile.cpp manifest.cpp module_graph.cpp tulia_mod_io.cpp)
 
-target_include_directories(slang_module PUBLIC "${PROJECT_SOURCE_DIR}/include")
+target_include_directories(tulia_module PUBLIC "${PROJECT_SOURCE_DIR}/include")
 
-target_link_libraries(slang_module PUBLIC slang_hir slang_support PRIVATE slang_compiler_options)
+target_link_libraries(tulia_module PUBLIC tulia_hir tulia_support PRIVATE tulia_compiler_options)

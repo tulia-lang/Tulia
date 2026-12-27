@@ -10,7 +10,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-namespace slang::rt::test {
+namespace tulia::rt::test {
 namespace {
 
 /// Keeps its worker without waiting, as a call into C would, until another task ran.
@@ -232,4 +232,4 @@ TEST_CASE("The monitor replaces a worker that is stuck", "[coro][sim]") {
 }
 
 } // namespace
-} // namespace slang::rt::test
+} // namespace tulia::rt::test

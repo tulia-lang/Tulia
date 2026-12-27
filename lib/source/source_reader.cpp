@@ -1,11 +1,11 @@
 /// @file
-/// @brief Implementation of slang::source::SourceReader.
+/// @brief Implementation of tulia::source::SourceReader.
 
-#include "slang/source/source_reader.hpp"
+#include "tulia/source/source_reader.hpp"
 
 #include <utility>
 
-namespace slang::source {
+namespace tulia::source {
 
 SourceReader::SourceReader(const SourceBuffer& buffer) noexcept
     : view_(buffer.content()), stream_eof_(true) {
@@ -83,4 +83,4 @@ bool SourceReader::eof() noexcept {
   return !peek(0).has_value();
 }
 
-} // namespace slang::source
+} // namespace tulia::source

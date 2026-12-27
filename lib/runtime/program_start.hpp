@@ -1,9 +1,9 @@
 /// @file
 /// @brief What the runtime does before a program begins.
-#ifndef SLANG_RUNTIME_PROGRAM_START_HPP
-#define SLANG_RUNTIME_PROGRAM_START_HPP
+#ifndef TULIA_RUNTIME_PROGRAM_START_HPP
+#define TULIA_RUNTIME_PROGRAM_START_HPP
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief Brings the process into the state that programs count on, whoever started it.
 ///
@@ -14,6 +14,6 @@ namespace slang::rt {
 /// - When `new` finds no memory, the program stops with RT0003, as everywhere else.
 void prepare_process() noexcept;
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_PROGRAM_START_HPP
+#endif // TULIA_RUNTIME_PROGRAM_START_HPP

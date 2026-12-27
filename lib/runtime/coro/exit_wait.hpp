@@ -8,8 +8,8 @@
 ///
 /// A signal that ends programs, such as Ctrl-C, ends the wait too: from the end of `main` on they
 /// have their usual effect again (see restore_stop_signals()).
-#ifndef SLANG_RUNTIME_CORO_EXIT_WAIT_HPP
-#define SLANG_RUNTIME_CORO_EXIT_WAIT_HPP
+#ifndef TULIA_RUNTIME_CORO_EXIT_WAIT_HPP
+#define TULIA_RUNTIME_CORO_EXIT_WAIT_HPP
 
 #include "detached_tasks.hpp"
 #include "task.hpp"
@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 class Scheduler;
 
@@ -57,6 +57,6 @@ struct ExitWait {
 [[nodiscard]] std::string
 describe_tasks(Scheduler& scheduler, const std::vector<TaskReference>& tasks, ExitDetail detail);
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_EXIT_WAIT_HPP
+#endif // TULIA_RUNTIME_CORO_EXIT_WAIT_HPP

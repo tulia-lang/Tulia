@@ -3,10 +3,10 @@
 
 #include "type_queries.hpp"
 
-#include "slang/ast/types.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/packed.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/packed.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -16,7 +16,7 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 bool TypeQueries::is_type_compatible(TypeId actual, TypeId expected) const noexcept {
   if (actual == expected || actual == mod_.types.never_ty() || actual == mod_.types.error_ty() ||
@@ -182,4 +182,4 @@ bool TypeQueries::is_type_param(TypeId type) const {
   return type != kInvalidTypeId && std::holds_alternative<TypeParamType>(mod_.types.get(type).kind);
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

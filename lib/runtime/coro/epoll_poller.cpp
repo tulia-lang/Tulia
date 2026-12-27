@@ -6,7 +6,7 @@
 #include "sync_layer.hpp"
 #include "timer_heap.hpp"
 
-#include "slang/runtime/rt_panic.h"
+#include "tulia/runtime/rt_panic.h"
 
 #include <algorithm>
 #include <array>
@@ -20,7 +20,7 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 namespace {
 
@@ -31,7 +31,7 @@ constexpr std::int64_t kNanosPerMilli = 1'000'000;
   char reason[256];
   std::snprintf(reason, sizeof reason, "the system cannot watch descriptors: %s: %s", what,
                 std::strerror(errno));
-  slang_rt_panic("RT0003", reason);
+  tulia_rt_panic("RT0003", reason);
   std::abort(); // not reached
 }
 
@@ -169,4 +169,4 @@ void Poller::wake() {
   (void)!::write(system_->wake_event, &one, sizeof one);
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

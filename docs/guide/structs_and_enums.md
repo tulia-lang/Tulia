@@ -2,7 +2,7 @@
 
 Every animal in the zoo has a card at its fence, with a name, an age and a weight. The keeper has a list of meals, where each one is hay, or fish, or nothing today. And there is a rule for the show at noon: whoever can do a trick may take part, seal or parrot.
 
-The first is a thing with several parts, the second is one of several things, and the third asks only what somebody can do. simple_lang has a kind of type for each: **structs**, **enums** and **interfaces**. With them, a program speaks of animals and meals and not only of numbers and texts.
+The first is a thing with several parts, the second is one of several things, and the third asks only what somebody can do. Tulia has a kind of type for each: **structs**, **enums** and **interfaces**. With them, a program speaks of animals and meals and not only of numbers and texts.
 
 ## At a glance
 
@@ -14,7 +14,7 @@ The first is a thing with several parts, the second is one of several things, an
 
 ## Several values with names: `struct`
 
-```slang run
+```tulia run
 struct Animal {
     name: str;
     age: i64;
@@ -42,7 +42,7 @@ Where the type is clear from what is around it, you can leave its name out: `con
 
 What belongs to an animal can stand inside of its type. Such functions are **methods**, and they are called with a dot:
 
-```slang run
+```tulia run
 struct Animal {
     name: str;
     weight: f64;
@@ -74,7 +74,7 @@ and now has 3216 kg
 
 A `const` cannot be fed, because `feed` would change it:
 
-```slang reject=S0005
+```tulia reject=S0005
 struct Animal {
     weight: f64;
     fun feed(self: *mut Self) { self.weight += 1.0; }
@@ -91,7 +91,7 @@ fun main() {
 
 Sometimes making a value takes more than filling in fields, or some fields always start the same. Then write a function `new` in the type. `Type(...)` calls it:
 
-```slang run
+```tulia run
 struct Animal {
     name: str;
     age: i64;
@@ -127,7 +127,7 @@ A type without a `new` can be called too, without arguments: `Animal()` is then 
 
 A meal is hay, or a number of fish, or a mix of two things. It is never two of these at once, and a struct with fields for all of them would leave open which ones count. An **enum** lists the cases, its **variants**, and each one carries just what it needs:
 
-```slang run
+```tulia run
 enum Meal {
     Nothing,
     Hay(f64),       // kilograms
@@ -162,7 +162,7 @@ a rest day
 
 The compiler knows all variants, and a `match` has to handle each of them. No `_` is needed, and it is better without one. When somebody adds a variant later, the compiler shows every place that does not know it yet:
 
-```slang reject=S0033
+```tulia reject=S0033
 enum Meal { Nothing, Hay(f64), Fish(i64), Insects(i64) } // `Insects` is new
 
 fun has_to_thaw(meal: Meal) -> bool {
@@ -183,7 +183,7 @@ You already know one enum. `Option`, the type of a value that may be missing, ha
 
 As a [function](functions.md#one-function-for-many-types-t), a type can leave types open:
 
-```slang run
+```tulia run
 struct Pair![A, B] {
     first: A;
     second: B;
@@ -205,7 +205,7 @@ fun main() {
 
 A seal and a parrot are different types with different fields. For the show, only one thing matters: can it do a trick? An **interface** lists the methods that somebody needs:
 
-```slang run
+```tulia run
 interface Performer {
     fun trick(self: *Self) -> str;
 }
@@ -235,7 +235,7 @@ And now: Hello, hello!
 
 A type that does not fit is refused where it is used, and the message says which method is missing:
 
-```slang reject=S0008
+```tulia reject=S0008
 interface Performer { fun trick(self: *Self) -> str; }
 
 fun announce![T: Performer](who: *T) { println(who.trick()); }
@@ -247,7 +247,7 @@ fun main() { announce(3.&); } // S0008: an `i64` has no method `trick`
 
 You can also say it on purpose. A `fits` block holds the methods that belong to an interface:
 
-```slang run
+```tulia run
 interface Performer { fun trick(self: *Self) -> str; }
 
 struct Seal { name: str; }
@@ -274,7 +274,7 @@ The type parameters of a type can have bounds in such a block: `fits core.Displa
 
 A function for every type can treat some of them in a special way. `T fits Performer` is `true` or `false`, and the compiler knows which while it compiles:
 
-```slang run
+```tulia run
 interface Performer { fun trick(self: *Self) -> str; }
 
 struct Seal { fun trick(self: *Self) -> str { return "balances a ball"; } }
@@ -301,7 +301,7 @@ looks at you
 
 `else if T fits Other` asks about a second interface. A `match` does the same with one arm for each type or interface. The pattern `s: *Performer` fits a value whose type fits, and gives it a name. As not every type can have an arm, `_` comes last:
 
-```slang run
+```tulia run
 interface Performer { fun trick(self: *Self) -> str; }
 
 struct Seal { fun trick(self: *Self) -> str { return "balances a ball"; } }
@@ -328,7 +328,7 @@ looks at you
 
 `announce` is made once for each type that it is called with. That does not help with a list of performers, in which each one has another type. For this, an interface can stand behind a pointer. A `*Performer` lends a value of any type that fits, and an `Owned![Performer]` owns one. Both are made with `as`:
 
-```slang run
+```tulia run
 import std.collections;
 import std.core;
 
@@ -365,7 +365,7 @@ Two types in this example come from later chapters. [`Vec`](collections.md) is a
 
 An `Any` holds a value of any type, and a `Union![i64, str]` one of the types that it lists. A `match` finds out what is inside, by type or by interface:
 
-```slang run
+```tulia run
 interface Performer { fun trick(self: *Self) -> str; }
 
 struct Seal { fun trick(self: *Self) -> str { return "balances a ball"; } }
@@ -397,7 +397,7 @@ You will rarely need them. An enum is clearer whenever you know the cases, and t
 
 A method can also stand outside of the braces, in any file of the same [module](modules.md). There it may ask more of a type parameter than the type itself does. A `Span` can be made of anything, but only one with an order can say what lies inside:
 
-```slang run
+```tulia run
 struct Span![T] { low: T; high: T; }
 
 fun Span![T: Ord].contains(self: *Self, x: T) -> bool {
@@ -420,7 +420,7 @@ You can skip this section and the next until you care about memory or talk to ot
 
 `size_of![T]()` gives the bytes of a `T`, and `align_of![T]()` the number that its address is a multiple of. An `i64` stands at a multiple of 8, for example, because processors read it fastest there. A small field in front of a large one would therefore leave bytes unused. The compiler avoids that by storing the fields with the largest alignment first, whatever order you write them in:
 
-```slang run
+```tulia run
 struct Mixed { flag: bool; count: i64; small: u8; }
 
 @[layout(C)]
@@ -437,7 +437,7 @@ fun main() {
 
 The program does not notice: fields are still printed, compared and destroyed as they are written. `@[layout(C)]` keeps the written order in memory too, as the language C does. A struct that is passed to a C function needs it.
 
-`slangc build --emit=layout` prints where each field is stored, for every struct and enum of a program, and how many bytes each function needs on the stack:
+`tulia build --emit=layout` prints where each field is stored, for every struct and enum of a program, and how many bytes each function needs on the stack:
 
 ```text
 struct AsWritten: size 24, align 8, 14 unused
@@ -448,13 +448,13 @@ struct AsWritten: size 24, align 8, 14 unused
     17  7 unused
 ```
 
-To see how much memory a running program asks for, build it with `--count`, or with `--count=alloc,region,coro` for some of the numbers. When it ends, it prints how often it asked for memory and for how many bytes, how many regions it made and how large the largest was, and how many coroutines it started. This goes to standard error, or to the file that the variable `SLANG_PROFILE_OUT` names.
+To see how much memory a running program asks for, build it with `--count`, or with `--count=alloc,region,coro` for some of the numbers. When it ends, it prints how often it asked for memory and for how many bytes, how many regions it made and how large the largest was, and how many coroutines it started. This goes to standard error, or to the file that the variable `TULIA_PROFILE_OUT` names.
 
 ## Fields of a few bits: `packed struct`
 
 File formats, network protocols and hardware often put several small numbers into one byte. In a `packed struct`, each field takes exactly the bits of its type, and the first field takes the lowest ones:
 
-```slang run
+```tulia run
 packed struct Color { blue: u5; green: u6; red: u5; }
 
 fun main() {

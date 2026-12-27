@@ -1,7 +1,7 @@
 /// @file
 /// @brief `std.sync.WaitGroup`: waiting until a count is back at 0.
-#ifndef SLANG_RUNTIME_CORO_WAIT_GROUP_HPP
-#define SLANG_RUNTIME_CORO_WAIT_GROUP_HPP
+#ifndef TULIA_RUNTIME_CORO_WAIT_GROUP_HPP
+#define TULIA_RUNTIME_CORO_WAIT_GROUP_HPP
 
 #include "sync_layer.hpp"
 #include "wait_operation.hpp"
@@ -9,7 +9,7 @@
 
 #include <cstdint>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief A count, and who waits for its end.
 class WaitGroup {
@@ -17,19 +17,19 @@ public:
   /// @brief Changes the count, and wakes all waiters when it comes to 0. Stops the program when it
   ///        would fall below.
   /// @param change What to add.
-  void add(std::int64_t change) SLANG_EXCLUDES(lock_);
+  void add(std::int64_t change) TULIA_EXCLUDES(lock_);
   /// @brief Waits unless the count is 0.
   /// @param node Node in no list.
   /// @return Whether the count is 0; else @p node is linked.
-  [[nodiscard]] bool is_zero_or_link(WaitNode& node) SLANG_EXCLUDES(lock_);
+  [[nodiscard]] bool is_zero_or_link(WaitNode& node) TULIA_EXCLUDES(lock_);
   /// @brief Takes a waiter out whose operation was cancelled.
   /// @param node Node given to is_zero_or_link().
-  void unlink(WaitNode& node) SLANG_EXCLUDES(lock_);
+  void unlink(WaitNode& node) TULIA_EXCLUDES(lock_);
 
 private:
   sync::Lock lock_;
-  std::int64_t count_ SLANG_GUARDED_BY(lock_) = 0;
-  WaitList waiters_ SLANG_GUARDED_BY(lock_); // empty while the count is 0
+  std::int64_t count_ TULIA_GUARDED_BY(lock_) = 0;
+  WaitList waiters_ TULIA_GUARDED_BY(lock_); // empty while the count is 0
 };
 
 /// @brief `group.wait_all()`
@@ -51,6 +51,6 @@ private:
   WaitNode node_;
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_WAIT_GROUP_HPP
+#endif // TULIA_RUNTIME_CORO_WAIT_GROUP_HPP

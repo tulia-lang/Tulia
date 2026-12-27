@@ -1,7 +1,7 @@
 /// @file
 /// @brief The pages of `docs/errors`, built into the compiler.
 
-#include "slang/diag/codes.hpp"
+#include "tulia/diag/codes.hpp"
 
 #include <algorithm>
 #include <array>
@@ -9,7 +9,7 @@
 #include <string>
 #include <utility>
 
-namespace slang::diag {
+namespace tulia::diag {
 
 namespace {
 
@@ -104,4 +104,4 @@ int explain_codes(std::span<const std::string> names, std::ostream& out, std::os
   return status;
 }
 
-} // namespace slang::diag
+} // namespace tulia::diag

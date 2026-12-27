@@ -1,17 +1,17 @@
 /// @file
 /// @brief Lowering of one module to LLVM IR, implemented by subject in several files.
 
-#ifndef SLANG_LIB_CODEGEN_IR_EMITTER_IMPL_HPP
-#define SLANG_LIB_CODEGEN_IR_EMITTER_IMPL_HPP
+#ifndef TULIA_LIB_CODEGEN_IR_EMITTER_IMPL_HPP
+#define TULIA_LIB_CODEGEN_IR_EMITTER_IMPL_HPP
 
 #include "emitter_state.hpp"
 #include "runtime_functions.hpp"
 #include "scope_exits.hpp"
 
-#include "slang/codegen/ir_emitter.hpp"
-#include "slang/diag/diagnostic.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/module.hpp"
+#include "tulia/codegen/ir_emitter.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/module.hpp"
 
 #include <llvm/IR/BasicBlock.h>
 #include <llvm/IR/Constants.h>
@@ -37,9 +37,9 @@
 #include <utility>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 /// @brief Stateful HIR-to-LLVM IR lowering engine for one HirModule.
 class IrEmitter : public EmitterState {
@@ -341,10 +341,10 @@ public:
   /// @param text Input parameter.
   /// @return Emitted value or status.
   llvm::Value* make_global_cstr(std::string_view text);
-  /// @brief `make_slang_str`.
+  /// @brief `make_tulia_str`.
   /// @param text Input parameter.
   /// @return Emitted value or status.
-  llvm::Value* make_slang_str(std::string_view text);
+  llvm::Value* make_tulia_str(std::string_view text);
   /// @brief A function of the runtime, declared as its C header has it.
   /// @param name Its name; one that is not in runtime_functions.def does not compile.
   /// @return What to call.
@@ -878,6 +878,6 @@ public:
   std::vector<Operands*> operands_; ///< Those being computed, outermost first.
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_IR_EMITTER_IMPL_HPP
+#endif // TULIA_LIB_CODEGEN_IR_EMITTER_IMPL_HPP

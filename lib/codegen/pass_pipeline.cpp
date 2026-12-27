@@ -1,12 +1,12 @@
 /// @file
 /// @brief Implementation of LLVM 21 PassBuilder optimization and coroutine lowering pipeline.
 
-#include "slang/codegen/pass_pipeline.hpp"
+#include "tulia/codegen/pass_pipeline.hpp"
 
 #include "coro_loops.hpp"
 #include "target_machine.hpp"
 
-#include "slang/support/logger.hpp"
+#include "tulia/support/logger.hpp"
 
 #include <llvm/ADT/STLExtras.h>
 #include <llvm/Analysis/CGSCCPassManager.h>
@@ -36,7 +36,7 @@
 #include <optional>
 #include <utility>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 namespace {
 
@@ -145,8 +145,8 @@ std::expected<void, std::string> run_optimization_pipeline(llvm::Module& module,
 
   llvm::PassInstrumentationCallbacks callbacks;
   llvm::StandardInstrumentations instrumentations(module.getContext(), false,
-                                                  SLANG_VERIFY_EACH_PASS);
-  if (SLANG_VERIFY_EACH_PASS)
+                                                  TULIA_VERIFY_EACH_PASS);
+  if (TULIA_VERIFY_EACH_PASS)
     instrumentations.registerCallbacks(callbacks, &mam);
 
   // LLVM's defaults leave both vectorizers off; Clang and the LTO backend turn them on from -O2,
@@ -208,4 +208,4 @@ std::expected<void, std::string> run_optimization_pipeline(llvm::Module& module,
   return {};
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

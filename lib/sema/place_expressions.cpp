@@ -12,10 +12,10 @@
 #include "patterns.hpp"
 #include "place.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/support/format.hpp"
 
 #include <memory>
 #include <optional>
@@ -23,9 +23,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::unique_ptr<HirExpr> ModuleAnalyzer::lower_index_expr(const ast::IndexExpr& e,
                                                           source::SourceSpan span) {
@@ -155,4 +155,4 @@ std::unique_ptr<HirExpr> ModuleAnalyzer::lower_addr_of_expr(const ast::AddrOfExp
   });
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

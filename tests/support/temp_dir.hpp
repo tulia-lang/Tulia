@@ -1,8 +1,8 @@
 /// @file
 /// @brief Unique temporary directory paths for tests (date, PID, and counter).
 
-#ifndef SLANG_TESTS_SUPPORT_TEMP_DIR_HPP
-#define SLANG_TESTS_SUPPORT_TEMP_DIR_HPP
+#ifndef TULIA_TESTS_SUPPORT_TEMP_DIR_HPP
+#define TULIA_TESTS_SUPPORT_TEMP_DIR_HPP
 
 #include <atomic>
 #include <chrono>
@@ -14,7 +14,7 @@
 #include <string_view>
 #include <unistd.h>
 
-namespace slang::test_support {
+namespace tulia::test_support {
 
 /// @brief Returns a unique directory path under the system temporary directory.
 ///
@@ -36,6 +36,6 @@ inline std::filesystem::path unique_temp_dir(std::string_view prefix) {
                             utc.tm_min, utc.tm_sec, static_cast<long>(::getpid()), seq);
 }
 
-} // namespace slang::test_support
+} // namespace tulia::test_support
 
-#endif // SLANG_TESTS_SUPPORT_TEMP_DIR_HPP
+#endif // TULIA_TESTS_SUPPORT_TEMP_DIR_HPP

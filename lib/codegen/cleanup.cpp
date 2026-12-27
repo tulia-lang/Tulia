@@ -7,9 +7,9 @@
 #include "ir_emitter_impl.hpp"
 #include "task_emitter.hpp"
 
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
 
 #include <llvm/IR/Attributes.h>
 #include <llvm/IR/BasicBlock.h>
@@ -26,9 +26,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 llvm::Value* CleanupEmitter::local_ptr(LocalId id) {
   if (e_.alias_slots_[id] != nullptr)
@@ -131,9 +131,9 @@ void CleanupEmitter::emit_drop_at(llvm::Value* ptr, TypeId type, llvm::Value* re
     const auto tell_runtime = [&](RuntimeName what) {
       e_.builder_.CreateCall(e_.rt_fn(what), {e_.coro_header_});
     };
-    tell_runtime("slang_rt_coro_cleanup_enter");
+    tell_runtime("tulia_rt_coro_cleanup_enter");
     emit_drop_members(type, ptr, region);
-    tell_runtime("slang_rt_coro_cleanup_leave");
+    tell_runtime("tulia_rt_coro_cleanup_leave");
     return;
   }
   if (const auto fn = handle_drop_fn(e_.hir_.types, type); !fn.empty()) {
@@ -144,7 +144,7 @@ void CleanupEmitter::emit_drop_at(llvm::Value* ptr, TypeId type, llvm::Value* re
 }
 
 llvm::Function* CleanupEmitter::region_dtor(TypeId type) {
-  const std::string name = support::format("__slang_region_dtor_{}", e_.hir_.types.to_string(type));
+  const std::string name = support::format("__tulia_region_dtor_{}", e_.hir_.types.to_string(type));
   if (llvm::Function* fn = e_.mod_.getFunction(name))
     return fn;
   return e_.emit_helper_fn(name, e_.void_ty_, {e_.ptr_ty_}, [&](llvm::Function* fn) {
@@ -157,7 +157,7 @@ llvm::Function* CleanupEmitter::drop_glue(TypeId type) {
   if (const auto it = e_.drop_glue_.find(type); it != e_.drop_glue_.end())
     return it->second;
   llvm::Function* glue =
-      e_.emit_helper_fn(support::format("__slang_drop_glue_{}", e_.hir_.types.to_string(type)),
+      e_.emit_helper_fn(support::format("__tulia_drop_glue_{}", e_.hir_.types.to_string(type)),
                         e_.void_ty_, {e_.ptr_ty_, e_.ptr_ty_}, [&](llvm::Function* fn) {
                           // Registered first: a destructor may reach its own type again.
                           e_.drop_glue_[type] = fn;
@@ -267,7 +267,7 @@ void CleanupEmitter::emit_cleanup(const Cleanup& c) {
     e_.builder_.CreateStore(e_.builder_.CreateLoad(e_.ptr_ty_, c.ptr), e_.active_region_slot_);
     return;
   case Cleanup::Kind::ResetRegion:
-    e_.builder_.CreateCall(e_.rt_fn("slang_rt_region_reset"),
+    e_.builder_.CreateCall(e_.rt_fn("tulia_rt_region_reset"),
                            {e_.builder_.CreateLoad(e_.ptr_ty_, c.ptr)});
     return;
   case Cleanup::Kind::Finally: {
@@ -333,4 +333,4 @@ CleanupEmitter::hold_temporary(llvm::Value* val, TypeId type, bool is_temporary)
   return {slot, flag};
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

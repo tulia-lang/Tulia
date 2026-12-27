@@ -16,8 +16,8 @@
 ///
 /// Locks: a task's lock may be held when the one of a Mutex or RwLock is taken, never the other way
 /// round. That keeps what a task waits for alive while it is looked at.
-#ifndef SLANG_RUNTIME_CORO_DEADLOCK_HPP
-#define SLANG_RUNTIME_CORO_DEADLOCK_HPP
+#ifndef TULIA_RUNTIME_CORO_DEADLOCK_HPP
+#define TULIA_RUNTIME_CORO_DEADLOCK_HPP
 
 #include "task.hpp"
 #include "wait_reason.hpp"
@@ -26,7 +26,7 @@
 #include <string>
 #include <vector>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief One step on the way from a task to whom it waits for in the end.
 struct WaitLink {
@@ -67,6 +67,6 @@ void stop_if_only_thread_waits(const WaitRecord& record, WaitKind kind);
 /// @param tasks Those tasks.
 void stop_because_left_behind(const std::vector<TaskReference>& tasks);
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_DEADLOCK_HPP
+#endif // TULIA_RUNTIME_CORO_DEADLOCK_HPP

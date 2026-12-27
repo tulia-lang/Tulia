@@ -5,8 +5,8 @@
 
 #include "architectures.hpp"
 
-#include "slang/support/format.hpp"
-#include "slang/support/spelling.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/spelling.hpp"
 
 #include <llvm/Analysis/TargetTransformInfo.h>
 #include <llvm/IR/DataLayout.h>
@@ -26,7 +26,7 @@
 #include <set>
 #include <string_view>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 void init_target_once() {
   static std::once_flag flag;
@@ -300,4 +300,4 @@ make_target_machine(OptLevel level, const llvm::TargetOptions& options) {
   return make_machine_for(target_cpu(), level, options);
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

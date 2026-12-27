@@ -1,13 +1,13 @@
 /// @file
-/// @brief Implementation of slang::support::Logger and CLI log flag parsers.
+/// @brief Implementation of tulia::support::Logger and CLI log flag parsers.
 
-#include "slang/support/logger.hpp"
+#include "tulia/support/logger.hpp"
 
-#include "slang/support/format.hpp"
+#include "tulia/support/format.hpp"
 
 #include <cctype>
 
-namespace slang::support {
+namespace tulia::support {
 
 namespace {
 
@@ -205,4 +205,4 @@ std::expected<LogCategory, std::string> parse_log_filter(std::string_view text) 
   return mask;
 }
 
-} // namespace slang::support
+} // namespace tulia::support

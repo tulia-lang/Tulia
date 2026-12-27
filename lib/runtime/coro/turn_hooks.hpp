@@ -4,8 +4,8 @@
 /// Purpose: stack checks, call traces and profiles follow a coroutine from thread to thread. The
 /// scheduler says here when that happens and knows nothing about them, so it can be tested without
 /// them.
-#ifndef SLANG_RUNTIME_CORO_TURN_HOOKS_HPP
-#define SLANG_RUNTIME_CORO_TURN_HOOKS_HPP
+#ifndef TULIA_RUNTIME_CORO_TURN_HOOKS_HPP
+#define TULIA_RUNTIME_CORO_TURN_HOOKS_HPP
 
 #include "../call_place.hpp"
 #include "task.hpp"
@@ -14,7 +14,7 @@
 #include <span>
 #include <string>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief A thread of the pool has begun; called on it.
 void on_worker_thread_began();
@@ -56,6 +56,6 @@ void print_message(const std::string& text);
 /// @param task The task.
 void on_task_destroyed(Task& task) noexcept;
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_TURN_HOOKS_HPP
+#endif // TULIA_RUNTIME_CORO_TURN_HOOKS_HPP

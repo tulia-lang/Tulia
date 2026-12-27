@@ -1,11 +1,11 @@
 /// @file
-/// @brief Implementation of slang::source::SourceBuffer line indexing.
+/// @brief Implementation of tulia::source::SourceBuffer line indexing.
 
-#include "slang/source/source_buffer.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <algorithm>
 
-namespace slang::source {
+namespace tulia::source {
 
 SourceBuffer::SourceBuffer(std::string name, std::string content, std::uint32_t file_id)
     : name_(std::move(name)), content_(std::move(content)), file_id_(file_id) {
@@ -55,4 +55,4 @@ SourceLocation SourceBuffer::location_for_offset(std::size_t offset) const noexc
   };
 }
 
-} // namespace slang::source
+} // namespace tulia::source

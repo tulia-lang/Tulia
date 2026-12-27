@@ -9,10 +9,10 @@
 #include "operator_methods.hpp"
 #include "zero_needs.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -25,9 +25,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 void OutsideMethods::attach(const ast::Program* prog, std::string_view prefix) {
   if (prog == nullptr)
@@ -152,4 +152,4 @@ void OutsideMethods::add_owner_bounds(const ast::FunDecl& method,
   }
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

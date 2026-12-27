@@ -240,14 +240,14 @@ stages() {
   mkdir -p programs build
   for name in cmake ctest g++-15; do
     # shellcheck disable=SC2016 # the text of a script, not a variable
-    printf '#!/bin/bash\necho "%s ${SLANG_TEST_KEY:-} $*" >> "%s/build/calls"\n' \
+    printf '#!/bin/bash\necho "%s ${TULIA_TEST_KEY:-} $*" >> "%s/build/calls"\n' \
       "$name" "$PWD" > "programs/$name"
     printf '[[ "%s $*" != %s ]]\n' "$name" "$fails" >> "programs/$name"
     chmod +x "programs/$name"
   done
   : > build/calls
   # Without the settings of the run that this test may be a part of
-  env -u SLANG_TEST_KEY -u QUICK -u KEEP_GOING -u STRICT PATH="$PWD/programs:$PATH" \
+  env -u TULIA_TEST_KEY -u QUICK -u KEEP_GOING -u STRICT PATH="$PWD/programs:$PATH" \
     PARTS="debug timing gcc release" "$@" scripts/verify.sh -j 1 > build/output 2>&1 || status=$?
   if [[ "$status" != "$want" ]]; then
     printf 'test_checks.sh: verify.sh, %s: ended with %s instead of %s\n' "$what" "$status" "$want"
@@ -283,7 +283,7 @@ order_and_key() {
     echo "test_checks.sh: verify.sh: two runs had the same key"
     wrong=1
   fi
-  stages 0 "the key of an earlier run" - SLANG_TEST_KEY="$(head -n 1 <<< "$first" | cut -d' ' -f2)"
+  stages 0 "the key of an earlier run" - TULIA_TEST_KEY="$(head -n 1 <<< "$first" | cut -d' ' -f2)"
   if [[ "$(grep '^ctest' build/calls)" != "$first" ]]; then
     echo "test_checks.sh: verify.sh: the key of an earlier run did not repeat it"
     wrong=1

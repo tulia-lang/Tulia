@@ -35,7 +35,7 @@ KeepEmptyLines:
 # that misses an include of its own then shows
 IncludeBlocks: Regroup
 IncludeCategories:
-  - Regex: '^"slang/'
+  - Regex: '^"tulia/'
     Priority: 2
   - Regex: '^"'
     Priority: 1
@@ -50,13 +50,13 @@ LineEnding: LF
 # Written behind a declaration or its parameters
 AttributeMacros:
   - __capability
-  - SLANG_ACQUIRE
-  - SLANG_ACCESS
-  - SLANG_ALLOC_SIZE
-  - SLANG_EXCLUDES
-  - SLANG_GUARDED_BY
-  - SLANG_LIFETIMEBOUND
-  - SLANG_RELEASE
-  - SLANG_REQUIRES
-  - SLANG_TRY_ACQUIRE
-  - SLANG_UNCHECKED_LOCKING
+  - TULIA_ACQUIRE
+  - TULIA_ACCESS
+  - TULIA_ALLOC_SIZE
+  - TULIA_EXCLUDES
+  - TULIA_GUARDED_BY
+  - TULIA_LIFETIMEBOUND
+  - TULIA_RELEASE
+  - TULIA_REQUIRES
+  - TULIA_TRY_ACQUIRE
+  - TULIA_UNCHECKED_LOCKING

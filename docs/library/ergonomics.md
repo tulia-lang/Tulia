@@ -4,23 +4,23 @@
 
 ### 1.1 Program Entry Point (`main`)
 
-A `simple_lang` executable starts at top-level `fun main` in the entry module. All of the following signatures are supported:
+A Tulia executable starts at top-level `fun main` in the entry module. All of the following signatures are supported:
 
 - `fun main()` — exits with status `0`.
 - `fun main() -> i32` or `fun main() -> i64` — returns the process exit code.
 - `fun main() -> Result![(), E]` (where `E: Display`) — exits `0` on `Ok(())`, or prints the error to `stderr` and exits `1` on `Err(e)`.
 
-For native AOT builds (`slangc build`), the compiler emits a C-ABI `int main(int argc, char** argv)` startup shim that:
+For native AOT builds (`tulia build`), the compiler emits a C-ABI `int main(int argc, char** argv)` startup shim that:
 
-1. Registers CLI arguments (`slang_rt_set_args(argc, argv)`) for `std.env.args()`.
+1. Registers CLI arguments (`tulia_rt_set_args(argc, argv)`) for `std.env.args()`.
 2. Initializes the M:N coroutine scheduler, `epoll` netpoller, and optional `--count` telemetry.
-3. Invokes `__slang_main()`, handles any `Result.Err` exit status, flushes `stdout`/`stderr`, and runs `atexit` profile dumps.
+3. Invokes `__tulia_main()`, handles any `Result.Err` exit status, flushes `stdout`/`stderr`, and runs `atexit` profile dumps.
 
 ---
 
 ### 1.2 Constructors & Safe Zero-Initialization
 
-`simple_lang` keeps `:` for explicit type annotations (`var v: Vec![i28];`).
+Tulia keeps `:` for explicit type annotations (`var v: Vec![i28];`).
 
 - **Type Constructors (`Type(args...)`)**: calling a type (`Vec![i64](cap: 1024)`, `BufReader(f)`, `HashMap![str, i64]()`) runs its `new`. A type has a `new` when its values must start in a special way.
 - **Default Parameter Values**: Function and method parameters may specify default values (`fun new(cap: usize = 0) -> Self`), which a call leaves out or gives by name: `Vec![i64]()` or `Vec![i64](cap: 1024)`. See [calls](../reference/control_flow_and_ownership.md#every-exit-has-a-value).
@@ -61,7 +61,7 @@ Functions are first-class values with unified type `fun(A, B) -> R`, represented
 
 Regions support optional names and an optional number of bytes to reserve, which may be known only at run time:
 
-```slang run
+```tulia run
 fun main() {
     const n = 4;
     var pool = Region();
@@ -75,7 +75,7 @@ fun main() {
 
 A container or `String` constructed directly in a region block lives in that region. Other calls use the heap unless given one: `json.parse@(region: active_region())(src)`, or `@(region: r)` for a `Region` handle. Exiting the block reclaims the entire arena in $O(1)$.
 
-**Coroutines Returning Values**: `const t = cor work(x);` returns a `Task![T]`, and `const val = wait t;` moves `T` directly into the parent coroutine without needing an extra channel. Moving (`move`) in `simple_lang` is always an $O(1)$ shallow handle transfer (e.g., a 24-byte `Vec` header).
+**Coroutines Returning Values**: `const t = cor work(x);` returns a `Task![T]`, and `const val = wait t;` moves `T` directly into the parent coroutine without needing an extra channel. Moving (`move`) in Tulia is always an $O(1)$ shallow handle transfer (e.g., a 24-byte `Vec` header).
 
 ---
 
@@ -83,7 +83,7 @@ A container or `String` constructed directly in a region block lives in that reg
 
 Go-style `select` awaits multiple channel operations (without `=>` arrows) and optionally falls through to a non-blocking default arm `_`:
 
-```slang
+```tulia
 fun serve(jobs: Chan![str], out: Chan![i64], ticks: Chan![bool]) {
     var count = 0;
     for {
@@ -99,7 +99,7 @@ fun serve(jobs: Chan![str], out: Chan![i64], ticks: Chan![bool]) {
 
 Conditional pattern matching uses unified `if const <pattern> = expr` (matching `match` arms), plus a single-payload shorthand `x: Enum.Variant` for 1-field enum variants:
 
-```slang
+```tulia
 import std.json;
 enum Msg { Pair(i64, i64), Quit }
 
@@ -128,7 +128,7 @@ Compiler directives use `@[...]` (leaving bare `@` and `@(...)` free for call op
 
 Every type can opt into user-facing formatting and/or valid-code representation without double-underscore method names:
 
-```slang
+```tulia
 pub interface Display {
     fun fmt(self: *Self, buf: *mut FmtBuf);
 }
@@ -144,7 +144,7 @@ pub interface Repr {
 - **With them**, `{x}` calls `fmt`, also where the value is part of another one, and `{x:r}` calls `repr`. A type with only `repr` shows that in both.
 - **Containers of your own** write their elements with `buf.write_part(element.&)` in `fmt`, and with `buf.write_code(element.&)` in `repr`. `type_name![T]()` is the name of a type in code. <!-- rule: fmt.container accept-only -->
 
-```slang run
+```tulia run
 struct Pair![T] {
     left: T;
     right: T;
@@ -174,22 +174,22 @@ fun main() {
 
 ---
 
-### 1.9 Multi-Module Resolution & `slang.lock`
+### 1.9 Multi-Module Resolution & `tulia.lock`
 
 Import paths resolve in three deterministic stages:
 
-1. **`std.*`** — resolved from `--std-path`, `SLANG_STD_PATH`, or the `std` that belongs to `slangc`: `lib/slang/std` beside the `bin` of an installed one.
-2. **Project-local modules** — resolved relative to `slang.toml` `[package] entry` and `[paths] roots`.
-3. **Third-party packages** — matched by top-level package name in `slang.lock` (TOML) after verifying presence in `slang.toml` `[dependencies]`:
+1. **`std.*`** — resolved from `--std-path`, `TULIA_STD_PATH`, or the `std` that belongs to `tulia`: `lib/tulia/std` beside the `bin` of an installed one.
+2. **Project-local modules** — resolved relative to `tulia.toml` `[package] entry` and `[paths] roots`.
+3. **Third-party packages** — matched by top-level package name in `tulia.lock` (TOML) after verifying presence in `tulia.toml` `[dependencies]`:
 
 ```toml
-# slang.lock — generated by an external package manager, read by slangc
+# tulia.lock — generated by an external package manager, read by tulia
 version = 1
 
 [[package]]
 name = "acme_crypto"
 version = "0.4.1"
-root = ".slang/vendor/acme_crypto-0.4.1/src"
+root = ".tulia/vendor/acme_crypto-0.4.1/src"
 deps = []
 ```
 
@@ -207,15 +207,15 @@ deps = []
 | `std.fs` | `File`, `Mapping`, `OpenOptions`, `Permissions`, `Metadata`, `rename`, `remove`, `create_dir`, `remove_dir`, `set_permissions`, `read_all`, `write_all`, `append_all`, `edit_atomic` |
 | `std.target` | What the program is compiled for: `POINTER_BITS`, `VECTOR_BYTES`, `CACHE_LINE_BYTES`, `IS_LITTLE_ENDIAN` |
 | `std.c` | C's integer types for `extern "C"` declarations: `Char`, `Short`, `Int`, `Long`, `LongLong` and `UShort`, `UInt`, `ULong`, `ULongLong` |
-| `std.testing` | `temp_dir()`: a directory for one test, removed by `slangc test` |
+| `std.testing` | `temp_dir()`: a directory for one test, removed by `tulia test` |
 | `std.time` | `Duration` and its units (`nanos` … `hours`), `Instant` for measuring, `Timestamp` in UTC, `Date`, `DateTime`, `Weekday`, `Zone` (`utc`, `fixed`, `local`, `load`, `posix`), `Local`, `Format`, `ParseError` |
 | `std.random` | `Random`: ChaCha8, from the system (`Random()`) or a seed (`Random.seeded(42)`); `u64`, `below`, `between`, `fraction`, `chance`, `fill`, `shuffle`, `pick`, `numbers` |
 | `std.process` | `run`, `start`, `Child`, `Stream`, `Status`, `Output`, `ProcessError` for other programs; `stop_requests`, `StopRequest`, `exit`, `set_exit_wait`, `ExitDetail`, `id`, `cpu_time` for this one |
 | `std.json` | Region-backed `JsonValue` DOM (`parse`, `parse_reader`, `encode`, `encode_pretty`, `encode_writer`) + streaming `JsonReader![R]` / `JsonWriter![W]` |
 | `std.net` (not yet available) | `SocketAddr`, `TcpListener`, `TcpStream`, `UdpSocket` (non-blocking `epoll`-integrated) |
-| `std.crypto` | SHA-256, SHA-384, SHA-512, HMAC, HKDF, AES-128-GCM, ChaCha20-Poly1305, X25519 and Ed25519, written in simple_lang |
-| `std.tls` (not yet available) | Pure-`simple_lang` TLS 1.3 record layer + handshake + ALPN (`h2`/`h3`) + pinned/self-signed certs |
-| `std.quic` (not yet available) | Pure-`simple_lang` QUIC v1 transport over UDP (`QuicConn`, `QuicStream`, flow control, ACK/loss recovery) |
+| `std.crypto` | SHA-256, SHA-384, SHA-512, HMAC, HKDF, AES-128-GCM, ChaCha20-Poly1305, X25519 and Ed25519, written in Tulia |
+| `std.tls` (not yet available) | Pure Tulia TLS 1.3 record layer + handshake + ALPN (`h2`/`h3`) + pinned/self-signed certs |
+| `std.quic` (not yet available) | Pure Tulia QUIC v1 transport over UDP (`QuicConn`, `QuicStream`, flow control, ACK/loss recovery) |
 | `std.http` (not yet available) | Unified HTTP/2 (`h2` + `h2c`, HPACK) & HTTP/3 (`h3`, QPACK) `Client`, `Server`, `Request`, `Response`, `Headers`, `Status`, `Body` |
 
 ---

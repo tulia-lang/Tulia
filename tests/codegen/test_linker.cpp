@@ -3,8 +3,8 @@
 
 #include "../support/temp_dir.hpp"
 
-#include "slang/codegen/linker.hpp"
-#include "slang/support/process.hpp"
+#include "tulia/codegen/linker.hpp"
+#include "tulia/support/process.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -19,10 +19,10 @@
 
 namespace fs = std::filesystem;
 
-using slang::codegen::link_executable;
-using slang::codegen::linker_command;
-using slang::codegen::LinkRequest;
-using slang::codegen::Sanitizer;
+using tulia::codegen::link_executable;
+using tulia::codegen::linker_command;
+using tulia::codegen::LinkRequest;
+using tulia::codegen::Sanitizer;
 
 namespace {
 
@@ -101,7 +101,7 @@ TEST_CASE("linker: sanitizers and symbols follow the request", "[codegen][link]"
 
 TEST_CASE("linker: without a compiler for the system, the message says what helps",
           "[codegen][link]") {
-  const fs::path empty = slang::test_support::unique_temp_dir("slang_linker_path_test");
+  const fs::path empty = tulia::test_support::unique_temp_dir("tulia_linker_path_test");
   std::error_code ec;
   fs::create_directories(empty);
   {
@@ -130,11 +130,11 @@ TEST_CASE("linker: a named system is linked by the compiler that was found", "[c
   if (!command)
     SKIP(command.error());
 
-  const fs::path dir = slang::test_support::unique_temp_dir("slang_linker_test");
+  const fs::path dir = tulia::test_support::unique_temp_dir("tulia_linker_test");
   std::error_code ec;
   fs::create_directories(dir);
   std::ofstream(dir / "main.cpp") << "int main() { return 7; }\n";
-  const auto compiled = slang::support::run_process(
+  const auto compiled = tulia::support::run_process(
       {.args = {command->front(), "--target=" + here, "-c", (dir / "main.cpp").string(), "-o",
                 (dir / "main.o").string()}});
   REQUIRE(compiled.has_value());
@@ -144,7 +144,7 @@ TEST_CASE("linker: a named system is linked by the compiler that was found", "[c
   const auto linked = link_executable(request);
   INFO((linked ? std::string() : linked.error()));
   REQUIRE(linked.has_value());
-  const auto ran = slang::support::run_process({.args = {(dir / "program").string()}});
+  const auto ran = tulia::support::run_process({.args = {(dir / "program").string()}});
   REQUIRE(ran.has_value());
   CHECK(ran->status == 7);
 

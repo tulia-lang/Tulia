@@ -15,7 +15,7 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 namespace {
 
@@ -87,4 +87,4 @@ std::string calls_of_thread(std::int64_t thread) {
          describe_places(std::span(g_callers).first(g_caller_count));
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

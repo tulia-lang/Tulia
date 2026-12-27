@@ -9,11 +9,11 @@
 #include "module_analyzer.hpp"
 #include "patterns.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
 
 #include <cstddef>
 #include <memory>
@@ -22,9 +22,9 @@
 #include <utility>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::unique_ptr<HirExpr> ModuleAnalyzer::lower_closure(const ast::ClosureExpr& cl,
                                                        source::SourceSpan span) {
@@ -116,4 +116,4 @@ std::unique_ptr<HirExpr> ModuleAnalyzer::lower_closure(const ast::ClosureExpr& c
   });
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

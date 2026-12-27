@@ -8,7 +8,7 @@
 
 #include <string_view>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 std::size_t callers_of(const FrameHeader& innermost, std::span<CallPlace> room) noexcept {
   std::size_t count = 0;
@@ -52,4 +52,4 @@ std::size_t count_until_program(std::span<const CallPlace> calls) noexcept {
   return count;
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

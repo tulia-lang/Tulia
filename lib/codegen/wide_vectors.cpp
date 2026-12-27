@@ -19,7 +19,7 @@
 #include <algorithm>
 #include <cstdint>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 namespace {
 
 /// @brief What is known about the address of a value that goes through memory.
@@ -95,4 +95,4 @@ std::optional<std::string> find_wide_vector_in_signature(const llvm::Module& mod
   return std::nullopt;
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

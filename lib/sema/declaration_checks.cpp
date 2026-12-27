@@ -7,12 +7,12 @@
 #include "module_analyzer.hpp"
 #include "outside_methods.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/support/format.hpp"
-#include "slang/support/spelling.hpp"
-#include "slang/support/target_features.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/spelling.hpp"
+#include "tulia/support/target_features.hpp"
 
 #include <algorithm>
 #include <array>
@@ -25,9 +25,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 void ModuleAnalyzer::check_signature_names(const ast::FunDecl& decl) {
   check_unique(decl.generics, "type parameter");
@@ -97,7 +97,7 @@ void ModuleAnalyzer::check_function_marks(const ast::FunDecl& decl, bool may_tes
   if (!may_test)
     diag_.report(Code::S0045,
                  "a test is a function of its own in a file named "
-                 "'*_test.sl'",
+                 "'*_test.tul'",
                  test->span);
   else if (!decl.generics.empty())
     diag_.report(Code::S0045, "a test cannot have type parameters", test->span,
@@ -187,4 +187,4 @@ void ModuleAnalyzer::check_called_by_language(const FnSig& sig) {
                                          m.name));
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

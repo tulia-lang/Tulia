@@ -1,10 +1,10 @@
-#include "slang/bigint/bigint.hpp"
+#include "tulia/bigint/bigint.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
 
-using slang::BigInt;
+using tulia::BigInt;
 
 TEST_CASE("BigInt signed multiplication and zeros", "[bigint][mul]") {
   const auto big = BigInt::parse("123456789012345678901234567890").value();

@@ -5,17 +5,17 @@
 
 #include "parsed_files.hpp"
 
-#include "slang/diag/diagnostic.hpp"
-#include "slang/lexer/lexer.hpp"
-#include "slang/source/source_buffer.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/lexer/lexer.hpp"
+#include "tulia/source/source_buffer.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <system_error>
 #include <utility>
 
-namespace slang::driver {
+namespace tulia::driver {
 
 namespace {
 
@@ -113,8 +113,8 @@ only_program_in(const std::filesystem::path& folder) {
 std::expected<std::filesystem::path, std::string>
 program_of_project(const module::ModuleSearchConfig& cfg) {
   std::error_code ec;
-  if (!std::filesystem::exists(cfg.project_root / "slang.toml", ec))
-    return std::unexpected("no input file, and no slang.toml here or in a directory above");
+  if (!std::filesystem::exists(cfg.project_root / "tulia.toml", ec))
+    return std::unexpected("no input file, and no tulia.toml here or in a directory above");
   auto entry = module::entry_of(cfg);
   if (std::filesystem::is_regular_file(entry, ec))
     return entry;
@@ -122,4 +122,4 @@ program_of_project(const module::ModuleSearchConfig& cfg) {
       [](const std::string& why) { return support::format("no input file, and {}", why); });
 }
 
-} // namespace slang::driver
+} // namespace tulia::driver

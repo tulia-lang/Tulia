@@ -1,13 +1,13 @@
 /// @file
-/// @brief Implementation of LLVM 21 ORC `LLJIT` execution engine with bound `slang_rt` symbols.
+/// @brief Implementation of LLVM 21 ORC `LLJIT` execution engine with bound `tulia_rt` symbols.
 
-#include "slang/codegen/jit_engine.hpp"
+#include "tulia/codegen/jit_engine.hpp"
 
 #include "runtime_functions.hpp"
 
-#include "slang/runtime/runtime_abi.h"
-#include "slang/support/format.hpp"
-#include "slang/support/logger.hpp"
+#include "tulia/runtime/runtime_abi.h"
+#include "tulia/support/format.hpp"
+#include "tulia/support/logger.hpp"
 
 #include <llvm/ExecutionEngine/Orc/Core.h>
 #include <llvm/ExecutionEngine/Orc/Debugging/DebuggerSupport.h>
@@ -22,7 +22,7 @@
 #include <mutex>
 #include <utility>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 namespace {
 
@@ -49,7 +49,7 @@ std::string consume_llvm_error(llvm::Error err) {
   return msg;
 }
 
-/// @brief Registers every `slang_rt_*` C ABI host symbol inside the ORC main JITDylib.
+/// @brief Registers every `tulia_rt_*` C ABI host symbol inside the ORC main JITDylib.
 /// @param jit Target LLJIT instance.
 /// @return Empty expected on success, or an LLVM error string.
 std::expected<void, std::string> register_runtime_symbols(llvm::orc::LLJIT& jit) {
@@ -80,7 +80,7 @@ JitEngine::JitEngine(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 JitEngine::~JitEngine() {
   // Coroutines run code that is about to be unmapped. When some do not stop in time, it stays: the
   // process ends soon.
-  if (slang_rt_tasks_finish() == 0)
+  if (tulia_rt_tasks_finish() == 0)
     (void)impl_.release();
 }
 
@@ -143,7 +143,7 @@ std::expected<std::int64_t, std::string> JitEngine::run_i64(std::string_view sym
   // NOLINTNEXTLINE(performance-no-int-to-ptr): LLVM gives addresses as numbers
   auto fn = reinterpret_cast<FnPtr>(*addr);
   const std::int64_t result = fn();
-  slang_rt_stdout_finish();
+  tulia_rt_stdout_finish();
   return result;
 }
 
@@ -151,15 +151,15 @@ std::expected<std::string, std::string> JitEngine::run_str(std::string_view symb
   auto addr = lookup_address(symbol_name);
   if (!addr)
     return std::unexpected(addr.error());
-  using FnPtr = void (*)(SlangString*);
+  using FnPtr = void (*)(TuliaString*);
   // NOLINTNEXTLINE(performance-no-int-to-ptr): LLVM gives addresses as numbers
   auto fn = reinterpret_cast<FnPtr>(*addr);
-  SlangString text{};
+  TuliaString text{};
   fn(&text);
-  slang_rt_stdout_finish();
+  tulia_rt_stdout_finish();
   std::string out(text.length > 0 ? text.data : "", text.length);
-  slang_rt_mem_free(text.data);
+  tulia_rt_mem_free(text.data);
   return out;
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

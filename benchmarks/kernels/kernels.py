@@ -81,7 +81,7 @@ def build_with_cargo(name: str, out: Path) -> list[str] | None:
     return [str(target / "release" / name)]
 
 
-def build(language: str, name: str, out: Path, slangc: Path) -> list[str] | None:
+def build(language: str, name: str, out: Path, tulia: Path) -> list[str] | None:
     """Builds a kernel.
 
     Returns the command that runs it, or None when the language does not have
@@ -93,10 +93,10 @@ def build(language: str, name: str, out: Path, slangc: Path) -> list[str] | None
         python = shutil.which("python3")
         return [python, str(source)] if python else None
 
-    suffix = {"slang": "sl", "go": "go", "rust": "rs"}[language]
+    suffix = {"tulia": "tul", "go": "go", "rust": "rs"}[language]
     source = HERE / language / f"{name}.{suffix}"
-    if language == "slang" and not source.exists():
-        source = HERE / language / name / "main.sl"  # A kernel of several modules
+    if language == "tulia" and not source.exists():
+        source = HERE / language / name / "main.tul"  # A kernel of several modules
 
     if not source.exists():
         return None
@@ -105,8 +105,8 @@ def build(language: str, name: str, out: Path, slangc: Path) -> list[str] | None
         return build_with_cargo(name, out)
 
     program = out / f"{language}-{name}"
-    if language == "slang":
-        command = [str(slangc), "build", "-O3", "--deny-warnings", "-o", str(program), str(source)]
+    if language == "tulia":
+        command = [str(tulia), "build", "-O3", "--deny-warnings", "-o", str(program), str(source)]
     elif language == "go":
         command = ["go", "build", "-o", str(program), str(source)]
     else:

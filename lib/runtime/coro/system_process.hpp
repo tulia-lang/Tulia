@@ -5,17 +5,17 @@
 /// poller.hpp. posix_process.cpp is the one for Linux: the handle of a program is a `pidfd`, which
 /// the poller can watch and which never means another program, unlike a number that the system uses
 /// again.
-#ifndef SLANG_RUNTIME_CORO_SYSTEM_PROCESS_HPP
-#define SLANG_RUNTIME_CORO_SYSTEM_PROCESS_HPP
+#ifndef TULIA_RUNTIME_CORO_SYSTEM_PROCESS_HPP
+#define TULIA_RUNTIME_CORO_SYSTEM_PROCESS_HPP
 
 #include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
 
-namespace slang::rt {
+namespace tulia::rt {
 
-/// @brief Where a standard stream of a started program leads. Numbered as SLANG_STREAM_*.
+/// @brief Where a standard stream of a started program leads. Numbered as TULIA_STREAM_*.
 enum class StreamTarget : std::int32_t {
   Inherit,
   Null,
@@ -48,7 +48,7 @@ struct StartedProgram {
                                          bool& is_not_found);
 /// @brief Collects a program that has ended.
 /// @param descriptor StartedProgram::descriptor.
-/// @return As slang_rt_process_try_wait().
+/// @return As tulia_rt_process_try_wait().
 [[nodiscard]] std::int64_t collect_program(int descriptor) noexcept;
 /// @brief Ends a program.
 /// @param descriptor StartedProgram::descriptor.
@@ -70,6 +70,6 @@ void restore_stop_signals() noexcept;
 /// @param status Exit status.
 [[noreturn]] void end_this_process(std::int32_t status) noexcept;
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_SYSTEM_PROCESS_HPP
+#endif // TULIA_RUNTIME_CORO_SYSTEM_PROCESS_HPP

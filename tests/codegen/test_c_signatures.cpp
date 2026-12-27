@@ -26,7 +26,7 @@
 #include <memory>
 #include <string>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 namespace {
 
 constexpr const char* kLinuxOnX86 = "x86_64-unknown-linux-gnu";
@@ -178,4 +178,4 @@ TEST_CASE("A struct on a system with unknown rules is refused", "[codegen][c-abi
   }
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

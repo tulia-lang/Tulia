@@ -1,20 +1,20 @@
 /// @file
 /// @brief Entry points of lowering typed HIR to LLVM IR (`emit_llvm_ir`).
 
-#include "slang/codegen/ir_emitter.hpp"
+#include "tulia/codegen/ir_emitter.hpp"
 
 #include "ir_emitter_impl.hpp"
 
-#include "slang/hir/module.hpp"
-#include "slang/hir/verifier.hpp"
-#include "slang/support/logger.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/hir/verifier.hpp"
+#include "tulia/support/logger.hpp"
 
 #include <expected>
 #include <memory>
 #include <string>
 #include <utility>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 std::expected<std::unique_ptr<llvm::Module>, std::string>
 emit_llvm_ir(LlvmBackendContext& backend, const hir::HirModule& hir_mod, const EmitOptions& opts,
@@ -39,4 +39,4 @@ emit_llvm_ir(LlvmBackendContext& backend, const hir::HirModule& hir_mod, support
   return emit_llvm_ir(backend, hir_mod, opts, logger);
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

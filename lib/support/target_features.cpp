@@ -1,7 +1,7 @@
 /// @file
 /// @brief Implementation of canonical target feature tables and parsers.
 
-#include "slang/support/target_features.hpp"
+#include "tulia/support/target_features.hpp"
 
 #include <algorithm>
 #include <array>
@@ -9,7 +9,7 @@
 #include <climits>
 #include <set>
 
-namespace slang::support {
+namespace tulia::support {
 
 namespace {
 
@@ -143,4 +143,4 @@ std::optional<std::vector<std::string>> parse_target_feature_list(std::string_vi
   return out;
 }
 
-} // namespace slang::support
+} // namespace tulia::support

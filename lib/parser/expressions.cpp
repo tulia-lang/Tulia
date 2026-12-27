@@ -1,16 +1,16 @@
 /// @file
 /// @brief Parsing of operators, operands, and what follows them.
 
-#include "slang/ast/expressions.hpp"
+#include "tulia/ast/expressions.hpp"
 
 #include "parser_internal.hpp"
 
-#include "slang/ast/operators.hpp"
-#include "slang/ast/statements.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/parser/parser.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/ast/statements.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/parser/parser.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <array>
@@ -21,7 +21,7 @@
 #include <variant>
 #include <vector>
 
-namespace slang::parser {
+namespace tulia::parser {
 
 using diag::Code;
 
@@ -535,4 +535,4 @@ const ast::Expr* Parser::parse_postfix(ast::BumpArena& arena, const ast::Expr* l
   return lhs;
 }
 
-} // namespace slang::parser
+} // namespace tulia::parser

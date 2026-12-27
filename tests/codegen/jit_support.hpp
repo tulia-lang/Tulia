@@ -1,10 +1,10 @@
 /// @file
 /// @brief Helpers that compile a program and run its `main` in the JIT.
 
-#ifndef SLANG_TESTS_CODEGEN_JIT_SUPPORT_HPP
-#define SLANG_TESTS_CODEGEN_JIT_SUPPORT_HPP
+#ifndef TULIA_TESTS_CODEGEN_JIT_SUPPORT_HPP
+#define TULIA_TESTS_CODEGEN_JIT_SUPPORT_HPP
 
-#include "slang/codegen/pass_pipeline.hpp"
+#include "tulia/codegen/pass_pipeline.hpp"
 
 #include <cstdint>
 #include <expected>
@@ -15,11 +15,11 @@
 /// @param opt Optimization level.
 /// @return Result of `main`, or the stage that failed.
 std::expected<std::int64_t, std::string>
-jit_run_i64(std::string src, slang::codegen::OptLevel opt = slang::codegen::OptLevel::O0);
+jit_run_i64(std::string src, tulia::codegen::OptLevel opt = tulia::codegen::OptLevel::O0);
 
 /// @brief Runs a program whose `main` returns a `String`.
 /// @param src Complete source, without imports.
 /// @return Result of `main`, or the stage that failed.
 std::expected<std::string, std::string> jit_run_str(std::string src);
 
-#endif // SLANG_TESTS_CODEGEN_JIT_SUPPORT_HPP
+#endif // TULIA_TESTS_CODEGEN_JIT_SUPPORT_HPP

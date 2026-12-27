@@ -1,12 +1,12 @@
 /// @file
 /// @brief Which generic functions need the zero value of a type parameter, found from their bodies.
 
-#ifndef SLANG_LIB_SEMA_ZERO_NEEDS_HPP
-#define SLANG_LIB_SEMA_ZERO_NEEDS_HPP
+#ifndef TULIA_LIB_SEMA_ZERO_NEEDS_HPP
+#define TULIA_LIB_SEMA_ZERO_NEEDS_HPP
 
-#include "slang/ast/fwd.hpp"
-#include "slang/hir/types.hpp"
-#include "slang/source/source_buffer.hpp"
+#include "tulia/ast/fwd.hpp"
+#include "tulia/hir/types.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <compare>
 #include <cstddef>
@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 class ModuleAnalyzer;
 
@@ -158,6 +158,6 @@ private:
   ModuleAnalyzer& a_;
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_ZERO_NEEDS_HPP
+#endif // TULIA_LIB_SEMA_ZERO_NEEDS_HPP

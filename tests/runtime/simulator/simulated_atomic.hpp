@@ -1,8 +1,8 @@
 /// @file
 /// @brief `std::atomic` for the simulator. simulated_sync.hpp includes it and says what is not
 ///        modelled, above all that memory orders are ignored.
-#ifndef SLANG_TESTS_SIMULATOR_SIMULATED_ATOMIC_HPP
-#define SLANG_TESTS_SIMULATOR_SIMULATED_ATOMIC_HPP
+#ifndef TULIA_TESTS_SIMULATOR_SIMULATED_ATOMIC_HPP
+#define TULIA_TESTS_SIMULATOR_SIMULATED_ATOMIC_HPP
 
 #include "simulation.hpp"
 
@@ -12,7 +12,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace slang::rt::sync {
+namespace tulia::rt::sync {
 
 /// @brief Types that the runtime shares without a lock.
 template <class T>
@@ -267,6 +267,6 @@ private:
   T value_{};
 };
 
-} // namespace slang::rt::sync
+} // namespace tulia::rt::sync
 
-#endif // SLANG_TESTS_SIMULATOR_SIMULATED_ATOMIC_HPP
+#endif // TULIA_TESTS_SIMULATOR_SIMULATED_ATOMIC_HPP

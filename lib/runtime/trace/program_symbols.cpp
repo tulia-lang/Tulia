@@ -1,5 +1,5 @@
 /// @file
-/// @brief Where the names and lines come from: the executable, or the code of `slangc run`.
+/// @brief Where the names and lines come from: the executable, or the code of `tulia run`.
 
 #include "program_symbols.hpp"
 
@@ -34,17 +34,17 @@ struct jit_descriptor {
   jit_code_entry* first_entry;    ///< Start of the list.
 };
 
-/// @brief Where a debugger looks. `slangc run` registers its code here; in an executable nothing
+/// @brief Where a debugger looks. `tulia run` registers its code here; in an executable nothing
 ///        defines it.
 extern jit_descriptor __jit_debug_descriptor __attribute__((weak));
 }
 
 // NOLINTEND(readability-identifier-naming, bugprone-reserved-identifier)
 
-namespace slang::rt {
+namespace tulia::rt {
 
 ProgramSymbols::ProgramSymbols() {
-  // Inside `slangc run`, the executable is the compiler, whose own frames are not the program's;
+  // Inside `tulia run`, the executable is the compiler, whose own frames are not the program's;
   // the program's code is registered as for a debugger, unless `--trace=none` left it out.
   const bool in_compiler = &__jit_debug_descriptor != nullptr;
   if (!in_compiler)
@@ -108,6 +108,6 @@ ProgramSymbols::Executable ProgramSymbols::map_executable() {
   return exe;
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
 #endif // __linux__

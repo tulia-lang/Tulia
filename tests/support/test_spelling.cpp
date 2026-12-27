@@ -1,12 +1,12 @@
 /// @file
-/// @brief Tests of slang::support::Closest.
+/// @brief Tests of tulia::support::Closest.
 
-#include "slang/support/spelling.hpp"
+#include "tulia/support/spelling.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
-using slang::support::Closest;
-using slang::support::edit_distance;
+using tulia::support::Closest;
+using tulia::support::edit_distance;
 
 TEST_CASE("Edit distance counts swaps as one step", "[spelling]") {
   CHECK(edit_distance("lenght", "length") == 1);

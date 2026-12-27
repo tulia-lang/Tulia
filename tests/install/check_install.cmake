@@ -9,7 +9,7 @@ set(prefix "${place}/tool chain")
 
 function(run output_var)
     execute_process(
-        COMMAND ${CMAKE_COMMAND} -E env --unset=SLANG_STD_PATH --unset=SLANG_LIB_DIR ${ARGN}
+        COMMAND ${CMAKE_COMMAND} -E env --unset=TULIA_STD_PATH --unset=TULIA_LIB_DIR ${ARGN}
         WORKING_DIRECTORY "${place}"
         RESULT_VARIABLE status
         OUTPUT_VARIABLE output
@@ -30,18 +30,18 @@ run(ignored
     --config
     "${CONFIG}"
     --component
-    slangc
+    tulia
     --prefix
     "${prefix}"
 )
 
-# A module that only the installed library has: slangc must not take the one of the source tree.
+# A module that only the installed library has: tulia must not take the one of the source tree.
 file(
-    WRITE "${prefix}/lib/slang/std/installed/installed.sl"
+    WRITE "${prefix}/lib/tulia/std/installed/installed.tul"
     "pub fun where() -> str { return \"here\"; }\n"
 )
 file(
-    WRITE "${place}/hello.sl"
+    WRITE "${place}/hello.tul"
     [=[
 import std.collections;
 import std.installed;
@@ -53,14 +53,14 @@ fun main() {
 ]=]
 )
 run(ignored
-    "${prefix}/bin/slangc"
+    "${prefix}/bin/tulia"
     build
-    hello.sl
+    hello.tul
     -o
     hello
 )
 run(greeting "${place}/hello")
-file(GLOB_RECURSE tests "${prefix}/*_test.sl")
+file(GLOB_RECURSE tests "${prefix}/*_test.tul")
 file(REMOVE_RECURSE "${place}")
 if(NOT greeting STREQUAL "[\"Hello\", \"from\", \"here\"]\n")
     message(FATAL_ERROR "the program printed '${greeting}'")
