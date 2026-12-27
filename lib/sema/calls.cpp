@@ -238,6 +238,21 @@ std::unique_ptr<HirExpr> Calls::lower_field_call(const ast::FieldExpr& fld,
       }
       return build_direct_call(mname, std::move(recv), std::move(site));
     }
+    // Fall back to the borrowed view (`op borrow`, e.g. `String` -> `str`, `Vec![T]` -> `[]T`)
+    // when the owner itself does not define the method.
+    if (fld.field != "dup") {
+      if (const auto borrow = OperatorMethods(a_).find(recv_ty, "op borrow");
+          !borrow.name.empty()) {
+        auto borrowed_recv = std::holds_alternative<PointerType>(a_.mod_.types.get(recv->type).kind)
+                                 ? a_.deref(std::move(recv))
+                                 : std::move(recv);
+        borrowed_recv = OperatorMethods(a_).borrowed(std::move(borrowed_recv));
+        const TypeId borrowed_ty = borrowed_recv->type;
+        if (auto e = Builtins(a_).lower_builtin_method(borrowed_recv, borrowed_ty, fld.field, call,
+                                                       span))
+          return e;
+      }
+    }
   }
   if (fld.field == "dup")
     return lower_dup_call(std::move(recv), recv_ty, std::move(site));
@@ -310,7 +325,7 @@ std::unique_ptr<HirExpr> Calls::lower_value_call(const ast::CallExpr& call, sour
       ret_ty = ft->ret;
       // In a generic instance `()` may stand for a type parameter.
       hc.returns_nothing =
-          !is_coro_spawn && ret_ty == a_.mod_.types.void_ty() && !a_.cur_fn_->is_monomorphized;
+          !is_coro_spawn && ret_ty == a_.mod_.types.void_ty() && !a_.cur_fn_->is_instance;
       for (std::size_t i = 0; i < call.args.size(); ++i) {
         const TypeId pty = i < ft->params.size() ? ft->params[i] : kInvalidTypeId;
         hc.args.push_back(a_.lower_expr(call.args[i], pty));

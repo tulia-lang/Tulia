@@ -1,0 +1,7 @@
+//@ trap: RT0015
+// `clamp(lo, hi)` traps when `lo > hi`.
+
+fun main() {
+    const x = (5).clamp(10, 2);
+    println(f"{x}");
+}

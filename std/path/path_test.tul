@@ -1,0 +1,74 @@
+/// @file std/path/path_test.tul
+/// @brief Tests for `std.path.Path` and `std.path.PathBuf`, including non-UTF-8 raw byte paths.
+
+@[test]
+fun path_components_and_predicates() {
+    const p = Path.from_str("/usr/local/bin/tulia.tar.gz");
+    assert(p.is_absolute() and not p.is_relative() and not p.is_empty());
+    assert(p.as_str().expect("utf8") == "/usr/local/bin/tulia.tar.gz");
+    assert(p.parent().expect("parent").as_str().expect("utf8") == "/usr/local/bin");
+    assert(p.file_name().expect("name").as_str().expect("utf8") == "tulia.tar.gz");
+    assert(p.file_stem().expect("stem").as_str().expect("utf8") == "tulia.tar");
+    assert(p.extension().expect("ext").as_str().expect("utf8") == "gz");
+    assert(p.starts_with(Path.from_str("/usr/local")));
+    assert(not p.starts_with(Path.from_str("/usr/loc")));
+    assert(p.ends_with(Path.from_str("bin/tulia.tar.gz")));
+    assert(not p.ends_with(Path.from_str("in/tulia.tar.gz")));
+
+    // Root, empty, dotfile, trailing slash
+    const root = Path.from_str("/");
+    assert(root.is_absolute() and root.parent().is_none() and root.file_name().is_none());
+    const empty = Path.from_str("");
+    assert(empty.is_empty() and empty.is_relative() and empty.parent().is_none());
+    const dotfile = Path.from_str("/work/.gitignore");
+    assert(dotfile.file_name().expect("name").as_str().expect("utf8") == ".gitignore");
+    assert(dotfile.file_stem().expect("stem").as_str().expect("utf8") == ".gitignore");
+    assert(dotfile.extension().is_none());
+    const trailing = Path.from_str("/a/b/");
+    assert(trailing.file_name().expect("name").as_str().expect("utf8") == "b");
+    assert(trailing.parent().expect("parent").as_str().expect("utf8") == "/a");
+}
+
+@[test]
+fun pathbuf_mutation_and_normalize() {
+    var pb = PathBuf.from_str("/var/log");
+    pb.push("app");
+    pb.push("server.txt");
+    assert(pb.as_str().expect("utf8") == "/var/log/app/server.txt");
+    // op borrow forwards Path methods to PathBuf
+    assert(pb.is_absolute());
+    assert(pb.extension().expect("ext").as_str().expect("utf8") == "txt");
+
+    assert(pb.set_extension("log"));
+    assert(pb.as_str().expect("utf8") == "/var/log/app/server.log");
+    assert(pb.set_extension(""));
+    assert(pb.as_str().expect("utf8") == "/var/log/app/server");
+
+    pb.set_file_name("client.toml");
+    assert(pb.as_str().expect("utf8") == "/var/log/app/client.toml");
+    assert(pb.pop());
+    assert(pb.as_str().expect("utf8") == "/var/log/app");
+
+    // Pushing absolute replaces the path
+    pb.push("/etc/hosts");
+    assert(pb.as_str().expect("utf8") == "/etc/hosts");
+
+    // Lexical normalization
+    assert(Path.from_str("/a/b/../c/./d/").normalize().as_str().expect("utf8") == "/a/c/d");
+    assert(Path.from_str("/../../a").normalize().as_str().expect("utf8") == "/a");
+    assert(Path.from_str("a/b/../../..").normalize().as_str().expect("utf8") == "..");
+    assert(Path.from_str("a/./b/..").normalize().as_str().expect("utf8") == "a");
+    assert(Path.from_str(".").normalize().as_str().expect("utf8") == ".");
+
+    // Non-UTF-8 raw bytes are preserved losslessly
+    const raw: [5]u8 = [47, 102, 47, 0xFF, 0xFE]; // "/f/\xff\xfe"
+    const raw_path = Path.from_bytes(raw[..]);
+    assert(raw_path.as_str().is_none());
+    assert(raw_path.is_absolute());
+    assert(raw_path.parent().expect("p").as_str().expect("utf8") == "/f");
+    const owned_raw = raw_path.to_owned();
+    assert(owned_raw.as_bytes().len() == 5 and owned_raw.as_bytes()[3] == 0xFF);
+
+    pb.clear();
+    assert(pb.is_empty());
+}

@@ -84,33 +84,122 @@ std::unique_ptr<HirExpr> Builtins::lower_builtin_method(std::unique_ptr<HirExpr>
   }
   if (method == "split_at" && std::holds_alternative<SliceType>(a_.mod_.types.get(recv_ty).kind))
     return lower_split(value_of(std::move(recv)), call, span);
-  // Cutting text without stopping the program: `get`, `is_char_boundary` and `char_start` of `str`
-  // are functions of `std.core`.
+  // Methods of `str`, implemented by `std.core.text_*` functions in `std/core/text.tul`.
   if (std::holds_alternative<StrType>(a_.mod_.types.get(recv_ty).kind)) {
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 3> kTextMethods{
-        {{"get", "std.core.text_get"},
-         {"is_char_boundary", "std.core.text_is_boundary"},
-         {"char_start", "std.core.text_char_start"}}};
-    for (const auto& [name, target] : kTextMethods) {
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 9> kPatternMethods{{
+        {"find", "std.core.text_find"},
+        {"rfind", "std.core.text_rfind"},
+        {"contains", "std.core.text_contains"},
+        {"starts_with", "std.core.text_starts_with"},
+        {"ends_with", "std.core.text_ends_with"},
+        {"strip_prefix", "std.core.text_strip_prefix"},
+        {"strip_suffix", "std.core.text_strip_suffix"},
+        {"split_once", "std.core.text_split_once"},
+        {"rsplit_once", "std.core.text_rsplit_once"},
+    }};
+    for (const auto& [name, base_target] : kPatternMethods) {
       if (method != name)
         continue;
-      const std::size_t wanted = name == "get" ? 2 : 1;
-      const auto sig = a_.fn_sigs_.find(std::string(target));
-      if (call.args.size() != wanted || sig == a_.fn_sigs_.end()) {
+      if (call.args.size() != 1) {
         a_.report_once(Code::S0016,
-                       support::format("'{}' takes {} number(s) of bytes", name, wanted), span);
+                       support::format("'{}' expects 1 argument, got {}", name, call.args.size()),
+                       span);
         return a_.error_expr(span);
       }
+      auto pat = a_.lower_expr(call.args[0], kInvalidTypeId);
+      if (pat->type == a_.mod_.types.error_ty())
+        return a_.error_expr(span);
+      const bool is_char = pat->type == a_.mod_.types.char_ty();
+      const std::string target =
+          is_char ? std::string(base_target) + "_char" : std::string(base_target);
+      const auto sig = a_.fn_sigs_.find(target);
+      if (sig == a_.fn_sigs_.end())
+        return a_.error_expr(span);
+      if (!is_char) {
+        if (pat->type == a_.mod_.types.string_ty()) {
+          pat = OperatorMethods(a_).borrowed(std::move(pat));
+        } else if (pat->type != a_.mod_.types.str_ty()) {
+          a_.report_once(Code::S0010,
+                         support::format("'{}' expects 'str' or 'char', got '{}'", name,
+                                         a_.mod_.types.to_string(pat->type)),
+                         pat->span);
+          return a_.error_expr(span);
+        }
+      }
       HirCall hc;
-      hc.callee_name = std::string(target);
+      hc.callee_name = target;
       hc.args.push_back(value_of(std::move(recv)));
-      for (const ast::Expr* arg : call.args)
-        hc.args.push_back(a_.lower_expr(arg, a_.mod_.types.usize_ty()));
+      hc.args.push_back(std::move(pat));
+      a_.call_edges_[a_.cur_fn_->name].insert(target);
       return std::make_unique<HirExpr>(HirExpr{
           .type = sig->second.ret_type,
           .span = span,
           .kind = std::move(hc),
       });
+    }
+
+    if (method == "split") {
+      std::string target;
+      std::vector<std::unique_ptr<HirExpr>> lowered;
+      if (call.args.empty()) {
+        target = "std.core.text_split_ws";
+      } else if (call.args.size() == 1 &&
+                 !std::holds_alternative<ast::SpreadExpr>(call.args[0]->kind)) {
+        auto arg = a_.lower_expr(call.args[0], kInvalidTypeId);
+        if (arg->type == a_.mod_.types.error_ty())
+          return a_.error_expr(span);
+        target = arg->type == a_.mod_.types.char_ty() ? "std.core.text_split_char"
+                                                      : "std.core.text_split_one";
+        lowered.push_back(std::move(arg));
+      } else {
+        target = "std.core.text_split_many";
+      }
+      const auto sig = a_.fn_sigs_.find(target);
+      if (sig == a_.fn_sigs_.end() || sig->second.ast == nullptr)
+        return a_.error_expr(span);
+      CallSite site{.args = call.args,
+                    .options = call.options,
+                    .span = span,
+                    .is_chosen = true,
+                    .lowered = std::move(lowered)};
+      if (!bind_arguments(site, sig->second.ast->params.subspan(1), false, "split",
+                          a_.derived_code_, a_.diag_, sig->second.ast->is_variadic))
+        return a_.error_expr(span);
+      return Calls(a_).build_direct_call(std::move(target), value_of(std::move(recv)),
+                                         std::move(site));
+    }
+
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 17> kTextMethods{{
+        {"get", "std.core.text_get"},
+        {"is_char_boundary", "std.core.text_is_boundary"},
+        {"char_start", "std.core.text_char_start"},
+        {"is_empty", "std.core.text_is_empty"},
+        {"trim", "std.core.text_trim"},
+        {"trim_start", "std.core.text_trim_start"},
+        {"trim_end", "std.core.text_trim_end"},
+        {"trim_ascii", "std.core.text_trim_ascii"},
+        {"trim_ascii_start", "std.core.text_trim_ascii_start"},
+        {"trim_ascii_end", "std.core.text_trim_ascii_end"},
+        {"lines", "std.core.text_lines"},
+        {"replace", "std.core.text_replace"},
+        {"eq_ignore_ascii_case", "std.core.text_eq_ignore_ascii_case"},
+        {"to_ascii_lower", "std.core.text_to_ascii_lower"},
+        {"to_ascii_upper", "std.core.text_to_ascii_upper"},
+        {"to_lower", "std.core.text_to_lower"},
+        {"to_upper", "std.core.text_to_upper"},
+    }};
+    for (const auto& [name, target] : kTextMethods) {
+      if (method != name)
+        continue;
+      const auto sig = a_.fn_sigs_.find(std::string(target));
+      if (sig == a_.fn_sigs_.end() || sig->second.ast == nullptr)
+        return a_.error_expr(span);
+      CallSite site{.args = call.args, .options = call.options, .span = span, .is_chosen = true};
+      if (!bind_arguments(site, sig->second.ast->params.subspan(1), false, name, a_.derived_code_,
+                          a_.diag_, sig->second.ast->is_variadic))
+        return a_.error_expr(span);
+      return Calls(a_).build_direct_call(std::string(target), value_of(std::move(recv)),
+                                         std::move(site));
     }
   }
   // `num()` and `den()` of a `bigrat`, `bit_len()` of a `bigint`.

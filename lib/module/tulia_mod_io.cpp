@@ -60,8 +60,8 @@ bool read_string(std::istream& is, std::string& out) {
 
 std::uint64_t compute_source_hash(std::string_view text) noexcept {
   std::uint64_t hash = 14695981039346656037ULL;
-  for (unsigned char b : text) {
-    hash ^= b;
+  for (char c : text) {
+    hash ^= static_cast<unsigned char>(c);
     hash *= 1099511628211ULL;
   }
   return hash;

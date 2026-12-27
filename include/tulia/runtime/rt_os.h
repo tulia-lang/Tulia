@@ -137,12 +137,64 @@ int32_t tulia_rt_os_stat(const char* path, int64_t path_len, int64_t* out_size, 
 /// @param fd File descriptor.
 /// @param out_size Optional output for file size in bytes.
 /// @param out_mode Optional output for POSIX mode bits.
-/// @param out_kind Optional output (`1` directory, `2` regular file, `0` other).
+/// @param out_kind Optional output (`1` directory, `2` regular file, `3` symlink, `0` other).
 /// @param out_mtime_ns Optional output for the modification time in nanoseconds since the Unix
 ///        epoch.
 /// @return `0` on success, or `-errno` on failure.
 int32_t tulia_rt_os_fstat(int32_t fd, int64_t* out_size, uint32_t* out_mode, int32_t* out_kind,
                           int64_t* out_mtime_ns);
+
+/// @brief Queries metadata for @p path without following a final symbolic link.
+/// @param path Path bytes.
+/// @param path_len Byte length of @p path.
+/// @param out_size Optional output for file size in bytes.
+/// @param out_mode Optional output for POSIX mode bits.
+/// @param out_kind Optional output (`1` directory, `2` regular file, `3` symlink, `0` other).
+/// @param out_mtime_ns Optional output for the modification time in nanoseconds since the Unix
+///        epoch.
+/// @return `0` on success, or `-errno` on failure.
+int32_t tulia_rt_os_lstat(const char* path, int64_t path_len, int64_t* out_size, uint32_t* out_mode,
+                          int32_t* out_kind, int64_t* out_mtime_ns);
+
+/// @brief Creates a symbolic link at @p link_path pointing to @p target.
+/// @param target Link target bytes.
+/// @param target_len Byte length of @p target.
+/// @param link_path New link path bytes.
+/// @param link_len Byte length of @p link_path.
+/// @return `0` on success, or `-errno` on failure.
+int32_t tulia_rt_os_symlink(const char* target, int64_t target_len, const char* link_path,
+                            int64_t link_len);
+
+/// @brief Reads the target of symbolic link @p path into @p buf.
+/// @param path Link path bytes.
+/// @param path_len Byte length of @p path.
+/// @param buf Destination buffer.
+/// @param cap Capacity of @p buf in bytes.
+/// @return Target byte length on success, or `-errno` on failure (`-ERANGE` if @p cap is too
+///         small).
+int64_t tulia_rt_os_readlink(const char* path, int64_t path_len, uint8_t* buf, int64_t cap)
+    TULIA_ACCESS(write_only, 3, 4);
+
+/// @brief Opens a directory stream for @p path.
+/// @param path Directory path bytes.
+/// @param path_len Byte length of @p path.
+/// @param out_handle Receives an opaque `DIR*` handle on success.
+/// @return `0` on success, or `-errno` on failure.
+int32_t tulia_rt_os_opendir(const char* path, int64_t path_len, void** out_handle);
+
+/// @brief Reads the next entry name from @p handle, skipping `.` and `..`.
+/// @param handle Directory handle from tulia_rt_os_opendir().
+/// @param buf Destination buffer for the entry name.
+/// @param cap Capacity of @p buf in bytes.
+/// @param out_kind Optional output (`1` directory, `2` regular file, `3` symlink, `0` unknown).
+/// @return Entry name byte length (`> 0`), `0` at end of directory, or `-errno` on failure.
+int64_t tulia_rt_os_readdir(void* handle, uint8_t* buf, int64_t cap, int32_t* out_kind)
+    TULIA_ACCESS(write_only, 2, 3);
+
+/// @brief Closes a directory stream opened by tulia_rt_os_opendir().
+/// @param handle Directory handle.
+/// @return `0` on success, or `-errno` on failure.
+int32_t tulia_rt_os_closedir(void* handle);
 
 /// @brief Copies an environment variable value into caller-provided @p buf.
 /// @param name Environment variable name bytes.

@@ -1,0 +1,191 @@
+/// @file std/core/text_test.tul
+/// @brief Unit tests for `str` and `String` text methods: searching, variadic trim/split,
+///        lines, replace, Unicode & ASCII case conversion, and region allocation.
+
+@[test]
+fun text_search_and_predicates() {
+    const s = "hello, world, hello";
+    assert(not s.is_empty());
+    assert("".is_empty());
+
+    // find / rfind / contains with str and char
+    assert(s.find("hello") == Option![usize].Some(0));
+    assert(s.rfind("hello") == Option![usize].Some(14));
+    assert(s.find("world") == Option![usize].Some(7));
+    assert(s.find("missing") == Option![usize].None);
+    assert(s.rfind("missing") == Option![usize].None);
+    assert(s.find("") == Option![usize].Some(0));
+    assert(s.rfind("") == Option![usize].Some(s.len()));
+    assert(s.find(',') == Option![usize].Some(5));
+    assert(s.rfind(',') == Option![usize].Some(12));
+    assert(s.find('z') == Option![usize].None);
+    assert(s.contains("world"));
+    assert(not s.contains("mars"));
+    assert(s.contains('w'));
+    assert(not s.contains('z'));
+
+    // Long string to exercise Simd![u8, 16] path
+    const long = "0123456789abcdef0123456789abcdefNEEDLE_tail";
+    assert(long.find('N') == Option![usize].Some(32));
+    assert(long.find("NEEDLE") == Option![usize].Some(32));
+    assert(long.rfind("0123") == Option![usize].Some(16));
+
+    // Overlapping matches
+    assert("aaaa".find("aa") == Option![usize].Some(0));
+    assert("aaaa".rfind("aa") == Option![usize].Some(2));
+
+    // starts_with / ends_with / strip_prefix / strip_suffix
+    assert(s.starts_with("hello"));
+    assert(s.starts_with('h'));
+    assert(not s.starts_with("world"));
+    assert(s.ends_with("hello"));
+    assert(s.ends_with('o'));
+    assert(not s.ends_with("world"));
+    assert(s.strip_prefix("hello, ") == Option![str].Some("world, hello"));
+    assert(s.strip_prefix('h') == Option![str].Some("ello, world, hello"));
+    assert(s.strip_prefix("xyz") == Option![str].None);
+    assert(s.strip_suffix(", hello") == Option![str].Some("hello, world"));
+    assert(s.strip_suffix('o') == Option![str].Some("hello, world, hell"));
+    assert(s.strip_suffix("xyz") == Option![str].None);
+
+    // split_once / rsplit_once
+    assert("a=b=c".split_once('=') == Option![(str, str)].Some(("a", "b=c")));
+    assert("a=b=c".rsplit_once('=') == Option![(str, str)].Some(("a=b", "c")));
+    assert("a::b::c".split_once("::") == Option![(str, str)].Some(("a", "b::c")));
+    assert("a::b::c".rsplit_once("::") == Option![(str, str)].Some(("a::b", "c")));
+    assert("abc".split_once(':') == Option![(str, str)].None);
+    assert("abc".rsplit_once(':') == Option![(str, str)].None);
+}
+
+@[test]
+fun text_unicode_boundaries() {
+    // 1-, 2-, 3-, and 4-byte UTF-8 characters + combining mark + multi-codepoint emoji
+    const u = "aé中😀e\u{0301}👨‍👩‍👧";
+    assert(u.find('é') == Option![usize].Some(1));
+    assert(u.find('中') == Option![usize].Some(3));
+    assert(u.find('😀') == Option![usize].Some(6));
+    assert(u.find("e\u{0301}") == Option![usize].Some(10));
+    assert(u.contains("👨‍👩‍👧"));
+    assert(u.starts_with("aé"));
+    assert(u.ends_with("👨‍👩‍👧"));
+    const idx = u.find('😀').unwrap_or(0);
+    assert(u.is_char_boundary(idx));
+    assert(u[idx..idx + 4] == "😀");
+}
+
+@[test]
+fun text_trim_variadic_and_unicode() {
+    // Default (0 args): Unicode White_Space (NBSP U+00A0, ideographic space U+3000, em space U+2003)
+    const ws = " \t\n\u{00A0}\u{3000}hello\u{2003}\r\n ";
+    assert(ws.trim() == "hello");
+    assert(ws.trim_start() == "hello\u{2003}\r\n ");
+    assert(ws.trim_end() == " \t\n\u{00A0}\u{3000}hello");
+    assert("   ".trim() == "");
+    assert("".trim() == "");
+
+    // ASCII-only trim keeps NBSP
+    assert(" \t\u{00A0}hi\r\n".trim_ascii() == "\u{00A0}hi");
+    assert(" \thi ".trim_ascii_start() == "hi ");
+    assert(" \thi ".trim_ascii_end() == " \thi");
+
+    // Variadic pattern trimming
+    assert("/*/*hello*/*/".trim("/*", "*/") == "hello");
+    assert("00012300".trim_start("0") == "12300");
+    assert("00012300".trim_end("0") == "000123");
+    assert("abab_core_baba".trim("ab", "ba") == "_core_");
+    assert("ababa_core_baba".trim("ab", "ba") == "a_core_");
+    // Empty pattern in list must not infinite-loop
+    assert("xxhiyy".trim("", "x", "y") == "hi");
+}
+
+@[test]
+fun text_split_variadic_and_lines() {
+    // Default (0 args): Unicode whitespace runs
+    var words: [4]str = ["", "", "", ""];
+    var wn: usize = 0;
+    for w <- "  one\t\u{3000}two\n\nthree  ".split() {
+        words[wn] = w;
+        wn += 1;
+    }
+    assert(wn == 3);
+    assert(words[0] == "one" and words[1] == "two" and words[2] == "three");
+
+    // Single-byte SIMD split
+    var csv: [4]str = ["", "", "", ""];
+    var cn: usize = 0;
+    for col <- "a,b,,c".split(",") {
+        csv[cn] = col;
+        cn += 1;
+    }
+    assert(cn == 4);
+    assert(csv[0] == "a" and csv[1] == "b" and csv[2] == "" and csv[3] == "c");
+
+    // Single-char split (ASCII and multi-byte UTF-8)
+    var csplit: [3]str = ["", "", ""];
+    var csn: usize = 0;
+    for part <- "x·y·z".split('·') {
+        csplit[csn] = part;
+        csn += 1;
+    }
+    assert(csn == 3);
+    assert(csplit[0] == "x" and csplit[1] == "y" and csplit[2] == "z");
+
+    // Multi-pattern variadic split
+    var mixed: [4]str = ["", "", "", ""];
+    var mn: usize = 0;
+    for tok <- "alpha,beta;gamma::delta".split(",", ";", "::") {
+        mixed[mn] = tok;
+        mn += 1;
+    }
+    assert(mn == 4);
+    assert(mixed[0] == "alpha" and mixed[1] == "beta" and mixed[2] == "gamma" and mixed[3] == "delta");
+
+    // Lines: LF, CRLF, trailing newline omitted
+    var ls: [4]str = ["", "", "", ""];
+    var ln: usize = 0;
+    for line <- "first\nsecond\r\nthird\n".lines() {
+        ls[ln] = line;
+        ln += 1;
+    }
+    assert(ln == 3);
+    assert(ls[0] == "first" and ls[1] == "second" and ls[2] == "third");
+    var empty_n: usize = 0;
+    for _ <- "".lines() {
+        empty_n += 1;
+    }
+    assert(empty_n == 0);
+}
+
+@[test]
+fun text_replace_case_and_string_forwarding() {
+    // String forwards str methods via op borrow
+    const owned = String("  Hello, World!  ");
+    assert(owned.trim() == "Hello, World!");
+    assert(owned.contains("World"));
+    assert(owned.starts_with("  He"));
+    assert(owned.ends_with("!  "));
+    assert(owned.eq_ignore_ascii_case("  hElLo, wOrLd!  "));
+    assert(not owned.eq_ignore_ascii_case("  Hello, World?  "));
+
+    // replace
+    assert("foo bar foo".replace("foo", "baz") == "baz bar baz");
+    assert("aaaa".replace("aa", "b") == "bb");
+    assert("abc".replace("z", "y") == "abc");
+    assert("ab".replace("", "-") == "-a-b-");
+
+    // ASCII case
+    assert("AbC 123 É".to_ascii_lower() == "abc 123 É");
+    assert("AbC 123 é".to_ascii_upper() == "ABC 123 é");
+
+    // Full Unicode case (Latin, Greek, Cyrillic, German sharp-S)
+    assert("HÉLLO, ΜΙΛΆΩ, ПРИВЕТ!".to_lower() == "héllo, μιλάω, привет!");
+    assert("straße café привет".to_upper() == "STRASSE CAFÉ ПРИВЕТ");
+
+    // Region allocation via @(region: r)
+    region r {
+        const low = "HELLO".to_lower@(region: r)();
+        const rep = "a-b-c".replace@(region: r)("-", "+");
+        assert(low == "hello");
+        assert(rep == "a+b+c");
+    }
+}

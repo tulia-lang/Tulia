@@ -1,0 +1,33 @@
+/// @file std/math/math.tul
+/// @brief Mathematical constants for `f64` (IEEE 754 double precision).
+///
+/// Floating-point operations (`abs`, `floor`, `ceil`, `round`, `trunc`, `sqrt`, `min`, `max`,
+/// `clamp`, `copysign`, `mul_add`, `to_bits`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`,
+/// `atan2`, `sinh`, `cosh`, `tanh`, `exp`, `exp2`, `ln`, `log2`, `log10`, `log`, `hypot`, `cbrt`)
+/// are methods on `f32` and `f64`. Transcendental methods delegate to the system C math library
+/// (`libm`) and are accurate to within 1 ULP on standard platforms; exact IEEE 754 operations
+/// (`sqrt`, `floor`, `ceil`, `round`, `trunc`, `abs`, `copysign`, `mul_add`, `min`, `max`,
+/// `to_bits`, `from_bits`) use LLVM intrinsics.
+
+/// Archimedes' constant (pi).
+pub const PI: f64 = 3.14159265358979323846;
+/// The full circle constant (2 * pi).
+pub const TAU: f64 = 6.28318530717958647692;
+/// Euler's number (e).
+pub const E: f64 = 2.71828182845904523536;
+/// pi / 2.
+pub const FRAC_PI_2: f64 = 1.57079632679489661923;
+/// pi / 4.
+pub const FRAC_PI_4: f64 = 0.78539816339744830962;
+/// ln(2).
+pub const LN_2: f64 = 0.69314718055994530942;
+/// ln(10).
+pub const LN_10: f64 = 2.30258509299404568402;
+/// sqrt(2).
+pub const SQRT_2: f64 = 1.41421356237309504880;
+/// Positive infinity (`+inf`).
+pub const INFINITY: f64 = f64.infinity();
+/// Negative infinity (`-inf`).
+pub const NEG_INFINITY: f64 = -f64.infinity();
+/// Quiet Not-a-Number (`NaN`).
+pub const NAN: f64 = f64.nan();
