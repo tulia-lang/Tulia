@@ -1,5 +1,6 @@
-/// Text as bytes and as characters: `str.from_utf8` and what `for c <- text` goes
-/// through.
+/// @file std/core/text.tul
+/// @brief Text as bytes and as characters: UTF-8 validation, character iteration, SIMD-accelerated
+///        searching, variadic trimming and splitting, lines, replacement, and Unicode/ASCII case.
 
 extern "C" fun tulia_rt_utf8_prefix(ptr: RawPtr, len: i64) -> i64;
 
@@ -109,4 +110,842 @@ fun text_get(text: str, from: usize, to: usize) -> Option![str] {
         return Option![str].None;
     }
     return Option![str].Some(text[from..to]);
+}
+
+/// What `s.is_empty()` calls.
+@[inline]
+fun text_is_empty(text: str) -> bool {
+    return text.len() == 0;
+}
+
+// ---- Low-level byte & UTF-8 helpers ----
+
+/// Encodes `c` as UTF-8 into `buf[0..4]` and returns its byte length (1..4).
+@[inline]
+fun encode_utf8(c: char, buf: *mut [4]u8) -> usize {
+    const code = c as u32;
+    if code < 0x80 {
+        buf[0] = code as u8;
+        return 1;
+    }
+    if code < 0x800 {
+        buf[0] = (0xC0 | (code >> 6)) as u8;
+        buf[1] = (0x80 | (code & 0x3F)) as u8;
+        return 2;
+    }
+    if code < 0x10000 {
+        buf[0] = (0xE0 | (code >> 12)) as u8;
+        buf[1] = (0x80 | ((code >> 6) & 0x3F)) as u8;
+        buf[2] = (0x80 | (code & 0x3F)) as u8;
+        return 3;
+    }
+    buf[0] = (0xF0 | (code >> 18)) as u8;
+    buf[1] = (0x80 | ((code >> 12) & 0x3F)) as u8;
+    buf[2] = (0x80 | ((code >> 6) & 0x3F)) as u8;
+    buf[3] = (0x80 | (code & 0x3F)) as u8;
+    return 4;
+}
+
+/// Whether `hay[at..at + pat.len()]` equals `pat`. Caller ensures `at + pat.len() <= hay.len()`.
+@[inline]
+fun bytes_match_at(hay: []u8, at: usize, pat: []u8) -> bool {
+    var i: usize = 0;
+    for i < pat.len() {
+        if hay[at + i] != pat[i] {
+            return false;
+        }
+        i += 1;
+    }
+    return true;
+}
+
+/// SIMD-accelerated search for a single byte `needle` in `hay[start..]`.
+fun find_byte_from(hay: []u8, needle: u8, start: usize) -> Option![usize] {
+    const n = hay.len();
+    var i = start;
+    if i + 16 <= n {
+        const target = Simd![u8, 16].splat(needle);
+        const ones = Simd![u8, 16].splat(1);
+        const highs = Simd![u8, 16].splat(0x80);
+        for i + 16 <= n {
+            const chunk = Simd![u8, 16].load(hay, i);
+            const x = chunk ^ target;
+            const hit = x.wrapping_sub(ones) & ~x & highs;
+            if hit.any() {
+                for var k: usize = 0; k < 16; k += 1 {
+                    if hay[i + k] == needle {
+                        return Option![usize].Some(i + k);
+                    }
+                }
+            }
+            i += 16;
+        }
+    }
+    for i < n {
+        if hay[i] == needle {
+            return Option![usize].Some(i);
+        }
+        i += 1;
+    }
+    return Option![usize].None;
+}
+
+/// Reverse search for a single byte `needle` in `hay[0..end]`.
+fun rfind_byte_before(hay: []u8, needle: u8, end: usize) -> Option![usize] {
+    var i = end;
+    for i > 0 {
+        i -= 1;
+        if hay[i] == needle {
+            return Option![usize].Some(i);
+        }
+    }
+    return Option![usize].None;
+}
+
+/// Finds the first occurrence of `pat` in `hay[start..]`.
+fun find_bytes_from(hay: []u8, pat: []u8, start: usize) -> Option![usize] {
+    const plen = pat.len();
+    if plen == 0 {
+        return Option![usize].Some(start);
+    }
+    if plen == 1 {
+        return find_byte_from(hay, pat[0], start);
+    }
+    const hlen = hay.len();
+    if start > hlen or plen > hlen - start {
+        return Option![usize].None;
+    }
+    const last_limit = hlen - plen;
+    const first = pat[0];
+    const last = pat[plen - 1];
+    var pos = start;
+    for pos <= last_limit {
+        const found = match find_byte_from(hay[0..last_limit + 1], first, pos) {
+            Option.Some(at) => at,
+            Option.None => { return Option![usize].None; }
+        };
+        if hay[found + plen - 1] == last and bytes_match_at(hay, found, pat) {
+            return Option![usize].Some(found);
+        }
+        pos = found + 1;
+    }
+    return Option![usize].None;
+}
+
+/// Finds the last occurrence of `pat` in `hay`.
+fun rfind_bytes(hay: []u8, pat: []u8) -> Option![usize] {
+    const plen = pat.len();
+    const hlen = hay.len();
+    if plen == 0 {
+        return Option![usize].Some(hlen);
+    }
+    if plen == 1 {
+        return rfind_byte_before(hay, pat[0], hlen);
+    }
+    if plen > hlen {
+        return Option![usize].None;
+    }
+    const first = pat[0];
+    const last = pat[plen - 1];
+    var pos = hlen - plen + 1;
+    for pos > 0 {
+        pos -= 1;
+        if hay[pos] == first and hay[pos + plen - 1] == last and bytes_match_at(hay, pos, pat) {
+            return Option![usize].Some(pos);
+        }
+    }
+    return Option![usize].None;
+}
+
+/// Whether `c` is a Unicode `White_Space` character (all 25 code points).
+pub fun is_unicode_whitespace(c: char) -> bool {
+    const cp = c as u32;
+    if cp <= 0x20 {
+        return cp == 0x20 or (cp >= 0x09 and cp <= 0x0D);
+    }
+    if cp < 0x85 {
+        return false;
+    }
+    if cp == 0x85 or cp == 0xA0 or cp == 0x1680 {
+        return true;
+    }
+    if cp >= 0x2000 and cp <= 0x200A {
+        return true;
+    }
+    return cp == 0x2028 or cp == 0x2029 or cp == 0x202F or cp == 0x205F or cp == 0x3000;
+}
+
+/// Whether `b` is an ASCII whitespace byte (` `, `\t`, `\n`, `\r`, `\x0C`, `\x0B`).
+@[inline]
+fun is_ascii_ws_byte(b: u8) -> bool {
+    return b == 32 or (b >= 9 and b <= 13);
+}
+
+/// Decodes the UTF-8 character starting at `bytes[at]` and returns `(char, byte_len)`.
+@[inline]
+fun decode_char_at(bytes: []u8, at: usize) -> (char, usize) {
+    const first = bytes[at] as u32;
+    if first < 0x80 {
+        return (first as char, 1);
+    }
+    const follow: usize = if first < 0xE0 { yield 1; } else if first < 0xF0 { yield 2; } else { yield 3; };
+    var code = first & (0x3F as u32 >> follow as u32);
+    for var k: usize = 1; k <= follow; k += 1 {
+        code = (code << 6) | (bytes[at + k] as u32 & 0x3F);
+    }
+    return (code as char, follow + 1);
+}
+
+// ---- Searching, prefix/suffix, and single splits ----
+
+/// What `s.find(pat)` calls.
+fun text_find(text: str, pat: str) -> Option![usize] {
+    return find_bytes_from(text as []u8, pat as []u8, 0);
+}
+
+/// What `s.find(c)` calls.
+fun text_find_char(text: str, c: char) -> Option![usize] {
+    var buf: [4]u8 = [0, 0, 0, 0];
+    const n = encode_utf8(c, buf.&mut);
+    return find_bytes_from(text as []u8, buf[0..n], 0);
+}
+
+/// What `s.rfind(pat)` calls.
+fun text_rfind(text: str, pat: str) -> Option![usize] {
+    return rfind_bytes(text as []u8, pat as []u8);
+}
+
+/// What `s.rfind(c)` calls.
+fun text_rfind_char(text: str, c: char) -> Option![usize] {
+    var buf: [4]u8 = [0, 0, 0, 0];
+    const n = encode_utf8(c, buf.&mut);
+    return rfind_bytes(text as []u8, buf[0..n]);
+}
+
+/// What `s.contains(pat)` calls.
+fun text_contains(text: str, pat: str) -> bool {
+    return text_find(text, pat).is_some();
+}
+
+/// What `s.contains(c)` calls.
+fun text_contains_char(text: str, c: char) -> bool {
+    return text_find_char(text, c).is_some();
+}
+
+/// What `s.starts_with(pat)` calls.
+fun text_starts_with(text: str, pat: str) -> bool {
+    const tb = text as []u8;
+    const pb = pat as []u8;
+    if pb.len() > tb.len() {
+        return false;
+    }
+    return bytes_match_at(tb, 0, pb);
+}
+
+/// What `s.starts_with(c)` calls.
+fun text_starts_with_char(text: str, c: char) -> bool {
+    var buf: [4]u8 = [0, 0, 0, 0];
+    const n = encode_utf8(c, buf.&mut);
+    const tb = text as []u8;
+    if n > tb.len() {
+        return false;
+    }
+    return bytes_match_at(tb, 0, buf[0..n]);
+}
+
+/// What `s.ends_with(pat)` calls.
+fun text_ends_with(text: str, pat: str) -> bool {
+    const tb = text as []u8;
+    const pb = pat as []u8;
+    if pb.len() > tb.len() {
+        return false;
+    }
+    return bytes_match_at(tb, tb.len() - pb.len(), pb);
+}
+
+/// What `s.ends_with(c)` calls.
+fun text_ends_with_char(text: str, c: char) -> bool {
+    var buf: [4]u8 = [0, 0, 0, 0];
+    const n = encode_utf8(c, buf.&mut);
+    const tb = text as []u8;
+    if n > tb.len() {
+        return false;
+    }
+    return bytes_match_at(tb, tb.len() - n, buf[0..n]);
+}
+
+/// What `s.strip_prefix(pat)` calls.
+fun text_strip_prefix(text: str, pat: str) -> Option![str] {
+    if not text_starts_with(text, pat) {
+        return Option![str].None;
+    }
+    return Option![str].Some(text[pat.len()..text.len()]);
+}
+
+/// What `s.strip_prefix(c)` calls.
+fun text_strip_prefix_char(text: str, c: char) -> Option![str] {
+    var buf: [4]u8 = [0, 0, 0, 0];
+    const n = encode_utf8(c, buf.&mut);
+    const tb = text as []u8;
+    if n > tb.len() or not bytes_match_at(tb, 0, buf[0..n]) {
+        return Option![str].None;
+    }
+    return Option![str].Some(text[n..text.len()]);
+}
+
+/// What `s.strip_suffix(pat)` calls.
+fun text_strip_suffix(text: str, pat: str) -> Option![str] {
+    if not text_ends_with(text, pat) {
+        return Option![str].None;
+    }
+    return Option![str].Some(text[0..text.len() - pat.len()]);
+}
+
+/// What `s.strip_suffix(c)` calls.
+fun text_strip_suffix_char(text: str, c: char) -> Option![str] {
+    var buf: [4]u8 = [0, 0, 0, 0];
+    const n = encode_utf8(c, buf.&mut);
+    const tb = text as []u8;
+    if n > tb.len() or not bytes_match_at(tb, tb.len() - n, buf[0..n]) {
+        return Option![str].None;
+    }
+    return Option![str].Some(text[0..text.len() - n]);
+}
+
+/// What `s.split_once(pat)` calls.
+fun text_split_once(text: str, pat: str) -> Option![(str, str)] {
+    return match text_find(text, pat) {
+        Option.Some(at) => Option![(str, str)].Some((text[0..at], text[at + pat.len()..text.len()])),
+        Option.None => Option![(str, str)].None,
+    };
+}
+
+/// What `s.split_once(c)` calls.
+fun text_split_once_char(text: str, c: char) -> Option![(str, str)] {
+    var buf: [4]u8 = [0, 0, 0, 0];
+    const n = encode_utf8(c, buf.&mut);
+    return match find_bytes_from(text as []u8, buf[0..n], 0) {
+        Option.Some(at) => Option![(str, str)].Some((text[0..at], text[at + n..text.len()])),
+        Option.None => Option![(str, str)].None,
+    };
+}
+
+/// What `s.rsplit_once(pat)` calls.
+fun text_rsplit_once(text: str, pat: str) -> Option![(str, str)] {
+    return match text_rfind(text, pat) {
+        Option.Some(at) => Option![(str, str)].Some((text[0..at], text[at + pat.len()..text.len()])),
+        Option.None => Option![(str, str)].None,
+    };
+}
+
+/// What `s.rsplit_once(c)` calls.
+fun text_rsplit_once_char(text: str, c: char) -> Option![(str, str)] {
+    var buf: [4]u8 = [0, 0, 0, 0];
+    const n = encode_utf8(c, buf.&mut);
+    return match rfind_bytes(text as []u8, buf[0..n]) {
+        Option.Some(at) => Option![(str, str)].Some((text[0..at], text[at + n..text.len()])),
+        Option.None => Option![(str, str)].None,
+    };
+}
+
+// ---- Trimming ----
+
+/// What `s.trim_ascii_start()` calls.
+fun text_trim_ascii_start(text: str) -> str {
+    const b = text as []u8;
+    var i: usize = 0;
+    for i < b.len() and is_ascii_ws_byte(b[i]) {
+        i += 1;
+    }
+    return text[i..b.len()];
+}
+
+/// What `s.trim_ascii_end()` calls.
+fun text_trim_ascii_end(text: str) -> str {
+    const b = text as []u8;
+    var end = b.len();
+    for end > 0 and is_ascii_ws_byte(b[end - 1]) {
+        end -= 1;
+    }
+    return text[0..end];
+}
+
+/// What `s.trim_ascii()` calls.
+fun text_trim_ascii(text: str) -> str {
+    return text_trim_ascii_end(text_trim_ascii_start(text));
+}
+
+/// Trims leading Unicode `White_Space`.
+fun trim_ws_start(text: str) -> str {
+    const b = text as []u8;
+    var i: usize = 0;
+    for i < b.len() {
+        const (c, step) = decode_char_at(b, i);
+        if not is_unicode_whitespace(c) {
+            break;
+        }
+        i += step;
+    }
+    return text[i..b.len()];
+}
+
+/// Trims trailing Unicode `White_Space`.
+fun trim_ws_end(text: str) -> str {
+    const b = text as []u8;
+    var end = b.len();
+    for end > 0 {
+        const start = text_char_start(text, end - 1);
+        const (c, _) = decode_char_at(b, start);
+        if not is_unicode_whitespace(c) {
+            break;
+        }
+        end = start;
+    }
+    return text[0..end];
+}
+
+/// What `s.trim_start(...patterns: str)` calls.
+/// Empty `patterns` trims Unicode `White_Space`; non-empty repeatedly strips any matching pattern.
+fun text_trim_start(text: str, ...patterns: str) -> str {
+    if patterns.len() == 0 {
+        return trim_ws_start(text);
+    }
+    var cur = text;
+    for {
+        var matched = false;
+        for p <- patterns {
+            if p.len() > 0 and text_starts_with(cur, p) {
+                cur = cur[p.len()..cur.len()];
+                matched = true;
+                break;
+            }
+        }
+        if not matched {
+            break;
+        }
+    }
+    return cur;
+}
+
+/// What `s.trim_end(...patterns: str)` calls.
+/// Empty `patterns` trims Unicode `White_Space`; non-empty repeatedly strips any matching pattern.
+fun text_trim_end(text: str, ...patterns: str) -> str {
+    if patterns.len() == 0 {
+        return trim_ws_end(text);
+    }
+    var cur = text;
+    for {
+        var matched = false;
+        for p <- patterns {
+            if p.len() > 0 and text_ends_with(cur, p) {
+                cur = cur[0..cur.len() - p.len()];
+                matched = true;
+                break;
+            }
+        }
+        if not matched {
+            break;
+        }
+    }
+    return cur;
+}
+
+/// What `s.trim(...patterns: str)` calls.
+/// Empty `patterns` trims Unicode `White_Space`; non-empty repeatedly strips any matching pattern
+/// from both ends.
+fun text_trim(text: str, ...patterns: str) -> str {
+    if patterns.len() == 0 {
+        return trim_ws_end(trim_ws_start(text));
+    }
+    return text_trim_end(text_trim_start(text, ...patterns), ...patterns);
+}
+
+// ---- Zero-allocation Split and Lines iterators ----
+
+const SPLIT_WHITESPACE: u32 = 0;
+const SPLIT_ONE_BYTE: u32 = 1;
+const SPLIT_ONE_STR: u32 = 2;
+
+/// Zero-allocation iterator returned by `s.split()` or `s.split(pat)`.
+///
+/// With no arguments, splits on runs of Unicode `White_Space` (skipping leading, trailing, and
+/// consecutive whitespace). With a single `str` or `char` pattern, splits on every match and
+/// yields empty slices between adjacent matches.
+pub struct Split {
+    rest: str;
+    one: str;
+    one_byte: u32;
+    mode: u32;
+    done: bool;
+
+    /// Returns the next piece, or `None` when the text is exhausted.
+    pub fun next(self: *mut Self) -> Option![str] {
+        if self.done {
+            return Option![str].None;
+        }
+        if self.mode == SPLIT_WHITESPACE {
+            const trimmed = trim_ws_start(self.rest);
+            if trimmed.len() == 0 {
+                self.done = true;
+                return Option![str].None;
+            }
+            const b = trimmed as []u8;
+            var i: usize = 0;
+            for i < b.len() {
+                const (c, step) = decode_char_at(b, i);
+                if is_unicode_whitespace(c) {
+                    break;
+                }
+                i += step;
+            }
+            const part = trimmed[0..i];
+            self.rest = trimmed[i..b.len()];
+            return Option![str].Some(part);
+        }
+        if self.mode == SPLIT_ONE_BYTE {
+            const b = self.rest as []u8;
+            return match find_byte_from(b, self.one_byte as u8, 0) {
+                Option.Some(at) => {
+                    const part = self.rest[0..at];
+                    self.rest = self.rest[at + 1..b.len()];
+                    yield Option![str].Some(part);
+                },
+                Option.None => {
+                    self.done = true;
+                    const part = self.rest;
+                    self.rest = "";
+                    yield Option![str].Some(part);
+                },
+            };
+        }
+        const pat = self.one;
+        if pat.len() == 0 {
+            self.done = true;
+            const part = self.rest;
+            self.rest = "";
+            return Option![str].Some(part);
+        }
+        return match text_find(self.rest, pat) {
+            Option.Some(at) => {
+                const part = self.rest[0..at];
+                self.rest = self.rest[at + pat.len()..self.rest.len()];
+                yield Option![str].Some(part);
+            },
+            Option.None => {
+                self.done = true;
+                const part = self.rest;
+                self.rest = "";
+                yield Option![str].Some(part);
+            },
+        };
+    }
+}
+
+/// What `s.split()` calls.
+fun text_split_ws(text: str) -> Split {
+    return Split.{
+        rest: text,
+        one: "",
+        one_byte: 0,
+        mode: SPLIT_WHITESPACE,
+        done: false,
+    };
+}
+
+/// What `s.split(pat)` calls.
+fun text_split_one(text: str, pat: str) -> Split {
+    if pat.len() == 1 {
+        return Split.{
+            rest: text,
+            one: pat,
+            one_byte: (pat as []u8)[0] as u32,
+            mode: SPLIT_ONE_BYTE,
+            done: false,
+        };
+    }
+    return Split.{
+        rest: text,
+        one: pat,
+        one_byte: 0,
+        mode: SPLIT_ONE_STR,
+        done: false,
+    };
+}
+
+/// Zero-allocation iterator returned by `s.split(c)` for a `char` delimiter.
+pub struct SplitChar {
+    rest: str;
+    needle: u32;
+    done: bool;
+
+    /// Returns the next piece, or `None` when the text is exhausted.
+    pub fun next(self: *mut Self) -> Option![str] {
+        if self.done {
+            return Option![str].None;
+        }
+        const b = self.rest as []u8;
+        if self.needle < 128 {
+            return match find_byte_from(b, self.needle as u8, 0) {
+                Option.Some(at) => {
+                    const part = self.rest[0..at];
+                    self.rest = self.rest[at + 1..b.len()];
+                    yield Option![str].Some(part);
+                },
+                Option.None => {
+                    self.done = true;
+                    const part = self.rest;
+                    self.rest = "";
+                    yield Option![str].Some(part);
+                },
+            };
+        }
+        var buf: [4]u8 = [0, 0, 0, 0];
+        const n = encode_utf8(self.needle as char, buf.&mut);
+        return match find_bytes_from(b, buf[0..n], 0) {
+            Option.Some(at) => {
+                const part = self.rest[0..at];
+                self.rest = self.rest[at + n..b.len()];
+                yield Option![str].Some(part);
+            },
+            Option.None => {
+                self.done = true;
+                const part = self.rest;
+                self.rest = "";
+                yield Option![str].Some(part);
+            },
+        };
+    }
+}
+
+/// What `s.split(c)` calls.
+fun text_split_char(text: str, c: char) -> SplitChar {
+    return SplitChar.{
+        rest: text,
+        needle: c as u32,
+        done: false,
+    };
+}
+
+/// Zero-allocation iterator returned by `s.split(p1, p2, ...)` or `s.split(...patterns)`.
+///
+/// Stores up to 16 patterns inline so yielded slices borrow only the input text and patterns,
+/// never the temporary variadic argument array.
+pub struct SplitMany {
+    rest: str;
+    pats: [16]str;
+    pat_count: usize;
+    done: bool;
+
+    /// Returns the next piece, or `None` when the text is exhausted.
+    pub fun next(self: *mut Self) -> Option![str] {
+        if self.done {
+            return Option![str].None;
+        }
+        if self.pat_count == 0 {
+            const trimmed = trim_ws_start(self.rest);
+            if trimmed.len() == 0 {
+                self.done = true;
+                return Option![str].None;
+            }
+            const b = trimmed as []u8;
+            var i: usize = 0;
+            for i < b.len() {
+                const (c, step) = decode_char_at(b, i);
+                if is_unicode_whitespace(c) {
+                    break;
+                }
+                i += step;
+            }
+            const part = trimmed[0..i];
+            self.rest = trimmed[i..b.len()];
+            return Option![str].Some(part);
+        }
+        const hay = self.rest as []u8;
+        var best_pos: usize = hay.len() + 1;
+        var best_len: usize = 0;
+        var idx: usize = 0;
+        for idx < self.pat_count {
+            const p = self.pats[idx];
+            idx += 1;
+            if p.len() == 0 {
+                continue;
+            }
+            const search_end = if best_pos <= hay.len() { yield best_pos + p.len() - 1; } else { yield hay.len(); };
+            const limit = if search_end < hay.len() { yield search_end; } else { yield hay.len(); };
+            match find_bytes_from(hay[0..limit], p as []u8, 0) {
+                Option.Some(at) => {
+                    if at < best_pos {
+                        best_pos = at;
+                        best_len = p.len();
+                    }
+                },
+                Option.None => {},
+            }
+        }
+        if best_pos <= hay.len() {
+            const part = self.rest[0..best_pos];
+            self.rest = self.rest[best_pos + best_len..hay.len()];
+            return Option![str].Some(part);
+        }
+        self.done = true;
+        const part = self.rest;
+        self.rest = "";
+        return Option![str].Some(part);
+    }
+}
+
+/// What `s.split(p1, p2, ...)` or `s.split(...patterns)` calls.
+fun text_split_many(text: str, ...patterns: str) -> SplitMany {
+    if patterns.len() > 16 {
+        panic("str.split supports at most 16 patterns");
+    }
+    var pats: [16]str = ["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""];
+    var i: usize = 0;
+    for i < patterns.len() {
+        pats[i] = patterns[i];
+        i += 1;
+    }
+    return SplitMany.{
+        rest: text,
+        pats: pats,
+        pat_count: patterns.len(),
+        done: false,
+    };
+}
+
+/// Zero-allocation iterator over lines of a `str`, splitting on `\n` and `\r\n` and omitting a
+/// trailing newline.
+pub struct Lines {
+    rest: str;
+
+    /// Returns the next line, or `None` at end of input.
+    pub fun next(self: *mut Self) -> Option![str] {
+        const b = self.rest as []u8;
+        if b.len() == 0 {
+            return Option![str].None;
+        }
+        return match find_byte_from(b, 10, 0) {
+            Option.Some(nl) => {
+                const end = if nl > 0 and b[nl - 1] == 13 { yield nl - 1; } else { yield nl; };
+                const line = self.rest[0..end];
+                self.rest = self.rest[nl + 1..b.len()];
+                yield Option![str].Some(line);
+            },
+            Option.None => {
+                const line = self.rest;
+                self.rest = "";
+                yield Option![str].Some(line);
+            },
+        };
+    }
+}
+
+/// What `s.lines()` calls.
+fun text_lines(text: str) -> Lines {
+    return Lines.{ rest: text };
+}
+
+// ---- Replacement and case conversion ----
+
+/// What `s.replace(from, to)` calls: builds a new `String` in the active region (or `@(region: r)`).
+@[unsafe]
+fun text_replace(text: str, from: str, to: str) -> String {
+    var out = String@(region: active_region())(cap: text.len());
+    if from.len() == 0 {
+        out.extend(to);
+        for c <- text {
+            out.push_char(c);
+            out.extend(to);
+        }
+        return out;
+    }
+    const hay = text as []u8;
+    const pat = from as []u8;
+    var pos: usize = 0;
+    for pos <= hay.len() {
+        match find_bytes_from(hay, pat, pos) {
+            Option.Some(at) => {
+                out.extend(text[pos..at], to);
+                pos = at + pat.len();
+            },
+            Option.None => {
+                out.extend(text[pos..hay.len()]);
+                break;
+            },
+        }
+    }
+    return out;
+}
+
+/// What `a.eq_ignore_ascii_case(b)` calls.
+fun text_eq_ignore_ascii_case(a: str, b: str) -> bool {
+    const ab = a as []u8;
+    const bb = b as []u8;
+    if ab.len() != bb.len() {
+        return false;
+    }
+    var i: usize = 0;
+    for i < ab.len() {
+        var x = ab[i];
+        var y = bb[i];
+        if x >= 65 and x <= 90 { x += 32; }
+        if y >= 65 and y <= 90 { y += 32; }
+        if x != y {
+            return false;
+        }
+        i += 1;
+    }
+    return true;
+}
+
+/// What `s.to_ascii_lower()` calls: builds a new `String` in the active region (or `@(region: r)`).
+@[unsafe]
+fun text_to_ascii_lower(text: str) -> String {
+    const b = text as []u8;
+    var out = String@(region: active_region())(cap: b.len());
+    const dst = out.grow_by(b.len());
+    var i: usize = 0;
+    for i < b.len() {
+        const c = b[i];
+        const lo = if c >= 65 and c <= 90 { yield c + 32; } else { yield c; };
+        ptr_write![u8](ptr_offset(dst, i), lo);
+        i += 1;
+    }
+    return out;
+}
+
+/// What `s.to_ascii_upper()` calls: builds a new `String` in the active region (or `@(region: r)`).
+@[unsafe]
+fun text_to_ascii_upper(text: str) -> String {
+    const b = text as []u8;
+    var out = String@(region: active_region())(cap: b.len());
+    const dst = out.grow_by(b.len());
+    var i: usize = 0;
+    for i < b.len() {
+        const c = b[i];
+        const up = if c >= 97 and c <= 122 { yield c - 32; } else { yield c; };
+        ptr_write![u8](ptr_offset(dst, i), up);
+        i += 1;
+    }
+    return out;
+}
+
+/// What `s.to_lower()` calls: full Unicode lowercase in the active region (or `@(region: r)`).
+@[unsafe]
+fun text_to_lower(text: str) -> String {
+    var out = String@(region: active_region())(cap: text.len());
+    for c <- text {
+        push_unicode_lower(c, out.&mut);
+    }
+    return out;
+}
+
+/// What `s.to_upper()` calls: full Unicode uppercase in the active region (or `@(region: r)`).
+@[unsafe]
+fun text_to_upper(text: str) -> String {
+    var out = String@(region: active_region())(cap: text.len());
+    for c <- text {
+        push_unicode_upper(c, out.&mut);
+    }
+    return out;
 }
