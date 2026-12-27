@@ -1,0 +1,30 @@
+//@ rule: coro.spawn
+/// Spawning plain and suspending coroutines with zero-sized (`()`, `[0]i64`) parameters.
+
+@[noinline]
+fun plain_unit(a: i64, u: (), b: i8) -> i64 {
+    _ = u;
+    return a + (b as i64);
+}
+
+@[noinline]
+fun plain_empty_array(a: i64, z: [0]i64, b: i64) -> i64 {
+    return a + b + (z.len() as i64);
+}
+
+fun suspending_unit(a: i64, u: (), b: i8) -> i64 {
+    yield;
+    return plain_unit(a, u, b);
+}
+
+fun main() {
+    const t1 = cor plain_unit(10, (), 5);
+    const t2 = cor plain_empty_array(20, [], 7);
+    const t3 = cor suspending_unit(30, (), 9);
+    const f = fun(x: i64, u: ()) -> i64 {
+        _ = u;
+        return x * 2;
+    };
+    const t4 = cor f(21, ());
+    println(f"{wait t1} {wait t2} {wait t3} {wait t4}");
+}
