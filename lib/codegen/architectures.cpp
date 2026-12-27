@@ -3,7 +3,7 @@
 
 #include "architectures.hpp"
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 const Architecture& architecture_of(const llvm::Triple& triple) {
   using enum SupportLevel;
@@ -46,4 +46,4 @@ const Architecture& architecture_of(const llvm::Triple& triple) {
   }
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

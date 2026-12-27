@@ -6,16 +6,16 @@
 #include "module_analyzer.hpp"
 #include "zero_values.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <utility>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 namespace {
 
@@ -166,4 +166,4 @@ source::SourceSpan ZeroNeedCheck::place_to_blame(source::SourceSpan span) const 
   return a_.default_used_at_.value_or(a_.requested_at_.value_or(span));
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

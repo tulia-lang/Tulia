@@ -1,7 +1,7 @@
 /// @file
 /// @brief What the processor can do, for functions made for certain processors.
 
-#include "slang/runtime/rt_os.h"
+#include "tulia/runtime/rt_os.h"
 
 #include <algorithm>
 #include <array>
@@ -65,7 +65,7 @@ struct NamedCpuFeature {
   CpuFeature feature;    ///< The feature.
 };
 
-/// @brief Every feature that slang_rt_cpu_has() knows.
+/// @brief Every feature that tulia_rt_cpu_has() knows.
 constexpr auto kCpuFeatures = std::to_array<NamedCpuFeature>({
     {.name = "sse", .feature = CpuFeature::Sse},
     {.name = "sse2", .feature = CpuFeature::Sse2},
@@ -220,7 +220,7 @@ uint64_t detect_cpu_features_once() noexcept {
 /// @cond
 extern "C" {
 
-int32_t slang_rt_cpu_has(const char* name, int64_t len) {
+int32_t tulia_rt_cpu_has(const char* name, int64_t len) {
   if (name == nullptr || len <= 0)
     return 0;
   static const uint64_t kMask = detect_cpu_features_once();

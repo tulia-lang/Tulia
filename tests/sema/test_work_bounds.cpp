@@ -3,14 +3,14 @@
 
 #include "analyzed_source.hpp"
 
-#include "slang/hir/work_bounds.hpp"
+#include "tulia/hir/work_bounds.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
 #include <string>
 
-using namespace slang::sema_tests;
+using namespace tulia::sema_tests;
 
 namespace {
 
@@ -61,10 +61,10 @@ TEST_CASE("A small change keeps the bound, much more work does not", "[sema][wor
 
 TEST_CASE("The bound of a function covers those that it calls", "[sema][work]") {
   CHECK(bound_of("fun f(a: str, b: str) -> bool { return a == b; }") >=
-        slang::hir::kRuntimeCallWork);
+        tulia::hir::kRuntimeCallWork);
   CHECK(bound_of("fun g(a: str) -> bool { return a == \"x\"; }"
                  "fun f(a: str) -> bool { return g(a) or g(a); }") >=
-        2 * slang::hir::kRuntimeCallWork);
+        2 * tulia::hir::kRuntimeCallWork);
 }
 
 TEST_CASE("Arithmetic that reports an overflow is short", "[sema][work]") {
@@ -78,13 +78,13 @@ TEST_CASE("Arithmetic that reports an overflow is short", "[sema][work]") {
     const std::uint32_t bound = bound_of(function);
     INFO(function);
     CHECK(bound > 0);
-    CHECK(bound < slang::hir::kRuntimeCallWork);
+    CHECK(bound < tulia::hir::kRuntimeCallWork);
   }
 }
 
 TEST_CASE("A look at a region costs less than an allocation", "[sema][work]") {
-  CHECK(slang::hir::work_of_runtime_call("slang_rt_check_gen") * 16 <=
-        slang::hir::work_of_runtime_call("slang_rt_region_alloc"));
+  CHECK(tulia::hir::work_of_runtime_call("tulia_rt_check_gen") * 16 <=
+        tulia::hir::work_of_runtime_call("tulia_rt_region_alloc"));
 }
 
 TEST_CASE("What may take long has no bound", "[sema][work]") {

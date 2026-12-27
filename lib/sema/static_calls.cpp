@@ -9,13 +9,13 @@
 #include "generics.hpp"
 #include "interface_values.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <array>
@@ -25,9 +25,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 using diag::Code;
 
 namespace {
@@ -169,7 +169,7 @@ std::unique_ptr<HirExpr> StaticCalls::through_bounds(TypeId param, std::string_v
     FunctionType type{.params = {},
                       .ret = Bounds(sema_).substitute(found->ret, param, bound.iface, *env)};
     HirCall made;
-    made.callee_name = "$slang_bound_method";
+    made.callee_name = "$tulia_bound_method";
     made.is_coro_spawn = site.is_coro_spawn;
     made.returns_nothing = !site.is_coro_spawn && decl.ret_type == nullptr;
     site.lowered.resize(site.args.size());
@@ -224,4 +224,4 @@ std::unique_ptr<HirExpr> StaticCalls::parse_number(TypeId type, CallSite& site) 
   return Calls(sema_).build_direct_call(target, nullptr, std::move(site));
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

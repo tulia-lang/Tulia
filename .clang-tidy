@@ -82,7 +82,7 @@ Checks: >-
   readability-string-compare,
   readability-uniqueptr-delete-release
 
-HeaderFilterRegex: '/(include/slang|lib|tools|tests)/'
+HeaderFilterRegex: '/(include/tulia|lib|tools|tests)/'
 # Written by a program
 ExcludeHeaderFilterRegex: 'error_pages\.inc$'
 
@@ -109,7 +109,7 @@ CheckOptions:
   readability-identifier-naming.StaticConstantPrefix: k
   readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
   # Enumerators in the C headers of the runtime
-  readability-identifier-naming.EnumConstantIgnoredRegexp: 'SLANG_.*'
+  readability-identifier-naming.EnumConstantIgnoredRegexp: 'TULIA_.*'
   # Given by the sanitizers, and by LLVM
   readability-identifier-naming.FunctionIgnoredRegexp: '__(asan|lsan|tsan|sanitizer)_.*|isRequired'
   bugprone-reserved-identifier.AllowedIdentifiers: '__(asan|lsan|tsan|sanitizer)_.*'

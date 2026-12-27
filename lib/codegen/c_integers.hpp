@@ -3,12 +3,12 @@
 ///
 /// c_signatures.hpp does the same for structs. The runtime's functions are C functions too.
 
-#ifndef SLANG_LIB_CODEGEN_C_INTEGERS_HPP
-#define SLANG_LIB_CODEGEN_C_INTEGERS_HPP
+#ifndef TULIA_LIB_CODEGEN_C_INTEGERS_HPP
+#define TULIA_LIB_CODEGEN_C_INTEGERS_HPP
 
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/fwd.hpp"
-#include "slang/hir/types.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/fwd.hpp"
+#include "tulia/hir/types.hpp"
 
 #include <llvm/IR/Attributes.h>
 
@@ -25,7 +25,7 @@ class Type;
 
 /// @endcond
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 /// @brief Tells how C passes and returns an integer that does not fill its register.
 ///
@@ -56,6 +56,6 @@ void add_c_extensions(llvm::Function& lfn, const hir::HirFunction& fn,
 void add_c_extensions(llvm::CallInst& made, const hir::HirCall& call,
                       const std::function<bool(hir::TypeId)>& is_signed);
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_C_INTEGERS_HPP
+#endif // TULIA_LIB_CODEGEN_C_INTEGERS_HPP

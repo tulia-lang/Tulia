@@ -18,8 +18,8 @@
 #include <string>
 #include <vector>
 
-using namespace slang::rt;
-using namespace slang::rt::test;
+using namespace tulia::rt;
+using namespace tulia::rt::test;
 
 namespace {
 

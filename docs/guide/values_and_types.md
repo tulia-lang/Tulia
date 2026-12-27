@@ -13,7 +13,7 @@ The type says what can be done with a value. Temperatures can be added, words ca
 
 ## Names for values: `const` and `var`
 
-```slang run
+```tulia run
 fun main() {
     const warmest = 31;  // never changes
     var rainy_days = 0;  // can change
@@ -29,7 +29,7 @@ fun main() {
 
 Take `const` whenever you can. Whoever reads the program then knows that the value stays what it is, and the compiler makes sure of it:
 
-```slang reject=S0005
+```tulia reject=S0005
 fun main() {
     const warmest = 31;
     warmest += 1; // S0005: a `const` does not change
@@ -42,7 +42,7 @@ This holds for all of the value. If it consists of parts, such as the elements o
 
 In the examples above, the compiler found the types by itself: `31` is a whole number, so `warmest` is an `i64`. You can also write the type, after a colon. That is useful when you want another one than the usual, or when there is no value yet:
 
-```slang run
+```tulia run
 fun main() {
     const humidity: u8 = 80; // a small number, from 0 to 255
     var rain: f64;           // no value given: starts at zero
@@ -55,7 +55,7 @@ fun main() {
 80 % humidity, 2.5 mm of rain
 ```
 
-A `var` without a value starts as the **zero value** of its type: `0`, `false`, or empty text. Nothing in simple_lang ever starts with whatever happened to be in memory. A few types have no zero value, and there the compiler asks you for one ([`S0020`](../errors/S0020.md)).
+A `var` without a value starts as the **zero value** of its type: `0`, `false`, or empty text. Nothing in Tulia ever starts with whatever happened to be in memory. A few types have no zero value, and there the compiler asks you for one ([`S0020`](../errors/S0020.md)).
 
 > [!NOTE]
 > Names are written in small letters with `_` between words, as in `rainy_days` ([`W0005`](../errors/W0005.md)). They may use the letters of any language, so `const größe = 2;` and `const 计数器 = 0;` are fine. The compiler warns about a name that mixes Cyrillic letters with Latin ones, since `pаy` with a Cyrillic `а` looks just like `pay`.
@@ -72,7 +72,7 @@ The type of `31` is `i64` when nothing says otherwise. The `i` stands for *integ
 | `i1` to `i512`, `u1` to `u512` | depends on the bits | file formats, cryptography, saving memory |
 | `bigint` | no limit | numbers that outgrow all others |
 
-```slang run
+```tulia run
 fun main() {
     println(f"{7 / 2} {7 % 2} {2 ** 10}"); // division, its remainder, and a power
     println(f"{1_000_000} {0xFF} {0b1010}"); // `_` for the eye, hexadecimal, binary
@@ -90,9 +90,9 @@ Dividing whole numbers gives a whole number: `7 / 2` is 3, and the fraction is g
 
 ### When a result does not fit: `RT0016`
 
-The counter in an old car has room for six digits. After kilometre 999,999 it shows 0 again, and nobody can tell that from a new car. The same can happen to a number that has a fixed amount of bits. In simple_lang this is a mistake, and the program stops:
+The counter in an old car has room for six digits. After kilometre 999,999 it shows 0 again, and nobody can tell that from a new car. The same can happen to a number that has a fixed amount of bits. In Tulia this is a mistake, and the program stops:
 
-```slang trap=RT0016
+```tulia trap=RT0016
 fun main() {
     var visitors: u8 = 255; // the largest `u8`
     visitors += 1;          // RT0016: 256 does not fit
@@ -100,11 +100,11 @@ fun main() {
 }
 ```
 
-`slangc run`, `slangc test` and builds without `-O` check this at every step. Fast builds leave the check out, and the number starts again at the other end, as in the car.
+`tulia run`, `tulia test` and builds without `-O` check this at every step. Fast builds leave the check out, and the number starts again at the other end, as in the car.
 
 Sometimes starting again is what you want, and sometimes you want to know whether the result fits. For both there is a method, which does the same in every build:
 
-```slang run
+```tulia run
 fun main() {
     const visitors: u8 = 250;
     println(visitors.wrapping_add(10));                 // goes on at 0 after 255
@@ -126,7 +126,7 @@ fun main() {
 
 A number with a point in it, such as `21.5`, is an `f64`, a *floating-point* number of 64 bits. `1.5e10` is another way to write 15 billion. There is also `f32`, which is half as large and less exact.
 
-```slang run
+```tulia run
 fun main() {
     const morning = 14.5;
     const evening = 20.0;
@@ -145,7 +145,7 @@ false
 0.30000000000000004
 ```
 
-The last two lines are no mistake of simple_lang. An `f64` has room for about 16 digits, and it stores them in binary, where 0.1 has no end, just as one third has none in decimal. The result is a tiny bit off, and `println` shows it: it writes as many digits as it takes to read back exactly the same number. For a text that people read, say how many digits you want, as with `:.1f` above. And do not ask whether two such numbers are equal. Ask whether they are close.
+The last two lines are no mistake of Tulia. An `f64` has room for about 16 digits, and it stores them in binary, where 0.1 has no end, just as one third has none in decimal. The result is a tiny bit off, and `println` shows it: it writes as many digits as it takes to read back exactly the same number. For a text that people read, say how many digits you want, as with `:.1f` above. And do not ask whether two such numbers are equal. Ask whether they are close.
 
 > [!TIP]
 > Count money in cents, as an `i64`. Where fractions have to be exact, use a `bigrat`, which keeps one third as 1/3. A `bigfloat` has as many digits as you ask for.
@@ -154,7 +154,7 @@ The last two lines are no mistake of simple_lang. An `f64` has room for about 16
 
 A `bool` is `true` or `false`. Comparing two values gives one: `==` asks whether they are equal, `!=` whether they differ, and `<`, `<=`, `>` and `>=` which one is larger. `and`, `or` and `not` combine them:
 
-```slang run
+```tulia run
 fun main() {
     const degrees = 24;
     const rain = false;
@@ -173,7 +173,7 @@ Only a `bool` is a yes or no. The number 0 does not count as `false`, and an emp
 
 Both sides of an operator have the same type. A whole number and one with a fraction cannot simply be added, because the program should say which kind of result it wants:
 
-```slang reject=S0028
+```tulia reject=S0028
 fun main() {
     const days = 3;
     const rain = 7.5;
@@ -183,7 +183,7 @@ fun main() {
 
 `as` converts a number to another type. It never fails, but something may be lost: a float loses its fraction, and a narrower integer the bits that have no room. `checked_as` notices the loss, and gives an `Option`:
 
-```slang run
+```tulia run
 fun main() {
     const days = 3;
     const rain = 7.5;
@@ -209,7 +209,7 @@ The last line turns text into a number. That can fail, since anything may stand 
 
 There are two types for text. A `str` only looks at text that is somewhere else, for example in the program itself, as every text between quotes is. A `String` has memory of its own, so it can grow:
 
-```slang run
+```tulia run
 fun main() {
     const place = "Nairobi";      // a `str`
     var note = String("dry");     // a `String`, with a copy of the text
@@ -229,7 +229,7 @@ Why two? Looking at text costs nothing, while a `String` has to ask for memory. 
 
 In a format string, a colon after the value says how to show it:
 
-```slang run
+```tulia run
 fun main() {
     const degrees = 21.456;
     println(f"[{degrees:.1f}] [{degrees:8.2f}] [{42:05}] [{255:x}]");
@@ -248,9 +248,9 @@ fun main() {
 
 ### Text is made of bytes
 
-Computers store text as bytes, numbers from 0 to 255. simple_lang uses the encoding UTF-8, in which a letter like `Z` takes one byte and others take two to four. Lengths and positions count bytes, because then they are known without reading the text:
+Computers store text as bytes, numbers from 0 to 255. Tulia uses the encoding UTF-8, in which a letter like `Z` takes one byte and others take two to four. Lengths and positions count bytes, because then they are known without reading the text:
 
-```slang run
+```tulia run
 fun main() {
     const name = "Zoë";
     println(f"{name.len()} bytes, the first is {name[0]}"); // 90 stands for Z
@@ -276,7 +276,7 @@ The line with `for` is a loop, which does something with each character. The cha
 
 A day in the diary has a place, a temperature, and rain or not. A **tuple** keeps a few values together, whatever their types are:
 
-```slang run
+```tulia run
 fun main() {
     const today = ("Nairobi", 24.5, false);  // its type is (str, f64, bool)
     println(f"{today.0}: {today.1} degrees"); // the parts have numbers, from 0
@@ -296,7 +296,7 @@ Tuples are handy for two or three values that stay together for a moment. When y
 
 An **array** holds a fixed number of values of the same type, side by side in memory. Its length is part of the type: `[5]i64` is an array of five `i64`.
 
-```slang run
+```tulia run
 fun main() {
     var week = [18, 21, 24, 23, 19];           // a [5]i64
     week[0] = 17;                              // positions start at 0
@@ -324,7 +324,7 @@ Functions that work on many values take a slice, so that they do not care how ma
 
 A position that does not exist stops the program. In some languages, the program would go on with whatever lies in memory behind the array:
 
-```slang trap=RT0010
+```tulia trap=RT0010
 fun main() {
     const week = [18, 21, 24, 23, 19];
     println(week[5]); // RT0010: the last position is 4

@@ -5,8 +5,8 @@
 /// (up to the number of free permits). Until that waiter runs, a running coroutine may take the
 /// permit. The woken waiter then retries and waits again at the front; once it has waited for
 /// `kPatienceNs`, the permit is handed directly to it so nobody starves.
-#ifndef SLANG_RUNTIME_CORO_SEMAPHORE_HPP
-#define SLANG_RUNTIME_CORO_SEMAPHORE_HPP
+#ifndef TULIA_RUNTIME_CORO_SEMAPHORE_HPP
+#define TULIA_RUNTIME_CORO_SEMAPHORE_HPP
 
 #include "sync_layer.hpp"
 #include "wait_operation.hpp"
@@ -14,7 +14,7 @@
 
 #include <cstdint>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief Permits. See the head of this file.
 class Semaphore {
@@ -28,29 +28,29 @@ public:
 
   /// @brief Takes a permit if there is one.
   /// @return Whether the caller has it now.
-  [[nodiscard]] bool try_acquire() SLANG_EXCLUDES(lock_);
+  [[nodiscard]] bool try_acquire() TULIA_EXCLUDES(lock_);
   /// @brief Takes a permit, or waits for one.
   /// @param node Node in no list.
   /// @param waits_since When the caller began to wait, if woken before without getting a permit; 0
   ///        the first time.
   /// @return Whether the caller has it now; else @p node is linked.
   [[nodiscard]] bool acquire_or_link(WaitNode& node, std::int64_t waits_since)
-      SLANG_EXCLUDES(lock_);
+      TULIA_EXCLUDES(lock_);
   /// @brief Lets a woken waiter check whether it received or can now take a permit.
   /// @param node Its node, no longer in `waiters_`.
   /// @return Whether it has a permit now. If not, another coroutine barged and will release later.
-  [[nodiscard]] bool take_when_woken(const WaitNode& node) SLANG_EXCLUDES(lock_);
+  [[nodiscard]] bool take_when_woken(const WaitNode& node) TULIA_EXCLUDES(lock_);
   /// @brief Takes a waiter out whose operation was cancelled.
   /// @param node Node given to acquire_or_link().
-  void unlink(WaitNode& node) SLANG_EXCLUDES(lock_);
+  void unlink(WaitNode& node) TULIA_EXCLUDES(lock_);
   /// @brief Gives a permit back, waking a waiter or handing directly to an impatient one.
-  void release() SLANG_EXCLUDES(lock_);
+  void release() TULIA_EXCLUDES(lock_);
 
 private:
   sync::Lock lock_;
-  std::int64_t permits_ SLANG_GUARDED_BY(lock_);
-  std::int64_t woken_ SLANG_GUARDED_BY(lock_) = 0; ///< woken waiters not yet past take_when_woken()
-  WaitList waiters_ SLANG_GUARDED_BY(lock_);
+  std::int64_t permits_ TULIA_GUARDED_BY(lock_);
+  std::int64_t woken_ TULIA_GUARDED_BY(lock_) = 0; ///< woken waiters not yet past take_when_woken()
+  WaitList waiters_ TULIA_GUARDED_BY(lock_);
 };
 
 /// @brief One try of `s.acquire()`, repeated until a permit is obtained.
@@ -74,6 +74,6 @@ private:
   WaitNode node_;
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_SEMAPHORE_HPP
+#endif // TULIA_RUNTIME_CORO_SEMAPHORE_HPP

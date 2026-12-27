@@ -1,23 +1,23 @@
 /// @file
 /// @brief Lowering of compiler built-in functions, methods, and raw memory intrinsics.
 
-#ifndef SLANG_LIB_SEMA_BUILTINS_HPP
-#define SLANG_LIB_SEMA_BUILTINS_HPP
+#ifndef TULIA_LIB_SEMA_BUILTINS_HPP
+#define TULIA_LIB_SEMA_BUILTINS_HPP
 
-#include "slang/ast/fwd.hpp"
-#include "slang/hir/fwd.hpp"
-#include "slang/hir/types.hpp"
-#include "slang/source/source_buffer.hpp"
+#include "tulia/ast/fwd.hpp"
+#include "tulia/hir/fwd.hpp"
+#include "tulia/hir/types.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <memory>
 #include <string_view>
 
-namespace slang::ast {
+namespace tulia::ast {
 struct IdentExpr;
 struct CallExpr;
-} // namespace slang::ast
+} // namespace tulia::ast
 
-namespace slang::sema {
+namespace tulia::sema {
 
 class ModuleAnalyzer;
 
@@ -140,6 +140,6 @@ private:
   ModuleAnalyzer& a_;
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_BUILTINS_HPP
+#endif // TULIA_LIB_SEMA_BUILTINS_HPP

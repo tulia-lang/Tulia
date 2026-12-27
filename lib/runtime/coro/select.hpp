@@ -4,22 +4,22 @@
 /// All arms share one WaitRecord, so exactly one of them ends the wait. While it looks at the
 /// channels it holds the locks of all of them, taken in the order of their addresses, so that two
 /// `select` on the same channels cannot block each other.
-#ifndef SLANG_RUNTIME_CORO_SELECT_HPP
-#define SLANG_RUNTIME_CORO_SELECT_HPP
+#ifndef TULIA_RUNTIME_CORO_SELECT_HPP
+#define TULIA_RUNTIME_CORO_SELECT_HPP
 
 #include "channel.hpp"
 #include "wait_operation.hpp"
 #include "wait_record.hpp"
 
-#include "slang/runtime/coroutine_layout.h"
+#include "tulia/runtime/coroutine_layout.h"
 
 #include <cstdint>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief One arm. Compiled code keeps an array of them in its frame and sets `node.value`,
 ///        `channel` and `is_send`; coroutine_layout.h names their places.
-struct alignas(SLANG_SELECT_ARM_ALIGN) SelectArm {
+struct alignas(TULIA_SELECT_ARM_ALIGN) SelectArm {
   WaitNode node;                ///< in a list of the channel while the `select` waits
   Channel* channel = nullptr;   ///< where it sends to or receives from
   std::uint32_t is_send = 0;    ///< 0: receives
@@ -56,6 +56,6 @@ private:
   std::int32_t chosen_ = -1;
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_SELECT_HPP
+#endif // TULIA_RUNTIME_CORO_SELECT_HPP

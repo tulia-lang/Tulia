@@ -1,8 +1,8 @@
 /// @file
 /// @brief LLVM headers that are precompiled for the targets that use LLVM.
 
-#ifndef SLANG_PCH_LLVM_HPP
-#define SLANG_PCH_LLVM_HPP
+#ifndef TULIA_PCH_LLVM_HPP
+#define TULIA_PCH_LLVM_HPP
 
 #include "std.hpp"
 
@@ -15,4 +15,4 @@
 #include <llvm/IR/Verifier.h>
 #include <llvm/Support/raw_ostream.h>
 
-#endif // SLANG_PCH_LLVM_HPP
+#endif // TULIA_PCH_LLVM_HPP

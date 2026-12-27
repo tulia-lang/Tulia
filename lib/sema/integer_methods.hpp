@@ -1,16 +1,16 @@
 /// @file
 /// @brief Methods of fixed-width integers that say what happens when a result does not fit.
 
-#ifndef SLANG_LIB_SEMA_INTEGER_METHODS_HPP
-#define SLANG_LIB_SEMA_INTEGER_METHODS_HPP
+#ifndef TULIA_LIB_SEMA_INTEGER_METHODS_HPP
+#define TULIA_LIB_SEMA_INTEGER_METHODS_HPP
 
 #include "module_analyzer.hpp"
 
-#include "slang/support/spelling.hpp"
+#include "tulia/support/spelling.hpp"
 
 #include <memory>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Lowers `checked_add`, `wrapping_add`, `checked_as![T]` and so on.
 class IntegerMethods {
@@ -44,6 +44,6 @@ private:
   ModuleAnalyzer& sema_; ///< The analysis.
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_INTEGER_METHODS_HPP
+#endif // TULIA_LIB_SEMA_INTEGER_METHODS_HPP

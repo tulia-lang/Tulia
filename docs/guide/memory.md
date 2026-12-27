@@ -17,7 +17,7 @@ Each of them gives up a little of what plain ownership has: its simplicity, or a
 
 A family tree is made of people, and each of them has a mother, who is a person too. Written down like that, it does not work:
 
-```slang reject=S0021
+```tulia reject=S0021
 struct Person {
     name: str;
     mother: Option![Person]; // S0021: a person in a person in a person...
@@ -28,7 +28,7 @@ A struct lies in one piece of memory, with all its fields in it. A `Person` that
 
 `core.Owned` puts a value somewhere else in memory, and keeps only its address. An address always has the same size, however large the value is:
 
-```slang run
+```tulia run
 import std.core;
 
 struct Person {
@@ -54,7 +54,7 @@ As the name says, there is still one owner: Eve belongs to Ann's field, and ends
 
 A collection does the same job. `children: collections.Vec![Person]` needs no `Owned`, because a `Vec` keeps its elements elsewhere anyway:
 
-```slang run
+```tulia run
 import std.collections;
 
 struct Person { name: str; children: collections.Vec![Person]; }
@@ -74,7 +74,7 @@ Ann is a child of Eve
 
 Sometimes nobody can say which part of a program will need a value the longest. Take two readers of the same book: whoever finishes last puts it away. `core.Rc`, short for *reference counted*, lets a value have several owners. It counts them, and the value ends with the last one:
 
-```slang run
+```tulia run
 import std.core;
 
 struct Book {
@@ -114,7 +114,7 @@ Use `Rc` when there really are several owners, and not to silence a compiler err
 
 The count of an `Rc` is an ordinary number. If two [coroutines](coroutines.md) changed it at the same moment, one of the changes could be lost, so the compiler does not let an `Rc` go from one to the other:
 
-```slang reject=S0043
+```tulia reject=S0043
 import std.core;
 
 fun length(title: core.Rc![String]) -> usize { return title.len(); }
@@ -128,7 +128,7 @@ fun main() {
 
 `Arc`, from `std.sync`, is the same thing with an *atomic* count, which stays right however many coroutines change it. That makes `dup` a little slower, which is the only reason to have both. `cor` in this example starts a call that runs beside the rest of the program, and `wait` gets its result; the [next chapter](coroutines.md) is about them.
 
-```slang run
+```tulia run
 import std.sync;
 
 struct Recipe { dish: String; minutes: i64; }
@@ -158,7 +158,7 @@ Through an `Rc`, or any `*T`, a value can only be read. That is on purpose: a va
 
 `core.Cell` holds a small value that can be read and replaced through any reference:
 
-```slang run
+```tulia run
 import std.core;
 
 struct Page { text: str; views: core.Cell![i64]; }
@@ -188,7 +188,7 @@ seen 2 times
 
 For values that are too large to copy each time there is `core.RefCell`. It lends the value, and checks the [rules for references](ownership.md#two-rules-for-references) while the program runs instead of before:
 
-```slang run
+```tulia run
 import std.collections;
 import std.core;
 
@@ -214,7 +214,7 @@ fun main() {
 
 `borrow` and `borrow_mut` return a **guard**, a value that stands for the loan. The loan lasts as long as the guard, usually until the end of the block. During that time there may be any number of guards from `borrow`, or a single one from `borrow_mut`. A program that breaks this rule stops:
 
-```slang trap=RT0013
+```tulia trap=RT0013
 import std.core;
 
 fun main() {
@@ -231,7 +231,7 @@ fun main() {
 
 A pair of braces is enough to end a loan early:
 
-```slang run
+```tulia run
 import std.core;
 
 fun main() {
@@ -255,7 +255,7 @@ after: 1
 
 Cells and `Rc` fit together. A `core.Rc![core.RefCell![Game]]` is a game that several parts of a program own, and that each of them may change:
 
-```slang run
+```tulia run
 import std.core;
 
 struct Game { points: i64; }
@@ -280,7 +280,7 @@ Reading a file, answering a request, drawing a picture: such work often makes hu
 
 A **region** is a large piece of memory for such work. Values that are made in its block lie side by side in it, and at the end of the block the whole piece is given back at once:
 
-```slang run
+```tulia run
 import std.collections;
 
 fun main() {
@@ -303,7 +303,7 @@ Nothing about the `Vec` or the strings is different, and their destructors run a
 
 A function does not see the region of its caller, unless the call hands it over. For that, the region gets a name, and the call says `@(region: ...)`:
 
-```slang run
+```tulia run
 import std.collections;
 
 fun squares(n: i64) -> collections.Vec![i64] {
@@ -333,7 +333,7 @@ Without the `@(region: work)`, `squares` would do the same with ordinary memory.
 
 In a region, values may even refer to each other in a circle, which neither `Owned` nor `Rc` can do well. `alloc` moves a value into the region and returns a `*T` that is good until the region ends:
 
-```slang run
+```tulia run
 import std.core;
 
 struct Guest { name: str; beside: core.Cell![Option![*Guest]]; }
@@ -363,7 +363,7 @@ Ann sits beside Bob
 Nobody has to count anything. Both guests belong to the region, and the references between them are only references.
 
 > [!TIP]
-> Regions make a program faster, not more correct. Start without them, and measure before you add one: `slangc build --count=alloc,region,coro` makes a program that prints at its end how often it asked for memory. The chapter on structs shows [what it prints](structs_and_enums.md#how-much-memory-a-struct-takes).
+> Regions make a program faster, not more correct. Start without them, and measure before you add one: `tulia build --count=alloc,region,coro` makes a program that prints at its end how often it asked for memory. The chapter on structs shows [what it prints](structs_and_enums.md#how-much-memory-a-struct-takes).
 
 How to use a region again for the next request, and what exactly happens to values that leave one, is described in [Memory and coroutines](../memory_and_coroutines.md#1-isolated-by-default-ownership--cache-local-block-arenas).
 

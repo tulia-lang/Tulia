@@ -13,7 +13,7 @@
 #include <cstdint>
 #include <memory>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 namespace {
 
 /// @brief Bounds one run of a function that only calls another.
@@ -48,4 +48,4 @@ TEST_CASE("A function of the same unit is counted itself", "[codegen][coroutines
                             "again:\n  br label %again\n}") == InstructionCounts::kUnbounded);
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

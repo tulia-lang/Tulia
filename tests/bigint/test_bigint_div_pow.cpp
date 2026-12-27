@@ -1,9 +1,9 @@
-#include "slang/bigint/bigint.hpp"
+#include "tulia/bigint/bigint.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
-using slang::BigInt;
-using slang::BigIntError;
+using tulia::BigInt;
+using tulia::BigIntError;
 
 TEST_CASE("BigInt exponentiation edge cases and errors", "[bigint][pow]") {
   CHECK(BigInt(0).checked_pow(0).value() == 1);

@@ -25,7 +25,7 @@
 #include <optional>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 namespace {
 
@@ -174,4 +174,4 @@ llvm::PreservedAnalyses CoroLoopsCleanupPass::run(llvm::Module& module,
   return llvm::PreservedAnalyses::none();
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

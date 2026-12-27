@@ -13,7 +13,7 @@ import org.antlr.v4.runtime.RecognitionException;
 import org.antlr.v4.runtime.Recognizer;
 
 /**
- * Batch ANTLR4 parser driver for verifying docs/simple_lang.g4 and docs/simple_lang_lexer.g4
+ * Batch ANTLR4 parser driver for verifying docs/Tulia.g4 and docs/TuliaLexer.g4
  * against a manifest of (expectation, label, path) entries in a single JVM process.
  */
 public final class GrammarCheck {
@@ -41,11 +41,11 @@ public final class GrammarCheck {
     private static String parseFile(Path path) throws IOException {
         CharStream input = CharStreams.fromPath(path, StandardCharsets.UTF_8);
         RecordingListener listener = new RecordingListener();
-        simple_lang_lexer lexer = new simple_lang_lexer(input);
+        TuliaLexer lexer = new TuliaLexer(input);
         lexer.removeErrorListeners();
         lexer.addErrorListener(listener);
         CommonTokenStream tokens = new CommonTokenStream(lexer);
-        simple_lang parser = new simple_lang(tokens);
+        Tulia parser = new Tulia(tokens);
         parser.removeErrorListeners();
         parser.addErrorListener(listener);
         parser.program();

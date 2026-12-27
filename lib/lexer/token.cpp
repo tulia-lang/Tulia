@@ -1,11 +1,11 @@
 /// @file
 /// @brief Implementation of TokenKind naming and Token formatting.
 
-#include "slang/lexer/token.hpp"
+#include "tulia/lexer/token.hpp"
 
-#include "slang/support/format.hpp"
+#include "tulia/support/format.hpp"
 
-namespace slang::lexer {
+namespace tulia::lexer {
 
 std::string_view to_string(TokenKind kind) noexcept {
   switch (kind) {
@@ -393,4 +393,4 @@ std::string format_token(const Token& token) {
   return support::format(":{}:{} {}", line, col, kind);
 }
 
-} // namespace slang::lexer
+} // namespace tulia::lexer

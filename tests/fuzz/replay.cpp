@@ -1,5 +1,5 @@
 /// @file
-/// @brief `slang_fuzz_replay`: makes the checks of the fuzzers on files and on random inputs, with
+/// @brief `tulia_fuzz_replay`: makes the checks of the fuzzers on files and on random inputs, with
 ///        any compiler and without a fuzzer.
 
 #include "../support/test_key.hpp"
@@ -27,14 +27,14 @@
 
 namespace {
 
-/// @brief Collects the `.sl` files below a directory, in a fixed order.
+/// @brief Collects the `.tul` files below a directory, in a fixed order.
 /// @param path Directory or file.
 /// @param files Receives the content of each.
 void read_files(const std::filesystem::path& path, std::vector<std::string>& files) {
   std::vector<std::filesystem::path> found;
   if (std::filesystem::is_directory(path)) {
     for (const auto& entry : std::filesystem::recursive_directory_iterator(path)) {
-      if (entry.path().extension() == ".sl")
+      if (entry.path().extension() == ".tul")
         found.push_back(entry.path());
     }
     std::ranges::sort(found);
@@ -118,12 +118,12 @@ std::vector<std::uint8_t> random_bytes(std::uint32_t seed, std::size_t count) {
 ///             The key of the run (test_key.hpp) is added to `--seed`.
 /// @return 0 when nothing was wrong.
 int main(int argc, char* argv[]) {
-  using namespace slang::fuzz;
+  using namespace tulia::fuzz;
   const std::span<char*> args(argv, static_cast<std::size_t>(argc));
   const std::string_view target = args.size() > 1 ? args[1] : "";
   if (target != "programs" && target != "references" && target != "rejected" &&
       target != "frontend") {
-    std::cerr << "usage: slang_fuzz_replay "
+    std::cerr << "usage: tulia_fuzz_replay "
                  "programs|references|rejected|frontend [--random=N] "
                  "[--seed=N] [--shard=K/N] [--print] [--list] [--unused] [files]\n";
     return 2;
@@ -164,7 +164,7 @@ int main(int argc, char* argv[]) {
       read_files(arg, inputs);
     }
   }
-  seed += slang::test_support::test_key();
+  seed += tulia::test_support::test_key();
   const std::size_t files = inputs.size();
   std::size_t checked = 0;
   int failures = 0;

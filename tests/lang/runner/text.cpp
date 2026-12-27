@@ -7,7 +7,7 @@
 #include <charconv>
 #include <system_error>
 
-namespace slang::lang_test::detail {
+namespace tulia::lang_test::detail {
 
 std::optional<int> to_number(std::string_view text) {
   int value = 0;
@@ -60,4 +60,4 @@ std::string doc_comments(std::string_view source) {
   return text;
 }
 
-} // namespace slang::lang_test::detail
+} // namespace tulia::lang_test::detail

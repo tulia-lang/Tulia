@@ -12,18 +12,18 @@ add_subdirectory(sema)
 add_subdirectory(codegen)
 add_subdirectory(driver)
 
-slang_use_pch(
-    slang_pch_std
-    slang_support
-    slang_source
-    slang_diag
-    slang_bigint
-    slang_rt
-    slang_lexer
-    slang_ast
-    slang_parser
-    slang_hir
-    slang_module
-    slang_sema
+tulia_use_pch(
+    tulia_pch_std
+    tulia_support
+    tulia_source
+    tulia_diag
+    tulia_bigint
+    tulia_rt
+    tulia_lexer
+    tulia_ast
+    tulia_parser
+    tulia_hir
+    tulia_module
+    tulia_sema
 )
-slang_use_pch(slang_pch_llvm slang_codegen slang_driver)
+tulia_use_pch(tulia_pch_llvm tulia_codegen tulia_driver)

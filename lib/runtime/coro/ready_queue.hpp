@@ -13,8 +13,8 @@
 ///
 /// Rejected: a private slot for the next task (a task in it is lost to the others while its worker
 /// is busy), and lock-free rings (see the design page: to be measured first).
-#ifndef SLANG_RUNTIME_CORO_READY_QUEUE_HPP
-#define SLANG_RUNTIME_CORO_READY_QUEUE_HPP
+#ifndef TULIA_RUNTIME_CORO_READY_QUEUE_HPP
+#define TULIA_RUNTIME_CORO_READY_QUEUE_HPP
 
 #include "../target_constants.hpp"
 #include "sync_layer.hpp"
@@ -23,28 +23,28 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief One queue of ready tasks. See the head of this file.
 class alignas(kCacheLineBytes) ReadyQueue {
 public:
   /// @brief Adds a task behind all others.
   /// @param task Task that is `Queued` and in no queue.
-  void add_last(Task& task) SLANG_EXCLUDES(lock_);
+  void add_last(Task& task) TULIA_EXCLUDES(lock_);
 
   /// @brief Makes @p task the next one. The one that was next goes to the end.
   /// @param task Task that is `Queued` and in no queue.
-  void add_next(Task& task) SLANG_EXCLUDES(lock_);
+  void add_next(Task& task) TULIA_EXCLUDES(lock_);
 
   /// @brief Takes the next task; after a few "next" ones in a row the oldest, so that two tasks
   ///        waking each other cannot keep the others out.
   /// @return A task, or null when the queue is empty.
-  [[nodiscard]] Task* take() SLANG_EXCLUDES(lock_);
+  [[nodiscard]] Task* take() TULIA_EXCLUDES(lock_);
 
   /// @brief Moves the older half of the tasks to @p destination.
   /// @param destination Queue of the thief.
   /// @return One of them for the thief to run, or null when there was none.
-  [[nodiscard]] Task* steal_half_into(ReadyQueue& destination) SLANG_EXCLUDES(lock_);
+  [[nodiscard]] Task* steal_half_into(ReadyQueue& destination) TULIA_EXCLUDES(lock_);
 
   /// @brief Whether there are tasks, without taking the lock.
   ///
@@ -61,17 +61,17 @@ private:
   /// Most tasks moved at once, which bounds how long the lock is held.
   static constexpr std::size_t kMostStolen = 128;
 
-  void append(Task& task) SLANG_REQUIRES(lock_);
-  Task* pop_oldest() SLANG_REQUIRES(lock_);
+  void append(Task& task) TULIA_REQUIRES(lock_);
+  Task* pop_oldest() TULIA_REQUIRES(lock_);
 
   sync::Lock lock_;
-  Task* next_ SLANG_GUARDED_BY(lock_) = nullptr;
-  Task* oldest_ SLANG_GUARDED_BY(lock_) = nullptr;
-  Task* newest_ SLANG_GUARDED_BY(lock_) = nullptr;
-  std::uint32_t next_in_a_row_ SLANG_GUARDED_BY(lock_) = 0;
+  Task* next_ TULIA_GUARDED_BY(lock_) = nullptr;
+  Task* oldest_ TULIA_GUARDED_BY(lock_) = nullptr;
+  Task* newest_ TULIA_GUARDED_BY(lock_) = nullptr;
+  std::uint32_t next_in_a_row_ TULIA_GUARDED_BY(lock_) = 0;
   sync::Atomic<std::size_t> count_{0}; // changed under the lock, read without it
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_READY_QUEUE_HPP
+#endif // TULIA_RUNTIME_CORO_READY_QUEUE_HPP

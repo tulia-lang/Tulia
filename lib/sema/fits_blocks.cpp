@@ -5,13 +5,13 @@
 #include "calls.hpp"
 #include "interface_values.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/patterns.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/patterns.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -23,9 +23,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 void InterfaceValues::check_fits_blocks(std::span<const ast::Program* const> programs,
                                         std::span<const ImportedModule> imports) {
@@ -256,4 +256,4 @@ std::unique_ptr<HirExpr> InterfaceValues::fits(const ast::CastExpr& e, source::S
   return s.lower_expr(match, types.bool_ty());
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

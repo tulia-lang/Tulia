@@ -1,13 +1,13 @@
 /// @file
 /// @brief String formatting and `repr`/`fmt` emission.
 
-#ifndef SLANG_LIB_CODEGEN_FORMATTING_HPP
-#define SLANG_LIB_CODEGEN_FORMATTING_HPP
+#ifndef TULIA_LIB_CODEGEN_FORMATTING_HPP
+#define TULIA_LIB_CODEGEN_FORMATTING_HPP
 
 #include "emitter_state.hpp"
 
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/module.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/module.hpp"
 
 #include <llvm/ADT/STLFunctionalExtras.h>
 #include <llvm/IR/BasicBlock.h>
@@ -23,7 +23,7 @@
 #include <string_view>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 class IrEmitter;
 
@@ -53,7 +53,7 @@ public:
 
   /// @brief Creates the constant that tells the runtime how to show a value.
   /// @param spec Specification, or null for none.
-  /// @return Address of a SlangFmtSpec, or a null pointer.
+  /// @return Address of a TuliaFmtSpec, or a null pointer.
   llvm::Constant* format_spec(const ast::FormatSpec* spec);
 
   /// @brief Appends a number.
@@ -274,6 +274,6 @@ private:
   IrEmitter& e_;
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_FORMATTING_HPP
+#endif // TULIA_LIB_CODEGEN_FORMATTING_HPP

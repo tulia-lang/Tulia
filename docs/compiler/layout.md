@@ -1,39 +1,39 @@
 # Compiler Architecture & Layout
 
-`slangc` is a C++23 compiler targeting LLVM 21. All C++23 targets build with `-fno-exceptions`, strict warnings (`-Wall -Wextra -Wpedantic -Wformat=2 -Wshadow -Werror`), and `std::expected<T, E>` / `DiagnosticEngine` for error handling.
+`tulia` is a C++23 compiler targeting LLVM 21. All C++23 targets build with `-fno-exceptions`, strict warnings (`-Wall -Wextra -Wpedantic -Wformat=2 -Wshadow -Werror`), and `std::expected<T, E>` / `DiagnosticEngine` for error handling.
 
 ## Subsystem Dependency Architecture
 
 ```mermaid
 flowchart TD
-    SLANGC["tools/slangc (CLI)"] --> DRIVER["slang::driver"]
-    DRIVER --> MODULE["slang::module"]
-    DRIVER --> LEXER["slang::lexer"]
-    DRIVER --> PARSER["slang::parser"]
-    DRIVER --> SEMA["slang::sema"]
-    DRIVER --> HIR["slang::hir"]
-    DRIVER --> CODEGEN["slang::codegen"]
-    PARSER --> AST["slang::ast"]
+    TULIA["tools/tulia (CLI)"] --> DRIVER["tulia::driver"]
+    DRIVER --> MODULE["tulia::module"]
+    DRIVER --> LEXER["tulia::lexer"]
+    DRIVER --> PARSER["tulia::parser"]
+    DRIVER --> SEMA["tulia::sema"]
+    DRIVER --> HIR["tulia::hir"]
+    DRIVER --> CODEGEN["tulia::codegen"]
+    PARSER --> AST["tulia::ast"]
     PARSER --> LEXER
     SEMA --> AST
     SEMA --> HIR
     HIR --> AST
     CODEGEN --> HIR
-    CODEGEN --> RUNTIME["slang::runtime"]
+    CODEGEN --> RUNTIME["tulia::runtime"]
     CODEGEN --> LLVM["LLVM 21"]
-    LEXER --> SOURCE["slang::source"]
-    LEXER --> DIAG["slang::diag"]
-    AST --> BIGINT["slang::bigint"]
+    LEXER --> SOURCE["tulia::source"]
+    LEXER --> DIAG["tulia::diag"]
+    AST --> BIGINT["tulia::bigint"]
     DIAG --> SOURCE
 ```
 
 ## Repository Layout
 
-| Component | Public Headers (`include/slang/`) | Implementation (`lib/`) | Responsibility |
+| Component | Public Headers (`include/tulia/`) | Implementation (`lib/`) | Responsibility |
 | --- | --- | --- | --- |
 | **Support** | `support/{compiler.h,format.hpp,logger.hpp,process.hpp,spelling.hpp}` | `support/*.cpp` | Compiler attribute macros, out-of-line `support::format`, category-filtered `Logger`, timed `run_process`, and `Closest` typo suggestions. |
 | **Source** | `source/{source_buffer,source_reader}.hpp` | `source/*.cpp` | Pre-indexed line slicing / byte-offset lookup (`SourceBuffer`) and byte-safe `SourceReader`. |
-| **Diagnostics** | `diag/{codes.def,codes.hpp,diagnostic.hpp,explain.hpp}` | `diag/*.cpp` | Exhaustive diagnostic code registry (`codes.def`), `DiagnosticEngine` with forward-declared `Code`, caret/short rendering, and `slangc explain` lookup. |
+| **Diagnostics** | `diag/{codes.def,codes.hpp,diagnostic.hpp,explain.hpp}` | `diag/*.cpp` | Exhaustive diagnostic code registry (`codes.def`), `DiagnosticEngine` with forward-declared `Code`, caret/short rendering, and `tulia explain` lookup. |
 | **BigInt** | `bigint/{bigint,bigrat,bigfloat}.hpp` | `bigint/*.cpp` | Arbitrary-precision integers (`base 10^9`, radices `2..62`, Karatsuba, Knuth Alg. D), rationals, and floats. |
 | **Lexer & AST** | `lexer/*.hpp`, `ast/{fwd,arena,operators,prelude,types,patterns,expressions,statements,declarations,ast_printer}.hpp` | `lexer/*.cpp`, `ast/*.cpp` | UTF-8 tokenization, bump-arena AST nodes split into narrow headers, and S-expression AST printer. |
 | **Parser** | `parser/parser.hpp` | `parser/*.cpp` | Recursive-descent + Pratt expression parser split by grammar construct. |
@@ -41,19 +41,19 @@ flowchart TD
 | **Sema** | `sema/sema.hpp` | `sema/*.{hpp,cpp}` | Order-independent Pass 1 declarations, Pass 2 HIR lowering, ownership, borrow checking, and type checking. |
 | **Codegen** | `codegen/{ir_emitter,jit_engine,layout_report,llvm_context,object_emitter,pass_pipeline,thin_lto}.hpp` | `codegen/*.{hpp,cpp}` | LLVM 21 IR lowering, ORC LLJIT execution, ThinLTO bitcode/object emission, and struct layout reporting. |
 | **Runtime** | `runtime/rt_*.h`, `runtime/runtime_abi.h` | `runtime/*.cpp` | C ABI runtime for regions, arenas, channels, tasks, formatting, bignums, OS I/O, and stack traces (built in plain, ASan, and TSan variants). |
-| **Module & Driver** | `module/*.hpp`, `driver/driver.hpp` | `module/*.cpp`, `driver/*.{hpp,cpp}`, `tools/slangc/main.cpp` | `slang.toml` / `slang.lock` manifests, module loading, per-module build cache, REPL, and CLI orchestration. |
+| **Module & Driver** | `module/*.hpp`, `driver/driver.hpp` | `module/*.cpp`, `driver/*.{hpp,cpp}`, `tools/tulia/main.cpp` | `tulia.toml` / `tulia.lock` manifests, module loading, per-module build cache, REPL, and CLI orchestration. |
 
 ## Differences between systems
 
 One compiler makes code for every system, while the runtime is compiled once for each. So a number that differs between systems has one of these sources and is written nowhere else:
 
 - **The compiler** asks LLVM's data layout of the system chosen with `--target`, mostly through `IrEmitter::size_and_align()`. The type for lengths and sizes is `size_ty_`, as wide as an address; `i64_ty_` is for what has 64 bits everywhere. What LLVM does not decide, such as the baseline processor, is in the table of `lib/codegen/architectures.cpp`. `support::TargetInfo` tells the rest of the compiler, and programs through `std.target`. A `sizeof` or a constant in the compiler would describe the machine it runs on, not the one that the program is for.
-- **The runtime** has the constants of `lib/runtime/target_constants.hpp`, which the preprocessor picks for each system. A build can replace them, for example with `-DSLANG_CACHE_LINE_BYTES=128`. The size of a memory page is the exception: the same program may meet several on 64-bit ARM, so it asks the system.
-- **Places that both know**, such as the fields in a coroutine's frame, are in `include/slang/runtime/coroutine_layout.h`. The runtime compares them with its own structs while it is compiled. They are written as multiples of the size of a pointer, which the compiler takes from its target.
+- **The runtime** has the constants of `lib/runtime/target_constants.hpp`, which the preprocessor picks for each system. A build can replace them, for example with `-DTULIA_CACHE_LINE_BYTES=128`. The size of a memory page is the exception: the same program may meet several on 64-bit ARM, so it asks the system.
+- **Places that both know**, such as the fields in a coroutine's frame, are in `include/tulia/runtime/coroutine_layout.h`. The runtime compares them with its own structs while it is compiled. They are written as multiples of the size of a pointer, which the compiler takes from its target.
 
 Three tests keep it that way. `tests/portability` finds code that asks for an architecture outside of the few files that may, and functions of the runtime whose signatures would differ between systems. `tests/codegen/test_clang_signatures.cpp` compares how C functions are declared with what Clang makes of the same headers, on every architecture that is planned for. `tests/codegen/test_target_programs.cpp` compiles the programs of `tests/lang` for others than this machine, among them 32-bit ones, which finds a pointer that is taken for an `i64`.
 
-Whatever gives out memory for values of a program takes a size and an alignment: `Arena.alloc` in `std`, and `slang_rt_mem_alloc`, `slang_rt_region_alloc`, `slang_rt_shared_new`, `slang_rt_chan_new`, `slang_rt_task_new` and `slang_rt_coro_alloc` in the runtime. A new container therefore cannot forget to say what its elements need. `tests/runtime/test_aligned_memory.cpp` and `tests/lang/types/wide_vectors.run.sl` try each of them.
+Whatever gives out memory for values of a program takes a size and an alignment: `Arena.alloc` in `std`, and `tulia_rt_mem_alloc`, `tulia_rt_region_alloc`, `tulia_rt_shared_new`, `tulia_rt_chan_new`, `tulia_rt_task_new` and `tulia_rt_coro_alloc` in the runtime. A new container therefore cannot forget to say what its elements need. `tests/runtime/test_aligned_memory.cpp` and `tests/lang/types/wide_vectors.run.tul` try each of them.
 
 ## How values travel between functions
 
@@ -71,7 +71,7 @@ An integer smaller than a register leaves the upper bits of it open. Most system
 2. Its triple in the list of `tests/codegen/test_clang_signatures.cpp`. The test then says whether integers are widened as C code there expects.
 3. A case in `tests/codegen/test_target_programs.cpp`, which compiles the programs of the language tests for it.
 4. The rule for structs by value in `lib/codegen/c_signatures.cpp`.
-5. The runtime compiled for it, and the tests on a machine or an emulator of that kind. Until then the table says `Checked` or `Untried`, and `slangc` warns.
+5. The runtime compiled for it, and the tests on a machine or an emulator of that kind. Until then the table says `Checked` or `Untried`, and `tulia` warns.
 
 ## Modularity Principles
 

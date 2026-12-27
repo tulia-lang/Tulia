@@ -13,7 +13,7 @@ Programs make the same decisions with a handful of words: `if` chooses, `for` re
 
 ## Choosing: `if` and `else`
 
-```slang run
+```tulia run
 fun advice(degrees: i64, rain: bool) -> str {
     if rain {
         return "start with the aquarium";
@@ -43,7 +43,7 @@ A condition has to be a `bool`. `if visitors { ... }` with a number is an error 
 
 Several conditions are combined with `and`, `or` and `not`. Both `and` and `or` look at the right side only if it still matters, which is useful when the right side only makes sense after the left one:
 
-```slang run
+```tulia run
 fun starts_with_seal(signs: []str) -> bool {
     return signs.len() > 0 and signs[0] == "seals"; // an empty list has no signs[0]
 }
@@ -57,11 +57,11 @@ true false
 
 ## Repeating: `for`
 
-Other languages have several words for loops. simple_lang has one, `for`, and what comes after it says how often to repeat.
+Other languages have several words for loops. Tulia has one, `for`, and what comes after it says how often to repeat.
 
 ### Each number of a range: `a..b`
 
-```slang run
+```tulia run
 fun main() {
     print("gates:");
     for gate <- 1..4 { print(f" {gate}"); } // 1, 2, 3: the end is not included
@@ -84,7 +84,7 @@ Read `<-` as "from": `gate` takes one number after the other from the range. `pr
 
 ### Each element of a list
 
-```slang run
+```tulia run
 fun main() {
     const monkeys = ["Coco", "Kiki", "Bobo"];
     for name <- monkeys { println(name); }
@@ -105,7 +105,7 @@ With two names before the `<-`, the first one counts. This works for arrays and 
 
 ### As long as something is true, and without an end
 
-```slang run
+```tulia run
 fun main() {
     var hay = 100;
     var days = 0;
@@ -136,7 +136,7 @@ a bench after 7 steps
 
 `break` ends the loop, and `continue` ends only this round and goes on with the next one:
 
-```slang run
+```tulia run
 fun main() {
     const cages = ["parrots", "empty", "owls", "exit", "office"];
     for cage <- cages {
@@ -156,7 +156,7 @@ look at the owls
 
 Searching is a common reason for a loop. After it, you want to know whether it found something. A `then` block after a loop runs when the loop came to its end, and is skipped when a `break` or `return` left it:
 
-```slang run
+```tulia run
 fun look_for(wanted: str) {
     for name <- ["Coco", "Kiki", "Bobo"] {
         if name == wanted {
@@ -185,7 +185,7 @@ In other languages this needs a variable, `found`, that somebody has to keep up 
 
 A `break` leaves the innermost loop. Here a loop goes through the rows of a map, and another one through the places of each row. When the bench is found, both should end, so the outer one gets a name, a **label**:
 
-```slang run
+```tulia run
 fun main() {
     const map = ["..~..", ".b...", "....."];
     :rows for y, row <- map {
@@ -209,7 +209,7 @@ A label starts with a colon, in front of the loop and after `break`. `continue :
 
 An `if` can choose between two values as well as between two ways:
 
-```slang run
+```tulia run
 fun main() {
     const degrees = 31;
     const drink = if degrees > 25 { yield "lemonade"; } else { yield "tea"; };
@@ -230,7 +230,7 @@ lemonade, and 130 m of fence
 
 A block that is used as a value has to yield on every path, for the same reason that a function has to return on every path. So this `if` needs an `else`:
 
-```slang reject=S0032
+```tulia reject=S0032
 fun main() {
     const degrees = 31;
     const drink = if degrees > 25 { yield "lemonade"; }; // S0032: and at 20 degrees?
@@ -242,7 +242,7 @@ fun main() {
 
 `match` compares a value with **patterns**, from the top, and takes the first that fits. It can give a value, like `if`. A short way to write that is an arrow, `=>`:
 
-```slang run
+```tulia run
 fun food(sign: str) -> str {
     return match sign {
         "seals" => "fish",
@@ -264,7 +264,7 @@ lions: nothing, please
 
 The pattern `_` fits everything. Leave it out, and the compiler refuses the program, because there are signs that no case is for:
 
-```slang reject=S0033
+```tulia reject=S0033
 fun food(sign: str) -> str {
     return match sign {
         "seals" => "fish",
@@ -275,7 +275,7 @@ fun food(sign: str) -> str {
 
 This is the difference to a chain of `if` and `else if`. A `match` is complete, or the program does not compile. A case can also be a block that does something, and then there is no value:
 
-```slang run
+```tulia run
 fun main() {
     const visitors = 3;
     match visitors {

@@ -1,21 +1,21 @@
 /// @file
 /// @brief What the files of the runtime that write numbers share.
 
-#ifndef SLANG_LIB_RUNTIME_RT_FORMAT_HPP
-#define SLANG_LIB_RUNTIME_RT_FORMAT_HPP
+#ifndef TULIA_LIB_RUNTIME_RT_FORMAT_HPP
+#define TULIA_LIB_RUNTIME_RT_FORMAT_HPP
 
-#include "slang/runtime/rt_types.h"
+#include "tulia/runtime/rt_types.h"
 
 #include <cstddef>
 #include <span>
 #include <string_view>
 
-namespace slang::runtime {
+namespace tulia::runtime {
 
 /// @brief Appends bytes to a String.
 /// @param out String to extend.
 /// @param text Bytes, which are no part of @p out.
-void append(SlangString& out, std::string_view text);
+void append(TuliaString& out, std::string_view text);
 
 /// @brief Appends a number with its sign, prefix, and padding.
 /// @param out Receives the text.
@@ -24,8 +24,8 @@ void append(SlangString& out, std::string_view text);
 /// @param radix Base of @p digits, which decides about the prefix.
 /// @param spec How to show it, or null.
 /// @param has_digits `false` for `inf` and `nan`, which zeros cannot fill.
-void append_number(SlangString& out, bool is_negative, std::string_view digits, int radix,
-                   const SlangFmtSpec* spec, bool has_digits = true);
+void append_number(TuliaString& out, bool is_negative, std::string_view digits, int radix,
+                   const TuliaFmtSpec* spec, bool has_digits = true);
 
 /// Bytes that write_shortest() needs at most.
 inline constexpr std::size_t kShortestRoom = 32;
@@ -47,8 +47,8 @@ std::size_t write_shortest(float value, std::span<char, kShortestRoom> out);
 /// @brief Returns the base that an integer is shown in.
 /// @param spec How to show it, or null.
 /// @return 2, 8, 10, 16, or 62.
-int radix_of(const SlangFmtSpec* spec);
+int radix_of(const TuliaFmtSpec* spec);
 
-} // namespace slang::runtime
+} // namespace tulia::runtime
 
-#endif // SLANG_LIB_RUNTIME_RT_FORMAT_HPP
+#endif // TULIA_LIB_RUNTIME_RT_FORMAT_HPP

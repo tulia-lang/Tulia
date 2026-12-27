@@ -8,16 +8,16 @@
 #include "syntax_queries.hpp"
 #include "zero_needs.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/operators.hpp"
-#include "slang/ast/statements.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/ast/statements.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <memory>
@@ -28,9 +28,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 namespace {
 
@@ -597,4 +597,4 @@ std::unique_ptr<HirStmt> OperatorMethods::lower_assign(const ast::AssignStmt& s,
   return std::make_unique<HirStmt>(HirStmt{.span = span, .kind = std::move(block)});
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

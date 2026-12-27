@@ -1,11 +1,11 @@
 /// @file
 /// @brief Top-level AST declaration tables collected during Pass 1.
 
-#ifndef SLANG_LIB_SEMA_STATE_DECLS_HPP
-#define SLANG_LIB_SEMA_STATE_DECLS_HPP
+#ifndef TULIA_LIB_SEMA_STATE_DECLS_HPP
+#define TULIA_LIB_SEMA_STATE_DECLS_HPP
 
-#include "slang/ast/arena.hpp"
-#include "slang/ast/fwd.hpp"
+#include "tulia/ast/arena.hpp"
+#include "tulia/ast/fwd.hpp"
 
 #include <cstdint>
 #include <map>
@@ -13,13 +13,13 @@
 #include <string>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Declarations as written in source, import aliases, and derived AST arena.
 struct DeclState {
   /// Names declared at the top level, to find one declared twice.
   std::set<std::string> top_symbols_;
-  std::set<std::uint32_t> test_files_; ///< Files named `*_test.sl`.
+  std::set<std::uint32_t> test_files_; ///< Files named `*_test.tul`.
   /// Structs as written, by qualified name; generic ones have no type until used.
   std::map<std::string, const ast::StructDecl*> struct_decls_;
   /// Enums as written, by qualified name.
@@ -43,6 +43,6 @@ struct DeclState {
   std::map<std::uint32_t, std::map<std::string, std::string>> import_aliases_;
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_STATE_DECLS_HPP
+#endif // TULIA_LIB_SEMA_STATE_DECLS_HPP

@@ -1,5 +1,5 @@
-#include "slang/codegen/llvm_context.hpp"
-#include "slang/support/logger.hpp"
+#include "tulia/codegen/llvm_context.hpp"
+#include "tulia/support/logger.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <llvm/IR/BasicBlock.h>
@@ -12,8 +12,8 @@
 #include <sstream>
 #include <string>
 
-using namespace slang::codegen;
-using namespace slang::support;
+using namespace tulia::codegen;
+using namespace tulia::support;
 
 namespace {
 
@@ -38,7 +38,7 @@ TEST_CASE("LlvmBackendContext builds and verifies i64 and arbitrary i24 IR", "[c
                 &log_sink);
 
   LlvmBackendContext backend(&logger);
-  auto mod = backend.create_module("slang_smoke");
+  auto mod = backend.create_module("tulia_smoke");
   REQUIRE(mod != nullptr);
 
   emit_binary_add(*mod, backend.context(), "add_i64", 64);
@@ -58,7 +58,7 @@ TEST_CASE("LlvmBackendContext builds and verifies i64 and arbitrary i24 IR", "[c
 
 TEST_CASE("LlvmBackendContext reports invalid IR cleanly without exceptions", "[codegen][llvm]") {
   LlvmBackendContext backend;
-  auto mod = backend.create_module("slang_broken");
+  auto mod = backend.create_module("tulia_broken");
   auto* void_ty = llvm::Type::getVoidTy(backend.context());
   auto* fn_ty = llvm::FunctionType::get(void_ty, false);
   auto* fn = llvm::Function::Create(fn_ty, llvm::Function::ExternalLinkage, "missing_ret", *mod);

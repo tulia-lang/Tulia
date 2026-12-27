@@ -1,15 +1,15 @@
 /// @file
-/// @brief Reads the command line of `slangc`.
+/// @brief Reads the command line of `tulia`.
 ///
 /// The commands and options that it knows are in command_table.hpp. An option given to the wrong
 /// command, and the suggestion for a misspelt one, come from there too.
 
 #include "command_table.hpp"
 
-#include "slang/driver/driver.hpp"
-#include "slang/support/file_read.hpp"
-#include "slang/support/format.hpp"
-#include "slang/support/spelling.hpp"
+#include "tulia/driver/driver.hpp"
+#include "tulia/support/file_read.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/spelling.hpp"
 
 #include <algorithm>
 #include <array>
@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-namespace slang::driver {
+namespace tulia::driver {
 
 namespace {
 
@@ -35,25 +35,25 @@ constexpr std::array kEmits{
 
 /// @brief Spellings that were replaced, with the spelling to use instead.
 constexpr std::array kReplaced{
-    std::pair<std::string_view, std::string_view>{"--run", "slangc run"},
-    std::pair<std::string_view, std::string_view>{"--repl", "slangc repl"},
-    std::pair<std::string_view, std::string_view>{"--dump-tokens", "slangc build --emit=tokens"},
-    std::pair<std::string_view, std::string_view>{"--dump-ast", "slangc build --emit=ast"},
-    std::pair<std::string_view, std::string_view>{"--emit-hir", "slangc build --emit=hir"},
-    std::pair<std::string_view, std::string_view>{"--emit-ir", "slangc build --emit=ir"},
-    std::pair<std::string_view, std::string_view>{"--no-tokens", "slangc check"},
+    std::pair<std::string_view, std::string_view>{"--run", "tulia run"},
+    std::pair<std::string_view, std::string_view>{"--repl", "tulia repl"},
+    std::pair<std::string_view, std::string_view>{"--dump-tokens", "tulia build --emit=tokens"},
+    std::pair<std::string_view, std::string_view>{"--dump-ast", "tulia build --emit=ast"},
+    std::pair<std::string_view, std::string_view>{"--emit-hir", "tulia build --emit=hir"},
+    std::pair<std::string_view, std::string_view>{"--emit-ir", "tulia build --emit=ir"},
+    std::pair<std::string_view, std::string_view>{"--no-tokens", "tulia check"},
     std::pair<std::string_view, std::string_view>{"--emit-obj", "--emit=obj"},
     std::pair<std::string_view, std::string_view>{"-v", "--version"},
 };
 
 /// @brief Names the commands of a set, for a message.
 /// @param commands The set.
-/// @return Such as `'slangc build' and 'slangc test'`.
+/// @return Such as `'tulia build' and 'tulia test'`.
 std::string command_list(Commands commands) {
   std::vector<std::string> names;
   for (const CommandInfo& c : kCommands)
     if ((commands & bit(c.command)) != 0 && c.command != Command::Help)
-      names.push_back(support::format("'slangc {}'", c.name));
+      names.push_back(support::format("'tulia {}'", c.name));
   std::string out;
   for (std::size_t i = 0; i < names.size(); ++i)
     out += (i == 0 ? "" : i + 1 == names.size() ? " and " : ", ") + names[i];
@@ -146,7 +146,7 @@ std::string unknown_option(std::string_view arg, Command command) {
 std::expected<void, std::string> apply(std::string_view name, int argc, const char* const* argv,
                                        int& i, DriverOptions& opts) {
   const std::string_view arg = argv[i];
-  // What the command line sets wins over slang.toml and the profile.
+  // What the command line sets wins over tulia.toml and the profile.
   opts.given.insert(std::string(name));
   const auto value = [&] {
     return take_value(argc, argv, i, arg, name);
@@ -316,9 +316,9 @@ std::expected<void, std::string> check_files(const DriverOptions& opts) {
   if (opts.command == Command::Run || opts.command == Command::Build ||
       opts.command == Command::Check) {
     for (const std::string& file : opts.input_files) {
-      if (file.ends_with("_test.sl"))
+      if (file.ends_with("_test.tul"))
         return std::unexpected(
-            support::format("'{0}' holds tests; 'slangc test {0}' runs them", file));
+            support::format("'{0}' holds tests; 'tulia test {0}' runs them", file));
     }
   }
   switch (opts.command) {
@@ -328,39 +328,38 @@ std::expected<void, std::string> check_files(const DriverOptions& opts) {
     return {};
   case Command::Repl:
     if (count != 0)
-      return std::unexpected("'slangc repl' takes no files");
+      return std::unexpected("'tulia repl' takes no files");
     return {};
   case Command::Batch:
     return {};
   case Command::Cache:
     if (count != 0)
-      return std::unexpected("'slangc cache' takes no files");
+      return std::unexpected("'tulia cache' takes no files");
     if (opts.cache_clean && opts.cache_trim)
       return std::unexpected("'--clean' and '--trim' exclude each other");
     return {};
   case Command::Explain:
     if (count == 0)
-      return std::unexpected("'slangc explain' needs a code, such as 'S0041'");
+      return std::unexpected("'tulia explain' needs a code, such as 'S0041'");
     return {};
   case Command::Check: // Without a file, the driver looks for the project's, as for the next two.
     return {};
   case Command::Build:
     if (count > 1)
-      return std::unexpected("'slangc build' takes one file or folder");
+      return std::unexpected("'tulia build' takes one file or folder");
     return {};
   case Command::Run:
     if (count > 1) {
-      return std::unexpected(
-          support::format("'slangc run' takes one file; write '-- {}' to pass an "
-                          "argument to the program",
-                          opts.input_files[1]));
+      return std::unexpected(support::format("'tulia run' takes one file; write '-- {}' to pass an "
+                                             "argument to the program",
+                                             opts.input_files[1]));
     }
     return {};
   }
   return {};
 }
 
-/// @brief Reads the word after `slangc`.
+/// @brief Reads the word after `tulia`.
 /// @param word The word.
 /// @param next The argument after it, or empty.
 /// @param opts Receives the command.
@@ -381,14 +380,14 @@ std::expected<void, std::string> parse_command(std::string_view word, std::strin
   if (word == "dump") {
     const bool known =
         std::ranges::contains(kEmits, next, &std::pair<std::string_view, Emit>::first);
-    return std::unexpected(support::format("'slangc dump {0}' is now 'slangc build --emit={0}'",
+    return std::unexpected(support::format("'tulia dump {0}' is now 'tulia build --emit={0}'",
                                            known ? next : "tokens"));
   }
   if (auto replaced = replaced_error(word))
     return std::unexpected(*std::move(replaced));
-  if (word.ends_with(".sl"))
+  if (word.ends_with(".tul"))
     return std::unexpected(
-        support::format("no command given; 'slangc run {}' runs the program", word));
+        support::format("no command given; 'tulia run {}' runs the program", word));
   support::Closest near(word);
   for (const CommandInfo& c : kCommands)
     near.offer(c.name);
@@ -413,7 +412,7 @@ std::expected<DriverOptions, std::string> parse_cli_args(int argc, const char* c
   if (auto res = parse_command(word, argc > 2 ? argv[2] : "", opts); !res)
     return std::unexpected(res.error());
   if (opts.command == Command::Help && word == "help" && argc > 2) {
-    // `slangc help build` is `slangc build --help`.
+    // `tulia help build` is `tulia build --help`.
     DriverOptions topic;
     if (auto res = parse_command(argv[2], "", topic); !res)
       return std::unexpected(res.error());
@@ -427,7 +426,7 @@ std::expected<DriverOptions, std::string> parse_cli_args(int argc, const char* c
     const std::string_view arg = argv[i];
     if (arg == "--") {
       if (opts.command != Command::Run)
-        return std::unexpected("only 'slangc run' passes arguments to a program");
+        return std::unexpected("only 'tulia run' passes arguments to a program");
       opts.run_args.assign(argv + i + 1, argv + argc);
       break;
     }
@@ -445,4 +444,4 @@ std::expected<DriverOptions, std::string> parse_cli_args(int argc, const char* c
   return opts;
 }
 
-} // namespace slang::driver
+} // namespace tulia::driver

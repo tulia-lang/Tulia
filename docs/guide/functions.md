@@ -14,7 +14,7 @@ A **function** is such a piece of work with a name. It is written once, takes wh
 
 ## Declaring a function: `fun` and `return`
 
-```slang run
+```tulia run
 /// What a group pays, in dollars.
 fun price(adults: i64, children: i64) -> i64 {
     return adults * 12 + children * 5;
@@ -39,7 +39,7 @@ Without `->`, a function returns nothing. It does something instead, such as pri
 
 A type after `->` is a promise, and the compiler checks that every way through the function keeps it. Children under 6 pay nothing, and all others pay 12:
 
-```slang reject=S0032
+```tulia reject=S0032
 fun ticket(age: i64) -> i64 {
     if age < 6 { return 0; }
     if age >= 6 { return 12; }
@@ -48,7 +48,7 @@ fun ticket(age: i64) -> i64 {
 
 You know that one of the two conditions always holds. The compiler does not compare conditions, so it sees a way to the closing brace without a `return` ([`S0032`](../errors/S0032.md)). The second condition is not needed anyway:
 
-```slang run
+```tulia run
 fun ticket(age: i64) -> i64 {
     if age < 6 { return 0; }
     return 12; // everybody who gets here is 6 or older
@@ -67,7 +67,7 @@ The next chapter is about [`if`](control_flow.md#choosing-if-and-else).
 
 Most visitors come alone, and today. A **default** saves them from saying so:
 
-```slang run
+```tulia run
 fun ticket(name: str, day: str = "today", people: i64 = 1) {
     println(f"{name}, {day}: {people}");
 }
@@ -87,7 +87,7 @@ Alan, Monday: 2
 
 A parameter with a default can only be given by its name, so a reader of the call always sees what a value is for:
 
-```slang reject=S0016
+```tulia reject=S0016
 fun ticket(name: str, day: str = "today") { println(f"{name}, {day}"); }
 
 fun main() { ticket("Ada", "Monday"); } // S0016: write `day: "Monday"`
@@ -97,7 +97,7 @@ The other parameters may be named too, as in `ticket(name: "Ada")`. You will mee
 
 A default may use the parameters before it. Here the end of a piece of text is the end of the whole text, unless the call says otherwise:
 
-```slang run
+```tulia run
 fun part(text: str, from: usize = 0, to: usize = text.len()) -> str {
     return text[from..to];
 }
@@ -117,7 +117,7 @@ elephant
 
 A function that works on any number of values puts `...` before its last parameter. Inside the function, that parameter is an ordinary [slice](values_and_types.md#many-values-of-one-type-arrays-and-slices) `[]T`. A call passes values directly, or spreads an array or slice that is already there with `...`:
 
-```slang run
+```tulia run
 fun total(...prices: i64) -> i64 {
     var sum = 0;
     for price <- prices { sum += price; } // for each price, one after the other
@@ -142,7 +142,7 @@ Neither copies the values. `...today` only tells `total` where they are, so it d
 
 A parameter is a name for what the caller gave, and it cannot be changed:
 
-```slang reject=S0005
+```tulia reject=S0005
 fun sell(tickets: i64) {
     tickets -= 1; // S0005: parameters do not change
 }
@@ -150,7 +150,7 @@ fun sell(tickets: i64) {
 
 This prevents a misunderstanding. If it were allowed, `sell` would change its own copy of the number, and the caller's would stay what it was. A function that should change a variable of the caller has to know where that variable is. It takes a **pointer** to it, `*mut T`:
 
-```slang run
+```tulia run
 fun sell(tickets: *mut i64, count: i64) {
     tickets.* -= count; // `tickets.*` is the number that `tickets` leads to
 }
@@ -178,7 +178,7 @@ fun main() {
 
 The largest of some prices, the longest of some names, the latest of some dates: the work is the same, and only the type differs. A **type parameter** stands for a type that is filled in when the function is used:
 
-```slang run
+```tulia run
 fun largest![T: Ord + Copy](items: []T, if_empty: T) -> T {
     var best = if_empty;
     for item <- items {
@@ -204,7 +204,7 @@ The compiler sees from the arguments what `T` is, and makes one function for eac
 
 What stands after `T:` are **bounds**. `Ord` says that the values of `T` have an order, so that `>` makes sense, and `Copy` that they can be copied, as `best = item` does. The `+` asks for both. Without them, the function could be called with a type that can do neither, and the compiler refuses it ([`S0028`](../errors/S0028.md)):
 
-```slang reject=S0028
+```tulia reject=S0028
 fun larger![T: Copy](a: T, b: T) -> T {
     if a > b { return a; } // S0028: nothing says that a `T` can be compared
     return b;
@@ -225,7 +225,7 @@ A function is checked once, where it is written, and may only do what its bounds
 
 `Zero` is the one bound that you need not write. `T()` can only mean that the function starts with a zero value, so the compiler notes it by itself. Whoever passes a type without one, such as a pointer, is told so at the call ([`S0020`](../errors/S0020.md)):
 
-```slang run
+```tulia run
 fun total![T: Numeric + Copy](items: []T) -> T {
     var sum = T(); // 0 for an i64, 0.0 for an f64
     for item <- items { sum += item; }
@@ -249,7 +249,7 @@ Which types have an order is told in the chapter on [operators](operators.md#les
 
 On Mondays everything costs half, and in winter two dollars less. Adding up stays the same, and only the change to each price differs. So we give that change to the function, as a function:
 
-```slang run
+```tulia run
 fun total(prices: []i64, change: fun(i64) -> i64) -> i64 {
     var sum = 0;
     for price <- prices { sum += change(price); }
@@ -274,7 +274,7 @@ fun main() {
 
 Such a function can also use the variables around it, if it lists them in brackets after `fun`:
 
-```slang run
+```tulia run
 fun apply(price: i64, change: fun(i64) -> i64) -> i64 { return change(price); }
 
 fun main() {

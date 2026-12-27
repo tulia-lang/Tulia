@@ -5,11 +5,11 @@
 
 #include "constants.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <array>
@@ -22,9 +22,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 using diag::Code;
 
 namespace {
@@ -53,7 +53,7 @@ template <typename... Args>
 std::unique_ptr<HirExpr> intrinsic(std::string_view method, TypeId type, source::SourceSpan span,
                                    Args... args) {
   HirCall call;
-  call.callee_name = support::format("$slang_simd_{}", method);
+  call.callee_name = support::format("$tulia_simd_{}", method);
   (call.args.push_back(std::move(args)), ...);
   return std::make_unique<HirExpr>(HirExpr{.type = type, .span = span, .kind = std::move(call)});
 }
@@ -133,7 +133,7 @@ std::unique_ptr<HirExpr> SimdMethods::lower_static(const ast::FieldExpr& fld,
       return sema_.error_expr(span);
     }
     HirCall hc;
-    hc.callee_name = "$slang_simd_splat";
+    hc.callee_name = "$tulia_simd_splat";
     hc.args.push_back(std::move(val));
     return std::make_unique<HirExpr>(HirExpr{.type = simd_ty, .span = span, .kind = std::move(hc)});
   }
@@ -170,7 +170,7 @@ std::unique_ptr<HirExpr> SimdMethods::lower_static(const ast::FieldExpr& fld,
       return sema_.error_expr(span);
     }
     HirCall hc;
-    hc.callee_name = "$slang_simd_load";
+    hc.callee_name = "$tulia_simd_load";
     hc.args.push_back(std::move(slice));
     hc.args.push_back(std::move(idx));
     return std::make_unique<HirExpr>(HirExpr{.type = simd_ty, .span = span, .kind = std::move(hc)});
@@ -194,7 +194,7 @@ std::unique_ptr<HirExpr> SimdMethods::lower_static(const ast::FieldExpr& fld,
       return sema_.error_expr(span);
     }
     HirCall hc;
-    hc.callee_name = "$slang_simd_from_array";
+    hc.callee_name = "$tulia_simd_from_array";
     hc.args.push_back(std::move(arr));
     return std::make_unique<HirExpr>(HirExpr{.type = simd_ty, .span = span, .kind = std::move(hc)});
   }
@@ -325,7 +325,7 @@ std::unique_ptr<HirExpr> SimdMethods::lower_shuffle(std::unique_ptr<HirExpr> rec
       sema_.mod_.types.intern_simd(sv.elem, static_cast<std::uint32_t>(indices.size()));
   const TypeId u32_ty = sema_.mod_.types.intern_unsigned(32);
   HirCall hc;
-  hc.callee_name = "$slang_simd_shuffle";
+  hc.callee_name = "$tulia_simd_shuffle";
   hc.args.push_back(std::move(recv));
   hc.args.push_back(std::move(other));
   for (const std::uint64_t lane : indices) {
@@ -506,4 +506,4 @@ std::unique_ptr<HirExpr> SimdMethods::lower_method(std::unique_ptr<HirExpr>& rec
   return lower_reduction(on, method, call, span);
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

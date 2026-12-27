@@ -1,14 +1,14 @@
 /// @file
 /// @brief The reference checks of one module, implemented in the files `borrow_*.cpp`.
 
-#ifndef SLANG_LIB_SEMA_BORROW_PASS_HPP
-#define SLANG_LIB_SEMA_BORROW_PASS_HPP
+#ifndef TULIA_LIB_SEMA_BORROW_PASS_HPP
+#define TULIA_LIB_SEMA_BORROW_PASS_HPP
 
 #include "borrow_state.hpp"
 
-#include "slang/diag/diagnostic.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/module.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/module.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -24,11 +24,11 @@
 #include <unordered_map>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 using diag::Code;
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 /// @brief Checks the functions of one module.
 class BorrowPass {
@@ -660,6 +660,6 @@ template <typename T> Loans BorrowPass::eval_kind(const HirExpr&, const T&) {
   return {};
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_BORROW_PASS_HPP
+#endif // TULIA_LIB_SEMA_BORROW_PASS_HPP

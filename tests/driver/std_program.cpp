@@ -5,7 +5,7 @@
 
 #include "../support/temp_dir.hpp"
 
-#include "slang/driver/driver.hpp"
+#include "tulia/driver/driver.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -17,8 +17,8 @@
 #include <sys/wait.h>
 #include <system_error>
 
-using slang::driver::Driver;
-using slang::driver::DriverOptions;
+using tulia::driver::Driver;
+using tulia::driver::DriverOptions;
 
 int run_std_program(const std::string& name, const std::string& src, const std::string& command) {
   return run_std_program_with(name, src, [](DriverOptions&) {}, command);
@@ -28,22 +28,22 @@ int run_std_program_with(const std::string& name, const std::string& src,
                          const std::function<void(DriverOptions&)>& adjust,
                          const std::string& command) {
   namespace fs = std::filesystem;
-  const fs::path std_dir = SLANG_SOURCE_STD_DIR;
+  const fs::path std_dir = TULIA_SOURCE_STD_DIR;
 
-  const fs::path tmp = slang::test_support::unique_temp_dir(name);
+  const fs::path tmp = tulia::test_support::unique_temp_dir(name);
   std::error_code ec;
   fs::remove_all(tmp, ec);
   fs::create_directories(tmp, ec);
-  const fs::path main_sl = tmp / "main.sl";
-  std::ofstream(main_sl) << src;
+  const fs::path main_tul = tmp / "main.tul";
+  std::ofstream(main_tul) << src;
 
   const fs::path exe_out = tmp / "program";
   DriverOptions opts;
-  opts.command = slang::driver::Command::Build;
+  opts.command = tulia::driver::Command::Build;
   opts.allow_unused = true; // Not what this test is about.
   opts.std_path = std_dir.string();
   opts.output_path = exe_out.string();
-  opts.input_files = {main_sl.string()};
+  opts.input_files = {main_tul.string()};
   adjust(opts);
   Driver driver(opts);
   std::istringstream in;
@@ -60,18 +60,18 @@ int run_std_program_with(const std::string& name, const std::string& src,
 
 std::string std_errors(const std::string& name, const std::string& src) {
   namespace fs = std::filesystem;
-  const fs::path std_dir = SLANG_SOURCE_STD_DIR;
-  const fs::path tmp = slang::test_support::unique_temp_dir(name);
+  const fs::path std_dir = TULIA_SOURCE_STD_DIR;
+  const fs::path tmp = tulia::test_support::unique_temp_dir(name);
   std::error_code ec;
   fs::remove_all(tmp, ec);
   fs::create_directories(tmp, ec);
-  std::ofstream(tmp / "main.sl") << src;
+  std::ofstream(tmp / "main.tul") << src;
   DriverOptions opts;
-  opts.command = slang::driver::Command::Build;
+  opts.command = tulia::driver::Command::Build;
   opts.allow_unused = true; // Not what this test is about.
   opts.std_path = std_dir.string();
   opts.output_path = (tmp / "program").string();
-  opts.input_files = {(tmp / "main.sl").string()};
+  opts.input_files = {(tmp / "main.tul").string()};
   Driver driver(opts);
   std::istringstream in;
   std::ostringstream out;

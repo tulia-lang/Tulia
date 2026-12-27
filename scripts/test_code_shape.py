@@ -21,7 +21,7 @@ def run_check(root: Path) -> subprocess.CompletedProcess[str]:
 
 def main() -> int:
     """Runs every case."""
-    with tempfile.TemporaryDirectory(prefix="slang-shape-test-") as td:
+    with tempfile.TemporaryDirectory(prefix="tulia-shape-test-") as td:
         base = Path(td)
 
         # 1. File at exact 40,000 B limit passes.
@@ -75,7 +75,7 @@ def main() -> int:
             root = base / f"case_attached_{number}"
             (root / "lib").mkdir(parents=True)
             (root / "lib" / "long.cpp").write_text(
-                f"namespace slang {{\n\n{header}\n{body}\n}}\n\n}} // namespace slang\n"
+                f"namespace tulia {{\n\n{header}\n{body}\n}}\n\n}} // namespace tulia\n"
             )
             res = run_check(root)
             assert res.returncode != 0, f"should fail: {header}"

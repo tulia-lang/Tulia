@@ -1,22 +1,22 @@
 /// @file
 /// @brief The compilation of one file, shared by `driver.cpp` and the files it is split over.
 
-#ifndef SLANG_DRIVER_COMPILATION_HPP
-#define SLANG_DRIVER_COMPILATION_HPP
+#ifndef TULIA_DRIVER_COMPILATION_HPP
+#define TULIA_DRIVER_COMPILATION_HPP
 
 #include "build_cache.hpp"
 #include "module_loader.hpp"
 #include "test_command.hpp"
 #include "unit_compiler.hpp"
 
-#include "slang/ast/fwd.hpp"
-#include "slang/codegen/ir_emitter.hpp"
-#include "slang/codegen/llvm_context.hpp"
-#include "slang/diag/diagnostic.hpp"
-#include "slang/driver/driver.hpp"
-#include "slang/hir/fwd.hpp"
-#include "slang/source/source_buffer.hpp"
-#include "slang/support/logger.hpp"
+#include "tulia/ast/fwd.hpp"
+#include "tulia/codegen/ir_emitter.hpp"
+#include "tulia/codegen/llvm_context.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/driver/driver.hpp"
+#include "tulia/hir/fwd.hpp"
+#include "tulia/source/source_buffer.hpp"
+#include "tulia/support/logger.hpp"
 
 #include <llvm/IR/Module.h>
 
@@ -31,7 +31,7 @@
 #include <string_view>
 #include <vector>
 
-namespace slang::driver::detail {
+namespace tulia::driver::detail {
 
 /// @brief Compiles one file as far as the command asks.
 class Compilation {
@@ -194,7 +194,7 @@ private:
   /// @return One line, for ModuleKeys.
   std::string code_options() const;
 
-  /// @brief Writes an object file and the `.slmod` beside it.
+  /// @brief Writes an object file and the `.tulia.mod` beside it.
   /// @param hir Checked program.
   /// @param module Its LLVM IR.
   /// @return Exit status.
@@ -240,6 +240,6 @@ private:
   LoadedModules modules_;              ///< Imported modules, once loaded.
 };
 
-} // namespace slang::driver::detail
+} // namespace tulia::driver::detail
 
-#endif // SLANG_DRIVER_COMPILATION_HPP
+#endif // TULIA_DRIVER_COMPILATION_HPP

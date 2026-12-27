@@ -12,8 +12,8 @@
 ///
 /// Rejected: a random thread at each point. Threads then advance at about the same speed, and bugs
 /// that need one to stand still for long are hardly ever seen.
-#ifndef SLANG_TESTS_SIMULATOR_RANDOM_STRATEGY_HPP
-#define SLANG_TESTS_SIMULATOR_RANDOM_STRATEGY_HPP
+#ifndef TULIA_TESTS_SIMULATOR_RANDOM_STRATEGY_HPP
+#define TULIA_TESTS_SIMULATOR_RANDOM_STRATEGY_HPP
 
 #include "strategy.hpp"
 
@@ -22,7 +22,7 @@
 #include <string_view>
 #include <vector>
 
-namespace slang::rt::sim {
+namespace tulia::rt::sim {
 
 /// @brief Orderings from a seed.
 class RandomStrategy final : public Strategy {
@@ -67,6 +67,6 @@ private:
   std::uint64_t lowest_priority_ = 0;
 };
 
-} // namespace slang::rt::sim
+} // namespace tulia::rt::sim
 
-#endif // SLANG_TESTS_SIMULATOR_RANDOM_STRATEGY_HPP
+#endif // TULIA_TESTS_SIMULATOR_RANDOM_STRATEGY_HPP

@@ -4,14 +4,14 @@
 ///
 /// Always holds: the answers depend only on the strategy's own state and the questions so far. That
 /// is what makes a run repeatable.
-#ifndef SLANG_TESTS_SIMULATOR_STRATEGY_HPP
-#define SLANG_TESTS_SIMULATOR_STRATEGY_HPP
+#ifndef TULIA_TESTS_SIMULATOR_STRATEGY_HPP
+#define TULIA_TESTS_SIMULATOR_STRATEGY_HPP
 
 #include <cstdint>
 #include <span>
 #include <string>
 
-namespace slang::rt::sim {
+namespace tulia::rt::sim {
 
 /// @brief Number of a simulated thread in its run. The scenario's body is 0, the others count up in
 ///        the order in which they were started.
@@ -58,6 +58,6 @@ public:
   [[nodiscard]] virtual std::string replay_text() const = 0;
 };
 
-} // namespace slang::rt::sim
+} // namespace tulia::rt::sim
 
-#endif // SLANG_TESTS_SIMULATOR_STRATEGY_HPP
+#endif // TULIA_TESTS_SIMULATOR_STRATEGY_HPP

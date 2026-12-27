@@ -11,8 +11,8 @@
 
 namespace {
 
-namespace sim = slang::rt::sim;
-namespace sync = slang::rt::sync;
+namespace sim = tulia::rt::sim;
+namespace sync = tulia::rt::sync;
 using sim::FindingKind;
 
 /// @brief Checks that a scenario has a bug of a certain kind.
@@ -187,15 +187,15 @@ TEST_CASE("misuse of the primitives is found", "[simulator]") {
   // The compiler would find these three as well
   check_found("release without the lock", FindingKind::LockMisuse, [] {
     sync::Lock lock;
-    sim::run_together([&]() SLANG_UNCHECKED_LOCKING { lock.acquire(); },
-                      [&]() SLANG_UNCHECKED_LOCKING { lock.release(); });
+    sim::run_together([&]() TULIA_UNCHECKED_LOCKING { lock.acquire(); },
+                      [&]() TULIA_UNCHECKED_LOCKING { lock.release(); });
   });
-  check_found("lock taken twice", FindingKind::LockMisuse, []() SLANG_UNCHECKED_LOCKING {
+  check_found("lock taken twice", FindingKind::LockMisuse, []() TULIA_UNCHECKED_LOCKING {
     sync::Lock lock;
     lock.acquire();
     lock.acquire();
   });
-  check_found("lock destroyed while held", FindingKind::LockMisuse, []() SLANG_UNCHECKED_LOCKING {
+  check_found("lock destroyed while held", FindingKind::LockMisuse, []() TULIA_UNCHECKED_LOCKING {
     sync::Lock lock;
     SIM_CHECK(lock.try_acquire());
   });

@@ -1,12 +1,12 @@
 /// @file
 /// @brief Semantic type tables, generic origins, and interface tracking state.
 
-#ifndef SLANG_LIB_SEMA_STATE_TYPES_HPP
-#define SLANG_LIB_SEMA_STATE_TYPES_HPP
+#ifndef TULIA_LIB_SEMA_STATE_TYPES_HPP
+#define TULIA_LIB_SEMA_STATE_TYPES_HPP
 
 #include "analyzer_types.hpp"
 
-#include "slang/hir/module.hpp"
+#include "tulia/hir/module.hpp"
 
 #include <cstdint>
 #include <map>
@@ -16,9 +16,9 @@
 #include <utility>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 /// @brief HIR module under construction and type/generic/interface lookup tables.
 struct TypeState {
@@ -57,6 +57,6 @@ struct TypeState {
   std::set<std::pair<TypeId, TypeId>> any_fits_decided_;
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_STATE_TYPES_HPP
+#endif // TULIA_LIB_SEMA_STATE_TYPES_HPP

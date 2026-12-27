@@ -8,8 +8,8 @@
 ///  - at a yield and in loops, it asks.
 /// It never asks after a call or a wait that ended well, because the value from there would be
 /// lost.
-#ifndef SLANG_LIB_CODEGEN_COROUTINE_CALLS_HPP
-#define SLANG_LIB_CODEGEN_COROUTINE_CALLS_HPP
+#ifndef TULIA_LIB_CODEGEN_COROUTINE_CALLS_HPP
+#define TULIA_LIB_CODEGEN_COROUTINE_CALLS_HPP
 
 #include "emitter_state.hpp"
 
@@ -23,7 +23,7 @@
 #include <string_view>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 class IrEmitter;
 
@@ -51,7 +51,7 @@ public:
                          TypeId result, Cancel cancel = Cancel::Possible);
 
   /// @brief Emits an operation of the runtime that may wait, see `rt_coro.h`.
-  /// @param name Name of the operation, such as `slang_rt_chan_send`.
+  /// @param name Name of the operation, such as `tulia_rt_chan_send`.
   /// @param args Its arguments.
   /// @param result What it gives; may be void.
   /// @param cancel Whether this can be cancelled.
@@ -126,6 +126,6 @@ private:
   IrEmitter& e_;
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_COROUTINE_CALLS_HPP
+#endif // TULIA_LIB_CODEGEN_COROUTINE_CALLS_HPP

@@ -1,10 +1,10 @@
 /// @file
 /// @brief Implementation of the layout report.
 
-#include "slang/codegen/layout_report.hpp"
+#include "tulia/codegen/layout_report.hpp"
 
-#include "slang/hir/module.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/support/format.hpp"
 
 #include <llvm/IR/Constants.h>
 #include <llvm/IR/DataLayout.h>
@@ -14,7 +14,7 @@
 
 #include <charconv>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 namespace {
 
@@ -49,7 +49,7 @@ std::vector<std::size_t> stored_order(const llvm::Module& module, const hir::Hir
   std::vector<std::size_t> order(hs.fields.size());
   for (std::size_t i = 0; i < order.size(); ++i)
     order[i] = i;
-  const auto* md = module.getNamedMetadata("slang.fields." + hs.name);
+  const auto* md = module.getNamedMetadata("tulia.fields." + hs.name);
   if (md == nullptr || md->getNumOperands() == 0)
     return order;
   const llvm::MDNode* node = md->getOperand(0);
@@ -143,4 +143,4 @@ void print_layout(const hir::HirModule& hir, const llvm::Module& module,
   }
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

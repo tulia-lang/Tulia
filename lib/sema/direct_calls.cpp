@@ -16,15 +16,15 @@
 #include "syntax_queries.hpp"
 #include "zero_needs.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/statements.hpp"
-#include "slang/support/format.hpp"
-#include "slang/support/target_features.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/statements.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/target_features.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -38,9 +38,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 namespace {
 
@@ -81,7 +81,7 @@ bool is_dup_method(const FnSig& sig, const TypeTable& types) {
   if (sig.param_types.size() != 1)
     return false;
   const bool named_dup = (sig.ast != nullptr && sig.ast->name == "dup") ||
-                         sig.name.ends_with(".dup$derived") || sig.name.starts_with("__slang_dup$");
+                         sig.name.ends_with(".dup$derived") || sig.name.starts_with("__tulia_dup$");
   if (!named_dup)
     return false;
   const auto* ptr = std::get_if<PointerType>(&types.get(sig.param_types[0]).kind);
@@ -94,7 +94,7 @@ std::unique_ptr<HirExpr> Calls::region_of_construction(const std::string& ctor,
                                                        source::SourceSpan span) {
   a_.ctor_edges_[a_.cur_fn_->name].insert(ctor);
   HirCall region;
-  region.callee_name = "$slang_active_region";
+  region.callee_name = "$tulia_active_region";
   return std::make_unique<HirExpr>(HirExpr{
       .type = a_.mod_.types.raw_ptr_ty(),
       .span = span,
@@ -589,4 +589,4 @@ std::unique_ptr<HirExpr> Calls::pass_receiver(std::unique_ptr<HirExpr> recv, con
   });
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

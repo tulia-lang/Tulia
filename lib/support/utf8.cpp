@@ -1,11 +1,11 @@
 /// @file
 /// @brief Strict check of UTF-8.
 
-#include "slang/support/utf8.hpp"
+#include "tulia/support/utf8.hpp"
 
 #include <cstdint>
 
-namespace slang::support {
+namespace tulia::support {
 
 std::optional<std::size_t> find_invalid_utf8(std::string_view text) {
   for (std::size_t i = 0; i < text.size();) {
@@ -45,4 +45,4 @@ std::optional<std::size_t> find_invalid_utf8(std::string_view text) {
   return std::nullopt;
 }
 
-} // namespace slang::support
+} // namespace tulia::support

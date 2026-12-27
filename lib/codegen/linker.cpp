@@ -1,11 +1,11 @@
 /// @file
 /// @brief Implementation of linking.
 
-#include "slang/codegen/linker.hpp"
+#include "tulia/codegen/linker.hpp"
 
-#include "slang/support/format.hpp"
-#include "slang/support/logger.hpp"
-#include "slang/support/process.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/logger.hpp"
+#include "tulia/support/process.hpp"
 
 #include <llvm/Config/llvm-config.h>
 
@@ -15,7 +15,7 @@
 #include <unistd.h>
 #include <utility>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 namespace {
 
@@ -39,7 +39,7 @@ bool is_in_path(std::string_view name) {
 /// @return The one that built the runtime, because sanitizer libraries differ between compilers;
 ///         `c++` when it is not on this machine.
 std::string native_linker() {
-  const std::string built_with = SLANG_HOST_CXX;
+  const std::string built_with = TULIA_HOST_CXX;
   return ::access(built_with.c_str(), X_OK) == 0 ? built_with : "c++";
 }
 
@@ -92,7 +92,7 @@ std::string sanitizer_flag(const LinkRequest& request) {
     break;
   }
   // Empty unless the runtime of this build has sanitizers itself.
-  constexpr std::string_view kFlagsOfThisBuild = SLANG_RUNTIME_LINK_FLAGS;
+  constexpr std::string_view kFlagsOfThisBuild = TULIA_RUNTIME_LINK_FLAGS;
   return request.target.empty() ? std::string(kFlagsOfThisBuild) : std::string();
 }
 
@@ -149,4 +149,4 @@ std::expected<void, std::string> link_executable(const LinkRequest& request,
   return {};
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

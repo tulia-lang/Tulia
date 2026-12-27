@@ -3,9 +3,9 @@
 
 #include "wait_group.hpp"
 
-#include "slang/runtime/rt_panic.h"
+#include "tulia/runtime/rt_panic.h"
 
-namespace slang::rt {
+namespace tulia::rt {
 
 using sync::LockScope;
 
@@ -19,7 +19,7 @@ void WaitGroup::add(std::int64_t change) {
       waiters = waiters_.claim_all();
   }
   if (is_below_zero)
-    slang_rt_panic("RT0024", "the count of a wait group fell below 0");
+    tulia_rt_panic("RT0024", "the count of a wait group fell below 0");
   wake_all(waiters);
 }
 
@@ -50,4 +50,4 @@ bool WaitGroupOperation::finish(Nothing& /*out*/) {
   return end();
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

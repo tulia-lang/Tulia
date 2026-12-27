@@ -7,7 +7,7 @@
 
 #include <cstring>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 bool JoinOperation::start(Task* target, void* result) {
   if (was_cancelled_before())
@@ -99,4 +99,4 @@ bool DropOperation::finish(Nothing& /*out*/) {
   return was_not_cancelled;
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

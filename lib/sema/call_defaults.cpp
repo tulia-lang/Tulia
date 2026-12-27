@@ -11,13 +11,13 @@
 #include "syntax_queries.hpp"
 #include "zero_needs.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/statements.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/statements.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -32,9 +32,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::unique_ptr<HirExpr> Calls::lower_default(const FnSig& callee, std::size_t index,
                                               source::SourceSpan call) {
@@ -159,4 +159,4 @@ std::string Calls::declare_default(const std::string& function, std::size_t inde
   return name;
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

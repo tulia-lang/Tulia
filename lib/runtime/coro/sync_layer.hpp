@@ -7,7 +7,7 @@
 /// that a seed replays an ordering exactly. A primitive used past this layer would be invisible to
 /// the simulator, and its bugs with it. A test scans the sources for such uses.
 ///
-/// Both layers provide, in `slang::rt::sync`:
+/// Both layers provide, in `tulia::rt::sync`:
 ///  - `Atomic<T>`: the operations of `std::atomic<T>` with the same orders. No fences:
 ///    ThreadSanitizer does not understand them.
 ///  - `Lock`, 4 bytes, and `LockScope`: mutual exclusion, not recursive, not fair.
@@ -22,27 +22,27 @@
 ///
 /// Rejected: templates over a policy. Every module would live in headers, and one program could mix
 /// both kinds. A choice for the whole library cannot be mixed.
-#ifndef SLANG_RUNTIME_CORO_SYNC_LAYER_HPP
-#define SLANG_RUNTIME_CORO_SYNC_LAYER_HPP
+#ifndef TULIA_RUNTIME_CORO_SYNC_LAYER_HPP
+#define TULIA_RUNTIME_CORO_SYNC_LAYER_HPP
 
-#if defined(SLANG_RT_SIMULATED)
+#if defined(TULIA_RT_SIMULATED)
 #include "simulated_sync.hpp" // IWYU pragma: export
 #else
 #include "real_sync.hpp" // IWYU pragma: export
 #endif
 
-namespace slang::rt::sync {
+namespace tulia::rt::sync {
 
 /// @brief Holds a Lock from here to the end of the scope.
-class SLANG_SCOPED_CAPABILITY LockScope {
+class TULIA_SCOPED_CAPABILITY LockScope {
 public:
   /// @brief Takes @p lock, waiting for whoever holds it.
   /// @param lock Lock that outlives the scope.
-  explicit LockScope(Lock& lock) SLANG_ACQUIRE(lock) : lock_(lock) {
+  explicit LockScope(Lock& lock) TULIA_ACQUIRE(lock) : lock_(lock) {
     lock_.acquire();
   }
 
-  ~LockScope() SLANG_RELEASE() {
+  ~LockScope() TULIA_RELEASE() {
     lock_.release();
   }
 
@@ -53,6 +53,6 @@ private:
   Lock& lock_;
 };
 
-} // namespace slang::rt::sync
+} // namespace tulia::rt::sync
 
-#endif // SLANG_RUNTIME_CORO_SYNC_LAYER_HPP
+#endif // TULIA_RUNTIME_CORO_SYNC_LAYER_HPP

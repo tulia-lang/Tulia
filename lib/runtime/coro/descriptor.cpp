@@ -5,7 +5,7 @@
 
 #include <algorithm>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 using sync::LockScope;
 
@@ -82,4 +82,4 @@ bool ReadinessOperation::finish(Nothing& /*out*/) {
   return end();
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

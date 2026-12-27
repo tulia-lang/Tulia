@@ -3,19 +3,19 @@
 
 #include "fiber.hpp"
 
-#include "slang/support/compiler.h"
+#include "tulia/support/compiler.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <pthread.h>
 #include <sys/mman.h>
 
-#if SLANG_HAS_ASAN
+#if TULIA_HAS_ASAN
 #include <sanitizer/asan_interface.h>
 #include <sanitizer/common_interface_defs.h>
 #endif
 
-namespace slang::rt::sim {
+namespace tulia::rt::sim {
 
 namespace {
 
@@ -49,7 +49,7 @@ Fiber::Fiber(Entry entry) : stack_bytes_(kStackBytes), entry_(entry) {
   if (mapping_ == MAP_FAILED || ::mprotect(mapping_, kGuardBytes, PROT_NONE) != 0)
     give_up("simulator: stack of a simulated thread");
   stack_bottom_ = static_cast<char*>(mapping_) + kGuardBytes;
-#if defined(SLANG_SIM_USE_UCONTEXT)
+#if defined(TULIA_SIM_USE_UCONTEXT)
   ::getcontext(&context_);
   context_.uc_stack.ss_sp = stack_bottom_;
   context_.uc_stack.ss_size = stack_bytes_;
@@ -62,7 +62,7 @@ Fiber::Fiber(Entry entry) : stack_bytes_(kStackBytes), entry_(entry) {
 Fiber::~Fiber() {
   if (mapping_ == nullptr)
     return;
-#if SLANG_HAS_ASAN
+#if TULIA_HAS_ASAN
   // Another mapping may get the same addresses
   __asan_unpoison_memory_region(stack_bottom_, stack_bytes_);
 #endif
@@ -70,7 +70,7 @@ Fiber::~Fiber() {
 }
 
 void Fiber::first_entry() {
-#if SLANG_HAS_ASAN
+#if TULIA_HAS_ASAN
   __sanitizer_finish_switch_fiber(nullptr, nullptr, nullptr);
 #endif
   entered_fiber->entry_();
@@ -79,17 +79,17 @@ void Fiber::first_entry() {
 
 void Fiber::switch_to(Fiber& from, Fiber& to) {
   entered_fiber = &to;
-#if SLANG_HAS_ASAN
+#if TULIA_HAS_ASAN
   __sanitizer_start_switch_fiber(&from.fake_stack_, to.stack_bottom_, to.stack_bytes_);
 #endif
-#if defined(SLANG_SIM_USE_UCONTEXT)
+#if defined(TULIA_SIM_USE_UCONTEXT)
   ::swapcontext(&from.context_, &to.context_);
 #else
-  slang_sim_switch_stack(&from.stack_pointer_, to.stack_pointer_);
+  tulia_sim_switch_stack(&from.stack_pointer_, to.stack_pointer_);
 #endif
-#if SLANG_HAS_ASAN
+#if TULIA_HAS_ASAN
   __sanitizer_finish_switch_fiber(from.fake_stack_, nullptr, nullptr);
 #endif
 }
 
-} // namespace slang::rt::sim
+} // namespace tulia::rt::sim

@@ -1,10 +1,10 @@
 /// @file
-/// @brief Finds and runs the tests for `slangc test`.
+/// @brief Finds and runs the tests for `tulia test`.
 
 #include "test_command.hpp"
 
-#include "slang/support/format.hpp"
-#include "slang/support/process.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/process.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -13,7 +13,7 @@
 #include <thread>
 #include <utility>
 
-namespace slang::driver {
+namespace tulia::driver {
 
 namespace fs = std::filesystem;
 
@@ -31,7 +31,7 @@ void search_directory(const fs::path& root, std::set<fs::path>& found) {
        !ec && it != fs::recursive_directory_iterator{}; it.increment(ec)) {
     if (it->is_directory(ec)) {
       if (it->path().filename().string().starts_with('.') ||
-          fs::exists(it->path() / "slang.toml", ec))
+          fs::exists(it->path() / "tulia.toml", ec))
         it.disable_recursion_pending();
     } else if (module::is_test_file(it->path())) {
       found.insert(it->path().parent_path().lexically_normal());
@@ -117,7 +117,7 @@ std::expected<TestSelection, std::string> find_test_modules(std::span<const std:
       return std::unexpected(support::format("'{}' does not exist", name));
     } else if (!module::is_test_file(path)) {
       return std::unexpected(
-          support::format("'{}' is not a test file; their names end with '_test.sl'", name));
+          support::format("'{}' is not a test file; their names end with '_test.tul'", name));
     } else {
       directories.insert(path.has_parent_path() ? path.parent_path() : fs::path("."));
       selection.files.insert(fs::canonical(path, ec));
@@ -209,4 +209,4 @@ int run_test_cases(const std::filesystem::path& exe, std::span<const TestCase> t
   return failed == 0 ? 0 : 1;
 }
 
-} // namespace slang::driver
+} // namespace tulia::driver

@@ -1,15 +1,15 @@
 /// @file
 /// @brief Words, comments, operators, and the loop that yields tokens.
 
-#include "slang/lexer/lexer.hpp"
+#include "tulia/lexer/lexer.hpp"
 
 #include "characters.hpp"
 #include "unicode.hpp"
 
-#include "slang/diag/codes.hpp"
-#include "slang/support/format.hpp"
-#include "slang/support/logger.hpp"
-#include "slang/support/utf8.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/logger.hpp"
+#include "tulia/support/utf8.hpp"
 
 #include <algorithm>
 #include <array>
@@ -21,7 +21,7 @@
 #include <utility>
 #include <vector>
 
-namespace slang::lexer {
+namespace tulia::lexer {
 
 using diag::Code;
 
@@ -500,4 +500,4 @@ std::vector<Token> Lexer::tokenize_all() {
   return tokens;
 }
 
-} // namespace slang::lexer
+} // namespace tulia::lexer

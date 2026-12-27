@@ -6,7 +6,7 @@
 #include "c_integers.hpp"
 #include "runtime_functions.hpp"
 
-#include "slang/codegen/target_cpu.hpp"
+#include "tulia/codegen/target_cpu.hpp"
 
 #include <llvm/IR/Attributes.h>
 #include <llvm/IR/Function.h>
@@ -14,15 +14,15 @@
 
 #include <string_view>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 void apply_runtime_attributes(llvm::Function& fn) {
   const llvm::StringRef name = fn.getName();
-  if (!name.starts_with("slang_rt_"))
+  if (!name.starts_with("tulia_rt_"))
     return;
   fn.addFnAttr(llvm::Attribute::NoUnwind);
-  if (name == "slang_rt_panic" || name == "slang_rt_fmt_panic" ||
-      name == "slang_rt_trap_stale_ref") {
+  if (name == "tulia_rt_panic" || name == "tulia_rt_fmt_panic" ||
+      name == "tulia_rt_trap_stale_ref") {
     fn.addFnAttr(llvm::Attribute::NoReturn);
     fn.addFnAttr(llvm::Attribute::Cold);
   }
@@ -44,4 +44,4 @@ void apply_runtime_attributes(llvm::Function& fn) {
     fn.addRetAttr(kind);
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

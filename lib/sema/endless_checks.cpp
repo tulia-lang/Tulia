@@ -3,14 +3,14 @@
 
 #include "endless_checks.hpp"
 
-#include "slang/ast/operators.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/hir/statements.hpp"
-#include "slang/hir/types.hpp"
-#include "slang/hir/walk.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/hir/statements.hpp"
+#include "tulia/hir/types.hpp"
+#include "tulia/hir/walk.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -25,9 +25,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 using diag::Code;
 
 namespace {
@@ -54,7 +54,7 @@ void warn_once(diag::DiagnosticEngine& diag, std::set<ReportedKey>& reported, Co
 /// @return `true` for `panic` and `process.exit`.
 bool is_abort_callee(std::string_view callee_name) noexcept {
   return callee_name == "panic" || callee_name == "std.process.exit" ||
-         callee_name == "slang_rt_process_exit";
+         callee_name == "tulia_rt_process_exit";
 }
 
 /// @brief Returns the root local referenced by an lvalue expression, if any.
@@ -1373,4 +1373,4 @@ void check_endless(const HirModule& mod, diag::DiagnosticEngine& diag, bool chec
   }
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

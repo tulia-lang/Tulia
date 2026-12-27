@@ -1,17 +1,17 @@
-#include "slang/diag/codes.hpp"
-#include "slang/diag/diagnostic.hpp"
-#include "slang/source/source_buffer.hpp"
-#include "slang/support/logger.hpp"
-#include "slang/support/utf8.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/source/source_buffer.hpp"
+#include "tulia/support/logger.hpp"
+#include "tulia/support/utf8.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <sstream>
 #include <string>
 
-using namespace slang::support;
-using namespace slang::source;
-using namespace slang::diag;
+using namespace tulia::support;
+using namespace tulia::source;
+using namespace tulia::diag;
 
 TEST_CASE("Logger filters by level and category with zero noise when off", "[support][logger]") {
   std::ostringstream sink;
@@ -80,8 +80,8 @@ TEST_CASE("ScopedPhaseTimer emits start and end duration when enabled", "[suppor
 }
 
 TEST_CASE("SourceBuffer computes lines and byte offsets accurately", "[source][buffer]") {
-  SourceBuffer buf("sample.sl", "const x = 1;\r\nconst y = \"abc\";\nreturn x;");
-  CHECK(buf.name() == "sample.sl");
+  SourceBuffer buf("sample.tul", "const x = 1;\r\nconst y = \"abc\";\nreturn x;");
+  CHECK(buf.name() == "sample.tul");
   CHECK(buf.line_count() == 3);
   CHECK(buf.line_text(1) == "const x = 1;");
   CHECK(buf.line_text(2) == "const y = \"abc\";");
@@ -100,9 +100,9 @@ TEST_CASE("SourceBuffer computes lines and byte offsets accurately", "[source][b
 }
 
 TEST_CASE("DiagnosticEngine and renderer highlight source context with carets", "[diag]") {
-  SourceBuffer buf("example.sl", "const x = 42;\n"
-                                 "\tconst s = \"hello;\n"
-                                 "return x;\n");
+  SourceBuffer buf("example.tul", "const x = 42;\n"
+                                  "\tconst s = \"hello;\n"
+                                  "return x;\n");
 
   DiagnosticEngine engine;
   engine.report(Code::L0004, "unterminated string literal",
@@ -114,7 +114,7 @@ TEST_CASE("DiagnosticEngine and renderer highlight source context with carets", 
   std::ostringstream out;
   render_diagnostic(engine.diagnostics().front(), buf, out, 1);
   CHECK(out.str() == "error[L0004]: unterminated string literal\n"
-                     "  --> example.sl:2:12\n"
+                     "  --> example.tul:2:12\n"
                      "   |\n"
                      " 1 | const x = 42;\n"
                      " 2 | \tconst s = \"hello;\n"
@@ -125,7 +125,7 @@ TEST_CASE("DiagnosticEngine and renderer highlight source context with carets", 
 }
 
 TEST_CASE("The short format is one line for each diagnostic", "[diag]") {
-  const SourceBuffer buf("example.sl", "one\ntwo\n");
+  const SourceBuffer buf("example.tul", "one\ntwo\n");
   const auto render = [&buf](DiagnosticSeverity severity, std::string message, SourceSpan span) {
     std::ostringstream out;
     render_short(Diagnostic{.severity = severity,
@@ -138,9 +138,9 @@ TEST_CASE("The short format is one line for each diagnostic", "[diag]") {
   };
   CHECK(
       render(DiagnosticSeverity::Error, "first\nsecond", SourceSpan{SourceLocation{2, 3, 6}, 1}) ==
-      "example.sl:2:3: error[S0041]: first second\n");
+      "example.tul:2:3: error[S0041]: first second\n");
   CHECK(render(DiagnosticSeverity::Warning, "no place", SourceSpan{}) ==
-        "example.sl:1:1: warning[S0041]: no place\n");
+        "example.tul:1:1: warning[S0041]: no place\n");
 }
 
 TEST_CASE("Every code is found by its name", "[diag]") {
@@ -164,7 +164,7 @@ TEST_CASE("Long diagnostic lines and spans are truncated cleanly on UTF-8 bounda
     right += "Ω";
   const std::string line = left + "BAD" + right;
   const std::string ctx(300, 'c');
-  const SourceBuffer buf("wide.sl", ctx + "\n" + line + "\n" + ctx + "\n");
+  const SourceBuffer buf("wide.tul", ctx + "\n" + line + "\n" + ctx + "\n");
 
   const std::size_t col = left.size() + 1; // 1-based byte column as SourceLocation uses
   Diagnostic diag{.severity = DiagnosticSeverity::Error,
@@ -177,18 +177,18 @@ TEST_CASE("Long diagnostic lines and spans are truncated cleanly on UTF-8 bounda
   render_diagnostic(diag, buf, out, 1);
   const std::string rendered = out.str();
   // True file line & column preserved.
-  CHECK(rendered.contains("--> wide.sl:2:" + std::to_string(col)));
+  CHECK(rendered.contains("--> wide.tul:2:" + std::to_string(col)));
   // Highlighted token appears surrounded by ellipsis markers, and output stays compact.
   CHECK(rendered.contains("..."));
   CHECK(rendered.contains("BAD"));
   CHECK(rendered.contains("^~~"));
   CHECK(rendered.size() < 1200);
   // Every byte sequence in the rendered snippet must remain valid UTF-8.
-  CHECK_FALSE(slang::support::find_invalid_utf8(rendered).has_value());
+  CHECK_FALSE(tulia::support::find_invalid_utf8(rendered).has_value());
 
   // Long span (>80 code points) is shortened in the middle.
   const std::string long_span(200, 'x');
-  const SourceBuffer span_buf("span.sl", "const " + long_span + " = 1;\n");
+  const SourceBuffer span_buf("span.tul", "const " + long_span + " = 1;\n");
   Diagnostic span_diag{.severity = DiagnosticSeverity::Error,
                        .code = Code::L0012,
                        .message = "too long",

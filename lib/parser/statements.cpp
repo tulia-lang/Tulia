@@ -1,15 +1,15 @@
 /// @file
 /// @brief Parsing of blocks and of statements other than loops.
 
-#include "slang/ast/statements.hpp"
+#include "tulia/ast/statements.hpp"
 
 #include "parser_internal.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/operators.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/parser/parser.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/parser/parser.hpp"
 
 #include <cstddef>
 #include <optional>
@@ -17,7 +17,7 @@
 #include <variant>
 #include <vector>
 
-namespace slang::parser {
+namespace tulia::parser {
 
 using diag::Code;
 
@@ -277,4 +277,4 @@ const ast::Stmt* Parser::parse_var_decl(ast::BumpArena& arena, bool require_semi
   });
 }
 
-} // namespace slang::parser
+} // namespace tulia::parser

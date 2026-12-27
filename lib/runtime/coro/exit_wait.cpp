@@ -12,7 +12,7 @@
 #include <algorithm>
 #include <cstddef>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 namespace {
 
@@ -90,7 +90,7 @@ bool end_detached_tasks(Scheduler& scheduler, const ExitWait& wait, std::int64_t
   const auto say = [&](const std::string& what, ExitDetail detail) {
     const std::vector<TaskReference> left = tasks.list();
     if (!left.empty()) // the last one may have ended just now
-      print_message("slang: main has returned, but " + count_of(left.size()) + " not ended" + what +
+      print_message("tulia: main has returned, but " + count_of(left.size()) + " not ended" + what +
                     "\n" + describe_tasks(scheduler, left, detail));
   };
   if (report < end) {
@@ -108,4 +108,4 @@ bool end_detached_tasks(Scheduler& scheduler, const ExitWait& wait, std::int64_t
   return tasks.list().empty();
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

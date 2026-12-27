@@ -2,13 +2,13 @@
 /// @brief `Region` arenas: geometrically scaled slabs from thread-local pools, free lists by size
 ///        class, reset for reuse, and type-stable 56-bit generational descriptors.
 
-#include "slang/runtime/rt_region.h"
+#include "tulia/runtime/rt_region.h"
 
 #include "region_descriptors.hpp"
 #include "region_slabs.hpp"
 
-#include "slang/runtime/rt_panic.h"
-#include "slang/runtime/rt_profile.h"
+#include "tulia/runtime/rt_panic.h"
+#include "tulia/runtime/rt_profile.h"
 
 #include <algorithm>
 #include <atomic>
@@ -17,21 +17,21 @@
 #include <cstdlib>
 #include <cstring>
 
-using namespace slang::rt;
+using namespace tulia::rt;
 
 namespace {
 
 /// Whether every block comes from `malloc`, so that a sanitizer can watch each of them. The build
-/// sets it for the runtimes of `slangc build --asan` and `--race`. ThreadSanitizer would also take
+/// sets it for the runtimes of `tulia build --asan` and `--race`. ThreadSanitizer would also take
 /// tasks that get each other's freed slabs for racing.
-#if defined(SLANG_REGION_BLOCKS_ON_HEAP)
+#if defined(TULIA_REGION_BLOCKS_ON_HEAP)
 constexpr bool kBlocksOnHeap = true;
 #else
 constexpr bool kBlocksOnHeap = false;
 #endif
 
 /// Blocks of up to this many bytes are recycled through a free list.
-constexpr size_t kMaxListedBlock = size_t{16} << (SLANG_REGION_FREE_LISTS - 1U);
+constexpr size_t kMaxListedBlock = size_t{16} << (TULIA_REGION_FREE_LISTS - 1U);
 static_assert(kMaxListedBlock == 2048);
 
 /// Every block has room and alignment for a FreeBlock and for a word of any system.
@@ -56,7 +56,7 @@ thread_local ThreadSlabPool tl_slab_pool;
 
 thread_local ThreadDescriptors tl_descriptors;
 
-/// Whether slang_rt_region_with_cap() was ever called.
+/// Whether tulia_rt_region_with_cap() was ever called.
 std::atomic<bool> region_was_used{false};
 
 /// @brief Returns every slab in the list starting at @p head to the thread-local pool.
@@ -72,7 +72,7 @@ void release_slabs(void* head) noexcept {
 
 /// @brief Returns all slabs owned by @p region to the thread-local LIFO pool in O(k_slabs).
 /// @param region Region whose slabs are being reclaimed.
-void reclaim_region_slabs(SlangRegion* region) noexcept {
+void reclaim_region_slabs(TuliaRegion* region) noexcept {
   release_slabs(region->slab_head);
   release_slabs(region->spare_slabs);
   region->slab_head = nullptr;
@@ -88,7 +88,7 @@ void reclaim_region_slabs(SlangRegion* region) noexcept {
 /// @param region Region that will use the slab.
 /// @param min_bytes Payload bytes needed.
 /// @return Slab, or null when out of memory.
-Slab* take_slab(SlangRegion* region, size_t min_bytes) {
+Slab* take_slab(TuliaRegion* region, size_t min_bytes) {
   auto** link = reinterpret_cast<Slab**>(&region->spare_slabs);
   while (*link != nullptr) {
     Slab* s = *link;
@@ -99,7 +99,7 @@ Slab* take_slab(SlangRegion* region, size_t min_bytes) {
     }
     link = &s->next;
   }
-  slang_rt_profile_record_region_slab();
+  tulia_rt_profile_record_region_slab();
   return tl_slab_pool.acquire(min_bytes);
 }
 
@@ -110,7 +110,7 @@ Slab* take_slab(SlangRegion* region, size_t min_bytes) {
 /// @param cls Index of block_class().
 /// @param align Power of two.
 /// @return Block that holds anything, or null.
-void* take_freed_block(SlangRegion* region, size_t cls, size_t align) noexcept {
+void* take_freed_block(TuliaRegion* region, size_t cls, size_t align) noexcept {
   auto* const block = static_cast<FreeBlock*>(region->free_lists[cls]);
   if (block == nullptr || !is_aligned(block, align))
     return nullptr;
@@ -123,7 +123,7 @@ void* take_freed_block(SlangRegion* region, size_t cls, size_t align) noexcept {
 /// @param size Byte count, at most kMaxBytes.
 /// @param align Power of two.
 /// @return Zeroed memory, or null when there is no room for it.
-void* cut_from_slab(SlangRegion* region, size_t size, size_t align) noexcept {
+void* cut_from_slab(TuliaRegion* region, size_t size, size_t align) noexcept {
   auto* const slab = static_cast<Slab*>(region->active_slab);
   if (slab == nullptr)
     return nullptr;
@@ -140,7 +140,7 @@ void* cut_from_slab(SlangRegion* region, size_t size, size_t align) noexcept {
 /// @param region Region.
 /// @param least_bytes Payload that it needs at least.
 /// @return False when there is no memory.
-[[nodiscard]] bool add_slab(SlangRegion* region, size_t least_bytes) {
+[[nodiscard]] bool add_slab(TuliaRegion* region, size_t least_bytes) {
   const size_t grown =
       std::min(kMaxPooledSlabBytes, std::max(region->bump_cap * 2U, kMinSlabBytes));
   Slab* const fresh = take_slab(region, std::max(grown, least_bytes));
@@ -158,7 +158,7 @@ void* cut_from_slab(SlangRegion* region, size_t size, size_t align) noexcept {
 ///
 /// For AddressSanitizer, which then knows where each block ends, reports where it was allocated and
 /// freed, and keeps freed memory from being reused soon.
-struct alignas(slang::rt::kMallocAlign) HeapBlock {
+struct alignas(tulia::rt::kMallocAlign) HeapBlock {
   HeapBlock* next; ///< Block allocated before this one.
   HeapBlock* prev; ///< Block allocated after this one, or null.
   void* base;      ///< What `malloc` returned.
@@ -169,7 +169,7 @@ struct alignas(slang::rt::kMallocAlign) HeapBlock {
 /// @param size Byte count.
 /// @param align Power of two, at least 8.
 /// @return Zeroed memory, or null when there is none.
-void* heap_block_alloc(SlangRegion* region, size_t size, size_t align) noexcept {
+void* heap_block_alloc(TuliaRegion* region, size_t size, size_t align) noexcept {
   const size_t before = std::max(align, alignof(HeapBlock)) + sizeof(HeapBlock);
   if (size > SIZE_MAX - before || fault::should_fail(fault::Kind::Memory))
     return nullptr;
@@ -192,7 +192,7 @@ void* heap_block_alloc(SlangRegion* region, size_t size, size_t align) noexcept 
 /// @brief Frees one block before its region ends.
 /// @param region Region it belongs to.
 /// @param ptr Memory from heap_block_alloc().
-void heap_block_free(SlangRegion* region, void* ptr) noexcept {
+void heap_block_free(TuliaRegion* region, void* ptr) noexcept {
   auto* block = reinterpret_cast<HeapBlock*>(static_cast<unsigned char*>(ptr) - sizeof(HeapBlock));
   if (block->prev != nullptr)
     block->prev->next = block->next;
@@ -205,7 +205,7 @@ void heap_block_free(SlangRegion* region, void* ptr) noexcept {
 
 /// @brief Frees all blocks of a region.
 /// @param region Region that is reset or dropped.
-void heap_blocks_free(SlangRegion* region) noexcept {
+void heap_blocks_free(TuliaRegion* region) noexcept {
   auto* block = static_cast<HeapBlock*>(region->slab_head);
   region->slab_head = nullptr;
   while (block != nullptr) {
@@ -219,13 +219,13 @@ void heap_blocks_free(SlangRegion* region) noexcept {
 struct DeferredDrop {
   DeferredDrop* next;   ///< Older entry.
   void* value;          ///< Value to destroy.
-  SlangRegionDtor dtor; ///< Its destructor.
+  TuliaRegionDtor dtor; ///< Its destructor.
 };
 
 /// @brief Destroys the values registered in @p region, newest first.
 ///
 /// A destructor may register more values; they are destroyed as well.
-void run_deferred_drops(SlangRegion* region) {
+void run_deferred_drops(TuliaRegion* region) {
   while (region->dtors != nullptr) {
     auto* d = static_cast<DeferredDrop*>(region->dtors);
     region->dtors = d->next;
@@ -239,27 +239,27 @@ void run_deferred_drops(SlangRegion* region) {
 /// @cond
 extern "C" {
 
-SlangRegion* slang_rt_region_new(void) {
-  return slang_rt_region_with_cap(kMinSlabBytes);
+TuliaRegion* tulia_rt_region_new(void) {
+  return tulia_rt_region_with_cap(kMinSlabBytes);
 }
 
-int32_t slang_rt_region_was_used(void) {
+int32_t tulia_rt_region_was_used(void) {
   // Who gets a value from another thread synchronized with it, and so sees that thread's store.
   return region_was_used.load(std::memory_order_relaxed) ? 1 : 0;
 }
 
-SlangRegion* slang_rt_region_with_cap(uint64_t cap) {
+TuliaRegion* tulia_rt_region_with_cap(uint64_t cap) {
   // Only the first one writes, so that threads do not fight for the cache line.
   if (!region_was_used.load(std::memory_order_relaxed))
     region_was_used.store(true, std::memory_order_relaxed);
-  SlangRegionHeader* hdr = tl_descriptors.acquire();
+  TuliaRegionHeader* hdr = tl_descriptors.acquire();
   if (hdr == nullptr) {
-    slang_rt_panic("RT0003", "out of memory allocating Region descriptor");
+    tulia_rt_panic("RT0003", "out of memory allocating Region descriptor");
     return nullptr;
   }
   if (!kBlocksOnHeap && cap > 0) {
     Slab* slab = tl_slab_pool.acquire(cap);
-    slang_rt_profile_record_region_slab();
+    tulia_rt_profile_record_region_slab();
     if (slab != nullptr) {
       hdr->slab_head = slab;
       hdr->active_slab = slab;
@@ -267,25 +267,25 @@ SlangRegion* slang_rt_region_with_cap(uint64_t cap) {
       hdr->bump_cap = slab->cap;
     }
   }
-  slang_rt_profile_record_region_create();
+  tulia_rt_profile_record_region_create();
   return hdr;
 }
 
-void* slang_rt_region_alloc(SlangRegion* region, uint64_t size, uint64_t align) {
+void* tulia_rt_region_alloc(TuliaRegion* region, uint64_t size, uint64_t align) {
   if (region == nullptr)
     return nullptr;
   size = std::max(size, uint64_t{1});
   align = std::max(align, uint64_t{kLeastAlign});
   if (size > kMaxBytes) {
-    slang_rt_panic("RT0003", "out of memory: the size is too large");
+    tulia_rt_panic("RT0003", "out of memory: the size is too large");
     return nullptr;
   }
 
-  slang_rt_profile_record_alloc(size);
+  tulia_rt_profile_record_alloc(size);
   if (kBlocksOnHeap) {
     void* const memory = heap_block_alloc(region, size, align);
     if (memory == nullptr)
-      slang_rt_panic("RT0003", "out of memory growing Region slab");
+      tulia_rt_panic("RT0003", "out of memory growing Region slab");
     return memory;
   }
 
@@ -299,13 +299,13 @@ void* slang_rt_region_alloc(SlangRegion* region, uint64_t size, uint64_t align) 
   if (void* const memory = cut_from_slab(region, size, align))
     return memory;
   if (!add_slab(region, size + align)) {
-    slang_rt_panic("RT0003", "out of memory growing Region slab");
+    tulia_rt_panic("RT0003", "out of memory growing Region slab");
     return nullptr;
   }
   return cut_from_slab(region, size, align);
 }
 
-void* slang_rt_region_realloc(SlangRegion* region, void* ptr, uint64_t old_size, uint64_t new_size,
+void* tulia_rt_region_realloc(TuliaRegion* region, void* ptr, uint64_t old_size, uint64_t new_size,
                               uint64_t align) {
   if (region == nullptr)
     return nullptr;
@@ -321,18 +321,18 @@ void* slang_rt_region_realloc(SlangRegion* region, void* ptr, uint64_t old_size,
         offset + new_size <= region->bump_cap) {
       std::memset(bytes + old_size, 0, new_size - old_size);
       region->bump_used = offset + new_size;
-      slang_rt_profile_record_alloc(new_size - old_size);
+      tulia_rt_profile_record_alloc(new_size - old_size);
       return ptr;
     }
   }
-  void* const fresh = slang_rt_region_alloc(region, new_size, align);
+  void* const fresh = tulia_rt_region_alloc(region, new_size, align);
   if (ptr != nullptr && fresh != nullptr)
     std::memcpy(fresh, ptr, std::min(old_size, new_size));
-  slang_rt_region_free(region, ptr, old_size);
+  tulia_rt_region_free(region, ptr, old_size);
   return fresh;
 }
 
-void slang_rt_region_free(SlangRegion* region, void* ptr, uint64_t size) {
+void tulia_rt_region_free(TuliaRegion* region, void* ptr, uint64_t size) {
   if (region == nullptr || ptr == nullptr || size == 0)
     return;
   if (kBlocksOnHeap) {
@@ -347,11 +347,11 @@ void slang_rt_region_free(SlangRegion* region, void* ptr, uint64_t size) {
   region->free_lists[cls] = block;
 }
 
-void slang_rt_region_reset(SlangRegion* region) {
+void tulia_rt_region_reset(TuliaRegion* region) {
   if (region == nullptr)
     return;
   run_deferred_drops(region);
-  slang_rt_profile_record_region_drop(region->bump_used);
+  tulia_rt_profile_record_region_drop(region->bump_used);
   if (kBlocksOnHeap)
     heap_blocks_free(region);
 
@@ -379,26 +379,26 @@ void slang_rt_region_reset(SlangRegion* region) {
       .store((gen == 0 ? 1ULL : gen) << kGenShift, std::memory_order_release);
 }
 
-uint64_t slang_rt_region_gen(const SlangRegion* region) {
+uint64_t tulia_rt_region_gen(const TuliaRegion* region) {
   if (region == nullptr)
     return 0;
   return std::atomic_ref<const uint64_t>(region->gen_flags).load(std::memory_order_acquire) >>
          kGenShift;
 }
 
-void slang_rt_check_gen(const SlangRegion* region, uint64_t expected_gen) {
-  const uint64_t actual = slang_rt_region_gen(region);
+void tulia_rt_check_gen(const TuliaRegion* region, uint64_t expected_gen) {
+  const uint64_t actual = tulia_rt_region_gen(region);
   if (actual != expected_gen || expected_gen == 0)
-    slang_rt_trap_stale_ref(expected_gen, actual);
+    tulia_rt_trap_stale_ref(expected_gen, actual);
 }
 
-void slang_rt_region_defer_drop(SlangRegion* region, void* value, SlangRegionDtor dtor) {
+void tulia_rt_region_defer_drop(TuliaRegion* region, void* value, TuliaRegionDtor dtor) {
   if (region == nullptr || dtor == nullptr)
     return;
   auto* d = static_cast<DeferredDrop*>(
-      slang_rt_region_alloc(region, sizeof(DeferredDrop), alignof(DeferredDrop)));
+      tulia_rt_region_alloc(region, sizeof(DeferredDrop), alignof(DeferredDrop)));
   if (d == nullptr) {
-    slang_rt_panic("RT0003", "out of memory registering a destructor");
+    tulia_rt_panic("RT0003", "out of memory registering a destructor");
     return;
   }
   *d =
@@ -406,11 +406,11 @@ void slang_rt_region_defer_drop(SlangRegion* region, void* value, SlangRegionDto
   region->dtors = d;
 }
 
-void slang_rt_region_drop(SlangRegion* region) {
+void tulia_rt_region_drop(TuliaRegion* region) {
   if (region == nullptr)
     return;
   run_deferred_drops(region);
-  slang_rt_profile_record_region_drop(region->bump_used);
+  tulia_rt_profile_record_region_drop(region->bump_used);
   if (kBlocksOnHeap)
     heap_blocks_free(region);
   reclaim_region_slabs(region);

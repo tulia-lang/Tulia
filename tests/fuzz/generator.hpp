@@ -1,15 +1,15 @@
 /// @file
 /// @brief Makes valid programs that print what they compute.
 
-#ifndef SLANG_TESTS_FUZZ_GENERATOR_HPP
-#define SLANG_TESTS_FUZZ_GENERATOR_HPP
+#ifndef TULIA_TESTS_FUZZ_GENERATOR_HPP
+#define TULIA_TESTS_FUZZ_GENERATOR_HPP
 
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
 
-namespace slang::fuzz {
+namespace tulia::fuzz {
 
 /// @brief Answers the questions of the generator from a string of bytes.
 ///
@@ -48,6 +48,6 @@ private:
 /// @return Its source.
 [[nodiscard]] std::string generate_program(Choices& choices);
 
-} // namespace slang::fuzz
+} // namespace tulia::fuzz
 
-#endif // SLANG_TESTS_FUZZ_GENERATOR_HPP
+#endif // TULIA_TESTS_FUZZ_GENERATOR_HPP

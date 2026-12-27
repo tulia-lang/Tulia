@@ -20,7 +20,7 @@
 #include <optional>
 #include <utility>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 namespace {
 
@@ -306,4 +306,4 @@ void drop_question(const LoopQuestion& question) {
   llvm::IRBuilder<>(question.head).CreateBr(question.turn);
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

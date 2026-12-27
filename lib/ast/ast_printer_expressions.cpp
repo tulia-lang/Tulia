@@ -3,9 +3,9 @@
 
 #include "ast_printer_impl.hpp"
 
-#include "slang/ast/expressions.hpp"
+#include "tulia/ast/expressions.hpp"
 
-namespace slang::ast::detail {
+namespace tulia::ast::detail {
 
 void AstPrinter::write_expr(const Expr* expr, int indent) {
   if (expr == nullptr) {
@@ -278,4 +278,4 @@ void AstPrinter::write_select_expr(const SelectExpr& node, int indent) {
   out_ << ')';
 }
 
-} // namespace slang::ast::detail
+} // namespace tulia::ast::detail

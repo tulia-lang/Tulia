@@ -8,10 +8,10 @@
 #include "ir_emitter_impl.hpp"
 #include "packed.hpp"
 
-#include "slang/ast/operators.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/packed.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/packed.hpp"
+#include "tulia/support/format.hpp"
 
 #include <llvm/IR/BasicBlock.h>
 #include <llvm/IR/Constants.h>
@@ -30,9 +30,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 namespace {
 
@@ -55,13 +55,13 @@ void Formatting::emit_buf_call(std::string_view method, std::initializer_list<ll
 
 void Formatting::emit_append_cstr(llvm::Value* buf, std::string_view text) {
   if (!text.empty())
-    emit_buf_call("write_str", {buf, e_.make_slang_str(text)});
+    emit_buf_call("write_str", {buf, e_.make_tulia_str(text)});
 }
 
 llvm::Constant* Formatting::format_spec(const ast::FormatSpec* spec) {
   if (spec == nullptr)
     return llvm::ConstantPointerNull::get(e_.ptr_ty_);
-  // As SlangFmtSpec in the runtime.
+  // As TuliaFmtSpec in the runtime.
   const auto byte = [this](unsigned char value) {
     return llvm::ConstantInt::get(e_.i8_ty_, value);
   };
@@ -88,26 +88,26 @@ bool Formatting::emit_number_fmt(llvm::Value* buf, llvm::Value* val, TypeId ty,
     e_.builder_.CreateCall(e_.rt_fn_named(name), {buf, number, format_spec(spec)});
   };
   if (std::holds_alternative<FloatType>(kind)) {
-    call(val->getType()->isFloatTy() ? "slang_rt_fmt_f32" : "slang_rt_fmt_f64", val);
+    call(val->getType()->isFloatTy() ? "tulia_rt_fmt_f32" : "tulia_rt_fmt_f64", val);
   } else if (std::holds_alternative<BigIntType>(kind)) {
-    call("slang_rt_fmt_bigint", val);
+    call("tulia_rt_fmt_bigint", val);
   } else if (std::holds_alternative<BigRatType>(kind)) {
-    call("slang_rt_fmt_bigrat", val);
+    call("tulia_rt_fmt_bigrat", val);
   } else if (std::holds_alternative<BigFloatType>(kind)) {
-    call("slang_rt_fmt_bigfloat", val);
+    call("tulia_rt_fmt_bigfloat", val);
   } else if (!e_.hir_.types.is_integer(ty)) {
     return false;
   } else if (val->getType()->getIntegerBitWidth() > 64) {
     llvm::Value* big = e_.emit_big_cast(val, ty, e_.hir_.types.bigint_ty());
-    call("slang_rt_fmt_bigint", big);
-    e_.builder_.CreateCall(e_.rt_fn("slang_rt_bigint_drop"), {big});
+    call("tulia_rt_fmt_bigint", big);
+    e_.builder_.CreateCall(e_.rt_fn("tulia_rt_bigint_drop"), {big});
   } else {
     const bool is_unsigned = e_.is_unsigned_type(ty);
     llvm::Value* word = e_.coerce_to_i64(val, ty);
     if (spec == nullptr)
       emit_buf_call(is_unsigned ? "write_u64" : "write_i64", {buf, word});
     else
-      call(is_unsigned ? "slang_rt_fmt_u64" : "slang_rt_fmt_i64", word);
+      call(is_unsigned ? "tulia_rt_fmt_u64" : "tulia_rt_fmt_i64", word);
   }
   return true;
 }
@@ -126,7 +126,7 @@ void Formatting::emit_format_part(llvm::Value* buf, llvm::Value* val, TypeId ty,
   llvm::Value* start = e_.builder_.CreateLoad(e_.size_ty_, length);
   emit_value_to_fmt_buf(buf, val, ty, spec->type == 'r' ? Shown::AsCode : Shown::Plain);
   if (spec->width.has_value())
-    e_.builder_.CreateCall(e_.rt_fn("slang_rt_fmt_pad"),
+    e_.builder_.CreateCall(e_.rt_fn("tulia_rt_fmt_pad"),
                            {buf, e_.for_runtime(start), format_spec(spec)});
 }
 
@@ -164,15 +164,15 @@ void Formatting::emit_value_to_fmt_buf(llvm::Value* buf, llvm::Value* val, TypeI
         },
         [&] { emit_text_fmt(buf, text, shown); });
   } else if (std::holds_alternative<BoolType>(kind)) {
-    emit_buf_call("write_str", {buf, e_.builder_.CreateSelect(val, e_.make_slang_str("true"),
-                                                              e_.make_slang_str("false"))});
+    emit_buf_call("write_str", {buf, e_.builder_.CreateSelect(val, e_.make_tulia_str("true"),
+                                                              e_.make_tulia_str("false"))});
   } else if (std::holds_alternative<CharType>(kind)) {
     emit_if_shown(
         shown, {Shown::Part, Shown::AsCode},
-        [&] { e_.builder_.CreateCall(e_.rt_fn("slang_rt_fmt_char_repr"), {buf, val}); },
+        [&] { e_.builder_.CreateCall(e_.rt_fn("tulia_rt_fmt_char_repr"), {buf, val}); },
         [&] { emit_buf_call("write_char", {buf, val}); });
   } else if (std::holds_alternative<RawPtrType>(kind)) {
-    e_.builder_.CreateCall(e_.rt_fn("slang_rt_fmt_ptr"), {buf, val});
+    e_.builder_.CreateCall(e_.rt_fn("tulia_rt_fmt_ptr"), {buf, val});
   } else if (const auto* ptr = std::get_if<PointerType>(&kind)) {
     emit_target_fmt(buf, val, ptr->pointee, shown);
   } else if (std::holds_alternative<VoidType>(kind)) {
@@ -187,7 +187,7 @@ void Formatting::emit_text_fmt(llvm::Value* buf, llvm::Value* text, llvm::Value*
   emit_if_shown(
       shown, {Shown::Part, Shown::AsCode},
       [&] {
-        e_.builder_.CreateCall(e_.rt_fn("slang_rt_fmt_str_repr"),
+        e_.builder_.CreateCall(e_.rt_fn("tulia_rt_fmt_str_repr"),
                                {buf, e_.builder_.CreateExtractValue(text, 0),
                                 e_.for_runtime(e_.builder_.CreateExtractValue(text, 1))});
       },
@@ -200,7 +200,7 @@ void Formatting::emit_target_fmt(llvm::Value* buf, llvm::Value* pointer, TypeId 
   const bool is_object = pointer->getType()->isStructTy();
   llvm::Value* address = is_object ? e_.builder_.CreateExtractValue(pointer, 0) : pointer;
   const auto show_address = [&] {
-    e_.builder_.CreateCall(e_.rt_fn("slang_rt_fmt_ptr"), {buf, address});
+    e_.builder_.CreateCall(e_.rt_fn("tulia_rt_fmt_ptr"), {buf, address});
   };
   if (is_object)
     return show_address();
@@ -226,7 +226,7 @@ void Formatting::emit_address_fmt(llvm::Value* buf, llvm::Value* val, TypeId ty)
   }
   const bool is_object = pointer->getType()->isStructTy();
   llvm::Value* address = is_object ? e_.builder_.CreateExtractValue(pointer, 0) : pointer;
-  e_.builder_.CreateCall(e_.rt_fn("slang_rt_fmt_ptr"), {buf, address});
+  e_.builder_.CreateCall(e_.rt_fn("tulia_rt_fmt_ptr"), {buf, address});
   if (is_object || pointee == kInvalidTypeId)
     return;
   emit_append_cstr(buf, " -> ");
@@ -276,7 +276,7 @@ bool Formatting::is_formatted_in_parts(TypeId ty) const {
 }
 
 llvm::Function* Formatting::formatter(TypeId ty) {
-  const std::string name = support::format("__slang_fmt_{}", e_.hir_.types.to_string(ty));
+  const std::string name = support::format("__tulia_fmt_{}", e_.hir_.types.to_string(ty));
   if (llvm::Function* existing = e_.mod_.getFunction(name))
     return existing;
   return e_.emit_helper_fn(
@@ -315,7 +315,7 @@ llvm::Function* Formatting::formatter(TypeId ty) {
           emit_union_fmt(buf, place, ty, *ut, shown);
         } else {
           llvm::Value* any = load(e_.any_ty_);
-          e_.builder_.CreateCall(e_.rt_fn("slang_rt_fmt_any"),
+          e_.builder_.CreateCall(e_.rt_fn("tulia_rt_fmt_any"),
                                  {buf, e_.builder_.CreateExtractValue(any, 0),
                                   e_.builder_.CreateExtractValue(any, 1), shown});
         }
@@ -504,7 +504,7 @@ void Formatting::emit_place_fmt(llvm::Value* buf, llvm::Value* place, TypeId ty,
 }
 
 llvm::Function* Formatting::any_formatter(TypeId ty) {
-  return e_.emit_helper_fn(support::format("__slang_any_fmt_{}", e_.hir_.types.to_string(ty)),
+  return e_.emit_helper_fn(support::format("__tulia_any_fmt_{}", e_.hir_.types.to_string(ty)),
                            e_.void_ty_, {e_.ptr_ty_, e_.ptr_ty_, e_.i32_ty_},
                            [&](llvm::Function* fn) {
                              emit_place_fmt(fn->getArg(1), fn->getArg(0), ty, fn->getArg(2));
@@ -618,9 +618,9 @@ const HirExpr* Formatting::viewed_string(const HirExpr& expr) {
   const auto* call = std::get_if<HirCall>(&expr.kind);
   if (call == nullptr || call->args.size() != 1)
     return nullptr;
-  if (call->callee_name == "$slang_string_view")
+  if (call->callee_name == "$tulia_string_view")
     return call->args.front().get();
-  if (call->callee_name == "$slang_str_as_bytes")
+  if (call->callee_name == "$tulia_str_as_bytes")
     return viewed_string(*call->args.front());
   return nullptr;
 }
@@ -634,4 +634,4 @@ llvm::Value* Formatting::emit_string_lend(const HirExpr& string) {
   return emit_string_view(place != nullptr ? place : e_.emit_referent(&string));
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

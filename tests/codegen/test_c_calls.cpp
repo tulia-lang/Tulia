@@ -6,7 +6,7 @@
 
 #include "jit_support.hpp"
 
-#include "slang/codegen/pass_pipeline.hpp"
+#include "tulia/codegen/pass_pipeline.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -183,7 +183,7 @@ extern "C" fun test_c_make_big(a: i64, b: f64) -> Big;
 /// @param body The statements. They may call the C functions above.
 /// @return What they return, or what went wrong.
 std::expected<std::int64_t, std::string> run(const std::string& body) {
-  using slang::codegen::OptLevel;
+  using tulia::codegen::OptLevel;
   const auto level = GENERATE(OptLevel::O0, OptLevel::O2);
   return jit_run_i64(
       std::string(kDeclarations) + "@[unsafe]\nfun main() -> i64 {\n" + body + "\n}\n", level);

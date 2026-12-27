@@ -3,7 +3,7 @@
 
 #include "std_program.hpp"
 
-#include "slang/driver/driver.hpp"
+#include "tulia/driver/driver.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -11,8 +11,8 @@
 #include <optional>
 #include <string>
 
-using slang::driver::DriverOptions;
-using slang::driver::TraceLevel;
+using tulia::driver::DriverOptions;
+using tulia::driver::TraceLevel;
 
 namespace {
 
@@ -51,32 +51,32 @@ std::string has_lines(const std::string& lines) {
 
 TEST_CASE("A trap shows each call with its line", "[driver][trace]") {
   // -O0 shows lines unless told otherwise.
-  CHECK(traced("slang_trace_lines", kDeep, std::nullopt,
-               has_lines("  at c (main.sl:1)\n  at b (main.sl:2)\n  at a (main.sl:3)\n"
-                         "  at main (main.sl:6)")) == 0);
+  CHECK(traced("tulia_trace_lines", kDeep, std::nullopt,
+               has_lines("  at c (main.tul:1)\n  at b (main.tul:2)\n  at a (main.tul:3)\n"
+                         "  at main (main.tul:6)")) == 0);
 }
 
 TEST_CASE("A trap shows the function that ends with it", "[driver][trace]") {
   // The return address is then the first of the next function, so the call lies just before it.
-  CHECK(traced("slang_trace_last_call", R"SL(fun stop(n: i64) { if n > 2 { panic("too many"); } }
+  CHECK(traced("tulia_trace_last_call", R"SL(fun stop(n: i64) { if n > 2 { panic("too many"); } }
 fun last(n: i64) { stop(n); }
 fun next() { println("next"); }
 fun main() { last(1); next(); last(7); }
 )SL",
                std::nullopt,
-               has_lines("  at stop (main.sl:1)\n  at last (main.sl:2)\n  at main (main.sl:4)")) ==
-        0);
+               has_lines(
+                   "  at stop (main.tul:1)\n  at last (main.tul:2)\n  at main (main.tul:4)")) == 0);
 }
 
 TEST_CASE("A trap shows only names with --trace=names", "[driver][trace]") {
-  CHECK(traced("slang_trace_names", kDeep, TraceLevel::Names,
+  CHECK(traced("tulia_trace_names", kDeep, TraceLevel::Names,
                has_lines("  at c\n  at b\n  at a\n  at main")) == 0);
 }
 
 TEST_CASE("A trap shows every call of an optimised program", "[driver][trace]") {
   // None of these functions can unwind, which must not make LLVM leave out how to walk past them.
   CHECK(run_std_program_with(
-            "slang_trace_optimised", R"SL(@[noinline]
+            "tulia_trace_optimised", R"SL(@[noinline]
 fun c(v: []i64, i: usize) -> i64 { return v[i]; }
 @[noinline]
 fun b(v: []i64, i: usize) -> i64 { return c(v, i) + 1; }
@@ -87,13 +87,13 @@ fun main() {
     println(a(arr[..]));
 }
 )SL",
-            [](DriverOptions& o) { o.opt_level = slang::codegen::OptLevel::O2; },
+            [](DriverOptions& o) { o.opt_level = tulia::codegen::OptLevel::O2; },
             "(./program 2> err; " + has_lines("  at c\n  at b\n  at a\n  at main") +
                 " || { cat err; exit 1; })") == 0);
 }
 
 TEST_CASE("A trap shows no calls with --trace=none", "[driver][trace]") {
-  CHECK(traced("slang_trace_none", kDeep, TraceLevel::None,
+  CHECK(traced("tulia_trace_none", kDeep, TraceLevel::None,
                "grep -q 'panic\\[RT0010\\]' err && ! grep -q '  at c' err") == 0);
 }
 
@@ -103,30 +103,30 @@ TEST_CASE("Only builds that can list calls describe every stack frame", "[driver
     return run_std_program_with(
                name, kDeep,
                [&](DriverOptions& o) {
-                 o.emit = slang::driver::Emit::Ir;
+                 o.emit = tulia::driver::Emit::Ir;
                  set(o);
                },
                "grep -q '^attributes .* uwtable' program") == 0;
   };
-  CHECK(describes("slang_trace_uw_default", [](DriverOptions&) {}));
-  CHECK(!describes("slang_trace_uw_none", [](DriverOptions& o) { o.trace = TraceLevel::None; }));
+  CHECK(describes("tulia_trace_uw_default", [](DriverOptions&) {}));
+  CHECK(!describes("tulia_trace_uw_none", [](DriverOptions& o) { o.trace = TraceLevel::None; }));
   // Debuggers, profilers and sanitizers list calls as well.
-  CHECK(describes("slang_trace_uw_debug", [](DriverOptions& o) {
+  CHECK(describes("tulia_trace_uw_debug", [](DriverOptions& o) {
     o.trace = TraceLevel::None;
     o.emit_debug_info = true;
   }));
-  CHECK(describes("slang_trace_uw_pointers", [](DriverOptions& o) {
+  CHECK(describes("tulia_trace_uw_pointers", [](DriverOptions& o) {
     o.trace = TraceLevel::None;
     o.frame_pointers = true;
   }));
-  CHECK(describes("slang_trace_uw_asan", [](DriverOptions& o) {
+  CHECK(describes("tulia_trace_uw_asan", [](DriverOptions& o) {
     o.trace = TraceLevel::None;
-    o.sanitizer = slang::codegen::Sanitizer::Address;
+    o.sanitizer = tulia::codegen::Sanitizer::Address;
   }));
 }
 
 TEST_CASE("A trap in a coroutine shows where it was started", "[driver][trace][timing]") {
-  CHECK(traced("slang_trace_coroutine", R"SL(fun work(n: i64) -> i64 {
+  CHECK(traced("tulia_trace_coroutine", R"SL(fun work(n: i64) -> i64 {
     const v = [1, 2];
     return v[n as usize];
 }
@@ -136,6 +136,6 @@ fun main() {
 }
 )SL",
                std::nullopt,
-               has_lines("  at work (main.sl:3)\n  in a coroutine started here:\n"
-                         "  at main (main.sl:6)")) == 0);
+               has_lines("  at work (main.tul:3)\n  in a coroutine started here:\n"
+                         "  at main (main.tul:6)")) == 0);
 }

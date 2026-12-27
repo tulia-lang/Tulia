@@ -2,7 +2,7 @@
 
 A book belongs to somebody. You can give it away, and then you no longer have it. You can lend it, and get it back. You cannot throw it away while a friend is reading it.
 
-simple_lang treats values like such books. Once you have these three ideas, *owning*, *giving* and *lending*, most of the messages about ownership explain themselves. This chapter goes through them one at a time, and names the words that the compiler uses for them.
+Tulia treats values like such books. Once you have these three ideas, *owning*, *giving* and *lending*, most of the messages about ownership explain themselves. This chapter goes through them one at a time, and names the words that the compiler uses for them.
 
 ## At a glance
 
@@ -15,7 +15,7 @@ simple_lang treats values like such books. Once you have these three ideas, *own
 
 With small values there is nothing to think about. Using a number copies it:
 
-```slang run
+```tulia run
 fun main() {
     const pages = 120;
     var left = pages; // a second number, with the same value
@@ -36,7 +36,7 @@ There is one exception. A struct with a destructor of its own is never copied, e
 
 Some values hold something that has to be given back when it is no longer needed. A `String` and a `Vec` hold memory, a `File` holds an open file. Such a value has exactly one owner, and when the block of the owner ends, so does the value. We can watch that happen with a type that says something at its end:
 
-```slang run
+```tulia run
 struct Book {
     title: str;
     fun drop(self: *mut Self) { println(f"goodbye, {self.title}"); }
@@ -64,7 +64,7 @@ goodbye, Atlas
 
 `drop` is a **destructor**. It runs when the block of the owner ends, whether that happens at the closing brace, by a `return`, or because `?` passes an error on. Values of the same block end in reverse order, the newest first, so a value can rely on the older ones until its own end. If there were two copies of one `Book`, its `drop` would run twice, for a single book: that is why such a type is not copied.
 
-Your own types seldom need a `drop`. `String`, `Vec` and `File` have one, and a struct with such fields ends them by itself. That is why nothing in simple_lang has to be freed by hand, and why there is no garbage collector: the end of a value is a place in the program that you can point at.
+Your own types seldom need a `drop`. `String`, `Vec` and `File` have one, and a struct with such fields ends them by itself. That is why nothing in Tulia has to be freed by hand, and why there is no garbage collector: the end of a value is a place in the program that you can point at.
 
 > [!TIP]
 > You never call the method yourself: `atlas.drop()` is an error ([`S0026`](../errors/S0026.md)), because the value would then end a second time with its block. To end a value early, write `drop(move atlas);`.
@@ -73,7 +73,7 @@ Your own types seldom need a `drop`. `String`, `Vec` and `File` have one, and a 
 
 `move` gives a value to a new owner:
 
-```slang run
+```tulia run
 fun wrap(gift: String) -> String { return f"[{gift}]"; } // `gift` ends here
 
 fun main() {
@@ -93,7 +93,7 @@ The text itself stays where it is in memory. Only who is responsible for it chan
 
 Using the empty name again is a mistake that the compiler finds:
 
-```slang reject=S0012
+```tulia reject=S0012
 fun wrap(gift: String) -> String { return f"[{gift}]"; }
 
 fun main() {
@@ -106,7 +106,7 @@ fun main() {
 
 Whoever owns a value last also ends it. Here that is the function `read`, not `main`:
 
-```slang run
+```tulia run
 struct Book {
     title: str;
     fun drop(self: *mut Self) { println(f"goodbye, {self.title}"); }
@@ -138,7 +138,7 @@ back in main
 
 Giving a book away just so that somebody can count its pages would be silly. Most functions only want to look at a value, so we lend it to them:
 
-```slang run
+```tulia run
 import std.collections;
 
 fun longest(titles: []String) -> usize {
@@ -175,7 +175,7 @@ You have seen `*T` and `*mut T` before: the chapter on [functions](functions.md#
 
 A reference with `mut` may change what it leads to:
 
-```slang run
+```tulia run
 import std.collections;
 
 fun add_twice(titles: *mut collections.Vec![String], title: str) {
@@ -202,13 +202,13 @@ fun main() {
 
 ## Two rules for references
 
-In many languages a reference can lead to something that is no longer there. The program then reads whatever has taken its place, and nobody can say what happens next. simple_lang prevents this with two rules, which are checked before the program runs.
+In many languages a reference can lead to something that is no longer there. The program then reads whatever has taken its place, and nobody can say what happens next. Tulia prevents this with two rules, which are checked before the program runs.
 
 ### A reference ends before its target: `S0041`
 
 You cannot keep reading a book whose owner has thrown it away:
 
-```slang reject=S0041
+```tulia reject=S0041
 fun label(title: str) -> str {
     const text = f"Book: {title}";
     return text[..]; // S0041: `text` ends with this function
@@ -217,7 +217,7 @@ fun label(title: str) -> str {
 
 `text` belongs to `label` and ends with it, so the reference would lead nowhere ([`S0041`](../errors/S0041.md)). Give the caller the text itself instead of a reference to it:
 
-```slang run
+```tulia run
 fun label(title: str) -> String {
     return f"Book: {title}"; // the caller is the new owner
 }
@@ -233,7 +233,7 @@ Book: Atlas
 
 Nobody may swap the pages while you read. Here `first` leads to a title in the list, and the list changes before `first` is last used:
 
-```slang reject=S0042
+```tulia reject=S0042
 import std.collections;
 
 fun main() {
@@ -251,7 +251,7 @@ Why should adding a title harm the first one? A `Vec` keeps its elements side by
 
 There are two ways out. Use the reference earlier, since what counts is where a reference is last used, not where its block ends. Or keep a copy, which does not depend on the list at all:
 
-```slang run
+```tulia run
 import std.collections;
 
 fun main() {
@@ -275,7 +275,7 @@ Atlas, from a list with 0 titles
 
 The rule also protects a loop from changes to what it goes through:
 
-```slang reject=S0042
+```tulia reject=S0042
 import std.collections;
 
 fun main() {
@@ -288,7 +288,7 @@ fun main() {
 
 Collect the new numbers in a second `Vec`, and add them after the loop:
 
-```slang run
+```tulia run
 import std.collections;
 
 fun main() {
@@ -311,9 +311,9 @@ fun main() {
 
 ## Making a copy: `dup` and `Dup`
 
-A copy of a large list takes time and memory, so simple_lang never makes one behind your back. You ask for it with `dup`:
+A copy of a large list takes time and memory, so Tulia never makes one behind your back. You ask for it with `dup`:
 
-```slang run
+```tulia run
 import std.collections;
 
 fun main() {
@@ -330,7 +330,7 @@ fun main() {
 
 `dup` is the one method of the [interface](structs_and_enums.md#interfaces) `core.Dup`. Your own structs, enums and tuples fit it without a word, as long as all their parts do:
 
-```slang run
+```tulia run
 struct Book { title: String; pages: i64; }
 
 fun main() {
@@ -353,7 +353,7 @@ So there are two kinds of copies. A type that fits `Copy` is copied by every use
 
 The compiler looks at one function at a time. At a call it sees only the first line of the function, not what happens inside:
 
-```slang reject=S0042
+```tulia reject=S0042
 fun longer(a: str, b: str) -> str {
     return if a.len() > b.len() { yield a; } else { yield b; };
 }
@@ -373,7 +373,7 @@ The first line of `longer` does not say which of the two texts the result comes 
 
 A function that is written inside of another one can use the variables around it. Such a function is a **closure**, and what it takes along are its **captures**. The brackets after `fun` list them, and say how each one is taken:
 
-```slang run
+```tulia run
 fun main() {
     var total = 0;
     const add = fun[total.&mut](pages: i64) { total.* += pages; };
@@ -395,7 +395,7 @@ The words are the ones you know by now:
 
 Variables that a closure copied or moved cannot be modified inside it. If they could, it would be easy to believe that this changes the variable outside:
 
-```slang reject=S0005
+```tulia reject=S0005
 fun main() {
     var total = 0;
     const add = fun[total](pages: i64) {

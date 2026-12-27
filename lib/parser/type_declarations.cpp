@@ -3,11 +3,11 @@
 
 #include "parser_internal.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/parser/parser.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/parser/parser.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <array>
@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace slang::parser {
+namespace tulia::parser {
 
 using diag::Code;
 
@@ -257,4 +257,4 @@ ast::TypeAliasDecl Parser::parse_type_alias(ast::BumpArena& arena, bool is_pub,
   };
 }
 
-} // namespace slang::parser
+} // namespace tulia::parser

@@ -1,12 +1,12 @@
 /// @file
 /// @brief Diagnostics and logging state shared across semantic analysis parts.
 
-#ifndef SLANG_LIB_SEMA_STATE_DIAG_HPP
-#define SLANG_LIB_SEMA_STATE_DIAG_HPP
+#ifndef TULIA_LIB_SEMA_STATE_DIAG_HPP
+#define TULIA_LIB_SEMA_STATE_DIAG_HPP
 
-#include "slang/diag/diagnostic.hpp"
-#include "slang/source/source_buffer.hpp"
-#include "slang/support/logger.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/source/source_buffer.hpp"
+#include "tulia/support/logger.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -14,7 +14,7 @@
 #include <string>
 #include <tuple>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Diagnostic engine, logger, and deduplication tables for semantic analysis.
 struct DiagState {
@@ -33,6 +33,6 @@ struct DiagState {
   std::set<std::tuple<std::uint32_t, std::size_t, std::size_t>> unsafe_reported_;
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_STATE_DIAG_HPP
+#endif // TULIA_LIB_SEMA_STATE_DIAG_HPP

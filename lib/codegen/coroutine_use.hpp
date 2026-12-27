@@ -1,11 +1,11 @@
 /// @file
 /// @brief Decides whether a test needs the scheduler. uses_coroutines() says it for a program.
-#ifndef SLANG_LIB_CODEGEN_COROUTINE_USE_HPP
-#define SLANG_LIB_CODEGEN_COROUTINE_USE_HPP
+#ifndef TULIA_LIB_CODEGEN_COROUTINE_USE_HPP
+#define TULIA_LIB_CODEGEN_COROUTINE_USE_HPP
 
-#include "slang/hir/module.hpp"
+#include "tulia/hir/module.hpp"
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 /// @brief Tells whether a function, or one that it calls directly or through others, uses
 ///        coroutines or waits.
@@ -15,6 +15,6 @@ namespace slang::codegen {
 [[nodiscard]] bool function_uses_coroutines(const hir::HirModule& hir,
                                             const hir::HirFunction& root);
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_COROUTINE_USE_HPP
+#endif // TULIA_LIB_CODEGEN_COROUTINE_USE_HPP

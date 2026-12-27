@@ -7,9 +7,9 @@
 #include "runtime_attributes.hpp"
 #include "runtime_functions.hpp"
 
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/support/format.hpp"
 
 #include <llvm/IR/BasicBlock.h>
 #include <llvm/IR/Constants.h>
@@ -23,9 +23,9 @@
 #include <string_view>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 llvm::AllocaInst* IrEmitter::spill(llvm::Value* val, const char* name) {
   llvm::AllocaInst* slot = create_entry_alloca(val->getType(), name);
@@ -42,7 +42,7 @@ llvm::Value* IrEmitter::make_global_cstr(std::string_view text) {
   return builder_.CreateGlobalString(llvm::StringRef(text.data(), text.size()));
 }
 
-llvm::Value* IrEmitter::make_slang_str(std::string_view text) {
+llvm::Value* IrEmitter::make_tulia_str(std::string_view text) {
   llvm::Value* ptr = make_global_cstr(text);
   llvm::Value* agg = llvm::UndefValue::get(str_ty_);
   agg = builder_.CreateInsertValue(agg, ptr, 0);
@@ -75,7 +75,7 @@ void IrEmitter::emit_trap_if(llvm::Value* bad, diag::Code code, std::string_view
   auto* ok_bb = llvm::BasicBlock::Create(ctx_, "check.ok", cur_llvm_fn_);
   builder_.CreateCondBr(bad, trap_bb, ok_bb);
   builder_.SetInsertPoint(trap_bb);
-  builder_.CreateCall(rt_fn("slang_rt_panic"),
+  builder_.CreateCall(rt_fn("tulia_rt_panic"),
                       {make_global_cstr(to_string(code)),
                        make_global_cstr(support::format("{}{}", why, place_line()))});
   builder_.CreateUnreachable();
@@ -107,7 +107,7 @@ std::string IrEmitter::source_text(source::SourceSpan span) const {
 
 void IrEmitter::emit_panic(llvm::Value* buf, diag::Code code) {
   Formatting(*this).emit_append_cstr(buf, place_line());
-  builder_.CreateCall(rt_fn("slang_rt_fmt_panic"), {buf, make_global_cstr(to_string(code))});
+  builder_.CreateCall(rt_fn("tulia_rt_fmt_panic"), {buf, make_global_cstr(to_string(code))});
   builder_.CreateUnreachable();
   // What follows in the source still needs a block to go to.
   builder_.SetInsertPoint(llvm::BasicBlock::Create(ctx_, "after.panic", cur_llvm_fn_));
@@ -171,11 +171,11 @@ llvm::Value* IrEmitter::emit_checked_fat_ptr(llvm::Value* fat_ptr, bool check_ge
   builder_.CreateCondBr(ok, ok_bb, trap_bb);
 
   builder_.SetInsertPoint(trap_bb);
-  builder_.CreateCall(rt_fn("slang_rt_trap_stale_ref"), {expected_gen, actual_gen});
+  builder_.CreateCall(rt_fn("tulia_rt_trap_stale_ref"), {expected_gen, actual_gen});
   builder_.CreateBr(ok_bb);
 
   builder_.SetInsertPoint(ok_bb);
   return payload;
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

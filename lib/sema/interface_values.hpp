@@ -2,8 +2,8 @@
 /// @brief Interfaces as values: `*Shape` and `Owned![Shape]`, and what their methods and those of
 ///        type parameters have in common.
 
-#ifndef SLANG_LIB_SEMA_INTERFACE_VALUES_HPP
-#define SLANG_LIB_SEMA_INTERFACE_VALUES_HPP
+#ifndef TULIA_LIB_SEMA_INTERFACE_VALUES_HPP
+#define TULIA_LIB_SEMA_INTERFACE_VALUES_HPP
 
 #include "module_analyzer.hpp"
 
@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Checks and lowers what programs do with interfaces as values.
 ///
@@ -175,6 +175,6 @@ private:
   ModuleAnalyzer& sema_; ///< The analysis.
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_INTERFACE_VALUES_HPP
+#endif // TULIA_LIB_SEMA_INTERFACE_VALUES_HPP

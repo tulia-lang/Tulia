@@ -1,17 +1,17 @@
-#include "slang/source/source_buffer.hpp"
-#include "slang/source/source_reader.hpp"
+#include "tulia/source/source_buffer.hpp"
+#include "tulia/source/source_reader.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <sstream>
 #include <string>
 
-using slang::source::SourceBuffer;
-using slang::source::SourceLocation;
-using slang::source::SourceReader;
+using tulia::source::SourceBuffer;
+using tulia::source::SourceLocation;
+using tulia::source::SourceReader;
 
 TEST_CASE("SourceReader tracks 1-based line, column, offset, and lookahead", "[source][reader]") {
-  const SourceBuffer buf("unit.sl", "ab\ncd");
+  const SourceBuffer buf("unit.tul", "ab\ncd");
   SourceReader reader(buf);
 
   CHECK(reader.location() == (SourceLocation{1, 1, 0}));

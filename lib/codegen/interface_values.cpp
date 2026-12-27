@@ -2,7 +2,7 @@
 /// @brief Interfaces as values: their tables of methods, and calls through them.
 ///
 /// A pointer to an interface is `{ptr value, ptr table}`. A table is a constant, made once for each
-/// type and interface, and is laid out as `SlangObjectTable` in `rt_shared.h`, with the methods
+/// type and interface, and is laid out as `TuliaObjectTable` in `rt_shared.h`, with the methods
 /// after it in the order of the interface. Every method in it takes a region as its last argument,
 /// whether it needs one or not.
 
@@ -11,9 +11,9 @@
 #include "ir_emitter_impl.hpp"
 #include "relocation.hpp"
 
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/support/format.hpp"
 
 #include <llvm/IR/Constants.h>
 #include <llvm/IR/DerivedTypes.h>
@@ -25,9 +25,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 namespace {
 
@@ -37,7 +37,7 @@ constexpr unsigned kTableHead = 4;
 } // namespace
 
 llvm::Constant* IrEmitter::interface_table(TypeId type, TypeId iface) {
-  const std::string name = support::format("__slang_table_{}_{}", hir_.types.to_string(type),
+  const std::string name = support::format("__tulia_table_{}_{}", hir_.types.to_string(type),
                                            hir_.types.to_string(iface));
   if (auto* made = mod_.getNamedGlobal(name))
     return made;
@@ -48,7 +48,7 @@ llvm::Constant* IrEmitter::interface_table(TypeId type, TypeId iface) {
   llvm::Constant* none = llvm::ConstantPointerNull::get(ptr_ty_);
   llvm::Constant* destroy = none;
   if (type_needs_drop(hir_, type)) {
-    destroy = emit_helper_fn(support::format("__slang_object_drop_{}", name), void_ty_, {ptr_ty_},
+    destroy = emit_helper_fn(support::format("__tulia_object_drop_{}", name), void_ty_, {ptr_ty_},
                              [&](llvm::Function* fn) {
                                CleanupEmitter(*this).emit_drop_at(fn->getArg(0), type, none);
                                builder_.CreateRetVoid();
@@ -139,4 +139,4 @@ llvm::Value* IrEmitter::emit_interface_call(const HirCall& call, std::vector<llv
   return CoroutineCalls(*this).emit_descriptor_call(desc_ptr, args, type.ret, starts_task);
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

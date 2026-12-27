@@ -3,10 +3,10 @@
 
 #include "arguments.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/support/format.hpp"
-#include "slang/support/spelling.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/spelling.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -16,7 +16,7 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 namespace {
 
 using diag::Code;
@@ -332,4 +332,4 @@ bool bind_builtin_arguments(CallSite& site, std::initializer_list<std::string_vi
   return bind_arguments(site, params, false, name, arena, diag);
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

@@ -1,14 +1,14 @@
 /// @file
 /// @brief Generic bound resolution, interface satisfaction, and generic body checking.
 
-#ifndef SLANG_LIB_SEMA_BOUNDS_HPP
-#define SLANG_LIB_SEMA_BOUNDS_HPP
+#ifndef TULIA_LIB_SEMA_BOUNDS_HPP
+#define TULIA_LIB_SEMA_BOUNDS_HPP
 
 #include "analyzer_types.hpp"
 
-#include "slang/ast/fwd.hpp"
-#include "slang/hir/types.hpp"
-#include "slang/source/source_buffer.hpp"
+#include "tulia/ast/fwd.hpp"
+#include "tulia/hir/types.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <cstdint>
 #include <map>
@@ -17,9 +17,9 @@
 #include <string>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 class ModuleAnalyzer;
 
@@ -163,6 +163,6 @@ private:
   ModuleAnalyzer& a_;
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_BOUNDS_HPP
+#endif // TULIA_LIB_SEMA_BOUNDS_HPP

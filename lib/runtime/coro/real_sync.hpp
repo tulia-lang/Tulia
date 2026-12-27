@@ -1,7 +1,7 @@
 /// @file
 /// @brief The primitives of sync_layer.hpp for programs. Include that file instead.
-#ifndef SLANG_RUNTIME_CORO_REAL_SYNC_HPP
-#define SLANG_RUNTIME_CORO_REAL_SYNC_HPP
+#ifndef TULIA_RUNTIME_CORO_REAL_SYNC_HPP
+#define TULIA_RUNTIME_CORO_REAL_SYNC_HPP
 
 #include "../target_constants.hpp"
 #include "thread_safety.hpp"
@@ -15,7 +15,7 @@
 #include <pthread.h>
 #include <thread>
 
-namespace slang::rt::sync {
+namespace tulia::rt::sync {
 
 /// @brief A value that threads share without a lock.
 template <class T> using Atomic = std::atomic<T>;
@@ -25,7 +25,7 @@ template <class T> using Atomic = std::atomic<T>;
 /// `std::mutex` takes 40 bytes, which a million waiting tasks would feel, and is not annotated in
 /// libstdc++. A thread sleeps only after a short spin: the runtime holds its locks for a few dozen
 /// instructions.
-class SLANG_CAPABILITY("lock") Lock {
+class TULIA_CAPABILITY("lock") Lock {
 public:
   Lock() = default;
   Lock(const Lock&) = delete;
@@ -33,7 +33,7 @@ public:
   ~Lock() = default;
 
   /// @brief Takes the lock, waiting for whoever holds it.
-  void acquire() noexcept SLANG_ACQUIRE() {
+  void acquire() noexcept TULIA_ACQUIRE() {
     std::uint32_t seen = kFree;
     if (!word_.compare_exchange_strong(seen, kHeld, std::memory_order_acquire,
                                        std::memory_order_relaxed))
@@ -42,14 +42,14 @@ public:
 
   /// @brief Takes the lock if nobody holds it.
   /// @return Whether it is held now.
-  [[nodiscard]] bool try_acquire() noexcept SLANG_TRY_ACQUIRE(true) {
+  [[nodiscard]] bool try_acquire() noexcept TULIA_TRY_ACQUIRE(true) {
     std::uint32_t seen = kFree;
     return word_.compare_exchange_strong(seen, kHeld, std::memory_order_acquire,
                                          std::memory_order_relaxed);
   }
 
   /// @brief Gives the lock back.
-  void release() noexcept SLANG_RELEASE() {
+  void release() noexcept TULIA_RELEASE() {
     // A sleeper reads the word again after it has announced itself, and `notify_one` looks for
     // sleepers after the change, so no order stronger than for the data is needed here.
     if (word_.exchange(kFree, std::memory_order_release) == kHeldWithSleepers)
@@ -179,6 +179,6 @@ inline std::int64_t now_ns() noexcept {
       .count();
 }
 
-} // namespace slang::rt::sync
+} // namespace tulia::rt::sync
 
-#endif // SLANG_RUNTIME_CORO_REAL_SYNC_HPP
+#endif // TULIA_RUNTIME_CORO_REAL_SYNC_HPP

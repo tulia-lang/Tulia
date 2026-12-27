@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <limits>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 bool fits_signed_bits(const BigInt& value, std::uint32_t bits) {
   if (bits == 64) {
@@ -35,4 +35,4 @@ bool fits_unsigned_bits(const BigInt& value, std::uint32_t bits) {
   return value < *limit;
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

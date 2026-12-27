@@ -4,8 +4,8 @@
 /// The running coroutine, also inside a plain function that it calls; on a thread without
 /// coroutines, the thread. A guard cannot be given to another coroutine, so whoever took a lock is
 /// the one who has it.
-#ifndef SLANG_RUNTIME_CORO_LOCK_OWNER_HPP
-#define SLANG_RUNTIME_CORO_LOCK_OWNER_HPP
+#ifndef TULIA_RUNTIME_CORO_LOCK_OWNER_HPP
+#define TULIA_RUNTIME_CORO_LOCK_OWNER_HPP
 
 #include "sync_layer.hpp"
 #include "task.hpp"
@@ -13,7 +13,7 @@
 
 #include <cstdint>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief Tells holders of locks apart: the address of a thread, or that of a Task plus 1.
 using LockOwner = const void*;
@@ -38,6 +38,6 @@ using LockOwner = const void*;
   return TaskReference(*reinterpret_cast<Task*>(task));
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_LOCK_OWNER_HPP
+#endif // TULIA_RUNTIME_CORO_LOCK_OWNER_HPP

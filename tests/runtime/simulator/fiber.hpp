@@ -11,18 +11,18 @@
 /// Rejected: `swapcontext` where it can be avoided. It enters the kernel each time to set the
 /// signal mask, and under AddressSanitizer it prints a warning and forgets what is known about the
 /// whole stack. It remains for processors without a switch in stack_switch.cpp.
-#ifndef SLANG_TESTS_SIMULATOR_FIBER_HPP
-#define SLANG_TESTS_SIMULATOR_FIBER_HPP
+#ifndef TULIA_TESTS_SIMULATOR_FIBER_HPP
+#define TULIA_TESTS_SIMULATOR_FIBER_HPP
 
 #include "stack_switch.hpp"
 
 #include <cstddef>
 
-#if defined(SLANG_SIM_USE_UCONTEXT)
+#if defined(TULIA_SIM_USE_UCONTEXT)
 #include <ucontext.h>
 #endif
 
-namespace slang::rt::sim {
+namespace tulia::rt::sim {
 
 /// @brief A stack and the place where it was left.
 class Fiber {
@@ -55,13 +55,13 @@ private:
   /// Where AddressSanitizer, if in use, keeps the locals of a fiber that does not run.
   [[maybe_unused]] void* fake_stack_ = nullptr;
   Entry entry_ = nullptr;
-#if defined(SLANG_SIM_USE_UCONTEXT)
+#if defined(TULIA_SIM_USE_UCONTEXT)
   ucontext_t context_{};
 #else
   void* stack_pointer_ = nullptr;
 #endif
 };
 
-} // namespace slang::rt::sim
+} // namespace tulia::rt::sim
 
-#endif // SLANG_TESTS_SIMULATOR_FIBER_HPP
+#endif // TULIA_TESTS_SIMULATOR_FIBER_HPP

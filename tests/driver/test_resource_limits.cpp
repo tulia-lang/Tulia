@@ -1,8 +1,8 @@
 /// @file
 /// @brief Exhaustive point-by-point runtime fault-injection and OS `setrlimit` tests.
 ///
-/// Compiles small `simple_lang` programs against the fault-injecting runtime archive
-/// (`slang_rt_fault` / `slang_rt_fault_asan`), counts every resource request of a given kind, and
+/// Compiles small Tulia programs against the fault-injecting runtime archive
+/// (`tulia_rt_fault` / `tulia_rt_fault_asan`), counts every resource request of a given kind, and
 /// replays the program failing request `1, 2, ..., total` both once and persistently. Every run
 /// must either exit cleanly after handling `Err(...)` (with zero ASan/LSan errors) or terminate
 /// with its documented runtime trap (`RT0003` or `RT0018`) and never crash, hang, or hit
@@ -10,8 +10,8 @@
 
 #include "../support/temp_dir.hpp"
 
-#include "slang/driver/driver.hpp"
-#include "slang/support/compiler.h"
+#include "tulia/driver/driver.hpp"
+#include "tulia/support/compiler.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -71,7 +71,7 @@ private:
 struct TempDir {
   fs::path path;
 
-  explicit TempDir(std::string_view tag) : path(slang::test_support::unique_temp_dir(tag)) {
+  explicit TempDir(std::string_view tag) : path(tulia::test_support::unique_temp_dir(tag)) {
     std::error_code ec;
     fs::remove_all(path, ec);
     fs::create_directories(path, ec);
@@ -97,42 +97,42 @@ struct ChildResult {
 
 /// @brief Compiles @p src into `<dir>/program`, linked against the fault-injecting runtime.
 /// @param dir Working directory holding source, symlinked runtime archive, and output executable.
-/// @param src Complete `main.sl` source.
-/// @param use_asan Whether to link against `slang_rt_fault_asan` (if built) with `--asan`.
+/// @param src Complete `main.tul` source.
+/// @param use_asan Whether to link against `tulia_rt_fault_asan` (if built) with `--asan`.
 /// @return Path to the built executable, or empty path on compile failure.
 fs::path build_fault_program(const fs::path& dir, std::string_view src, bool use_asan) {
-  const fs::path main_sl = dir / "main.sl";
-  std::ofstream(main_sl) << src;
+  const fs::path main_tul = dir / "main.tul";
+  std::ofstream(main_tul) << src;
 
   const fs::path lib_dir = dir / "rt_lib";
   std::error_code ec;
   fs::create_directories(lib_dir, ec);
 
-  slang::driver::DriverOptions opts;
-  opts.command = slang::driver::Command::Build;
+  tulia::driver::DriverOptions opts;
+  opts.command = tulia::driver::Command::Build;
   opts.allow_unused = true;
-  opts.std_path = SLANG_SOURCE_STD_DIR;
+  opts.std_path = TULIA_SOURCE_STD_DIR;
   opts.output_path = (dir / "program").string();
-  opts.input_files = {main_sl.string()};
+  opts.input_files = {main_tul.string()};
 
-#if defined(SLANG_FAULT_ASAN_RT_ARCHIVE)
-  const bool with_asan = use_asan && std::string_view(SLANG_FAULT_ASAN_RT_ARCHIVE).size() > 0;
+#if defined(TULIA_FAULT_ASAN_RT_ARCHIVE)
+  const bool with_asan = use_asan && std::string_view(TULIA_FAULT_ASAN_RT_ARCHIVE).size() > 0;
 #else
   (void)use_asan;
   constexpr bool with_asan = false;
 #endif
   if (with_asan) {
-#if defined(SLANG_FAULT_ASAN_RT_ARCHIVE)
-    fs::create_symlink(SLANG_FAULT_ASAN_RT_ARCHIVE, lib_dir / "libslang_rt_asan.a", ec);
-    opts.sanitizer = slang::codegen::Sanitizer::Address;
+#if defined(TULIA_FAULT_ASAN_RT_ARCHIVE)
+    fs::create_symlink(TULIA_FAULT_ASAN_RT_ARCHIVE, lib_dir / "libtulia_rt_asan.a", ec);
+    opts.sanitizer = tulia::codegen::Sanitizer::Address;
 #endif
   } else {
-    fs::create_symlink(SLANG_FAULT_RT_ARCHIVE, lib_dir / "libslang_rt.a", ec);
-    fs::create_symlink(SLANG_BIGINT_ARCHIVE, lib_dir / "libslang_bigint.a", ec);
+    fs::create_symlink(TULIA_FAULT_RT_ARCHIVE, lib_dir / "libtulia_rt.a", ec);
+    fs::create_symlink(TULIA_BIGINT_ARCHIVE, lib_dir / "libtulia_bigint.a", ec);
   }
 
-  const ScopedEnv lib_env("SLANG_LIB_DIR", lib_dir.string());
-  slang::driver::Driver driver(opts);
+  const ScopedEnv lib_env("TULIA_LIB_DIR", lib_dir.string());
+  tulia::driver::Driver driver(opts);
   std::istringstream in;
   std::ostringstream out;
   std::ostringstream err;
@@ -304,9 +304,9 @@ void exhaust_fault_kind(const fs::path& exe, const fs::path& cwd, const ExhaustS
   const fs::path count_file = cwd / "fault_count.txt";
   {
     std::vector<std::pair<std::string, std::string>> env = spec.extra_env;
-    env.emplace_back("SLANG_FAULT_KIND", spec.kind);
-    env.emplace_back("SLANG_FAULT_AT", "0");
-    env.emplace_back("SLANG_FAULT_COUNT_FILE", count_file.string());
+    env.emplace_back("TULIA_FAULT_KIND", spec.kind);
+    env.emplace_back("TULIA_FAULT_AT", "0");
+    env.emplace_back("TULIA_FAULT_COUNT_FILE", count_file.string());
     const ChildResult baseline = run_child(exe, cwd, env);
     INFO("baseline program=" << spec.label << " kind=" << spec.kind << " stderr:\n"
                              << baseline.stderr_text);
@@ -335,9 +335,9 @@ void exhaust_fault_kind(const fs::path& exe, const fs::path& cwd, const ExhaustS
   for (const char* const mode : {"once", "persist"}) {
     for (std::uint64_t n = 1; n <= limit; ++n) {
       std::vector<std::pair<std::string, std::string>> env = spec.extra_env;
-      env.emplace_back("SLANG_FAULT_KIND", spec.kind);
-      env.emplace_back("SLANG_FAULT_AT", std::to_string(n));
-      env.emplace_back("SLANG_FAULT_MODE", mode);
+      env.emplace_back("TULIA_FAULT_KIND", spec.kind);
+      env.emplace_back("TULIA_FAULT_AT", std::to_string(n));
+      env.emplace_back("TULIA_FAULT_MODE", mode);
       if (!check_fault_outcome(spec, mode, n, total, run_child(exe, cwd, env), saw_trap))
         return;
     }
@@ -346,10 +346,10 @@ void exhaust_fault_kind(const fs::path& exe, const fs::path& cwd, const ExhaustS
   if (spec.test_partial) {
     for (std::uint64_t n = 1; n <= limit; ++n) {
       std::vector<std::pair<std::string, std::string>> env = spec.extra_env;
-      env.emplace_back("SLANG_FAULT_KIND", spec.kind);
-      env.emplace_back("SLANG_FAULT_AT", std::to_string(n));
-      env.emplace_back("SLANG_FAULT_MODE", "persist");
-      env.emplace_back("SLANG_FAULT_PARTIAL", "1");
+      env.emplace_back("TULIA_FAULT_KIND", spec.kind);
+      env.emplace_back("TULIA_FAULT_AT", std::to_string(n));
+      env.emplace_back("TULIA_FAULT_MODE", "persist");
+      env.emplace_back("TULIA_FAULT_PARTIAL", "1");
       if (!check_fault_outcome(spec, "partial", n, total, run_child(exe, cwd, env), saw_trap))
         return;
     }
@@ -364,7 +364,7 @@ void exhaust_fault_kind(const fs::path& exe, const fs::path& cwd, const ExhaustS
 TEST_CASE("Memory exhaustion traps cleanly at every allocation point", "[runtime][limits]") {
   // Exercise String growth, formatting, Vec, HashMap, and Box/Any.
   {
-    const TempDir dir("slang_fault_mem_collections");
+    const TempDir dir("tulia_fault_mem_collections");
     const fs::path exe = build_fault_program(dir.path, R"SL(import std.collections;
 fun main() {
     var s = String("hello");
@@ -389,7 +389,7 @@ fun main() {
 
   // Exercise Region slabs + descriptors + deferred drops (non-ASan exercises slab pool & mmap).
   {
-    const TempDir dir("slang_fault_mem_region");
+    const TempDir dir("tulia_fault_mem_region");
     const fs::path exe = build_fault_program(dir.path, R"SL(import std.collections;
 struct Tracked {
     n: i64;
@@ -417,7 +417,7 @@ fun main() {
 
   // Exercise Region heap blocks under ASan.
   {
-    const TempDir dir("slang_fault_mem_region_asan");
+    const TempDir dir("tulia_fault_mem_region_asan");
     const fs::path exe = build_fault_program(dir.path, R"SL(import std.collections;
 fun main() {
     region r {
@@ -439,7 +439,7 @@ fun main() {
 
   // Exercise coroutines, channels, and Mutex.
   {
-    const TempDir dir("slang_fault_mem_coro");
+    const TempDir dir("tulia_fault_mem_coro");
     const fs::path exe = build_fault_program(dir.path, R"SL(import std.sync;
 fun worker(ch: Chan![i64], m: sync.Arc![sync.Mutex![i64]]) {
     const v = <- ch;
@@ -466,12 +466,12 @@ fun main() {
                     .allow_ok = false,
                     .test_partial = false,
                     .max_points = 120,
-                    .extra_env = {{"SLANG_WORKERS", "1"}, {"SLANG_NO_MONITOR", "1"}}});
+                    .extra_env = {{"TULIA_WORKERS", "1"}, {"TULIA_NO_MONITOR", "1"}}});
   }
 
   // Exercise BigInt, BigRat, BigFloat (global C++ operator new inside lib/bigint/).
   {
-    const TempDir dir("slang_fault_mem_bignum");
+    const TempDir dir("tulia_fault_mem_bignum");
     const fs::path exe = build_fault_program(dir.path, R"SL(fun main() {
     var a: bigint = (1 as bigint) << (256 as bigint);
     var b: bigint = a * a + (123456789 as bigint);
@@ -492,7 +492,7 @@ fun main() {
 }
 
 TEST_CASE("Thread creation failure traps cleanly with RT0003", "[runtime][limits]") {
-  const TempDir dir("slang_fault_thread");
+  const TempDir dir("tulia_fault_thread");
   const fs::path exe = build_fault_program(dir.path, R"SL(import std.fs;
 fun touch(i: i64) {
     match fs.File.create(f"t{i}.tmp" as str) {
@@ -512,11 +512,11 @@ fun main() {
                                  .allow_ok = false,
                                  .test_partial = false,
                                  .max_points = 120,
-                                 .extra_env = {{"SLANG_WORKERS", "2"}}});
+                                 .extra_env = {{"TULIA_WORKERS", "2"}}});
 }
 
 TEST_CASE("File descriptor exhaustion returns Err or traps cleanly", "[runtime][limits]") {
-  const TempDir dir("slang_fault_fd");
+  const TempDir dir("tulia_fault_fd");
   const fs::path exe = build_fault_program(dir.path, R"SL(import std.fs;
 import std.process;
 fun main() {
@@ -559,7 +559,7 @@ fun main() {
 }
 
 TEST_CASE("Process spawn failure returns Err cleanly without leaks", "[runtime][limits]") {
-  const TempDir dir("slang_fault_process");
+  const TempDir dir("tulia_fault_process");
   const fs::path exe = build_fault_program(dir.path, R"SL(import std.process;
 fun main() -> i32 {
     match process.start(["true"]) {
@@ -595,7 +595,7 @@ TEST_CASE("Write and partial-write failures report Err on files and RT0018 on st
           "[runtime][limits]") {
   // File writes (including mid-write partial write followed by ENOSPC) return Err cleanly.
   {
-    const TempDir dir("slang_fault_write_file");
+    const TempDir dir("tulia_fault_write_file");
     const fs::path exe = build_fault_program(dir.path, R"SL(import std.fs;
 fun main() {
     match fs.File.create("out.dat") {
@@ -621,7 +621,7 @@ fun main() {
 
   // Stdout writes failing with ENOSPC trap cleanly with RT0018.
   {
-    const TempDir dir("slang_fault_write_stdout");
+    const TempDir dir("tulia_fault_write_stdout");
     const fs::path exe = build_fault_program(dir.path, R"SL(fun main() {
     println("first line of output");
     println("second line of output");
@@ -641,7 +641,7 @@ fun main() {
 TEST_CASE("Real OS setrlimit bounds are handled cleanly", "[runtime][limits]") {
   // RLIMIT_NOFILE: opening files past the limit returns Err and never crashes or leaks.
   {
-    const TempDir dir("slang_rlimit_nofile");
+    const TempDir dir("tulia_rlimit_nofile");
     const fs::path exe = build_fault_program(dir.path, R"SL(import std.collections;
 import std.fs;
 fun main() -> i32 {
@@ -673,7 +673,7 @@ fun main() -> i32 {
 
   // RLIMIT_FSIZE: writing past the file size limit returns Err(EFBIG) instead of dying on SIGXFSZ.
   {
-    const TempDir dir("slang_rlimit_fsize");
+    const TempDir dir("tulia_rlimit_fsize");
     const fs::path exe = build_fault_program(dir.path, R"SL(import std.fs;
 fun main() -> i32 {
     var file = match fs.File.create("small.bin") {
@@ -702,9 +702,9 @@ fun main() -> i32 {
     REQUIRE(res.exit_code == 0);
   }
 
-  // SLANG_MAX_THREADS cap traps with RT0003 when blocking calls exhaust spare threads.
+  // TULIA_MAX_THREADS cap traps with RT0003 when blocking calls exhaust spare threads.
   {
-    const TempDir dir("slang_limit_threads");
+    const TempDir dir("tulia_limit_threads");
     const fs::path fifo = dir.path / "block_fifo";
     REQUIRE(::mkfifo(fifo.c_str(), 0600) == 0);
     const fs::path exe = build_fault_program(dir.path, R"SL(import std.collections;
@@ -719,11 +719,11 @@ fun main() {
 })SL",
                                              true);
     const ChildResult res =
-        run_child(exe, dir.path, {{"SLANG_WORKERS", "1"}, {"SLANG_MAX_THREADS", "2"}});
-    INFO("SLANG_MAX_THREADS stderr:\n" << res.stderr_text);
+        run_child(exe, dir.path, {{"TULIA_WORKERS", "1"}, {"TULIA_MAX_THREADS", "2"}});
+    INFO("TULIA_MAX_THREADS stderr:\n" << res.stderr_text);
     CHECK_FALSE(res.timed_out);
     CHECK(res.term_signal == SIGABRT);
     CHECK(res.stderr_text.contains("panic[RT0003]:"));
-    CHECK(res.stderr_text.contains("SLANG_MAX_THREADS"));
+    CHECK(res.stderr_text.contains("TULIA_MAX_THREADS"));
   }
 }

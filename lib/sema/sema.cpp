@@ -1,13 +1,13 @@
 /// @file
 /// @brief Entry points of semantic analysis.
 
-#include "slang/sema/sema.hpp"
+#include "tulia/sema/sema.hpp"
 
 #include "module_analyzer.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/hir/module.hpp"
-#include "slang/support/logger.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/support/logger.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -17,7 +17,7 @@
 #include <string_view>
 #include <utility>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 SemanticAnalyzer::SemanticAnalyzer(diag::DiagnosticEngine& diag, support::Logger* logger,
                                    support::TargetInfo target) noexcept
@@ -70,4 +70,4 @@ hir::HirModule SemanticAnalyzer::analyze_with_imports(
   return module;
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

@@ -1,17 +1,17 @@
 /// @file
 /// @brief Which characters may stand in a name (UAX #31), and the checks on names written with
 ///        letters beyond ASCII.
-#ifndef SLANG_LIB_LEXER_UNICODE_HPP
-#define SLANG_LIB_LEXER_UNICODE_HPP
+#ifndef TULIA_LIB_LEXER_UNICODE_HPP
+#define TULIA_LIB_LEXER_UNICODE_HPP
 
-#include "slang/source/source_reader.hpp"
+#include "tulia/source/source_reader.hpp"
 
 #include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
 
-namespace slang::lexer {
+namespace tulia::lexer {
 
 /// @brief A character decoded from UTF-8.
 struct CodePoint {
@@ -65,6 +65,6 @@ struct LookAlike {
 /// @return For example "17.0.0".
 [[nodiscard]] std::string_view unicode_version() noexcept;
 
-} // namespace slang::lexer
+} // namespace tulia::lexer
 
-#endif // SLANG_LIB_LEXER_UNICODE_HPP
+#endif // TULIA_LIB_LEXER_UNICODE_HPP

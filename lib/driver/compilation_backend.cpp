@@ -9,29 +9,29 @@
 #include "test_command.hpp"
 #include "unit_compiler.hpp"
 
-#include "slang/ast/ast_printer.hpp"
-#include "slang/codegen/ir_emitter.hpp"
-#include "slang/codegen/jit_engine.hpp"
-#include "slang/codegen/layout_report.hpp"
-#include "slang/codegen/linker.hpp"
-#include "slang/codegen/llvm_context.hpp"
-#include "slang/codegen/object_emitter.hpp"
-#include "slang/codegen/target_cpu.hpp"
-#include "slang/codegen/thin_lto.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/diag/diagnostic.hpp"
-#include "slang/driver/driver.hpp"
-#include "slang/driver/repl.hpp"
-#include "slang/hir/hir_printer.hpp"
-#include "slang/hir/module.hpp"
-#include "slang/lexer/lexer.hpp"
-#include "slang/module/slmod_io.hpp"
-#include "slang/parser/parser.hpp"
-#include "slang/runtime/runtime_abi.h"
-#include "slang/sema/sema.hpp"
-#include "slang/source/source_buffer.hpp"
-#include "slang/support/file_read.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/ast_printer.hpp"
+#include "tulia/codegen/ir_emitter.hpp"
+#include "tulia/codegen/jit_engine.hpp"
+#include "tulia/codegen/layout_report.hpp"
+#include "tulia/codegen/linker.hpp"
+#include "tulia/codegen/llvm_context.hpp"
+#include "tulia/codegen/object_emitter.hpp"
+#include "tulia/codegen/target_cpu.hpp"
+#include "tulia/codegen/thin_lto.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/driver/driver.hpp"
+#include "tulia/driver/repl.hpp"
+#include "tulia/hir/hir_printer.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/lexer/lexer.hpp"
+#include "tulia/module/tulia_mod_io.hpp"
+#include "tulia/parser/parser.hpp"
+#include "tulia/runtime/runtime_abi.h"
+#include "tulia/sema/sema.hpp"
+#include "tulia/source/source_buffer.hpp"
+#include "tulia/support/file_read.hpp"
+#include "tulia/support/format.hpp"
 
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/Module.h>
@@ -54,7 +54,7 @@
 #include <utility>
 #include <variant>
 
-namespace slang::driver::detail {
+namespace tulia::driver::detail {
 
 std::unique_ptr<llvm::Module> Compilation::make_ir(codegen::LlvmBackendContext& backend,
                                                    const hir::HirModule& hir,
@@ -159,7 +159,7 @@ int Compilation::build_incrementally(const hir::HirModule& hir, codegen::EmitOpt
   // Optimised modules stay bitcode until ThinLTO links them.
   const bool thin = options_.opt_level != codegen::OptLevel::O0;
   std::filesystem::path own = exe;
-  own += support::format(".{}.slang.tmp.{}", ::getpid(), thin ? "bc" : "o");
+  own += support::format(".{}.tulia.tmp.{}", ::getpid(), thin ? "bc" : "o");
   emit_opts.unit = std::string();
   if (const int status = compile_unit(hir, emit_opts, own, thin); status != 0)
     return status;
@@ -170,7 +170,7 @@ int Compilation::build_incrementally(const hir::HirModule& hir, codegen::EmitOpt
   int status = 0;
   std::error_code ec;
   if (thin) {
-    std::string work = (std::filesystem::temp_directory_path(ec) / "slangc-thin-XXXXXX").string();
+    std::string work = (std::filesystem::temp_directory_path(ec) / "tulia-thin-XXXXXX").string();
     if (::mkdtemp(work.data()) == nullptr)
       return fail("link", "cannot make a temporary directory");
     prepare_threads(); // ThinLTO's threads use LLVM too.
@@ -257,19 +257,19 @@ int Compilation::write_object(const hir::HirModule& hir, llvm::Module& module) {
   if (auto res = codegen::emit_object_file(module, object, options_.opt_level, &logger_); !res)
     return fail("obj", res.error());
   std::filesystem::path interface = object;
-  interface.replace_extension(".slmod");
+  interface.replace_extension(".tulia.mod");
   std::string text(buffer_.content());
   for (std::size_t i = 0; i < modules_.own.size(); ++i) // The program's own files come first.
     text += modules_.buffers[i]->content();
-  const auto slmod = module::extract_slmod(hir, module::compute_source_hash(text));
-  if (auto res = module::write_slmod_file(slmod, interface); !res)
-    return fail("slmod", res.error());
+  const auto tulia_mod = module::extract_tulia_mod(hir, module::compute_source_hash(text));
+  if (auto res = module::write_tulia_mod_file(tulia_mod, interface); !res)
+    return fail("tulia_mod", res.error());
   return 0;
 }
 
 int Compilation::write_executable(llvm::Module& module, const std::filesystem::path& exe) {
   std::filesystem::path object = exe;
-  object += support::format(".{}.slang.tmp.o", ::getpid());
+  object += support::format(".{}.tulia.tmp.o", ::getpid());
   if (auto res = codegen::emit_object_file(module, object, options_.opt_level, &logger_); !res)
     return fail("obj", res.error());
   const int status = link({object}, exe);
@@ -293,7 +293,7 @@ int Compilation::link(const std::vector<std::filesystem::path>& objects,
   const bool replaces = !std::filesystem::exists(place) || std::filesystem::is_regular_file(place);
   auto made = exe;
   if (replaces)
-    made += support::format(".{}.slang.tmp", ::getpid());
+    made += support::format(".{}.tulia.tmp", ::getpid());
   const auto linked = codegen::link_executable({.objects = objects,
                                                 .runtime = *std::move(runtime),
                                                 .output = made,
@@ -321,7 +321,7 @@ int Compilation::link(const std::vector<std::filesystem::path>& objects,
 int Compilation::write_layout(const hir::HirModule& hir, llvm::Module& module) {
   std::error_code ec;
   std::string directory =
-      (std::filesystem::temp_directory_path(ec) / "slangc-layout-XXXXXX").string();
+      (std::filesystem::temp_directory_path(ec) / "tulia-layout-XXXXXX").string();
   if (::mkdtemp(directory.data()) == nullptr)
     return fail("layout", "cannot make a temporary directory");
   const std::filesystem::path dir(directory);
@@ -352,7 +352,7 @@ int Compilation::execute(codegen::LlvmBackendContext& backend, std::unique_ptr<l
   std::vector<const char*> args{name.c_str()};
   for (const auto& arg : options_.run_args)
     args.push_back(arg.c_str());
-  slang_rt_set_args(static_cast<std::int32_t>(args.size()), args.data());
+  tulia_rt_set_args(static_cast<std::int32_t>(args.size()), args.data());
 
   auto jit = codegen::JitEngine::create(&logger_, trace_level(options_) != TraceLevel::None);
   if (!jit)
@@ -369,4 +369,4 @@ int Compilation::execute(codegen::LlvmBackendContext& backend, std::unique_ptr<l
   return static_cast<int>(*status);
 }
 
-} // namespace slang::driver::detail
+} // namespace tulia::driver::detail

@@ -7,8 +7,8 @@
 #include "coroutine_temporaries.hpp"
 #include "ir_emitter_impl.hpp"
 
-#include "slang/hir/items.hpp"
-#include "slang/runtime/coroutine_layout.h"
+#include "tulia/hir/items.hpp"
+#include "tulia/runtime/coroutine_layout.h"
 
 #include <llvm/IR/Attributes.h>
 #include <llvm/IR/Constants.h>
@@ -16,16 +16,16 @@
 
 #include <utility>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 llvm::Value* CoroutineFrame::header_field(std::uint64_t offset) {
   return e_.builder_.CreateConstInBoundsGEP1_64(e_.i8_ty_, e_.coro_header_, offset);
 }
 
 llvm::Value* CoroutineFrame::load_task() {
-  return e_.builder_.CreateLoad(e_.ptr_ty_, header_field(SLANG_FRAME_TASK(e_.pointer_bytes())));
+  return e_.builder_.CreateLoad(e_.ptr_ty_, header_field(TULIA_FRAME_TASK(e_.pointer_bytes())));
 }
 
 void CoroutineFrame::emit_suspend(bool is_final, llvm::BasicBlock* resumed) {
@@ -59,7 +59,7 @@ llvm::Value* CoroutineFrame::emit_ramp(std::string_view name) {
   llvm::Value* size = b.CreateCall(e_.llvm_fn("llvm.coro.size.i64", e_.i64_ty_, {}), {});
   // LLVM stores vectors in the frame as widely aligned as it likes.
   llvm::Value* align = b.CreateCall(e_.llvm_fn("llvm.coro.align.i64", e_.i64_ty_, {}), {});
-  llvm::Value* memory = b.CreateCall(e_.rt_fn("slang_rt_coro_alloc"), {size, align});
+  llvm::Value* memory = b.CreateCall(e_.rt_fn("tulia_rt_coro_alloc"), {size, align});
   b.CreateBr(begin_bb);
 
   b.SetInsertPoint(begin_bb);
@@ -70,12 +70,12 @@ llvm::Value* CoroutineFrame::emit_ramp(std::string_view name) {
                                      {e_.coro_id_, block}, "coro.handle");
 
   // Not before this: what is stored earlier does not reach the frame.
-  b.CreateStore(handle, header_field(SLANG_FRAME_HANDLE));
-  b.CreateStore(none, header_field(SLANG_FRAME_CALLER(e_.pointer_bytes())));
+  b.CreateStore(handle, header_field(TULIA_FRAME_HANDLE));
+  b.CreateStore(none, header_field(TULIA_FRAME_CALLER(e_.pointer_bytes())));
   b.CreateStore(e_.make_global_cstr(name),
-                header_field(SLANG_FRAME_FUNCTION_NAME(e_.pointer_bytes())));
-  b.CreateStore(b.getInt32(0), header_field(SLANG_FRAME_CALLEE_WAS_CANCELLED(e_.pointer_bytes())));
-  b.CreateStore(b.getInt32(0), header_field(SLANG_FRAME_CALL_LINE(e_.pointer_bytes())));
+                header_field(TULIA_FRAME_FUNCTION_NAME(e_.pointer_bytes())));
+  b.CreateStore(b.getInt32(0), header_field(TULIA_FRAME_CALLEE_WAS_CANCELLED(e_.pointer_bytes())));
+  b.CreateStore(b.getInt32(0), header_field(TULIA_FRAME_CALL_LINE(e_.pointer_bytes())));
   return handle;
 }
 
@@ -91,8 +91,8 @@ void CoroutineFrame::begin(llvm::Function& fn, std::string_view name,
   e_.coro_suspend_bb_ = llvm::BasicBlock::Create(e_.ctx_, "coro.suspend", &fn);
 
   e_.coro_header_ = e_.create_entry_alloca(
-      llvm::ArrayType::get(e_.i8_ty_, SLANG_FRAME_HEADER_BYTES(e_.pointer_bytes())), "coro.header");
-  e_.coro_header_->setAlignment(llvm::Align(SLANG_FRAME_HEADER_ALIGN));
+      llvm::ArrayType::get(e_.i8_ty_, TULIA_FRAME_HEADER_BYTES(e_.pointer_bytes())), "coro.header");
+  e_.coro_header_->setAlignment(llvm::Align(TULIA_FRAME_HEADER_ALIGN));
   e_.coro_handle_ = emit_ramp(name);
   store_arguments();
 
@@ -105,11 +105,11 @@ void CoroutineFrame::begin(llvm::Function& fn, std::string_view name,
   // Only the first function of a task may find it cancelled here; a caller has just run.
   b.SetInsertPoint(start_bb);
   llvm::Value* caller =
-      b.CreateLoad(e_.ptr_ty_, header_field(SLANG_FRAME_CALLER(e_.pointer_bytes())));
+      b.CreateLoad(e_.ptr_ty_, header_field(TULIA_FRAME_CALLER(e_.pointer_bytes())));
   b.CreateCondBr(b.CreateIsNull(caller), first_bb, body_bb);
   b.SetInsertPoint(first_bb);
   llvm::Value* is_cancelled =
-      b.CreateCall(e_.rt_fn("slang_rt_coro_is_cancelled"), {e_.coro_header_});
+      b.CreateCall(e_.rt_fn("tulia_rt_coro_is_cancelled"), {e_.coro_header_});
   b.CreateCondBr(b.CreateIsNotNull(is_cancelled), cancelled_bb, body_bb);
   b.SetInsertPoint(cancelled_bb);
   e_.coro_has_begun_ = false;
@@ -129,18 +129,18 @@ void CoroutineFrame::emit_leave_cancelled(llvm::function_ref<void()> before_clea
   const auto tell_runtime = [&](RuntimeName what) {
     e_.builder_.CreateCall(e_.rt_fn(what), {e_.coro_header_});
   };
-  tell_runtime("slang_rt_coro_cleanup_enter");
+  tell_runtime("tulia_rt_coro_cleanup_enter");
   if (before_cleanups)
     before_cleanups();
   CleanupEmitter(e_).emit_cleanups_for_jump(0);
   if (e_.is_terminated())
     return;
   if (e_.coro_has_begun_ && e_.traces_function(e_.cur_hir_fn_)) {
-    e_.builder_.CreateCall(e_.rt_fn("slang_rt_trace_exit"),
+    e_.builder_.CreateCall(e_.rt_fn("tulia_rt_trace_exit"),
                            {e_.make_global_cstr(e_.cur_hir_fn_->name)});
   }
-  tell_runtime("slang_rt_coro_cleanup_leave");
-  tell_runtime("slang_rt_coro_leave_cancelled");
+  tell_runtime("tulia_rt_coro_cleanup_leave");
+  tell_runtime("tulia_rt_coro_leave_cancelled");
   e_.builder_.CreateBr(e_.coro_end_bb_);
 }
 
@@ -152,13 +152,13 @@ void CoroutineFrame::finish() {
   b.SetInsertPoint(e_.coro_end_bb_);
   llvm::Value* task = load_task();
   llvm::Value* caller =
-      b.CreateLoad(e_.ptr_ty_, header_field(SLANG_FRAME_CALLER(e_.pointer_bytes())));
+      b.CreateLoad(e_.ptr_ty_, header_field(TULIA_FRAME_CALLER(e_.pointer_bytes())));
   llvm::Value* is_first = b.CreateIsNull(caller);
   b.CreateStore(b.CreateSelect(is_first, e_.coro_header_, caller),
-                b.CreateConstInBoundsGEP1_64(e_.i8_ty_, task, SLANG_TASK_FRAME));
+                b.CreateConstInBoundsGEP1_64(e_.i8_ty_, task, TULIA_TASK_FRAME));
   b.CreateStore(
-      b.CreateSelect(is_first, b.getInt32(SLANG_STOP_ENDS), b.getInt32(SLANG_STOP_SWITCH_FRAME)),
-      b.CreateConstInBoundsGEP1_64(e_.i8_ty_, task, SLANG_TASK_STOP_REASON(e_.pointer_bytes())));
+      b.CreateSelect(is_first, b.getInt32(TULIA_STOP_ENDS), b.getInt32(TULIA_STOP_SWITCH_FRAME)),
+      b.CreateConstInBoundsGEP1_64(e_.i8_ty_, task, TULIA_TASK_STOP_REASON(e_.pointer_bytes())));
   emit_suspend(/*is_final=*/true, nullptr);
 
   auto* free_bb = llvm::BasicBlock::Create(e_.ctx_, "coro.give_back", e_.cur_llvm_fn_);
@@ -168,7 +168,7 @@ void CoroutineFrame::finish() {
   b.CreateCondBr(b.CreateIsNull(memory), e_.coro_suspend_bb_, free_bb);
   b.SetInsertPoint(free_bb);
   llvm::Value* size = b.CreateCall(e_.llvm_fn("llvm.coro.size.i64", e_.i64_ty_, {}), {});
-  b.CreateCall(e_.rt_fn("slang_rt_coro_free"), {memory, size});
+  b.CreateCall(e_.rt_fn("tulia_rt_coro_free"), {memory, size});
   b.CreateBr(e_.coro_suspend_bb_);
 
   b.SetInsertPoint(e_.coro_suspend_bb_);
@@ -191,4 +191,4 @@ OtherFunctionScope::~OtherFunctionScope() {
   static_cast<FnState&>(e_) = std::move(saved_);
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
