@@ -19,20 +19,24 @@ public:
   /// @param analyzer The analysis.
   explicit IntegerMethods(ModuleAnalyzer& analyzer) : sema_(analyzer) {}
 
-  /// @brief Lowers a call of such a method.
+  /// @brief Lowers a call of an integer or floating-point built-in method.
   /// @param recv Lowered receiver; taken only when a method is found.
   /// @param recv_ty Type of the receiver, behind a pointer if it is one.
   /// @param fld Receiver and method as written.
   /// @param call Call as written.
   /// @param span Span of the call.
-  /// @return Null when @p recv_ty is no fixed-width integer or has no such method.
+  /// @return Null when @p recv_ty is no fixed-width integer or float, or has no such method.
   std::unique_ptr<HirExpr> lower(std::unique_ptr<HirExpr>& recv, TypeId recv_ty,
                                  const ast::FieldExpr& fld, const ast::CallExpr& call,
                                  source::SourceSpan span);
 
-  /// @brief Offers the names of these methods to @p near.
+  /// @brief Offers the names of integer methods to @p near.
   /// @param near Collects names near a misspelled method.
   static void offer_names(support::Closest& near);
+
+  /// @brief Offers the names of floating-point methods to @p near.
+  /// @param near Collects names near a misspelled method.
+  static void offer_float_names(support::Closest& near);
 
   /// @brief Returns `Option![value]`.
   /// @param value Type inside.

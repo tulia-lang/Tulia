@@ -1,4 +1,3 @@
-// EXPECT_ERROR: S0042
 // `owned.trim()` borrows `owned` through `op borrow -> str`, so mutating `owned`
 // while the trimmed slice is still in use must be rejected.
 
@@ -6,5 +5,5 @@ fun main() {
     var owned = String("  hello  ");
     const t = owned.trim();
     owned.clear();
-    println(t);
+    println(t); //~ S0042
 }
