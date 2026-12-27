@@ -16,8 +16,8 @@
 #include <string>
 #include <string_view>
 
-using namespace slang::rt;
-using namespace slang::rt::test;
+using namespace tulia::rt;
+using namespace tulia::rt::test;
 
 namespace {
 

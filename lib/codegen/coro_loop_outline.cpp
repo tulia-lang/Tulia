@@ -27,7 +27,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 namespace {
 
@@ -48,7 +48,7 @@ namespace {
     return false;
   const llvm::StringRef name = callee->getName();
   return name.starts_with("llvm.coro.") || name == llvm::StringRef(kShouldYieldFn.text()) ||
-         name.starts_with("slang_rt_coro_");
+         name.starts_with("tulia_rt_coro_");
 }
 
 /// @brief Tells whether @p loop contains any suspension, yield check, or dynamic alloca.
@@ -255,7 +255,7 @@ void decorate_chunk(llvm::Function& chunk, const llvm::Function& parent,
 ///
 /// `CodeExtractor` emits a store to each output pointer immediately after the instruction that
 /// defines a live-out value (often inside the loop header or latch). Because loop bodies may call
-/// `slang_rt_panic`, LICM cannot always sink those stores out of the loop, which blocks
+/// `tulia_rt_panic`, LICM cannot always sink those stores out of the loop, which blocks
 /// vectorization and adds memory writes every iteration. Rewriting each output to store once right
 /// before each `ret` in @p chunk removes all per-iteration output traffic.
 void sink_output_stores(llvm::Function& chunk, std::size_t input_count, std::size_t output_count) {
@@ -426,4 +426,4 @@ void strip_coro_alias_hints(llvm::Module& module) {
   }
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

@@ -10,7 +10,7 @@
 
 #include <cstddef>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 void Monitor::start_thread() {
   // Its loop needs very little stack. Without the thread the program still works, only long turns
@@ -44,4 +44,4 @@ void Monitor::run() {
   }
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

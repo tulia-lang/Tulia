@@ -4,9 +4,9 @@
 /// All conversions end in nearest(). Whoever rounds in steps, such as limb by limb or first to
 /// `f64` and then to `f32`, is off by one step now and then.
 
-#include "slang/bigint/bigfloat.hpp"
-#include "slang/bigint/bigint.hpp"
-#include "slang/bigint/bigrat.hpp"
+#include "tulia/bigint/bigfloat.hpp"
+#include "tulia/bigint/bigint.hpp"
+#include "tulia/bigint/bigrat.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -17,7 +17,7 @@
 #include <limits>
 #include <span>
 
-namespace slang::bigint {
+namespace tulia::bigint {
 
 namespace {
 
@@ -131,4 +131,4 @@ float BigFloat::to_float() const noexcept {
   return mantissa_.nearest<float>(exp_);
 }
 
-} // namespace slang::bigint
+} // namespace tulia::bigint

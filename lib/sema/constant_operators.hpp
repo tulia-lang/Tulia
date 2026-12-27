@@ -1,16 +1,16 @@
 /// @file
 /// @brief Computes the operators of constant expressions on values of known types.
-#ifndef SLANG_LIB_SEMA_CONSTANT_OPERATORS_HPP
-#define SLANG_LIB_SEMA_CONSTANT_OPERATORS_HPP
+#ifndef TULIA_LIB_SEMA_CONSTANT_OPERATORS_HPP
+#define TULIA_LIB_SEMA_CONSTANT_OPERATORS_HPP
 
-#include "slang/ast/operators.hpp"
-#include "slang/bigint/bigint.hpp"
-#include "slang/hir/fwd.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/bigint/bigint.hpp"
+#include "tulia/hir/fwd.hpp"
 
 #include <cstdint>
 #include <optional>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Tests whether an operator compares, so that its result is a `bool` whatever it is given.
 /// @param op The operator.
@@ -54,6 +54,6 @@ fold_binary(ast::BinaryOp op, const hir::ConstValue& lhs, const hir::ConstValue&
                                                         const hir::ConstValue& value,
                                                         std::optional<std::uint32_t> unsigned_bits);
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_CONSTANT_OPERATORS_HPP
+#endif // TULIA_LIB_SEMA_CONSTANT_OPERATORS_HPP

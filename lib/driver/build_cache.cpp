@@ -3,13 +3,13 @@
 
 #include "build_cache.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/statements.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/hir/module.hpp"
-#include "slang/support/file_read.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/statements.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/support/file_read.hpp"
+#include "tulia/support/format.hpp"
 
 #include <llvm/ADT/StringRef.h>
 #include <llvm/BinaryFormat/Magic.h>
@@ -33,7 +33,7 @@
 #include <variant>
 #include <vector>
 
-namespace slang::driver {
+namespace tulia::driver {
 
 namespace {
 
@@ -48,7 +48,7 @@ void feed(llvm::SHA256& hash, std::string_view text) {
 } // namespace
 
 std::string compiler_identity() {
-  std::string id = SLANG_VERSION;
+  std::string id = TULIA_VERSION;
   const auto add = [&id](const std::string& file) {
     struct stat info{};
     if (::stat(file.c_str(), &info) == 0)
@@ -73,7 +73,7 @@ std::optional<std::uintmax_t> parse_size(std::string_view text) {
 std::expected<CacheSettings, std::string>
 cache_settings(std::string_view dir_option, std::string_view limit_option,
                const module::ModuleSearchConfig& project) {
-  // The first of option, environment, and slang.toml that says something.
+  // The first of option, environment, and tulia.toml that says something.
   const auto pick = [](std::string_view option, const char* variable,
                        std::string_view file) -> std::string {
     if (!option.empty())
@@ -83,17 +83,17 @@ cache_settings(std::string_view dir_option, std::string_view limit_option,
     return std::string(file);
   };
   CacheSettings settings;
-  std::string dir = pick(dir_option, "SLANG_CACHE_DIR", {});
+  std::string dir = pick(dir_option, "TULIA_CACHE_DIR", {});
   if (dir.empty() && !project.manifest.cache_dir.empty())
     dir = (project.project_root / project.manifest.cache_dir).string();
   if (!dir.empty()) {
     settings.directory = dir;
   } else if (const char* xdg = std::getenv("XDG_CACHE_HOME"); xdg != nullptr && *xdg != '\0') {
-    settings.directory = std::filesystem::path(xdg) / "slang";
+    settings.directory = std::filesystem::path(xdg) / "tulia";
   } else if (const char* home = std::getenv("HOME"); home != nullptr && *home != '\0') {
-    settings.directory = std::filesystem::path(home) / ".cache" / "slang";
+    settings.directory = std::filesystem::path(home) / ".cache" / "tulia";
   }
-  const std::string limit = pick(limit_option, "SLANG_CACHE_LIMIT", project.manifest.cache_limit);
+  const std::string limit = pick(limit_option, "TULIA_CACHE_LIMIT", project.manifest.cache_limit);
   if (!limit.empty()) {
     const auto bytes = parse_size(limit);
     if (!bytes)
@@ -141,7 +141,7 @@ std::string human_size(std::uintmax_t bytes) {
 int cache_command(const CacheSettings& cache, bool clean, bool trim, std::ostream& out,
                   std::ostream& err) {
   if (cache.directory.empty()) {
-    err << "error: no cache: set SLANG_CACHE_DIR, XDG_CACHE_HOME or HOME\n";
+    err << "error: no cache: set TULIA_CACHE_DIR, XDG_CACHE_HOME or HOME\n";
     return 1;
   }
   if (clean) {
@@ -406,4 +406,4 @@ void trim_cache(const std::filesystem::path& directory, std::uintmax_t limit,
   }
 }
 
-} // namespace slang::driver
+} // namespace tulia::driver

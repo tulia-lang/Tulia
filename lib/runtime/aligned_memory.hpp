@@ -8,8 +8,8 @@
 ///
 /// All blocks are freed with std::free(). A system whose aligned blocks need another function for
 /// that has to be handled in this file, and only here.
-#ifndef SLANG_RUNTIME_ALIGNED_MEMORY_HPP
-#define SLANG_RUNTIME_ALIGNED_MEMORY_HPP
+#ifndef TULIA_RUNTIME_ALIGNED_MEMORY_HPP
+#define TULIA_RUNTIME_ALIGNED_MEMORY_HPP
 
 #include "fault_inject.hpp"
 #include "target_constants.hpp"
@@ -18,7 +18,7 @@
 #include <cstdint>
 #include <cstdlib>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief Rounds up to a multiple of @p align.
 /// @param value Size or address.
@@ -108,6 +108,6 @@ namespace slang::rt {
              : reallocate_overaligned(block, old_bytes, new_bytes, align);
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_ALIGNED_MEMORY_HPP
+#endif // TULIA_RUNTIME_ALIGNED_MEMORY_HPP

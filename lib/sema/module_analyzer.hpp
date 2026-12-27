@@ -1,15 +1,15 @@
 /// @file
 /// @brief The analysis of one module, implemented by subject in several files.
 
-#ifndef SLANG_LIB_SEMA_MODULE_ANALYZER_HPP
-#define SLANG_LIB_SEMA_MODULE_ANALYZER_HPP
+#ifndef TULIA_LIB_SEMA_MODULE_ANALYZER_HPP
+#define TULIA_LIB_SEMA_MODULE_ANALYZER_HPP
 
 #include "analyzer_types.hpp"
 #include "type_queries.hpp"
 
-#include "slang/ast/arena.hpp"
-#include "slang/sema/sema.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/arena.hpp"
+#include "tulia/sema/sema.hpp"
+#include "tulia/support/format.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -25,9 +25,9 @@
 #include <utility>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 /// @brief Internal Pass 1 + Pass 2 semantic analysis context for a single module.
 class ModuleAnalyzer : public TypeQueries {
@@ -672,6 +672,6 @@ public:
                                              source::SourceSpan span);
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_MODULE_ANALYZER_HPP
+#endif // TULIA_LIB_SEMA_MODULE_ANALYZER_HPP

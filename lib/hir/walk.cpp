@@ -1,10 +1,10 @@
 /// @file
 /// @brief Implementation of the walk over the expressions of a function.
 
-#include "slang/hir/walk.hpp"
+#include "tulia/hir/walk.hpp"
 
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/statements.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/statements.hpp"
 
 #include <functional>
 #include <memory>
@@ -12,7 +12,7 @@
 #include <variant>
 #include <vector>
 
-namespace slang::hir {
+namespace tulia::hir {
 namespace {
 
 /// @brief Walks the parts of statements and expressions.
@@ -225,4 +225,4 @@ void for_each_expression(const HirExpr* expr, const std::function<void(const Hir
     Walker(visit).walk(*expr);
 }
 
-} // namespace slang::hir
+} // namespace tulia::hir

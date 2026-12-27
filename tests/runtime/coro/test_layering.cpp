@@ -45,7 +45,7 @@ std::string_view code_of(std::string_view line) {
 } // namespace
 
 TEST_CASE("The concurrency runtime uses threads through one layer only", "[runtime][coro]") {
-  const std::filesystem::path folder = SLANG_COROUTINE_SOURCES;
+  const std::filesystem::path folder = TULIA_COROUTINE_SOURCES;
   int files = 0;
   for (const auto& entry : std::filesystem::directory_iterator(folder)) {
     const std::string name = entry.path().filename().string();
@@ -65,7 +65,7 @@ TEST_CASE("The concurrency runtime uses threads through one layer only", "[runti
 }
 
 TEST_CASE("Few files of the concurrency runtime call the system", "[runtime][coro]") {
-  const std::filesystem::path folder = SLANG_COROUTINE_SOURCES;
+  const std::filesystem::path folder = TULIA_COROUTINE_SOURCES;
   for (const auto& entry : std::filesystem::directory_iterator(folder)) {
     const std::string name = entry.path().filename().string();
     if (std::ranges::contains(kSystemFiles, name))

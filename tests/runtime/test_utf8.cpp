@@ -2,7 +2,7 @@
 /// @brief The UTF-8 check of the runtime against a simple reference, on every input of up to three
 ///        bytes and on all kinds of longer ones.
 
-#include "slang/runtime/runtime_abi.h"
+#include "tulia/runtime/runtime_abi.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -66,7 +66,7 @@ bool is_utf8(Bytes text) {
 /// @return Whether they agree.
 bool agree(Bytes text) {
   const auto good = static_cast<std::size_t>(
-      slang_rt_utf8_prefix(text.data(), static_cast<std::int64_t>(text.size())));
+      tulia_rt_utf8_prefix(text.data(), static_cast<std::int64_t>(text.size())));
   // What comes before the first wrong byte is text, and no more of it is.
   return (good == text.size()) == is_utf8(text) && is_utf8(text.first(good));
 }

@@ -18,14 +18,14 @@
 ///
 /// Fibers are large, so no more than kMostFibers exist at a time. Any further task acts under the
 /// name of its worker; two of them on one thread still seem ordered.
-#ifndef SLANG_RUNTIME_CORO_TASK_FIBER_HPP
-#define SLANG_RUNTIME_CORO_TASK_FIBER_HPP
+#ifndef TULIA_RUNTIME_CORO_TASK_FIBER_HPP
+#define TULIA_RUNTIME_CORO_TASK_FIBER_HPP
 
 #include "race_view.hpp"
 
 #include <cstddef>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 class Task;
 class Worker;
@@ -46,7 +46,7 @@ public:
   /// @param name For reports: the first function of the task.
   /// @param stack_bytes Size of the stack; 0 for that of a new thread.
   void begin([[maybe_unused]] const char* name, [[maybe_unused]] std::size_t stack_bytes) {
-#ifdef SLANG_RT_RACE_DETECTOR
+#ifdef TULIA_RT_RACE_DETECTOR
     make(name, stack_bytes);
 #endif
   }
@@ -57,7 +57,7 @@ public:
   /// @param worker The calling worker.
   /// @param task The task. It may be gone afterwards, so call this on a copy.
   void run(Turn turn, Worker& worker, Task& task) const {
-#ifdef SLANG_RT_RACE_DETECTOR
+#ifdef TULIA_RT_RACE_DETECTOR
     if (state_ != nullptr) {
       switch_and_run(turn, worker, task);
       return;
@@ -69,7 +69,7 @@ public:
 
   /// @brief Frees the fiber after the last turn. For the worker, after run() has returned.
   void end() const noexcept {
-#ifdef SLANG_RT_RACE_DETECTOR
+#ifdef TULIA_RT_RACE_DETECTOR
     free();
 #endif
   }
@@ -79,7 +79,7 @@ public:
   [[nodiscard]] static bool was_one_missing() noexcept;
 
 private:
-#ifdef SLANG_RT_RACE_DETECTOR
+#ifdef TULIA_RT_RACE_DETECTOR
   struct State;
 
   void make(const char* name, std::size_t stack_bytes);
@@ -90,12 +90,12 @@ private:
 #endif
 };
 
-#ifndef SLANG_RT_RACE_DETECTOR
+#ifndef TULIA_RT_RACE_DETECTOR
 inline bool TaskFiber::was_one_missing() noexcept {
   return false;
 }
 #endif
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_TASK_FIBER_HPP
+#endif // TULIA_RUNTIME_CORO_TASK_FIBER_HPP

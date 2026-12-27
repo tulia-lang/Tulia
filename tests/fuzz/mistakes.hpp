@@ -1,8 +1,8 @@
 /// @file
 /// @brief Breaks one rule of the language somewhere in a valid program.
 
-#ifndef SLANG_TESTS_FUZZ_MISTAKES_HPP
-#define SLANG_TESTS_FUZZ_MISTAKES_HPP
+#ifndef TULIA_TESTS_FUZZ_MISTAKES_HPP
+#define TULIA_TESTS_FUZZ_MISTAKES_HPP
 
 #include "generator.hpp"
 #include "tally.hpp"
@@ -11,7 +11,7 @@
 #include <string>
 #include <string_view>
 
-namespace slang::fuzz {
+namespace tulia::fuzz {
 
 /// @brief A program with one mistake, and the same program without it.
 struct Mistake {
@@ -33,6 +33,6 @@ struct Mistake {
 /// @return The program with the mistake, and without it.
 [[nodiscard]] Mistake make_mistake(Choices& choices, Tally& tally);
 
-} // namespace slang::fuzz
+} // namespace tulia::fuzz
 
-#endif // SLANG_TESTS_FUZZ_MISTAKES_HPP
+#endif // TULIA_TESTS_FUZZ_MISTAKES_HPP

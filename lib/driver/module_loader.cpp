@@ -6,18 +6,18 @@
 #include "module_search.hpp"
 #include "parsed_files.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/diag/diagnostic.hpp"
-#include "slang/lexer/lexer.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/lexer/lexer.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <filesystem>
 #include <map>
 #include <utility>
 
-namespace slang::driver {
+namespace tulia::driver {
 
 namespace {
 
@@ -268,4 +268,4 @@ void load_test_modules(std::span<const TestModule> tests, const module::ModuleSe
   ModuleLoader(cfg, logger, diag, out).run(tests);
 }
 
-} // namespace slang::driver
+} // namespace tulia::driver

@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 namespace {
 sync::Atomic<Scheduler*> g_current_scheduler{nullptr};
@@ -215,4 +215,4 @@ bool Scheduler::has_ready_tasks() const noexcept {
   return false;
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

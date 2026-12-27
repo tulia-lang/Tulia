@@ -1,13 +1,13 @@
 /// @file
 /// @brief Reference checks over finished HIR; see `docs/compiler/borrow_check.md`.
 
-#ifndef SLANG_SEMA_BORROW_CHECK_HPP
-#define SLANG_SEMA_BORROW_CHECK_HPP
+#ifndef TULIA_SEMA_BORROW_CHECK_HPP
+#define TULIA_SEMA_BORROW_CHECK_HPP
 
-#include "slang/diag/diagnostic.hpp"
-#include "slang/hir/fwd.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/hir/fwd.hpp"
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Checks that no reference outlives, or is used across a change to, what it points to.
 ///
@@ -35,6 +35,6 @@ namespace slang::sema {
 void check_borrows(hir::HirModule& mod, diag::DiagnosticEngine& diag,
                    bool params_are_values = false);
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_SEMA_BORROW_CHECK_HPP
+#endif // TULIA_SEMA_BORROW_CHECK_HPP

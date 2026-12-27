@@ -1,8 +1,8 @@
 /// @file
 /// @brief Makes valid programs that print what they compute.
 
-#ifndef SLANG_TESTS_FUZZ_GENERATOR_HPP
-#define SLANG_TESTS_FUZZ_GENERATOR_HPP
+#ifndef TULIA_TESTS_FUZZ_GENERATOR_HPP
+#define TULIA_TESTS_FUZZ_GENERATOR_HPP
 
 #include "tally.hpp"
 
@@ -11,7 +11,7 @@
 #include <span>
 #include <string>
 
-namespace slang::fuzz {
+namespace tulia::fuzz {
 
 /// @brief Answers the questions of the generator from a string of bytes.
 ///
@@ -44,10 +44,10 @@ private:
   std::size_t at_ = 0;
 };
 
-/// @brief A generated two-module project (`lib.sl` and `main.sl`).
+/// @brief A generated two-module project (`lib.tul` and `main.tul`).
 struct MultiModuleProgram {
-  std::string lib;  ///< Library module source (`lib.sl`).
-  std::string main; ///< Entry module source (`main.sl`).
+  std::string lib;  ///< Library module source (`lib.tul`).
+  std::string main; ///< Entry module source (`main.tul`).
 };
 
 /// @brief Returns a construct-coverage tally for `generate_program()` with every entry at zero.
@@ -69,6 +69,6 @@ struct MultiModuleProgram {
 [[nodiscard]] MultiModuleProgram generate_multi_module_program(Choices& choices,
                                                                Tally* tally = nullptr);
 
-} // namespace slang::fuzz
+} // namespace tulia::fuzz
 
-#endif // SLANG_TESTS_FUZZ_GENERATOR_HPP
+#endif // TULIA_TESTS_FUZZ_GENERATOR_HPP

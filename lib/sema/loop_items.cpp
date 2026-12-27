@@ -7,14 +7,14 @@
 #include "place.hpp"
 #include "syntax_queries.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/operators.hpp"
-#include "slang/ast/statements.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/statements.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/ast/statements.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/statements.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <iterator>
@@ -25,9 +25,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::unique_ptr<HirExpr> LoopItems::take_array(std::unique_ptr<HirExpr> array, TypeId elem) {
   auto& types = sema_.mod_.types;
@@ -265,4 +265,4 @@ std::unique_ptr<HirStmt> LoopItems::close(HirFor loop, source::SourceSpan span) 
   return std::make_unique<HirStmt>(HirStmt{.span = span, .kind = std::move(all)});
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

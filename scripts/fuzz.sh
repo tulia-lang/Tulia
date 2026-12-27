@@ -16,8 +16,8 @@ cmake --build --preset fuzz --target "fuzz_$target"
 case "$target" in
   programs | references)
     CXX="${CXX:-clang++-21}" cmake --preset release > /dev/null
-    cmake --build --preset release --target slangc
-    export SLANG_FUZZ_FAST_SLANGC="$PWD/release/tools/slangc/slangc"
+    cmake --build --preset release --target tulia
+    export TULIA_FUZZ_FAST_COMPILER="$PWD/release/tools/tulia/tulia"
     ;;
   *) ;; # these start none
 esac
@@ -35,8 +35,8 @@ case "$target" in
     n=0
     while read -r file; do
       n=$((n + 1))
-      cp "$file" "$seeds/$n.sl"
-    done < <(find tests/lang tests/fuzz/corpus/frontend std -name '*.sl' | sort)
+      cp "$file" "$seeds/$n.tul"
+    done < <(find tests/lang tests/fuzz/corpus/frontend std -name '*.tul' | sort)
     options=(-max_len=6000 "$found" "$seeds")
     ;;
   *)

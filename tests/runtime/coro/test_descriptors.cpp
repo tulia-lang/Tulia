@@ -11,7 +11,7 @@
 
 #include <string>
 
-namespace slang::rt::test {
+namespace tulia::rt::test {
 namespace {
 
 /// @brief A pipe as the system has it: it tells only when it stops being empty.
@@ -58,7 +58,7 @@ public:
 
 private:
   sync::Lock lock_;
-  int bytes_ SLANG_GUARDED_BY(lock_) = 0;
+  int bytes_ TULIA_GUARDED_BY(lock_) = 0;
   Descriptor* descriptor_ = nullptr;
 };
 
@@ -186,4 +186,4 @@ TEST_CASE("A busy worker looks at descriptors too", "[coro][sim]") {
 }
 
 } // namespace
-} // namespace slang::rt::test
+} // namespace tulia::rt::test

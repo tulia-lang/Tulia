@@ -3,9 +3,9 @@
 
 #include "c_integers.hpp"
 
-#include "slang/codegen/target_cpu.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/module.hpp"
+#include "tulia/codegen/target_cpu.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/module.hpp"
 
 #include <llvm/Analysis/TargetLibraryInfo.h>
 #include <llvm/IR/Function.h>
@@ -13,7 +13,7 @@
 #include <llvm/IR/Type.h>
 #include <llvm/TargetParser/Triple.h>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 llvm::Attribute::AttrKind c_extension(const llvm::Triple& triple, const llvm::Type* type,
                                       bool is_signed) {
@@ -53,4 +53,4 @@ void add_c_extensions(llvm::CallInst& made, const hir::HirCall& call,
   }
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

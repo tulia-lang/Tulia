@@ -5,21 +5,21 @@
 #include "io_handle.hpp"
 #include "system_io.hpp"
 
-#include "slang/runtime/rt_io.h"
+#include "tulia/runtime/rt_io.h"
 
 #include <array>
 #include <cstdint>
 
 namespace {
 
-using namespace slang::rt;
+using namespace tulia::rt;
 
-IoHandle* unwrap(SlangIo* io) {
+IoHandle* unwrap(TuliaIo* io) {
   return reinterpret_cast<IoHandle*>(io);
 }
 
-SlangIo* wrap(IoHandle* handle) {
-  return reinterpret_cast<SlangIo*>(handle);
+TuliaIo* wrap(IoHandle* handle) {
+  return reinterpret_cast<TuliaIo*>(handle);
 }
 
 } // namespace
@@ -28,11 +28,11 @@ SlangIo* wrap(IoHandle* handle) {
 /// @cond
 extern "C" {
 
-SlangIo* slang_rt_io_adopt(int32_t fd) {
+TuliaIo* tulia_rt_io_adopt(int32_t fd) {
   return wrap(new IoHandle(fd));
 }
 
-int32_t slang_rt_io_share(int32_t fd, SlangIo** io) {
+int32_t tulia_rt_io_share(int32_t fd, TuliaIo** io) {
   const std::int32_t copy = copy_descriptor(fd); // two tasks may wait for the same one
   if (copy < 0)
     return copy;
@@ -40,7 +40,7 @@ int32_t slang_rt_io_share(int32_t fd, SlangIo** io) {
   return 0;
 }
 
-int32_t slang_rt_io_pipe(SlangIo** read_end, SlangIo** write_end) {
+int32_t tulia_rt_io_pipe(TuliaIo** read_end, TuliaIo** write_end) {
   std::array<int, 2> ends{};
   if (const std::int32_t error = make_pipe(ends); error != 0)
     return error;
@@ -49,29 +49,29 @@ int32_t slang_rt_io_pipe(SlangIo** read_end, SlangIo** write_end) {
   return 0;
 }
 
-void slang_rt_io_close(SlangIo* io) {
+void tulia_rt_io_close(TuliaIo* io) {
   delete unwrap(io);
 }
 
-int64_t slang_rt_io_try_read(SlangIo* io, uint8_t* buf, int64_t len, uint32_t* seen) {
+int64_t tulia_rt_io_try_read(TuliaIo* io, uint8_t* buf, int64_t len, uint32_t* seen) {
   if (len <= 0)
     return 0;
   *seen = unwrap(io)->changes(Side::Read);
   return unwrap(io)->try_read({buf, static_cast<std::size_t>(len)});
 }
 
-int64_t slang_rt_io_try_write(SlangIo* io, const uint8_t* buf, int64_t len, uint32_t* seen) {
+int64_t tulia_rt_io_try_write(TuliaIo* io, const uint8_t* buf, int64_t len, uint32_t* seen) {
   if (len <= 0)
     return 0;
   *seen = unwrap(io)->changes(Side::Write);
   return write_now(unwrap(io)->fd(), {buf, static_cast<std::size_t>(len)});
 }
 
-void slang_rt_io_wait(SlangIo* io, int32_t side, uint32_t /*seen*/) {
+void tulia_rt_io_wait(TuliaIo* io, int32_t side, uint32_t /*seen*/) {
   unwrap(io)->wait_in_thread(static_cast<Side>(side));
 }
-SLANG_DEFINE_IN_COROUTINE(slang_rt_io_wait, ReadinessOperation, Nothing,
-                          (SlangIo * io, int32_t side, uint32_t seen), &unwrap(io)->watched(),
+TULIA_DEFINE_IN_COROUTINE(tulia_rt_io_wait, ReadinessOperation, Nothing,
+                          (TuliaIo * io, int32_t side, uint32_t seen), &unwrap(io)->watched(),
                           static_cast<Side>(side), seen)
 
 } // extern "C"

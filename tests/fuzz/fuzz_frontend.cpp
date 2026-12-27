@@ -27,8 +27,8 @@ std::size_t change(std::string_view text, std::string_view other, std::uint8_t* 
   std::array<std::uint8_t, 64> bytes{};
   for (std::uint8_t& byte : bytes)
     byte = static_cast<std::uint8_t>(random() >> 8U & 0xFFU);
-  slang::fuzz::Choices choices(bytes);
-  const std::string changed = slang::fuzz::change_tokens(text, other, choices);
+  tulia::fuzz::Choices choices(bytes);
+  const std::string changed = tulia::fuzz::change_tokens(text, other, choices);
   const std::size_t size = std::min(changed.size(), max_size);
   std::memcpy(out, changed.data(), size);
   return size;
@@ -65,7 +65,7 @@ extern "C" std::size_t LLVMFuzzerCustomCrossOver(const std::uint8_t* data1, std:
 /// @param size Number of bytes.
 /// @return 0, as libFuzzer asks.
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
-  if (const std::string wrong = slang::fuzz::check_text(std::string(as_text(data, size)));
+  if (const std::string wrong = tulia::fuzz::check_text(std::string(as_text(data, size)));
       !wrong.empty()) {
     std::cerr << wrong << '\n';
     std::abort();

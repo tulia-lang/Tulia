@@ -1,14 +1,14 @@
 /// @file
 /// @brief `std.time.sleep`: waiting for the time alone.
-#ifndef SLANG_RUNTIME_CORO_SLEEP_HPP
-#define SLANG_RUNTIME_CORO_SLEEP_HPP
+#ifndef TULIA_RUNTIME_CORO_SLEEP_HPP
+#define TULIA_RUNTIME_CORO_SLEEP_HPP
 
 #include "timer_heap.hpp"
 #include "wait_operation.hpp"
 
 #include <cstdint>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief The time that lies @p duration_ns ahead.
 /// @param duration_ns Nanoseconds; below 0 counts as 0.
@@ -37,6 +37,6 @@ private:
 /// @param duration_ns How long.
 void sleep_in_thread(std::int64_t duration_ns);
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_SLEEP_HPP
+#endif // TULIA_RUNTIME_CORO_SLEEP_HPP

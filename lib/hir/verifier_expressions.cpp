@@ -3,12 +3,12 @@
 
 #include "verifier_pass.hpp"
 
-#include "slang/ast/operators.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/hir/packed.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/hir/packed.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <array>
@@ -21,35 +21,35 @@
 #include <variant>
 #include <vector>
 
-namespace slang::hir {
+namespace tulia::hir {
 
 namespace {
 
 /// Operations with a name of their own that code generation makes. Those whose names start with
-/// `$slang_` are too many to list.
+/// `$tulia_` are too many to list.
 constexpr std::array<std::string_view, 23> kOperations{"print",
                                                        "println",
                                                        "eprint",
                                                        "eprintln",
                                                        "dbg",
-                                                       "slang_rt_region_new",
-                                                       "slang_rt_region_with_cap",
-                                                       "slang_rt_chan_new",
-                                                       "slang_rt_chan_close",
-                                                       "slang_rt_chan_is_closed",
-                                                       "slang_rt_chan_try_recv",
-                                                       "slang_rt_task_wait",
-                                                       "slang_rt_task_is_done",
-                                                       "slang_rt_task_done_within",
-                                                       "slang_rt_task_cancel",
-                                                       "slang_rt_task_detach",
-                                                       "slang_rt_coro_yield",
-                                                       "slang_rt_bigrat_from_i64",
-                                                       "slang_rt_bigfloat_from_i64",
-                                                       "slang_rt_bigrat_num",
-                                                       "slang_rt_bigrat_den",
-                                                       "slang_rt_bigint_bit_len",
-                                                       "slang_rt_bigfloat_from_bigint"};
+                                                       "tulia_rt_region_new",
+                                                       "tulia_rt_region_with_cap",
+                                                       "tulia_rt_chan_new",
+                                                       "tulia_rt_chan_close",
+                                                       "tulia_rt_chan_is_closed",
+                                                       "tulia_rt_chan_try_recv",
+                                                       "tulia_rt_task_wait",
+                                                       "tulia_rt_task_is_done",
+                                                       "tulia_rt_task_done_within",
+                                                       "tulia_rt_task_cancel",
+                                                       "tulia_rt_task_detach",
+                                                       "tulia_rt_coro_yield",
+                                                       "tulia_rt_bigrat_from_i64",
+                                                       "tulia_rt_bigfloat_from_i64",
+                                                       "tulia_rt_bigrat_num",
+                                                       "tulia_rt_bigrat_den",
+                                                       "tulia_rt_bigint_bit_len",
+                                                       "tulia_rt_bigfloat_from_bigint"};
 
 } // namespace
 
@@ -221,7 +221,7 @@ void Verifier::check(const HirCall& e, const HirExpr& expr) {
     params = type->params;
     result = type->ret;
   } else {
-    if (!e.callee_name.starts_with("$slang_") &&
+    if (!e.callee_name.starts_with("$tulia_") &&
         !std::ranges::contains(kOperations, e.callee_name) && !is_bigfloat_method(e.callee_name))
       broken("F2", support::format("'{}' does not exist", e.callee_name), expr.span);
     return;
@@ -601,4 +601,4 @@ void Verifier::check(const HirRegionExpr& e, const HirExpr& expr) {
   end_scope(mark);
 }
 
-} // namespace slang::hir
+} // namespace tulia::hir

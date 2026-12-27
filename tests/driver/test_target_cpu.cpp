@@ -4,20 +4,20 @@
 #include "processors.hpp"
 #include "std_program.hpp"
 
-#include "slang/codegen/target_cpu.hpp"
-#include "slang/driver/driver.hpp"
+#include "tulia/codegen/target_cpu.hpp"
+#include "tulia/driver/driver.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <sstream>
 #include <string>
 
-using slang::driver::Command;
-using slang::driver::DriverOptions;
-using slang::driver::Emit;
-using slang::driver_tests::kMisspelledProcessor;
-using slang::driver_tests::kWideAddition;
-using slang::driver_tests::kWideProcessor;
+using tulia::driver::Command;
+using tulia::driver::DriverOptions;
+using tulia::driver::Emit;
+using tulia::driver_tests::kMisspelledProcessor;
+using tulia::driver_tests::kWideAddition;
+using tulia::driver_tests::kWideProcessor;
 
 namespace {
 
@@ -48,7 +48,7 @@ int check_cpu(const std::string& cpu, std::string& err) {
   opts.emit = Emit::Ir;
   opts.target_cpu = cpu;
   opts.input_files = {"-"};
-  slang::driver::Driver driver(opts);
+  tulia::driver::Driver driver(opts);
   std::istringstream in(kSum);
   std::ostringstream out;
   std::ostringstream e;
@@ -67,10 +67,10 @@ int built_for(const std::string& name, const std::string& cpu, const std::string
       name, kSum,
       [cpu](DriverOptions& o) {
         o.target_cpu = cpu;
-        o.opt_level = slang::codegen::OptLevel::O2;
+        o.opt_level = tulia::codegen::OptLevel::O2;
       },
       check);
-  (void)slang::codegen::select_target_cpu("");
+  (void)tulia::codegen::select_target_cpu("");
   return status;
 }
 
@@ -83,8 +83,8 @@ TEST_CASE("The target CPU chooses the registers code may use", "[driver][target]
       std::string("objdump -d --no-show-raw-insn program | awk '/>:$/ { name = tolower($2) } "
                   "name !~ /asan|sanitizer|ubsan|lsan|intercept/ && /") +
       kWideAddition + "/ { print name, $0; found = 1 } END { exit !found }'";
-  CHECK(built_for("slang_target_base", "", "! " + has_wide) == 0);
-  CHECK(built_for("slang_target_wide", kWideProcessor, has_wide) == 0);
+  CHECK(built_for("tulia_target_base", "", "! " + has_wide) == 0);
+  CHECK(built_for("tulia_target_wide", kWideProcessor, has_wide) == 0);
 }
 
 TEST_CASE("A target CPU that LLVM does not know is rejected", "[driver][target]") {
@@ -92,9 +92,9 @@ TEST_CASE("A target CPU that LLVM does not know is rejected", "[driver][target]"
   CHECK(check_cpu(kMisspelledProcessor, err) != 0);
   CHECK(err.contains(std::string("unknown CPU '") + kMisspelledProcessor + "'"));
   CHECK(err.contains("did you mean"));
-  REQUIRE(slang::codegen::select_target_cpu("").has_value());
+  REQUIRE(tulia::codegen::select_target_cpu("").has_value());
 }
 
 TEST_CASE("A program built for the native processor runs", "[driver][target]") {
-  CHECK(built_for("slang_target_native", "native", "test \"$(./program)\" = 45") == 0);
+  CHECK(built_for("tulia_target_native", "native", "test \"$(./program)\" = 45") == 0);
 }

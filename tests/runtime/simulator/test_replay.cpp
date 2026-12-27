@@ -4,7 +4,7 @@
 #include "explore.hpp"
 #include "sync_layer.hpp"
 
-#include "slang/support/compiler.h"
+#include "tulia/support/compiler.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -17,8 +17,8 @@
 
 namespace {
 
-namespace sim = slang::rt::sim;
-namespace sync = slang::rt::sync;
+namespace sim = tulia::rt::sim;
+namespace sync = tulia::rt::sync;
 using sim::FindingKind;
 
 /// @brief Sets the variable that names the run to repeat, for one scope.
@@ -27,11 +27,11 @@ public:
   /// @brief Sets it.
   /// @param value Its value.
   explicit ReplayVariable(const std::string& value) {
-    ::setenv("SLANG_SIM_REPLAY", value.c_str(), 1);
+    ::setenv("TULIA_SIM_REPLAY", value.c_str(), 1);
   }
 
   ~ReplayVariable() {
-    ::unsetenv("SLANG_SIM_REPLAY");
+    ::unsetenv("TULIA_SIM_REPLAY");
   }
 
   ReplayVariable(const ReplayVariable&) = delete;
@@ -115,7 +115,7 @@ ChildResult run_in_child(const std::function<void()>& function) {
 /// @param errors The output.
 /// @return The value, empty if there is none.
 std::string printed_replay(const std::string& errors) {
-  const std::string_view before = "SLANG_SIM_REPLAY='";
+  const std::string_view before = "TULIA_SIM_REPLAY='";
   const std::size_t begin = errors.find(before);
   if (begin == std::string::npos)
     return "";
@@ -189,7 +189,7 @@ TEST_CASE("a replay skips other scenarios and rejects nonsense", "[simulator]") 
 
 TEST_CASE("a use after free names the run to repeat", "[simulator]") {
   sim::explore("hand-over, fixed", {}, [] { use_after_hand_over(false); });
-#if SLANG_HAS_ASAN
+#if TULIA_HAS_ASAN
   sim::Options exhaustive;
   exhaustive.random_runs = 0;
   sim::Options random;

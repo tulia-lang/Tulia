@@ -1,14 +1,14 @@
 /// @file
 /// @brief Which part of a value a reference points to, as far as the borrow checker follows it.
-#ifndef SLANG_LIB_SEMA_BORROW_PATH_HPP
-#define SLANG_LIB_SEMA_BORROW_PATH_HPP
+#ifndef TULIA_LIB_SEMA_BORROW_PATH_HPP
+#define TULIA_LIB_SEMA_BORROW_PATH_HPP
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief The way from a place to a part of it: fields, and pointers that are followed.
 ///
@@ -101,6 +101,6 @@ private:
   bool is_exact_ = true; ///< The reference points to the part itself, not somewhere in it.
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_BORROW_PATH_HPP
+#endif // TULIA_LIB_SEMA_BORROW_PATH_HPP

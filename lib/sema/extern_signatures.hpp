@@ -1,14 +1,14 @@
 /// @file
 /// @brief What an `extern` function, which another language defines, may take and give back.
 
-#ifndef SLANG_LIB_SEMA_EXTERN_SIGNATURES_HPP
-#define SLANG_LIB_SEMA_EXTERN_SIGNATURES_HPP
+#ifndef TULIA_LIB_SEMA_EXTERN_SIGNATURES_HPP
+#define TULIA_LIB_SEMA_EXTERN_SIGNATURES_HPP
 
 #include "module_analyzer.hpp"
 
 #include <memory>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Reports each parameter, and a result, that the other language would not read as meant.
 ///
@@ -29,6 +29,6 @@ void check_extern_signature(ModuleAnalyzer& sema, const FnSig& sig);
 [[nodiscard]] std::unique_ptr<hir::HirExpr> as_variadic_argument(ModuleAnalyzer& sema,
                                                                  std::unique_ptr<hir::HirExpr> arg);
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_EXTERN_SIGNATURES_HPP
+#endif // TULIA_LIB_SEMA_EXTERN_SIGNATURES_HPP

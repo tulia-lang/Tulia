@@ -3,18 +3,18 @@
 
 #include "borrow_pass.hpp"
 
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/support/format.hpp"
 
 #include <array>
 #include <optional>
 #include <utility>
 #include <variant>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 Loans BorrowPass::eval_kind(const HirExpr& expr, const HirLocalRef& ref) {
   const LocalId id = ref.local_id;
@@ -232,4 +232,4 @@ void BorrowPass::end_lent(const HirExpr& expr, const Loans& loans) {
   }
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

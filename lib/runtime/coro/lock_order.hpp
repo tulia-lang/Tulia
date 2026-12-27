@@ -14,8 +14,8 @@
 ///
 /// Kept out of ordinary builds and of the simulator, where kChecksLockOrder is false: it is one
 /// table behind one lock.
-#ifndef SLANG_RUNTIME_CORO_LOCK_ORDER_HPP
-#define SLANG_RUNTIME_CORO_LOCK_ORDER_HPP
+#ifndef TULIA_RUNTIME_CORO_LOCK_ORDER_HPP
+#define TULIA_RUNTIME_CORO_LOCK_ORDER_HPP
 
 #include "call_places.hpp"
 #include "lock_owner.hpp"
@@ -25,10 +25,10 @@
 #include <map>
 #include <vector>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief Whether locks tell program_lock_order() what happens to them.
-#ifdef SLANG_RT_RACE_DETECTOR
+#ifdef TULIA_RT_RACE_DETECTOR
 inline constexpr bool kChecksLockOrder = true;
 #else
 inline constexpr bool kChecksLockOrder = false;
@@ -56,18 +56,18 @@ public:
   /// @return Empty when the order is as before. Else the new step, and those seen earlier that lead
   ///         from `lock` back to a lock that the owner holds.
   [[nodiscard]] std::vector<Step> took(LockOwner owner, const void* lock, const Calls& place)
-      SLANG_EXCLUDES(lock_);
+      TULIA_EXCLUDES(lock_);
   /// @brief Notes a lock that was free and taken without waiting.
   /// @param owner Who has it.
   /// @param lock The lock.
-  void took_without_waiting(LockOwner owner, const void* lock) SLANG_EXCLUDES(lock_);
+  void took_without_waiting(LockOwner owner, const void* lock) TULIA_EXCLUDES(lock_);
   /// @brief Notes that a lock was given back.
   /// @param owner Who had it.
   /// @param lock The lock.
-  void gave_back(LockOwner owner, const void* lock) SLANG_EXCLUDES(lock_);
+  void gave_back(LockOwner owner, const void* lock) TULIA_EXCLUDES(lock_);
   /// @brief Forgets a lock that is destroyed; another may get its address.
   /// @param lock The lock.
-  void forget(const void* lock) SLANG_EXCLUDES(lock_);
+  void forget(const void* lock) TULIA_EXCLUDES(lock_);
 
 private:
   using Locks = std::vector<const void*>;
@@ -85,12 +85,12 @@ private:
   };
 
   [[nodiscard]] bool find_way(const void* from, const void* to, const Locks& guards, Locks& visited,
-                              std::vector<Step>& way) const SLANG_REQUIRES(lock_);
+                              std::vector<Step>& way) const TULIA_REQUIRES(lock_);
 
   sync::Lock lock_;
-  std::map<LockOwner, std::vector<Held>> held_ SLANG_GUARDED_BY(lock_);
+  std::map<LockOwner, std::vector<Held>> held_ TULIA_GUARDED_BY(lock_);
   /// By the lock that was held, then by the one that was taken.
-  std::map<const void*, std::map<const void*, Edge>> edges_ SLANG_GUARDED_BY(lock_);
+  std::map<const void*, std::map<const void*, Edge>> edges_ TULIA_GUARDED_BY(lock_);
 };
 
 /// @brief The one that all locks of the program report to.
@@ -102,6 +102,6 @@ private:
 /// @param place Code address of the call, or 0.
 void check_lock_order(const void* lock, std::uintptr_t place);
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_LOCK_ORDER_HPP
+#endif // TULIA_RUNTIME_CORO_LOCK_ORDER_HPP

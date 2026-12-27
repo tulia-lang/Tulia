@@ -8,7 +8,7 @@
 #include <string>
 #include <utility>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 void LineTable::find(std::uintptr_t pc, TraceFrame& frame) {
   const auto line = image_.section(".debug_line");
@@ -229,6 +229,6 @@ void LineTable::run_program(ByteReader& r, std::uintptr_t pc, std::size_t addres
   }
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
 #endif // __linux__

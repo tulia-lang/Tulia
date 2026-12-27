@@ -1,10 +1,10 @@
 /// @file
-/// @brief The commands and options of `slangc`, its help, and errors for wrong ones.
+/// @brief The commands and options of `tulia`, its help, and errors for wrong ones.
 
 #include "parsed_options.hpp"
 
-#include "slang/driver/driver.hpp"
-#include "slang/support/logger.hpp"
+#include "tulia/driver/driver.hpp"
+#include "tulia/support/logger.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -14,13 +14,13 @@
 #include <string>
 #include <vector>
 
-using namespace slang::driver;
-using namespace slang::support;
-using slang::driver_tests::parse;
+using namespace tulia::driver;
+using namespace tulia::support;
+using tulia::driver_tests::parse;
 
 TEST_CASE("The command line names a command and its files", "[driver]") {
   const auto dump = parse(
-      {"build", "--emit=tokens", "--log-level=debug", "--log-filter", "lexer,driver", "input.sl"});
+      {"build", "--emit=tokens", "--log-level=debug", "--log-filter", "lexer,driver", "input.tul"});
   REQUIRE(dump.has_value());
   CHECK(dump->command == Command::Build);
   CHECK(dump->emit == Emit::Tokens);
@@ -28,15 +28,15 @@ TEST_CASE("The command line names a command and its files", "[driver]") {
   CHECK(has_category(dump->log_categories, LogCategory::Lexer));
   CHECK(has_category(dump->log_categories, LogCategory::Driver));
   CHECK_FALSE(has_category(dump->log_categories, LogCategory::Codegen));
-  CHECK(dump->input_files == std::vector<std::string>{"input.sl"});
+  CHECK(dump->input_files == std::vector<std::string>{"input.tul"});
 
-  const auto run = parse({"run", "-O2", "a.sl", "--", "-x", "run"});
+  const auto run = parse({"run", "-O2", "a.tul", "--", "-x", "run"});
   REQUIRE(run.has_value());
   CHECK(run->command == Command::Run);
-  CHECK(run->opt_level == slang::codegen::OptLevel::O2);
+  CHECK(run->opt_level == tulia::codegen::OptLevel::O2);
   CHECK(run->run_args == std::vector<std::string>{"-x", "run"});
 
-  const auto build = parse({"build", "--count=alloc,coro", "-o", "x", "a.sl"});
+  const auto build = parse({"build", "--count=alloc,coro", "-o", "x", "a.tul"});
   REQUIRE(build.has_value());
   CHECK(build->command == Command::Build);
   CHECK(build->output_path == "x");
@@ -44,12 +44,12 @@ TEST_CASE("The command line names a command and its files", "[driver]") {
   CHECK_FALSE(build->profile_region);
   CHECK(build->profile_coro);
 
-  CHECK(build->error_format == slang::diag::ErrorFormat::Full);
-  CHECK(parse({"check", "--error-format=short", "a.sl"})->error_format ==
-        slang::diag::ErrorFormat::Short);
+  CHECK(build->error_format == tulia::diag::ErrorFormat::Full);
+  CHECK(parse({"check", "--error-format=short", "a.tul"})->error_format ==
+        tulia::diag::ErrorFormat::Short);
 
   CHECK(parse({"build"}).has_value());
-  CHECK(parse({"check", "a.sl", "b.sl"}).has_value());
+  CHECK(parse({"check", "a.tul", "b.tul"}).has_value());
   CHECK(parse({"check", "-"}).has_value());
   CHECK(parse({"repl"})->command == Command::Repl);
   CHECK(parse({"build", "--emit", "ast", "-"})->emit == Emit::Ast);
@@ -68,73 +68,73 @@ TEST_CASE("The command line names a command and its files", "[driver]") {
   CHECK(parse({"help", "--help"})->help_topic == Command::Help);
   CHECK(parse({"help", "help"})->help_topic == Command::Help);
   std::ostringstream own;
-  slang::driver::print_usage(own, Command::Help);
-  CHECK(own.str().starts_with("Usage: slangc help [options] [<command>]"));
+  tulia::driver::print_usage(own, Command::Help);
+  CHECK(own.str().starts_with("Usage: tulia help [options] [<command>]"));
 }
 
 TEST_CASE("Wrong command lines are rejected", "[driver]") {
   const std::vector<std::vector<const char*>> wrong = {
       {"bogus"},
-      {"a.sl"},
+      {"a.tul"},
       {"--bogus"},
-      {"run", "a.sl", "b.sl"},
-      {"run", "a.sl", "--bogus"},
-      {"run", "a.sl", "-o", "x"},
-      {"run", "a.sl", "--emit-comments"},
-      {"build", "a.sl", "b.sl"},
-      {"build", "a.sl", "-o"},
-      {"build", "a.sl", "--count=bogus"},
-      {"build", "a.sl", "--", "x"},
+      {"run", "a.tul", "b.tul"},
+      {"run", "a.tul", "--bogus"},
+      {"run", "a.tul", "-o", "x"},
+      {"run", "a.tul", "--emit-comments"},
+      {"build", "a.tul", "b.tul"},
+      {"build", "a.tul", "-o"},
+      {"build", "a.tul", "--count=bogus"},
+      {"build", "a.tul", "--", "x"},
       {"test", "--alone"},
-      {"check", "--emit-obj", "a.sl"},
-      {"check", "--error-format=bogus", "a.sl"},
+      {"check", "--emit-obj", "a.tul"},
+      {"check", "--error-format=bogus", "a.tul"},
       {"dump"},
-      {"dump", "bogus", "a.sl"},
+      {"dump", "bogus", "a.tul"},
       {"dump", "ast"},
-      {"dump", "ast", "a.sl", "b.sl"},
-      {"repl", "a.sl"},
+      {"dump", "ast", "a.tul", "b.tul"},
+      {"repl", "a.tul"},
       {"explain"},
-      {"build", "--emit=bogus", "a.sl"},
-      {"build", "--emit-obj", "a.sl"},
-      {"check", "--emit=ir", "a.sl"},
-      {"run", "-O7", "a.sl"},
-      {"check", "-O2", "a.sl"},
+      {"build", "--emit=bogus", "a.tul"},
+      {"build", "--emit-obj", "a.tul"},
+      {"check", "--emit=ir", "a.tul"},
+      {"run", "-O7", "a.tul"},
+      {"check", "-O2", "a.tul"},
       {"explain", "--deny-warnings", "S0001"},
       {"help", "bogus"},
-      {"run", "--fail-fast=yes", "a.sl"},
-      {"run", "--asan", "a.sl"},
-      {"run", "--race", "a.sl"},
-      {"build", "--asan", "--race", "a.sl"},
+      {"run", "--fail-fast=yes", "a.tul"},
+      {"run", "--asan", "a.tul"},
+      {"run", "--race", "a.tul"},
+      {"build", "--asan", "--race", "a.tul"},
   };
   for (const auto& args : wrong) {
     std::string line;
     for (const char* arg : args)
       line += std::string(" ") + arg;
-    INFO("slangc" << line);
+    INFO("tulia" << line);
     CHECK_FALSE(parse(args).has_value());
   }
 }
 
 TEST_CASE("Flags that became commands name their replacement", "[driver]") {
   const std::vector<std::pair<const char*, const char*>> replaced = {
-      {"--run", "slangc run"},
-      {"--repl", "slangc repl"},
-      {"--dump-tokens", "slangc build --emit=tokens"},
-      {"--dump-ast", "slangc build --emit=ast"},
-      {"--emit-hir", "slangc build --emit=hir"},
-      {"--emit-ir", "slangc build --emit=ir"},
-      {"--no-tokens", "slangc check"},
+      {"--run", "tulia run"},
+      {"--repl", "tulia repl"},
+      {"--dump-tokens", "tulia build --emit=tokens"},
+      {"--dump-ast", "tulia build --emit=ast"},
+      {"--emit-hir", "tulia build --emit=hir"},
+      {"--emit-ir", "tulia build --emit=ir"},
+      {"--no-tokens", "tulia check"},
   };
   for (const auto& [flag, command] : replaced) {
     INFO(flag);
-    const auto first = parse({flag, "a.sl"});
+    const auto first = parse({flag, "a.tul"});
     REQUIRE_FALSE(first.has_value());
     CHECK(first.error().contains(command));
-    const auto later = parse({"check", "a.sl", flag});
+    const auto later = parse({"check", "a.tul", flag});
     REQUIRE_FALSE(later.has_value());
     CHECK(later.error().contains(command));
   }
-  CHECK(parse({"a.sl"}).error().contains("slangc run a.sl"));
+  CHECK(parse({"a.tul"}).error().contains("tulia run a.tul"));
 }
 
 TEST_CASE("Every command has its own help, and misspelt words a suggestion", "[driver][cli]") {
@@ -151,7 +151,7 @@ TEST_CASE("Every command has its own help, and misspelt words a suggestion", "[d
   for (const char* command : {"run", "build", "check", "test", "explain", "repl", "help"}) {
     INFO(command);
     const std::string help = run({command, "--help"});
-    CHECK(help.starts_with(std::string("Usage: slangc ") + command));
+    CHECK(help.starts_with(std::string("Usage: tulia ") + command));
     CHECK(run({"help", command}) == help);
     CHECK(run({command, "-h"}) == help);
     // Lines fit a terminal of 80 columns.
@@ -160,22 +160,22 @@ TEST_CASE("Every command has its own help, and misspelt words a suggestion", "[d
   }
   CHECK(run({"build", "--help"}).contains("--emit="));
   CHECK_FALSE(run({"check", "--help"}).contains("--emit="));
-  CHECK(run({"help"}).contains("'slangc help <command>'"));
-  CHECK(run({"--version"}).starts_with("slangc "));
+  CHECK(run({"help"}).contains("'tulia help <command>'"));
+  CHECK(run({"--version"}).starts_with("tulia "));
 
-  CHECK(parse({"biuld", "a.sl"}).error().contains("did you mean 'build'?"));
-  CHECK(parse({"build", "--emti=ir", "a.sl"}).error().contains("did you mean '--emit'?"));
-  CHECK(parse({"dump", "ir", "a.sl"})
+  CHECK(parse({"biuld", "a.tul"}).error().contains("did you mean 'build'?"));
+  CHECK(parse({"build", "--emti=ir", "a.tul"}).error().contains("did you mean '--emit'?"));
+  CHECK(parse({"dump", "ir", "a.tul"})
             .error()
-            .contains("'slangc dump ir' is now 'slangc build --emit=ir'"));
-  CHECK(parse({"check", "--emit=ir", "a.sl"}).error().contains("'--emit' is for 'slangc build'"));
-  CHECK(parse({"check", "--target=aarch64-linux-gnu", "a.sl"}).has_value());
-  CHECK(parse({"build", "--emit-obj", "a.sl"}).error().contains("--emit=obj"));
+            .contains("'tulia dump ir' is now 'tulia build --emit=ir'"));
+  CHECK(parse({"check", "--emit=ir", "a.tul"}).error().contains("'--emit' is for 'tulia build'"));
+  CHECK(parse({"check", "--target=aarch64-linux-gnu", "a.tul"}).has_value());
+  CHECK(parse({"build", "--emit-obj", "a.tul"}).error().contains("--emit=obj"));
 }
 
 TEST_CASE("run, test, and -O0 check for overflow, other builds when told", "[driver]") {
   const auto checks = [](std::vector<const char*> args) {
-    args.push_back("a.sl");
+    args.push_back("a.tul");
     const auto options = parse(std::move(args));
     REQUIRE(options.has_value());
     return checks_overflow(*options);
@@ -190,14 +190,14 @@ TEST_CASE("run, test, and -O0 check for overflow, other builds when told", "[dri
 
 TEST_CASE("Limit options validate values and keep the last repeated value", "[driver][cli]") {
   const auto ok = parse(
-      {"check", "--error-limit=25", "--warning-limit", "10", "--file-size-limit=64M", "a.sl"});
+      {"check", "--error-limit=25", "--warning-limit", "10", "--file-size-limit=64M", "a.tul"});
   REQUIRE(ok.has_value());
   CHECK(ok->error_limit == 25);
   CHECK(ok->warning_limit == 10);
   CHECK(ok->file_size_limit == (std::uintmax_t{64} << 20U));
 
   const auto zero =
-      parse({"check", "--error-limit=0", "--warning-limit=0", "--file-size-limit=0", "a.sl"});
+      parse({"check", "--error-limit=0", "--warning-limit=0", "--file-size-limit=0", "a.tul"});
   REQUIRE(zero.has_value());
   CHECK(zero->error_limit == 0);
   CHECK(zero->warning_limit == 0);
@@ -206,7 +206,7 @@ TEST_CASE("Limit options validate values and keep the last repeated value", "[dr
   // Repeated options keep the last value.
   const auto repeated =
       parse({"check", "--error-limit=5", "--error-limit=42", "--warning-limit=3",
-             "--warning-limit=7", "--file-size-limit=1M", "--file-size-limit=2M", "a.sl"});
+             "--warning-limit=7", "--file-size-limit=1M", "--file-size-limit=2M", "a.tul"});
   REQUIRE(repeated.has_value());
   CHECK(repeated->error_limit == 42);
   CHECK(repeated->warning_limit == 7);
@@ -214,14 +214,14 @@ TEST_CASE("Limit options validate values and keep the last repeated value", "[dr
 
   // Missing, negative, and malformed values are rejected.
   CHECK_FALSE(parse({"check", "--error-limit"}).has_value());
-  CHECK_FALSE(parse({"check", "--error-limit=-1", "a.sl"}).has_value());
-  CHECK_FALSE(parse({"check", "--error-limit=abc", "a.sl"}).has_value());
+  CHECK_FALSE(parse({"check", "--error-limit=-1", "a.tul"}).has_value());
+  CHECK_FALSE(parse({"check", "--error-limit=abc", "a.tul"}).has_value());
   CHECK_FALSE(parse({"check", "--warning-limit"}).has_value());
-  CHECK_FALSE(parse({"check", "--warning-limit=-2", "a.sl"}).has_value());
-  CHECK_FALSE(parse({"check", "--warning-limit=xyz", "a.sl"}).has_value());
+  CHECK_FALSE(parse({"check", "--warning-limit=-2", "a.tul"}).has_value());
+  CHECK_FALSE(parse({"check", "--warning-limit=xyz", "a.tul"}).has_value());
   CHECK_FALSE(parse({"check", "--file-size-limit"}).has_value());
-  CHECK_FALSE(parse({"check", "--file-size-limit=10X", "a.sl"}).has_value());
-  CHECK_FALSE(parse({"check", "--file-size-limit=-5M", "a.sl"}).has_value());
+  CHECK_FALSE(parse({"check", "--file-size-limit=10X", "a.tul"}).has_value());
+  CHECK_FALSE(parse({"check", "--file-size-limit=-5M", "a.tul"}).has_value());
 
   // Command scope checks.
   CHECK_FALSE(parse({"cache", "--error-limit=10"}).has_value());

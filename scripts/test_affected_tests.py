@@ -7,14 +7,14 @@ from pathlib import Path
 from affected_tests import Selection, belongs_to, compiled_again, tests_in
 
 SOURCES = {
-    "include/slang/parser/parser.hpp": '#include "slang/parser/token.hpp"\n',
-    "include/slang/parser/token.hpp": "",
-    "lib/parser/parser.cpp": '#include "slang/parser/parser.hpp"\n#include "detail/words.hpp"\n',
+    "include/tulia/parser/parser.hpp": '#include "tulia/parser/token.hpp"\n',
+    "include/tulia/parser/token.hpp": "",
+    "lib/parser/parser.cpp": '#include "tulia/parser/parser.hpp"\n#include "detail/words.hpp"\n',
     "lib/parser/detail/words.hpp": "",
-    "lib/sema/sema.cpp": '  #  include "slang/parser/parser.hpp"\n',
+    "lib/sema/sema.cpp": '  #  include "tulia/parser/parser.hpp"\n',
     "lib/runtime/coro/task.cpp": '#include "task.hpp"\n',
     "lib/runtime/coro/task.hpp": "",
-    "tests/parser/test_parser.cpp": '#include "slang/parser/parser.hpp"\n',
+    "tests/parser/test_parser.cpp": '#include "tulia/parser/parser.hpp"\n',
 }
 PARSER = {"lib/parser/parser.cpp", "tests/parser/test_parser.cpp"}
 COMPILER = {"lib/parser/parser.cpp", "lib/sema/sema.cpp", "lib/runtime/coro/task.cpp"}
@@ -26,7 +26,7 @@ def concerned(*changed: str) -> tuple[bool, bool, bool]:
     selection = Selection(changed, SOURCES)
     return (
         selection.concerns_program("tests/test_parser", PARSER),
-        selection.concerns_program("tools/slangc/slangc", COMPILER),
+        selection.concerns_program("tools/tulia/tulia", COMPILER),
         selection.concerns_program("tests/test_simulator", SIMULATOR),
     )
 
@@ -49,11 +49,11 @@ def main() -> int:
     everything = (True, True, True)
     nothing = (False, False, False)
     page = Selection(["docs/guide/errors.md"], SOURCES)
-    program = Selection(["tests/lang/types/a.run.sl"], SOURCES)
+    program = Selection(["tests/lang/types/a.run.tul"], SOURCES)
     results = [
         expect(
             "a header reaches what includes it through another one",
-            compiled_again(["include/slang/parser/token.hpp"], SOURCES),
+            compiled_again(["include/tulia/parser/token.hpp"], SOURCES),
             {path for path in SOURCES if "runtime" not in path and "words" not in path},
         ),
         expect(
@@ -67,7 +67,7 @@ def main() -> int:
         expect("a preset", concerned("CMakePresets.json"), everything),
         expect("a kind of file nobody thought of", concerned("lib/sema/table.xyz"), everything),
         expect("data of tests", concerned("tests/data/numbers.json"), everything),
-        expect("the library", concerned("std/core/core.sl"), (False, True, False)),
+        expect("the library", concerned("std/core/core.tul"), (False, True, False)),
         expect("a script", concerned("scripts/format.sh", ".clang-format"), nothing),
         expect("a page", concerned("docs/guide/errors.md"), nothing),
         expect("a page and its examples", page.concerns_test("docs.examples.2"), True),
@@ -79,11 +79,11 @@ def main() -> int:
             True,
         ),
         expect("a source of the compiler", readers("lib/sema/sema.cpp"), {"test_portability"}),
-        expect("the grammar", readers("docs/simple_lang.g4"), {"test_lexer"}),
-        expect("the lexer grammar", readers("docs/simple_lang_lexer.g4"), {"test_lexer"}),
+        expect("the grammar", readers("docs/Tulia.g4"), {"test_lexer"}),
+        expect("the lexer grammar", readers("docs/TuliaLexer.g4"), {"test_lexer"}),
         expect(
             "the grammar check",
-            Selection(["docs/simple_lang.g4"], SOURCES).concerns_test("docs.grammar"),
+            Selection(["docs/Tulia.g4"], SOURCES).concerns_test("docs.grammar"),
             True,
         ),
         expect(
@@ -91,11 +91,11 @@ def main() -> int:
             Selection(["tests/grammar/check_grammar.py"], SOURCES).concerns_test("docs.grammar"),
             True,
         ),
-        expect("a program", readers("tests/lang/types/a.run.sl"), {"test_targets"}),
+        expect("a program", readers("tests/lang/types/a.run.tul"), {"test_targets"}),
         expect("another page", readers("docs/guide/errors.md"), set()),
         expect(
             "a header that Clang reads",
-            readers("include/slang/runtime/rt_io.h"),
+            readers("include/tulia/runtime/rt_io.h"),
             {"test_portability", "test_targets"},
         ),
         expect("a page and a language test", page.concerns_test("lang.types"), False),
@@ -107,7 +107,7 @@ def main() -> int:
             (False, True, False),
         ),
     ]
-    for program, language in (("tools/slangc/slangc", True), ("tests/test_parser", False)):
+    for program, language in (("tools/tulia/tulia", True), ("tests/test_parser", False)):
         shares = [belongs_to(share, program) for share in ("language", "parts", "all")]
         results.append(expect(f"the share of {program}", shares, [language, not language, True]))
 

@@ -1,18 +1,18 @@
 /// @file
 /// @brief The case in which each kind of name is written (design: "Names").
 
-#ifndef SLANG_LIB_SEMA_NAME_CASE_HPP
-#define SLANG_LIB_SEMA_NAME_CASE_HPP
+#ifndef TULIA_LIB_SEMA_NAME_CASE_HPP
+#define TULIA_LIB_SEMA_NAME_CASE_HPP
 
-#include "slang/ast/fwd.hpp"
-#include "slang/source/source_buffer.hpp"
+#include "tulia/ast/fwd.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <cstdint>
 #include <functional>
 #include <string>
 #include <string_view>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief How the words of a name are joined.
 enum class NameCase : std::uint8_t {
@@ -47,6 +47,6 @@ using CaseReport = std::function<void(std::string_view name, NameCase wanted, so
 /// @param report Called for each name in a wrong case.
 void check_name_cases(const ast::Program& program, const CaseReport& report);
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_NAME_CASE_HPP
+#endif // TULIA_LIB_SEMA_NAME_CASE_HPP

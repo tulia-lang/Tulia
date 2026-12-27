@@ -12,9 +12,9 @@
 
 #include <cstdint>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 llvm::Value* IntrinsicsEmitter::bitcast_vec(llvm::Value* val, llvm::Type* dst_ty) {
   if (val->getType() == dst_ty)
@@ -184,4 +184,4 @@ llvm::Value* IntrinsicsEmitter::emit(std::string_view name, const std::vector<ll
   return nullptr;
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

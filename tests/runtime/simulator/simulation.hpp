@@ -14,8 +14,8 @@
 ///    with that deadline can go on at once, in any order.
 ///  - The first finding ends the run. There are no exceptions to unwind the threads with, so their
 ///    stacks are dropped and what they own is not destroyed.
-#ifndef SLANG_TESTS_SIMULATOR_SIMULATION_HPP
-#define SLANG_TESTS_SIMULATOR_SIMULATION_HPP
+#ifndef TULIA_TESTS_SIMULATOR_SIMULATION_HPP
+#define TULIA_TESTS_SIMULATOR_SIMULATION_HPP
 
 #include "fiber.hpp"
 #include "finding.hpp"
@@ -30,7 +30,7 @@
 #include <utility>
 #include <vector>
 
-namespace slang::rt::sim {
+namespace tulia::rt::sim {
 
 /// A wait without a deadline.
 inline constexpr std::int64_t kNoDeadline = std::numeric_limits<std::int64_t>::max();
@@ -214,6 +214,6 @@ private:
   bool prints_stacks_ = false;
 };
 
-} // namespace slang::rt::sim
+} // namespace tulia::rt::sim
 
-#endif // SLANG_TESTS_SIMULATOR_SIMULATION_HPP
+#endif // TULIA_TESTS_SIMULATOR_SIMULATION_HPP

@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <new>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 void* allocate_block(std::size_t bytes, std::size_t align) {
   Worker* const worker = Worker::current();
@@ -45,4 +45,4 @@ void destroy_task(Task& task) noexcept {
   free_block(&task, bytes);
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

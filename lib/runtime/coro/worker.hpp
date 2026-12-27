@@ -8,8 +8,8 @@
 /// A *turn* is the time from taking a task to its next stop. The monitor watches turns through one
 /// atomic word, in which a turn has a number, so that a late look at an old turn cannot be mistaken
 /// for the present one.
-#ifndef SLANG_RUNTIME_CORO_WORKER_HPP
-#define SLANG_RUNTIME_CORO_WORKER_HPP
+#ifndef TULIA_RUNTIME_CORO_WORKER_HPP
+#define TULIA_RUNTIME_CORO_WORKER_HPP
 
 #include "frame_memory.hpp"
 #include "sync_layer.hpp"
@@ -18,7 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 class Scheduler;
 class WorkerPool;
@@ -155,6 +155,6 @@ private:
   Worker* worker_;
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_WORKER_HPP
+#endif // TULIA_RUNTIME_CORO_WORKER_HPP

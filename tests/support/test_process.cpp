@@ -1,9 +1,9 @@
 /// @file
-/// @brief Tests of slang::support::run_process.
+/// @brief Tests of tulia::support::run_process.
 
 #include "temp_dir.hpp"
 
-#include "slang/support/process.hpp"
+#include "tulia/support/process.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -12,8 +12,8 @@
 #include <cstdlib>
 #include <string>
 
-using slang::support::ProcessResult;
-using slang::support::run_process;
+using tulia::support::ProcessResult;
+using tulia::support::run_process;
 
 namespace {
 
@@ -66,17 +66,17 @@ TEST_CASE("Processes get input and can print more than a pipe holds", "[process]
 }
 
 TEST_CASE("Processes get a changed environment", "[process]") {
-  const std::string print = "echo \"$SLANG_A,$SLANG_B,${SLANG_C-unset}\"";
-  ::setenv("SLANG_A", "old", 1);
-  ::setenv("SLANG_C", "kept", 1);
+  const std::string print = "echo \"$TULIA_A,$TULIA_B,${TULIA_C-unset}\"";
+  ::setenv("TULIA_A", "old", 1);
+  ::setenv("TULIA_C", "kept", 1);
   const auto changed = run_process(
-      {.args = {"sh", "-c", print}, .environment = {"SLANG_A=1", "SLANG_B=x=y", "SLANG_C"}});
+      {.args = {"sh", "-c", print}, .environment = {"TULIA_A=1", "TULIA_B=x=y", "TULIA_C"}});
   REQUIRE(changed.has_value());
   CHECK(changed->out == "1,x=y,unset\n");
   // This process keeps its own.
   CHECK(run_script(print).out == "old,,kept\n");
-  ::unsetenv("SLANG_A");
-  ::unsetenv("SLANG_C");
+  ::unsetenv("TULIA_A");
+  ::unsetenv("TULIA_C");
 }
 
 TEST_CASE("Processes that run too long are killed with their children", "[process]") {
@@ -113,9 +113,9 @@ TEST_CASE("Processes that run too long are killed with their children", "[proces
 }
 
 TEST_CASE("unique_temp_dir produces distinct paths with prefix and pid", "[process]") {
-  const auto a = slang::test_support::unique_temp_dir("slang_utd");
-  const auto b = slang::test_support::unique_temp_dir("slang_utd");
+  const auto a = tulia::test_support::unique_temp_dir("tulia_utd");
+  const auto b = tulia::test_support::unique_temp_dir("tulia_utd");
   CHECK(a != b);
-  CHECK(a.filename().string().starts_with("slang_utd_"));
+  CHECK(a.filename().string().starts_with("tulia_utd_"));
   CHECK(a.filename().string().contains(std::to_string(::getpid())));
 }

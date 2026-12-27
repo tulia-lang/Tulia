@@ -1,15 +1,15 @@
 /// @file
 /// @brief Small text helpers of the test runner, shared by its files.
 
-#ifndef SLANG_TESTS_LANG_RUNNER_TEXT_HPP
-#define SLANG_TESTS_LANG_RUNNER_TEXT_HPP
+#ifndef TULIA_TESTS_LANG_RUNNER_TEXT_HPP
+#define TULIA_TESTS_LANG_RUNNER_TEXT_HPP
 
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
-namespace slang::lang_test::detail {
+namespace tulia::lang_test::detail {
 
 /// @brief Reads a whole number.
 /// @param text Digits.
@@ -32,10 +32,10 @@ std::vector<std::string_view> lines(std::string_view text);
 std::string_view trim(std::string_view text);
 
 /// @brief Keeps only the text of `///` comments, on the same lines.
-/// @param source A simple_lang file.
+/// @param source A Tulia file.
 /// @return Markdown with an empty line for every line of code.
 std::string doc_comments(std::string_view source);
 
-} // namespace slang::lang_test::detail
+} // namespace tulia::lang_test::detail
 
-#endif // SLANG_TESTS_LANG_RUNNER_TEXT_HPP
+#endif // TULIA_TESTS_LANG_RUNNER_TEXT_HPP

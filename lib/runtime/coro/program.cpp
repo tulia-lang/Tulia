@@ -9,23 +9,23 @@
 #include "task_fiber.hpp"
 #include "turn_hooks.hpp"
 
-#include "slang/runtime/rt_panic.h"
-#include "slang/runtime/rt_process.h"
-#include "slang/runtime/rt_string.h"
-#include "slang/runtime/rt_test.h"
+#include "tulia/runtime/rt_panic.h"
+#include "tulia/runtime/rt_process.h"
+#include "tulia/runtime/rt_string.h"
+#include "tulia/runtime/rt_test.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <string>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 using sync::LockScope;
 
 namespace {
 sync::Lock g_making_scheduler;
 sync::Lock g_exit_wait_lock;
-ExitWait g_exit_wait SLANG_GUARDED_BY(g_exit_wait_lock);
+ExitWait g_exit_wait TULIA_GUARDED_BY(g_exit_wait_lock);
 /// Whether the program goes on to its end although some tasks have not stopped.
 sync::Atomic<bool> g_tasks_are_left{false};
 
@@ -34,9 +34,9 @@ sync::Atomic<bool> g_tasks_are_left{false};
 /// @return False when some tasks still run.
 bool end_tasks(Scheduler& scheduler) {
   const std::int64_t main_ended = sync::now_ns();
-  slang_rt_stdout_flush_if_free(); // from here on a signal ends the program at once
+  tulia_rt_stdout_flush_if_free(); // from here on a signal ends the program at once
   if (TaskFiber::was_one_missing())
-    print_message("slang: --race tells " + std::to_string(kMostFibers) +
+    print_message("tulia: --race tells " + std::to_string(kMostFibers) +
                   " coroutines apart at a time, and there were more: it may have missed races "
                   "between the others\n");
   restore_stop_signals();
@@ -46,15 +46,15 @@ bool end_tasks(Scheduler& scheduler) {
     wait = g_exit_wait;
   }
   wait = read_exit_wait(wait);
-  const bool is_test = slang_rt_test_is_running() != 0;
+  const bool is_test = tulia_rt_test_is_running() != 0;
   if (is_test && !scheduler.stop_if_tasks_are_left(
                      main_ended + std::min(wait.report_after_ns, wait.longest_ns) / 2))
-    print_message("slang: some coroutines still run after the test, so it is not known "
+    print_message("tulia: some coroutines still run after the test, so it is not known "
                   "whether others wait forever\n");
   if (end_detached_tasks(scheduler, wait, main_ended))
     return true;
   if (is_test)
-    slang_rt_panic("RT0027", "the test has ended, but coroutines still run");
+    tulia_rt_panic("RT0027", "the test has ended, but coroutines still run");
   g_tasks_are_left.store(true);
   return false;
 }
@@ -79,7 +79,7 @@ std::int64_t run_main_task(FrameHeader& first_frame, std::int64_t (*status_of)(v
   scheduler.run_main(main_task, [&](bool is_first_thread) {
     status = status_of(result);
     if (!is_first_thread && !end_tasks(scheduler))
-      slang_rt_process_exit(static_cast<std::int32_t>(status));
+      tulia_rt_process_exit(static_cast<std::int32_t>(status));
   });
   main_task.drop_reference();
   return status;
@@ -104,4 +104,4 @@ bool end_program() {
   return true;
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

@@ -23,7 +23,7 @@
             "description": "Debug linked against a local LLVM 21 build with assertions enabled (mise run llvm:assertions)",
             "inherits": ["debug"],
             "binaryDir": "build/debug-llvm-assertions",
-            "cacheVariables": { "SIMPLE_LANG_LLVM_ASSERTIONS": true }
+            "cacheVariables": { "TULIA_LLVM_ASSERTIONS": true }
         },
         {
             "name": "debug-gcc",
@@ -42,7 +42,7 @@
             "binaryDir": "build/short",
             "cacheVariables": {
                 "CMAKE_CXX_FLAGS_DEBUG": "-g1",
-                "SIMPLE_LANG_SANITIZERS": "address"
+                "TULIA_SANITIZERS": "address"
             }
         },
         {
@@ -51,7 +51,7 @@
             "binaryDir": "build/short-gcc",
             "cacheVariables": {
                 "CMAKE_CXX_COMPILER": "g++-15",
-                "SIMPLE_LANG_SANITIZERS": "none"
+                "TULIA_SANITIZERS": "none"
             }
         },
         {
@@ -82,8 +82,8 @@
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "RelWithDebInfo",
                 "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O1 -g1",
-                "SIMPLE_LANG_ENABLE_FUZZING": true,
-                "SIMPLE_LANG_ENABLE_TESTING": false
+                "TULIA_ENABLE_FUZZING": true,
+                "TULIA_ENABLE_TESTING": false
             }
         },
         {
@@ -94,8 +94,8 @@
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "RelWithDebInfo",
                 "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O1 -g1",
-                "SIMPLE_LANG_SANITIZERS": "none",
-                "SIMPLE_LANG_ENABLE_COVERAGE": true
+                "TULIA_SANITIZERS": "none",
+                "TULIA_ENABLE_COVERAGE": true
             }
         }
     ],

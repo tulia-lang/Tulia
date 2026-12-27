@@ -1,5 +1,5 @@
 add_library(
-    slang_parser
+    tulia_parser
     STATIC
     control_flow.cpp
     declarations.cpp
@@ -12,10 +12,10 @@ add_library(
     types.cpp
 )
 
-target_include_directories(slang_parser PUBLIC "${PROJECT_SOURCE_DIR}/include")
+target_include_directories(tulia_parser PUBLIC "${PROJECT_SOURCE_DIR}/include")
 
 target_link_libraries(
-    slang_parser
-    PUBLIC slang_ast slang_lexer slang_diag slang_support
-    PRIVATE slang_compiler_options
+    tulia_parser
+    PUBLIC tulia_ast tulia_lexer tulia_diag tulia_support
+    PRIVATE tulia_compiler_options
 )

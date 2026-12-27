@@ -1,8 +1,8 @@
-#include "slang/bigint/bigint.hpp"
+#include "tulia/bigint/bigint.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
-using slang::BigInt;
+using tulia::BigInt;
 
 TEST_CASE("BigInt comparisons and three-way ordering", "[bigint][compare]") {
   const BigInt zero{};

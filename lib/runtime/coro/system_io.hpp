@@ -3,16 +3,16 @@
 ///
 /// Purpose: another system needs an implementation of this file and of poller.hpp, and nothing else
 /// of the runtime's input and output changes. posix_io.cpp is the one for Linux, macOS and the
-/// BSDs. Errors are the system's numbers; slang_rt_os_error_kind() gives them a meaning that is the
+/// BSDs. Errors are the system's numbers; tulia_rt_os_error_kind() gives them a meaning that is the
 /// same everywhere.
-#ifndef SLANG_RUNTIME_CORO_SYSTEM_IO_HPP
-#define SLANG_RUNTIME_CORO_SYSTEM_IO_HPP
+#ifndef TULIA_RUNTIME_CORO_SYSTEM_IO_HPP
+#define TULIA_RUNTIME_CORO_SYSTEM_IO_HPP
 
 #include <array>
 #include <cstdint>
 #include <span>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 enum class Side : std::uint8_t;
 
@@ -32,12 +32,12 @@ void close_descriptor(int fd) noexcept;
 /// @brief Reads what is there.
 /// @param fd Descriptor that does not block.
 /// @param into Where to; not empty.
-/// @return Bytes read, 0 at the end, SLANG_IO_NOT_NOW, or the error negated.
+/// @return Bytes read, 0 at the end, TULIA_IO_NOT_NOW, or the error negated.
 [[nodiscard]] std::int64_t read_now(int fd, std::span<std::uint8_t> into) noexcept;
 /// @brief Writes as much as there is room for.
 /// @param fd Descriptor that does not block.
 /// @param from Bytes; not empty.
-/// @return Bytes written, SLANG_IO_NOT_NOW, or the error negated.
+/// @return Bytes written, TULIA_IO_NOT_NOW, or the error negated.
 [[nodiscard]] std::int64_t write_now(int fd, std::span<const std::uint8_t> from) noexcept;
 /// @brief Gives an open file another descriptor, above those of the standard streams, which is not
 ///        given to other programs.
@@ -55,6 +55,6 @@ void close_descriptor(int fd) noexcept;
 void wait_until_ready(int fd, Side side) noexcept;
 /// @}
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_SYSTEM_IO_HPP
+#endif // TULIA_RUNTIME_CORO_SYSTEM_IO_HPP

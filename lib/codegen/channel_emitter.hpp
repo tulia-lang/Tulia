@@ -4,19 +4,19 @@
 /// Values travel as their bytes: the runtime copies them between slots in the frames of sender and
 /// receiver, and never looks inside. A value that could not be sent, because the coroutine was
 /// cancelled or another arm of a `select` was faster, is destroyed here.
-#ifndef SLANG_LIB_CODEGEN_CHANNEL_EMITTER_HPP
-#define SLANG_LIB_CODEGEN_CHANNEL_EMITTER_HPP
+#ifndef TULIA_LIB_CODEGEN_CHANNEL_EMITTER_HPP
+#define TULIA_LIB_CODEGEN_CHANNEL_EMITTER_HPP
 
 #include "emitter_state.hpp"
 
-#include "slang/hir/expressions.hpp"
+#include "tulia/hir/expressions.hpp"
 
 #include <llvm/IR/Instructions.h>
 #include <llvm/IR/Value.h>
 
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 class IrEmitter;
 
@@ -81,6 +81,6 @@ private:
   IrEmitter& e_;
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_CHANNEL_EMITTER_HPP
+#endif // TULIA_LIB_CODEGEN_CHANNEL_EMITTER_HPP

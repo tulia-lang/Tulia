@@ -1,13 +1,13 @@
 /// @file
 /// @brief Table of every diagnostic and trap code.
 
-#include "slang/diag/codes.hpp"
+#include "tulia/diag/codes.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 
-namespace slang::diag {
+namespace tulia::diag {
 
 namespace {
 
@@ -15,9 +15,9 @@ namespace {
 constexpr std::array kCodes{
 // Doxygen cannot read the list; docs/errors/ describes each code.
 /// @cond
-#define SLANG_CODE(code, kind, title) CodeInfo{Code::code, #code, CodeKind::kind, title},
-#include "slang/diag/codes.def"
-#undef SLANG_CODE
+#define TULIA_CODE(code, kind, title) CodeInfo{Code::code, #code, CodeKind::kind, title},
+#include "tulia/diag/codes.def"
+#undef TULIA_CODE
     /// @endcond
 };
 static_assert(kCodes.size() <= 256, "Code needs a wider underlying type");
@@ -48,4 +48,4 @@ std::optional<Code> find_code(std::string_view name) noexcept {
   return it->code;
 }
 
-} // namespace slang::diag
+} // namespace tulia::diag

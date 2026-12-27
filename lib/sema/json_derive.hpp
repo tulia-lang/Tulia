@@ -1,12 +1,12 @@
 /// @file
 /// @brief Expands `derive_to_json(writer, value)` into calls on a JSON writer.
 
-#ifndef SLANG_SEMA_JSON_DERIVE_HPP
-#define SLANG_SEMA_JSON_DERIVE_HPP
+#ifndef TULIA_SEMA_JSON_DERIVE_HPP
+#define TULIA_SEMA_JSON_DERIVE_HPP
 
-#include "slang/ast/arena.hpp"
-#include "slang/ast/fwd.hpp"
-#include "slang/hir/module.hpp"
+#include "tulia/ast/arena.hpp"
+#include "tulia/ast/fwd.hpp"
+#include "tulia/hir/module.hpp"
 
 #include <functional>
 #include <string>
@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief What the expansion needs to know about the types of the module.
 struct JsonDeriveQueries {
@@ -51,6 +51,6 @@ JsonDerivation derive_json(ast::BumpArena& arena, const hir::HirModule& mod,
                            const JsonDeriveQueries& queries, const ast::Expr* writer,
                            const ast::Expr* value, hir::TypeId type, source::SourceSpan span);
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_SEMA_JSON_DERIVE_HPP
+#endif // TULIA_SEMA_JSON_DERIVE_HPP

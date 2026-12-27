@@ -3,8 +3,8 @@
 ///
 /// Only the innermost function of a coroutine is on a thread's stack, and none while it waits. Each
 /// frame knows which one called it, and from which line.
-#ifndef SLANG_RUNTIME_CORO_CALL_PLACES_HPP
-#define SLANG_RUNTIME_CORO_CALL_PLACES_HPP
+#ifndef TULIA_RUNTIME_CORO_CALL_PLACES_HPP
+#define TULIA_RUNTIME_CORO_CALL_PLACES_HPP
 
 #include "../call_place.hpp"
 #include "task.hpp"
@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// More of a single coroutine's calls would hide the rest of a report.
 inline constexpr std::size_t kMostCalls = 64;
@@ -46,6 +46,6 @@ inline constexpr std::size_t kMostCalls = 64;
 /// @return Their number.
 [[nodiscard]] std::size_t count_until_program(std::span<const CallPlace> calls) noexcept;
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_CALL_PLACES_HPP
+#endif // TULIA_RUNTIME_CORO_CALL_PLACES_HPP

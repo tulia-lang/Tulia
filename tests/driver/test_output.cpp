@@ -3,7 +3,7 @@
 
 #include "std_program.hpp"
 
-#include "slang/support/format.hpp"
+#include "tulia/support/format.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -14,7 +14,7 @@
 
 TEST_CASE("Printed text comes before what follows it on stderr", "[driver][output]") {
   // All of it goes to one file, as in the log of a server.
-  CHECK(run_std_program("slang_output_order", R"SL(fun main() {
+  CHECK(run_std_program("tulia_output_order", R"SL(fun main() {
     println("one");
     eprintln("two");
     print("three ");
@@ -23,7 +23,7 @@ TEST_CASE("Printed text comes before what follows it on stderr", "[driver][outpu
                         "(./program > log 2>&1; "
                         "printf 'one\\ntwo\\nthree panic[RT0014]: four' | "
                         "cmp -n 33 - log)") == 0);
-  CHECK(run_std_program("slang_output_overflow", R"SL(
+  CHECK(run_std_program("tulia_output_overflow", R"SL(
 fun deep(n: i64) -> i64 { if n < 0 { return 0; } return 1 + deep(n + 1) * 2; }
 fun main() {
     println("before");
@@ -31,7 +31,7 @@ fun main() {
 })SL",
                         "(./program > out 2> /dev/null; "
                         "echo before | cmp - out)") == 0);
-  CHECK(run_std_program("slang_output_io", R"SL(import std.io;
+  CHECK(run_std_program("tulia_output_io", R"SL(import std.io;
 fun main() {
     print("a");
     _ = io.stdout().write_str("b");
@@ -41,7 +41,7 @@ fun main() {
 }
 
 TEST_CASE("Much text arrives whole", "[driver][output]") {
-  CHECK(run_std_program("slang_output_much", R"SL(fun main() {
+  CHECK(run_std_program("tulia_output_much", R"SL(fun main() {
     for i <- 0..100000 { println(f"line {i}"); }
     var long = String();
     for _ <- 0..100000 { long.extend("ab"); }
@@ -55,7 +55,7 @@ TEST_CASE("Much text arrives whole", "[driver][output]") {
 
 TEST_CASE("A question is seen before its answer is read", "[driver][output]") {
   // The answer comes once the question has arrived, or after two seconds.
-  CHECK(run_std_program("slang_output_question", R"SL(import std.io;
+  CHECK(run_std_program("tulia_output_question", R"SL(import std.io;
 fun main() -> i32 {
     print("name? ");
     var buf = [0 as u8; 8];
@@ -69,20 +69,20 @@ fun main() -> i32 {
 
 TEST_CASE("Text that cannot be written stops the program", "[driver][output]") {
   const std::string lines = "fun main() { for _ <- 0..100000 { println(\"some text\"); } }";
-  CHECK(run_std_program("slang_output_full", lines,
+  CHECK(run_std_program("tulia_output_full", lines,
                         "(./program > /dev/full 2> err; "
                         "grep -q 'RT0018.*No space' err)") == 0);
   // A reader that has enough is no error.
-  CHECK(run_std_program("slang_output_pipe", lines,
+  CHECK(run_std_program("tulia_output_pipe", lines,
                         "(./program 2> err | head -n 1 > out; "
                         "test ! -s err && grep -q some out)") == 0);
-  CHECK(run_std_program("slang_output_ignored", lines,
+  CHECK(run_std_program("tulia_output_ignored", lines,
                         "(trap '' PIPE; ./program 2> err | head -n 1 > out; "
                         "test ! -s err && grep -q some out)") == 0);
 }
 
 TEST_CASE("A text that is left unfinished gives its memory back", "[driver][output]") {
-  CHECK(run_std_program("slang_output_left", R"SL(
+  CHECK(run_std_program("tulia_output_left", R"SL(
 fun no(_n: i64) -> Option![i64] { return Option![i64].None; }
 fun make() -> Option![String] {
     return Option![String].Some(f"a long text that needs memory {no(1)?}");
@@ -106,12 +106,12 @@ fun main() -> i32 {
 TEST_CASE("A trap names the line of the statement that failed", "[driver][output]") {
   // `+=` checks the result itself, outside any expression; the line is the statement's, not the
   // start of the file.
-  CHECK(run_std_program("slang_trap_line", R"SL(fun main() {
+  CHECK(run_std_program("tulia_trap_line", R"SL(fun main() {
     var x: u8 = 255;
     x += 1;
     println(x);
 })SL",
-                        "(./program 2> err; grep -q 'main.sl:3:' err || "
+                        "(./program 2> err; grep -q 'main.tul:3:' err || "
                         "{ cat err; exit 1; })") == 0);
 }
 
@@ -149,7 +149,7 @@ fun main() {
     std::string out = head;
     for (std::size_t i = 0; i < expressions.size(); ++i) {
       const std::string name = "v" + std::to_string(i);
-      out += slang::support::format("    const {0} = {1};\n    println(f\"{{{0}:r}}\");\n", name,
+      out += tulia::support::format("    const {0} = {1};\n    println(f\"{{{0}:r}}\");\n", name,
                                     expressions[i]);
     }
     return out + "}\n";
@@ -166,7 +166,7 @@ fun main() {
     std::filesystem::remove(path);
     return lines;
   };
-  const auto code = lines_of("slang_output_code", values);
+  const auto code = lines_of("tulia_output_code", values);
   REQUIRE(code.size() == values.size());
-  CHECK(lines_of("slang_output_code_again", code) == code);
+  CHECK(lines_of("tulia_output_code_again", code) == code);
 }

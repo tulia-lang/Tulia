@@ -14,7 +14,7 @@
 #include <string>
 #include <unwind.h>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 namespace {
 
@@ -110,11 +110,11 @@ std::string format_calls(std::span<const CallPlace> calls) {
       started = true;
     }
     // The program's entry, or a coroutine's, ends its calls. In an executable the C entry `main`
-    // calls the program's, `__slang_main`.
-    if (frame.name == "__slang_run" || is_runtime_symbol(frame.name) ||
+    // calls the program's, `__tulia_main`.
+    if (frame.name == "__tulia_run" || is_runtime_symbol(frame.name) ||
         (frame.name == "main" && after_main))
       break;
-    after_main = frame.name == "__slang_main";
+    after_main = frame.name == "__tulia_main";
     // What the compiler makes around a coroutine or a test, other than the program's `main`, is not
     // part of what the program wrote.
     if (frame.name.starts_with("__") && !after_main)
@@ -145,4 +145,4 @@ void print_trace(std::FILE* out) {
   std::fputs(text.c_str(), out);
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

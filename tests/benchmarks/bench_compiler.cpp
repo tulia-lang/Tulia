@@ -1,18 +1,18 @@
-#include "slang/bigint/bigfloat.hpp"
-#include "slang/bigint/bigint.hpp"
-#include "slang/diag/diagnostic.hpp"
-#include "slang/lexer/lexer.hpp"
-#include "slang/source/source_buffer.hpp"
+#include "tulia/bigint/bigfloat.hpp"
+#include "tulia/bigint/bigint.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/lexer/lexer.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
 
-using slang::BigInt;
-using slang::diag::DiagnosticEngine;
-using slang::lexer::Lexer;
-using slang::source::SourceBuffer;
+using tulia::BigInt;
+using tulia::diag::DiagnosticEngine;
+using tulia::lexer::Lexer;
+using tulia::source::SourceBuffer;
 
 TEST_CASE("BigInt micro-benchmarks", "[!benchmark][bigint]") {
   const std::string dec_1k = "6" + std::string(999, '7');
@@ -44,7 +44,7 @@ TEST_CASE("BigInt micro-benchmarks", "[!benchmark][bigint]") {
     return dividend.checked_divmod(divisor).value().quotient.limb_count();
   };
 
-  const slang::BigFloat bf2(2, 256);
+  const tulia::BigFloat bf2(2, 256);
   BENCHMARK("BigFloat::checked_ln(2) at 256-bit precision") {
     return bf2.checked_ln().value().precision();
   };
@@ -59,7 +59,7 @@ TEST_CASE("Lexer throughput micro-benchmark", "[!benchmark][lexer]") {
               "  return \"ok\\n\";\n"
               "}\n";
   }
-  const SourceBuffer buffer("bench.sl", std::move(source));
+  const SourceBuffer buffer("bench.tul", std::move(source));
 
   BENCHMARK("Lexer tokenize_all (~220 KB, logging off)") {
     DiagnosticEngine diag;

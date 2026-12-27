@@ -9,15 +9,15 @@
 #include "place.hpp"
 #include "syntax_queries.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/patterns.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
-#include "slang/support/spelling.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/patterns.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/spelling.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -32,7 +32,7 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 namespace {
 
@@ -49,7 +49,7 @@ std::string near_variant(const HirEnum& owner, std::string_view name) {
 
 } // namespace
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::unique_ptr<HirExpr> Patterns::lower_matched(const ast::Expr* value) {
   auto matched = a_.lend_string(a_.lower_expr(value, kInvalidTypeId));
@@ -546,4 +546,4 @@ std::unique_ptr<HirExpr> Patterns::lower_match_expr(const ast::MatchExpr& me, Ty
   });
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

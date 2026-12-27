@@ -1,8 +1,8 @@
 /// @file
 /// @brief Compares the codes, the specification, the error pages, and the tests.
 
-#ifndef SLANG_TESTS_LANG_CONSISTENCY_HPP
-#define SLANG_TESTS_LANG_CONSISTENCY_HPP
+#ifndef TULIA_TESTS_LANG_CONSISTENCY_HPP
+#define TULIA_TESTS_LANG_CONSISTENCY_HPP
 
 #include <array>
 #include <filesystem>
@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-namespace slang::lang_test {
+namespace tulia::lang_test {
 
 /// @brief Value-holder rows of the required feature-interaction matrix.
 inline constexpr std::array<std::string_view, 7> kInteractionHolders{
@@ -54,6 +54,6 @@ struct Inventory {
 [[nodiscard]] std::vector<std::string> compare_gaps(const std::vector<std::string>& gaps,
                                                     std::string_view known);
 
-} // namespace slang::lang_test
+} // namespace tulia::lang_test
 
-#endif // SLANG_TESTS_LANG_CONSISTENCY_HPP
+#endif // TULIA_TESTS_LANG_CONSISTENCY_HPP

@@ -12,8 +12,8 @@
 #include "runtime_functions.hpp"
 #include "task_emitter.hpp"
 
-#include "slang/codegen/target_cpu.hpp"
-#include "slang/support/target_features.hpp"
+#include "tulia/codegen/target_cpu.hpp"
+#include "tulia/support/target_features.hpp"
 
 #include <llvm/BinaryFormat/Dwarf.h>
 #include <llvm/IR/Attributes.h>
@@ -30,9 +30,9 @@
 #include <utility>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::string IrEmitter::symbol_name(const HirFunction& fn) {
   if (fn.is_extern || fn.name == "main" || fn.name.contains('.'))
@@ -188,7 +188,7 @@ void IrEmitter::emit_function_body(const HirFunction& fn) {
     emit_capture_unpack(fn);
 
   if (opts_.instrument_functions && !fn.is_no_profile && !fn.is_extern) {
-    builder_.CreateCall(rt_fn("slang_rt_trace_enter"), {make_global_cstr(fn.name)});
+    builder_.CreateCall(rt_fn("tulia_rt_trace_enter"), {make_global_cstr(fn.name)});
   }
 
   if (fn.body != nullptr)
@@ -205,7 +205,7 @@ void IrEmitter::emit_function_body(const HirFunction& fn) {
 
   if (opts_.instrument_functions && !fn.is_no_profile && !fn.is_extern) {
     llvm::Value* fn_cstr = make_global_cstr(fn.name);
-    auto exit_fn = rt_fn("slang_rt_trace_exit");
+    auto exit_fn = rt_fn("tulia_rt_trace_exit");
     for (auto& bb : *lfn) {
       if (auto* ret = llvm::dyn_cast<llvm::ReturnInst>(bb.getTerminator())) {
         auto* ci = llvm::CallInst::Create(exit_fn, {fn_cstr}, "", ret->getIterator());
@@ -217,4 +217,4 @@ void IrEmitter::emit_function_body(const HirFunction& fn) {
   builder_.SetCurrentDebugLocation(llvm::DebugLoc());
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

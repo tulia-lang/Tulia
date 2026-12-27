@@ -1,21 +1,21 @@
 /// @file
 /// @brief The AST printer class, shared by `ast_printer*.cpp`.
 
-#ifndef SLANG_AST_AST_PRINTER_IMPL_HPP
-#define SLANG_AST_AST_PRINTER_IMPL_HPP
+#ifndef TULIA_AST_AST_PRINTER_IMPL_HPP
+#define TULIA_AST_AST_PRINTER_IMPL_HPP
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/operators.hpp"
-#include "slang/ast/patterns.hpp"
-#include "slang/ast/statements.hpp"
-#include "slang/ast/types.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/ast/patterns.hpp"
+#include "tulia/ast/statements.hpp"
+#include "tulia/ast/types.hpp"
 
 #include <ostream>
 #include <span>
 #include <string_view>
 
-namespace slang::ast::detail {
+namespace tulia::ast::detail {
 
 /// @brief Recursive indented printer helper for AST nodes.
 class AstPrinter {
@@ -101,6 +101,6 @@ private:
   std::ostream& out_; ///< Where the text goes.
 };
 
-} // namespace slang::ast::detail
+} // namespace tulia::ast::detail
 
-#endif // SLANG_AST_AST_PRINTER_IMPL_HPP
+#endif // TULIA_AST_AST_PRINTER_IMPL_HPP

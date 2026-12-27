@@ -9,8 +9,8 @@
 #include "task_emitter.hpp"
 #include "wide_vectors.hpp"
 
-#include "slang/codegen/target_cpu.hpp"
-#include "slang/hir/module.hpp"
+#include "tulia/codegen/target_cpu.hpp"
+#include "tulia/hir/module.hpp"
 
 #include <llvm/BinaryFormat/Dwarf.h>
 #include <llvm/IR/Attributes.h>
@@ -35,9 +35,9 @@
 #include <utility>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 namespace {
 
@@ -92,7 +92,7 @@ std::expected<void, std::string> IrEmitter::emit() {
       di_files_.push_back(create_di_file(file->name()));
     if (di_files_.empty())
       di_files_.push_back(create_di_file(hir_.name));
-    di_cu_ = dib_->createCompileUnit(llvm::dwarf::DW_LANG_C, di_files_.front(), "slangc", false, "",
+    di_cu_ = dib_->createCompileUnit(llvm::dwarf::DW_LANG_C, di_files_.front(), "tulia", false, "",
                                      0, "",
                                      opts_.emit_debug_info ? llvm::DICompileUnit::FullDebug
                                                            : llvm::DICompileUnit::LineTablesOnly);
@@ -150,7 +150,7 @@ std::expected<void, std::string> IrEmitter::emit() {
   // Step 4: Optional C-ABI `int main(int argc, char** argv)` entry shim for AOT binaries.
   if (opts_.emit_entry_shim && run_entry != nullptr) {
     if (const auto user_main = fn_map_.find("main"); user_main != fn_map_.end()) {
-      user_main->second->setName("__slang_main");
+      user_main->second->setName("__tulia_main");
       user_main->second->setLinkage(llvm::Function::InternalLinkage);
     }
 
@@ -162,23 +162,23 @@ std::expected<void, std::string> IrEmitter::emit() {
     auto* bb = llvm::BasicBlock::Create(ctx_, "entry", entry_fn);
     builder_.SetInsertPoint(bb);
 
-    builder_.CreateCall(rt_fn("slang_rt_set_args"), {entry_fn->getArg(0), entry_fn->getArg(1)});
+    builder_.CreateCall(rt_fn("tulia_rt_set_args"), {entry_fn->getArg(0), entry_fn->getArg(1)});
 
     const uint32_t pflags = (opts_.profile_alloc ? 1U : 0U) | (opts_.profile_region ? 2U : 0U) |
                             (opts_.profile_coro ? 4U : 0U);
     if (pflags != 0U) {
-      builder_.CreateCall(rt_fn("slang_rt_profile_enable"),
+      builder_.CreateCall(rt_fn("tulia_rt_profile_enable"),
                           {llvm::ConstantInt::get(i32_ty_, pflags)});
     }
 
     llvm::Value* status = builder_.CreateCall(run_entry, {});
-    llvm::Value* have_ended = builder_.CreateCall(rt_fn("slang_rt_tasks_finish"), {});
+    llvm::Value* have_ended = builder_.CreateCall(rt_fn("tulia_rt_tasks_finish"), {});
 
     if (pflags != 0U) {
-      builder_.CreateCall(rt_fn("slang_rt_profile_flush"), {});
+      builder_.CreateCall(rt_fn("tulia_rt_profile_flush"), {});
     }
     if (opts_.instrument_functions) {
-      builder_.CreateCall(rt_fn("slang_rt_trace_flush"), {});
+      builder_.CreateCall(rt_fn("tulia_rt_trace_flush"), {});
     }
 
     llvm::Value* exit_status = builder_.CreateTrunc(status, i32_ty_);
@@ -187,7 +187,7 @@ std::expected<void, std::string> IrEmitter::emit() {
     auto* return_bb = llvm::BasicBlock::Create(ctx_, "return", entry_fn);
     builder_.CreateCondBr(builder_.CreateIsNotNull(have_ended), return_bb, leave_bb);
     builder_.SetInsertPoint(leave_bb);
-    builder_.CreateCall(rt_fn("slang_rt_process_exit"), {exit_status});
+    builder_.CreateCall(rt_fn("tulia_rt_process_exit"), {exit_status});
     builder_.CreateUnreachable();
     builder_.SetInsertPoint(return_bb);
     builder_.CreateRet(exit_status);
@@ -314,7 +314,7 @@ bool IrEmitter::traces_function(const HirFunction* fn) const {
 }
 
 llvm::DIFile* IrEmitter::create_di_file(const std::filesystem::path& path) {
-  return dib_->createFile(path.has_filename() ? path.filename().string() : "module.sl",
+  return dib_->createFile(path.has_filename() ? path.filename().string() : "module.tul",
                           path.has_parent_path() ? path.parent_path().string() : ".");
 }
 
@@ -327,4 +327,4 @@ bool IrEmitter::is_terminated() const {
   return builder_.GetInsertBlock()->getTerminator() != nullptr;
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

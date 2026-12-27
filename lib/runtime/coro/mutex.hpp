@@ -24,8 +24,8 @@
 /// Rejected: always handing it on. As soon as two wait, every turn then needs a switch from one
 /// coroutine to another, and the queue never gets shorter: 8 coroutines that only count took 350 ns
 /// a turn on one worker, and Go 14.
-#ifndef SLANG_RUNTIME_CORO_MUTEX_HPP
-#define SLANG_RUNTIME_CORO_MUTEX_HPP
+#ifndef TULIA_RUNTIME_CORO_MUTEX_HPP
+#define TULIA_RUNTIME_CORO_MUTEX_HPP
 
 #include "lock_owner.hpp"
 #include "sync_layer.hpp"
@@ -35,7 +35,7 @@
 #include <cassert>
 #include <cstdint>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief Atomic state word value when the mutex is unlocked and has no waiters.
 inline constexpr std::uintptr_t kMutexUnlocked = 0;
@@ -94,40 +94,40 @@ public:
   [[nodiscard]] bool try_acquire_fast() noexcept;
   /// @brief Takes it when it is free.
   /// @return Whether the caller has it now.
-  [[nodiscard]] bool try_acquire() SLANG_EXCLUDES(lock_);
+  [[nodiscard]] bool try_acquire() TULIA_EXCLUDES(lock_);
   /// @brief Takes it, or waits for it.
   /// @param node Node in no list, with its lock_owner.
   /// @param waits_since When the caller began to wait, if it was woken before and did not get the
   ///        mutex; 0 the first time.
   /// @return Whether the caller has it now; else @p node is linked.
   [[nodiscard]] bool acquire_or_link(WaitNode& node, std::int64_t waits_since)
-      SLANG_EXCLUDES(lock_);
+      TULIA_EXCLUDES(lock_);
   /// @brief Lets a waiter look whether it has the mutex. Every one that release() has woken has to
   ///        call this.
   /// @param node Its node, in no list any more.
   /// @return Whether it has it now. If not, somebody else does, who will wake the next one.
-  [[nodiscard]] bool take_when_woken(const WaitNode& node) SLANG_EXCLUDES(lock_);
+  [[nodiscard]] bool take_when_woken(const WaitNode& node) TULIA_EXCLUDES(lock_);
   /// @brief Takes a waiter out whose operation was cancelled.
   /// @param node Node given to acquire_or_link().
-  void unlink(WaitNode& node) SLANG_EXCLUDES(lock_);
+  void unlink(WaitNode& node) TULIA_EXCLUDES(lock_);
   /// @brief Leaves it free and wakes the next one, or hands it to one that has waited long.
-  void release() SLANG_EXCLUDES(lock_);
+  void release() TULIA_EXCLUDES(lock_);
 
   /// @brief The coroutine that has it, for reports.
   /// @return A reference to no task when it is free, or a thread has it.
-  [[nodiscard]] TaskReference holding_task() const SLANG_EXCLUDES(lock_) {
+  [[nodiscard]] TaskReference holding_task() const TULIA_EXCLUDES(lock_) {
     const sync::LockScope scope(lock_);
     return task_of(decode_mutex_owner(state_.load(std::memory_order_acquire)));
   }
 
 private:
   /// @brief Slow release path entered when waiters exist or `--race` lock-order checking is active.
-  void release_slow() SLANG_EXCLUDES(lock_);
+  void release_slow() TULIA_EXCLUDES(lock_);
 
   sync::Atomic<std::uintptr_t> state_{kMutexUnlocked};
   mutable sync::Lock lock_;
-  bool is_one_woken_ SLANG_GUARDED_BY(lock_) = false; ///< and has not called take_when_woken()
-  WaitList waiters_ SLANG_GUARDED_BY(lock_);
+  bool is_one_woken_ TULIA_GUARDED_BY(lock_) = false; ///< and has not called take_when_woken()
+  WaitList waiters_ TULIA_GUARDED_BY(lock_);
 };
 
 /// @brief One try of `m.lock()`, which repeats it until it has the mutex.
@@ -151,6 +151,6 @@ private:
   WaitNode node_;
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_MUTEX_HPP
+#endif // TULIA_RUNTIME_CORO_MUTEX_HPP

@@ -5,12 +5,12 @@
 
 #include "worker.hpp"
 
-#include "slang/runtime/coroutine_layout.h"
+#include "tulia/runtime/coroutine_layout.h"
 
 #include <cstddef>
 #include <functional>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 using sync::LockScope;
 
@@ -18,12 +18,12 @@ using sync::LockScope;
 constexpr std::size_t kPointerBytes = sizeof(void*);
 
 static_assert(offsetof(SelectArm, node) + offsetof(WaitNode, value) ==
-              SLANG_SELECT_ARM_VALUE(kPointerBytes));
+              TULIA_SELECT_ARM_VALUE(kPointerBytes));
 static_assert(offsetof(SelectArm, node) + offsetof(WaitNode, succeeded) ==
-              SLANG_SELECT_ARM_SUCCEEDED(kPointerBytes));
-static_assert(offsetof(SelectArm, channel) == SLANG_SELECT_ARM_CHANNEL(kPointerBytes));
-static_assert(offsetof(SelectArm, is_send) == SLANG_SELECT_ARM_IS_SEND(kPointerBytes));
-static_assert(sizeof(SelectArm) == SLANG_SELECT_ARM_BYTES(kPointerBytes));
+              TULIA_SELECT_ARM_SUCCEEDED(kPointerBytes));
+static_assert(offsetof(SelectArm, channel) == TULIA_SELECT_ARM_CHANNEL(kPointerBytes));
+static_assert(offsetof(SelectArm, is_send) == TULIA_SELECT_ARM_IS_SEND(kPointerBytes));
+static_assert(sizeof(SelectArm) == TULIA_SELECT_ARM_BYTES(kPointerBytes));
 
 namespace {
 
@@ -50,7 +50,7 @@ std::uint64_t any_number() {
 } // namespace
 
 // The checker cannot follow a number of locks that is known at run time only.
-void SelectOperation::lock_all() SLANG_UNCHECKED_LOCKING {
+void SelectOperation::lock_all() TULIA_UNCHECKED_LOCKING {
   const Channel* before = nullptr;
   for (std::uint32_t i = 0; i < count_; ++i) {
     Channel* const channel = arms_[arms_[i].lock_order].channel;
@@ -60,7 +60,7 @@ void SelectOperation::lock_all() SLANG_UNCHECKED_LOCKING {
   }
 }
 
-void SelectOperation::unlock_all() SLANG_UNCHECKED_LOCKING {
+void SelectOperation::unlock_all() TULIA_UNCHECKED_LOCKING {
   const Channel* before = nullptr;
   for (std::uint32_t i = 0; i < count_; ++i) {
     Channel* const channel = arms_[arms_[i].lock_order].channel;
@@ -70,7 +70,7 @@ void SelectOperation::unlock_all() SLANG_UNCHECKED_LOCKING {
   }
 }
 
-Channel::Attempt SelectOperation::try_arms() SLANG_UNCHECKED_LOCKING {
+Channel::Attempt SelectOperation::try_arms() TULIA_UNCHECKED_LOCKING {
   const std::uint64_t first = count_ > 1 ? any_number() : 0;
   for (std::uint32_t i = 0; i < count_; ++i) {
     const auto number = static_cast<std::uint32_t>((first + i) % count_);
@@ -86,7 +86,7 @@ Channel::Attempt SelectOperation::try_arms() SLANG_UNCHECKED_LOCKING {
 }
 
 bool SelectOperation::start(SelectArm* arms, std::uint32_t count, std::int32_t has_default)
-    SLANG_UNCHECKED_LOCKING {
+    TULIA_UNCHECKED_LOCKING {
   if (was_cancelled_before())
     return false;
 
@@ -143,4 +143,4 @@ bool SelectOperation::finish(std::int32_t& chosen) {
   return end();
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

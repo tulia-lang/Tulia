@@ -8,12 +8,12 @@
 #include "lengths.hpp"
 #include "module_analyzer.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/operators.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/diag/diagnostic.hpp"
-#include "slang/support/format.hpp"
-#include "slang/support/target_features.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/target_features.hpp"
 
 #include <cmath>
 #include <cstdint>
@@ -23,9 +23,9 @@
 #include <utility>
 #include <variant>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::optional<ConstValue> Constants::eval_const_expr(const ast::Expr* expr, TypeId expected) {
   auto folded = fold(expr, expected);
@@ -312,4 +312,4 @@ bool Constants::validate_float_fits_type(double value, TypeId target, source::So
   return false;
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

@@ -1,17 +1,17 @@
 /// @file
 /// @brief What LLVM may assume about a function's pointer parameters.
 
-#ifndef SLANG_CODEGEN_PARAM_ATTRIBUTES_HPP
-#define SLANG_CODEGEN_PARAM_ATTRIBUTES_HPP
+#ifndef TULIA_CODEGEN_PARAM_ATTRIBUTES_HPP
+#define TULIA_CODEGEN_PARAM_ATTRIBUTES_HPP
 
-#include "slang/hir/fwd.hpp"
-#include "slang/hir/types.hpp"
+#include "tulia/hir/fwd.hpp"
+#include "tulia/hir/types.hpp"
 
 #include <llvm/IR/Function.h>
 
 #include <functional>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 /// @brief Marks the pointer parameters of @p lfn with what the language promises about them.
 /// @param lfn The LLVM function, declared with @p fn's parameters first.
@@ -46,6 +46,6 @@ void mark_coro_alias_hints(llvm::Function& coro_fn, const hir::HirFunction& fn,
                            const hir::HirModule& hir,
                            const std::function<llvm::Type*(hir::TypeId)>& lower);
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_CODEGEN_PARAM_ATTRIBUTES_HPP
+#endif // TULIA_CODEGEN_PARAM_ATTRIBUTES_HPP

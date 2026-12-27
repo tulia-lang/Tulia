@@ -22,8 +22,8 @@
 /// Why the order matters: until step 2 has linked a node nobody else knows the record, so whoever
 /// finds the thing ready can take it without having to win a claim first. A cancel that comes
 /// between 2 and 3 is seen in 3.
-#ifndef SLANG_RUNTIME_CORO_WAIT_OPERATION_HPP
-#define SLANG_RUNTIME_CORO_WAIT_OPERATION_HPP
+#ifndef TULIA_RUNTIME_CORO_WAIT_OPERATION_HPP
+#define TULIA_RUNTIME_CORO_WAIT_OPERATION_HPP
 
 #include "deadlock.hpp"
 #include "sync_layer.hpp"
@@ -31,7 +31,7 @@
 #include "wait_record.hpp"
 #include "worker.hpp"
 
-#include "slang/runtime/coroutine_layout.h"
+#include "tulia/runtime/coroutine_layout.h"
 
 #include <cassert>
 #include <cstddef>
@@ -40,7 +40,7 @@
 #include <new>
 #include <type_traits>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief Result of an operation that gives nothing.
 struct Nothing {};
@@ -152,14 +152,14 @@ Result run_in_thread(Arguments... arguments) {
 
 /// @brief First half of an operation in a coroutine.
 /// @tparam Operation Class derived from WaitOperation; its `kKind` says what it waits for.
-/// @param storage SLANG_WAIT_OPERATION_BYTES in the frame, kept until the second half.
+/// @param storage TULIA_WAIT_OPERATION_BYTES in the frame, kept until the second half.
 /// @param task Task that is running.
 /// @param arguments For Operation::start().
 /// @return 1 when the coroutine has to stop, 0 when it goes on with the second half.
 template <class Operation, class... Arguments>
 std::int32_t start_in_coroutine(void* storage, Task& task, Arguments... arguments) {
-#ifndef SLANG_RT_SIMULATED // whose locks and atomics are larger
-  static_assert(sizeof(Operation) <= SLANG_WAIT_OPERATION_BYTES);
+#ifndef TULIA_RT_SIMULATED // whose locks and atomics are larger
+  static_assert(sizeof(Operation) <= TULIA_WAIT_OPERATION_BYTES);
 #endif
   task.private_.wait_reason.kind = Operation::kKind;
   task.private_.wait_reason.thing = waited_thing(arguments...);
@@ -188,6 +188,6 @@ std::int32_t finish_in_coroutine(void* storage, Result* result) {
   return was_ended_normally ? 0 : 1;
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_WAIT_OPERATION_HPP
+#endif // TULIA_RUNTIME_CORO_WAIT_OPERATION_HPP

@@ -2,7 +2,7 @@
 
 The lost property office of a zoo hears two kinds of questions. "Has anybody found a blue umbrella?" may be answered with an umbrella, or with a friendly no. That no is not a failure, it is one of the two answers. "Please send my umbrella to this address" can go wrong in several ways, and then the visitor wants to know why.
 
-A function has the same two kinds of answers. Many languages use *null* for "nothing there" and *exceptions* for "something went wrong", and both are easy to forget until a program crashes. simple_lang has neither. A function that may have nothing to give returns an `Option`, one that may fail returns a `Result`, and the compiler makes sure that somebody looks.
+A function has the same two kinds of answers. Many languages use *null* for "nothing there" and *exceptions* for "something went wrong", and both are easy to forget until a program crashes. Tulia has neither. A function that may have nothing to give returns an `Option`, one that may fail returns a `Result`, and the compiler makes sure that somebody looks.
 
 ## At a glance
 
@@ -14,7 +14,7 @@ A function has the same two kinds of answers. Many languages use *null* for "not
 
 ## Maybe nothing: `Option`
 
-```slang run
+```tulia run
 fun find(shelf: []str, wanted: str) -> Option![usize] {
     for i, thing <- shelf {
         if thing == wanted { return Option.Some(i); } // found, and here it is
@@ -41,7 +41,7 @@ true
 
 An `Option![usize]` is not a `usize`. You cannot compute with it by accident, which is the whole point:
 
-```slang reject=S0010
+```tulia reject=S0010
 fun find() -> Option![i64] { return Option.Some(3); }
 
 fun main() {
@@ -54,7 +54,7 @@ fun main() {
 
 Often only one of the two cases is interesting, or there is an obvious replacement. For that, there are shorter ways:
 
-```slang run
+```tulia run
 fun find(shelf: []str, wanted: str) -> Option![usize] {
     for i, thing <- shelf {
         if thing == wanted { return Option.Some(i); }
@@ -83,7 +83,7 @@ on shelf 2
 
 To change what is inside, look at it through a pointer: write `.&mut` after the value. The name then points to the part, as a `*mut` parameter does:
 
-```slang run
+```tulia run
 fun main() {
     var found: Option![String] = Option.Some(String("teddy"));
     if const Option.Some(thing) = found.&mut { // `thing` is a `*mut String`
@@ -116,7 +116,7 @@ teddy with one ear
 
 Each thing in the office has a label with a number on it. Reading the number can fail, and there is more than one reason. An enum is good at listing reasons:
 
-```slang run
+```tulia run
 enum LabelError {
     Empty,
     NotDigit(u8), // the byte that is not one
@@ -163,7 +163,7 @@ the label is empty
 
 A function that needs two labels does not know what to do about a bad one. Its caller does. So it hands the error on, and `?` is the short way to say that:
 
-```slang run
+```tulia run
 import std.core;
 
 fun read_label(text: str) -> Result![i64, str] {
@@ -200,9 +200,9 @@ The function must be able to return that error, so both error types have to be t
 
 ### An error cannot be overlooked: `S0037`
 
-What happens if nobody looks at a `Result`? In simple_lang, the program does not compile:
+What happens if nobody looks at a `Result`? In Tulia, the program does not compile:
 
-```slang reject=S0037
+```tulia reject=S0037
 fun send(address: str) -> Result![(), str] {
     if address.len() == 0 { return Result.Err("no address"); }
     return Result.Ok(());
@@ -219,7 +219,7 @@ fun main() {
 
 `main` may return a `Result` as well. An error that arrives there is printed, and the program ends with status 1, which tells the system that it failed:
 
-```slang exit=1
+```tulia exit=1
 import std.env;
 
 fun main() -> Result![(), str] {
@@ -240,7 +240,7 @@ error: usage: send <address>
 
 "No umbrella today" can happen in the best of offices. A shelf with a negative number cannot, and if there is one, somebody made a mistake in the program. Going on would only hide it. `assert` states what has to be true, and stops the program if it is not:
 
-```slang trap=RT0015
+```tulia trap=RT0015
 fun average(prices: []f64) -> f64 {
     assert(prices.len() > 0, msg: "nothing to average"); // RT0015
     var sum = 0.0;
@@ -258,14 +258,14 @@ panic[RT0015]: assertion failed: prices.len() > 0
   left:  0
   right: 0
   nothing to average
-  at office.sl:2:5
-  at average (office.sl:2)
-  at main (office.sl:8)
+  at office.tul:2:5
+  at average (office.tul:2)
+  at main (office.tul:8)
 ```
 
 `panic("message")` stops in any case. Use it for a place that the program should never get to.
 
-The language stops a program in the same way when going on would be wrong, for example at an index outside of an array ([`RT0010`](../errors/RT0010.md)), at a division by zero ([`RT0001`](../errors/RT0001.md)), or at a number that does [not fit its type](values_and_types.md#when-a-result-does-not-fit-rt0016). Each of these messages has a code that starts with `RT`, and `slangc explain RT0010` explains it.
+The language stops a program in the same way when going on would be wrong, for example at an index outside of an array ([`RT0010`](../errors/RT0010.md)), at a division by zero ([`RT0001`](../errors/RT0001.md)), or at a number that does [not fit its type](values_and_types.md#when-a-result-does-not-fit-rt0016). Each of these messages has a code that starts with `RT`, and `tulia explain RT0010` explains it.
 
 > [!WARNING]
 > A program that stops this way ends at once. It runs no destructors, and nothing can catch it. So never use `panic` for something that can happen in a correct program, such as a missing file or a typing mistake of the user. That is what `Result` is for.
@@ -274,7 +274,7 @@ The language stops a program in the same way when going on would be wrong, for e
 
 Below the message stand the calls that led there, the most recent one first. In the example, `main` called `average` in line 8, and `average` stopped in line 2. `--trace` chooses how much of this is shown:
 
-- `--trace=lines` shows the functions with their files and lines. This is usual for `slangc run`, `slangc test` and builds without `-O`.
+- `--trace=lines` shows the functions with their files and lines. This is usual for `tulia run`, `tulia test` and builds without `-O`.
 - `--trace=names` shows only the names, so that the program does not have to contain tables of lines. This is usual for optimised builds.
 - `--trace=none` shows no calls, and leaves the names and most of the data about calls out of the program, which makes it smaller.
 

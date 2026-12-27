@@ -1,15 +1,15 @@
 /// @file
 /// @brief Implementation of directory-as-module discovery and acyclic DAG sort.
 
-#include "slang/module/module_graph.hpp"
+#include "tulia/module/module_graph.hpp"
 
-#include "slang/support/format.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <map>
 #include <system_error>
 
-namespace slang::module {
+namespace tulia::module {
 
 namespace {
 
@@ -113,7 +113,7 @@ discover_module_files(const std::filesystem::path& dir, bool with_tests) {
   std::vector<std::filesystem::path> files;
   for (std::filesystem::directory_iterator it(dir, ec);
        !ec && it != std::filesystem::directory_iterator{}; it.increment(ec)) {
-    if (it->is_regular_file(ec) && it->path().extension() == ".sl" &&
+    if (it->is_regular_file(ec) && it->path().extension() == ".tul" &&
         (with_tests || !is_test_file(it->path())))
       files.push_back(it->path());
   }
@@ -144,7 +144,7 @@ resolve_module_order(const std::map<std::string, ModuleNode>& modules) {
 }
 
 bool is_test_file(const std::filesystem::path& file) {
-  return file.filename().string().ends_with("_test.sl");
+  return file.filename().string().ends_with("_test.tul");
 }
 
 std::string module_name_of(const std::filesystem::path& dir, const ModuleSearchConfig& cfg) {
@@ -204,7 +204,7 @@ resolve_import_directory(std::string_view import_path, const ModuleSearchConfig&
     }
     for (std::filesystem::directory_iterator it(dir, ec);
          !ec && it != std::filesystem::directory_iterator{}; it.increment(ec)) {
-      if (it->is_regular_file(ec) && it->path().extension() == ".sl" && !is_test_file(it->path()))
+      if (it->is_regular_file(ec) && it->path().extension() == ".tul" && !is_test_file(it->path()))
         return true;
     }
     return false;
@@ -236,13 +236,13 @@ resolve_import_directory(std::string_view import_path, const ModuleSearchConfig&
       return cand;
   }
 
-  // 3. Third-party packages in `slang.lock`
+  // 3. Third-party packages in `tulia.lock`
   const std::string pkg_name(segs.front());
   for (const auto& pkg : cfg.lockfile.packages) {
     if (pkg.name == pkg_name) {
       if (!cfg.manifest.deps.empty() && !cfg.manifest.deps.contains(pkg_name)) {
         return std::unexpected(support::format(
-            "package '{}' in slang.lock is not declared in slang.toml [dependencies]", pkg_name));
+            "package '{}' in tulia.lock is not declared in tulia.toml [dependencies]", pkg_name));
       }
       std::filesystem::path p = pkg.root;
       if (p.is_relative() && !cfg.project_root.empty())
@@ -259,4 +259,4 @@ resolve_import_directory(std::string_view import_path, const ModuleSearchConfig&
   return std::unexpected(support::format("unresolved module import '{}'", import_path));
 }
 
-} // namespace slang::module
+} // namespace tulia::module

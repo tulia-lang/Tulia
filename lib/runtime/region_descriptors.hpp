@@ -1,12 +1,12 @@
 /// @file
 /// @brief Descriptors of regions, whose memory stays readable so that stale references are noticed.
-#ifndef SLANG_RUNTIME_REGION_DESCRIPTORS_HPP
-#define SLANG_RUNTIME_REGION_DESCRIPTORS_HPP
+#ifndef TULIA_RUNTIME_REGION_DESCRIPTORS_HPP
+#define TULIA_RUNTIME_REGION_DESCRIPTORS_HPP
 
 #include "coro/race_view.hpp"
 #include "fault_inject.hpp"
 
-#include "slang/runtime/rt_region.h"
+#include "tulia/runtime/rt_region.h"
 
 #include <algorithm>
 #include <atomic>
@@ -16,14 +16,14 @@
 #include <mutex>
 #include <vector>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// Bit of `gen_flags` that says that the region has ended.
 inline constexpr uint64_t kFlagTombstone = 1ULL << 0;
 /// Where the generation starts in `gen_flags`, above the flags.
 inline constexpr uint64_t kGenShift = 8U;
 
-/// @brief Type-stable descriptor slab allocator keeping SlangRegionHeader memory valid across reuse
+/// @brief Type-stable descriptor slab allocator keeping TuliaRegionHeader memory valid across reuse
 ///        so stale fat pointers always read a valid, incremented generation.
 class DescriptorRegistry {
 public:
@@ -33,21 +33,21 @@ public:
 
   ~DescriptorRegistry() {
     std::scoped_lock lock(mu_);
-    for (SlangRegionHeader* page : pages_)
+    for (TuliaRegionHeader* page : pages_)
       std::free(page);
   }
 
   /// @brief Moves up to @p n free descriptors into @p out, making more when none are left.
   /// @param out Receives them.
   /// @param n How many are wanted.
-  void take(std::vector<SlangRegionHeader*>& out, size_t n) {
+  void take(std::vector<TuliaRegionHeader*>& out, size_t n) {
     std::scoped_lock lock(mu_);
     if (free_list_.empty()) {
       if (fault::should_fail(fault::Kind::Memory))
         return;
       constexpr size_t kSlotsPerPage = 64;
       auto* page =
-          static_cast<SlangRegionHeader*>(std::calloc(kSlotsPerPage, sizeof(SlangRegionHeader)));
+          static_cast<TuliaRegionHeader*>(std::calloc(kSlotsPerPage, sizeof(TuliaRegionHeader)));
       if (page == nullptr)
         return;
       pages_.push_back(page);
@@ -65,7 +65,7 @@ public:
 
   /// @brief Takes back descriptors that a thread kept for reuse.
   /// @param hdrs Retired descriptors; emptied.
-  void give(std::vector<SlangRegionHeader*>& hdrs) {
+  void give(std::vector<TuliaRegionHeader*>& hdrs) {
     std::scoped_lock lock(mu_);
     free_list_.insert(free_list_.end(), hdrs.begin(), hdrs.end());
     hdrs.clear();
@@ -73,7 +73,7 @@ public:
 
   /// @brief Readies a free descriptor for a new region: the next generation, nothing in it.
   /// @param hdr The descriptor.
-  static void prepare(SlangRegionHeader* hdr) noexcept {
+  static void prepare(TuliaRegionHeader* hdr) noexcept {
     const uint64_t next_gen = ((hdr->gen_flags >> kGenShift) + 1ULL);
     const uint64_t safe_gen = next_gen == 0 ? 1ULL : next_gen;
     // Whoever still has a stale pointer may read this at the same time. It hands nothing over: any
@@ -91,7 +91,7 @@ public:
 
   /// @brief Marks @p hdr dead: every fat pointer into it now fails its check.
   /// @param hdr The descriptor; it may be reused afterwards.
-  static void tombstone(SlangRegionHeader* hdr) noexcept {
+  static void tombstone(TuliaRegionHeader* hdr) noexcept {
     // Bump generation and set tombstone flag before recycling descriptor slot.
     const uint64_t cur_gen = hdr->gen_flags >> kGenShift;
     const uint64_t bumped = (cur_gen + 1ULL) == 0 ? 1ULL : (cur_gen + 1ULL);
@@ -101,8 +101,8 @@ public:
 
 private:
   std::mutex mu_;
-  std::vector<SlangRegionHeader*> pages_;
-  std::vector<SlangRegionHeader*> free_list_;
+  std::vector<TuliaRegionHeader*> pages_;
+  std::vector<TuliaRegionHeader*> free_list_;
 };
 
 /// @brief Accesses the process-wide type-stable descriptor registry.
@@ -134,8 +134,8 @@ public:
 
   /// @brief A descriptor for a new region.
   /// @return It, ready, or null when there is no memory.
-  SlangRegionHeader* acquire() {
-    SlangRegionHeader* hdr = nullptr;
+  TuliaRegionHeader* acquire() {
+    TuliaRegionHeader* hdr = nullptr;
     {
       const Hidden from_race_detector; // the list is the thread's, not the task's
       if (free_.empty())
@@ -152,7 +152,7 @@ public:
 
   /// @brief Ends a region's descriptor and keeps it for reuse.
   /// @param hdr The descriptor, or null.
-  void retire(SlangRegionHeader* hdr) {
+  void retire(TuliaRegionHeader* hdr) {
     if (hdr == nullptr)
       return;
     comes_before(hdr);
@@ -160,16 +160,16 @@ public:
     DescriptorRegistry::tombstone(hdr);
     free_.push_back(hdr);
     if (free_.size() >= 2 * kDescriptorBatch) {
-      std::vector<SlangRegionHeader*> back(free_.end() - kDescriptorBatch, free_.end());
+      std::vector<TuliaRegionHeader*> back(free_.end() - kDescriptorBatch, free_.end());
       free_.resize(free_.size() - kDescriptorBatch);
       descriptor_registry().give(back);
     }
   }
 
 private:
-  std::vector<SlangRegionHeader*> free_;
+  std::vector<TuliaRegionHeader*> free_;
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_REGION_DESCRIPTORS_HPP
+#endif // TULIA_RUNTIME_REGION_DESCRIPTORS_HPP

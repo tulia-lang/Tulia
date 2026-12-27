@@ -1,8 +1,8 @@
 /// @file
 /// @brief Array lengths that are type parameters: `fun f![N: usize](a: [N]i64)`.
 
-#ifndef SLANG_LIB_SEMA_LENGTHS_HPP
-#define SLANG_LIB_SEMA_LENGTHS_HPP
+#ifndef TULIA_LIB_SEMA_LENGTHS_HPP
+#define TULIA_LIB_SEMA_LENGTHS_HPP
 
 #include "module_analyzer.hpp"
 
@@ -12,7 +12,7 @@
 #include <string>
 #include <string_view>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Answers questions about lengths among the type arguments.
 ///
@@ -72,6 +72,6 @@ private:
   ModuleAnalyzer& sema_; ///< The analysis.
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_LENGTHS_HPP
+#endif // TULIA_LIB_SEMA_LENGTHS_HPP

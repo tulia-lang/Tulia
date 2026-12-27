@@ -1,16 +1,16 @@
 /// @file
 /// @brief Choosing a target for a part of a test.
 
-#ifndef SLANG_TESTS_CODEGEN_CHOSEN_TARGET_HPP
-#define SLANG_TESTS_CODEGEN_CHOSEN_TARGET_HPP
+#ifndef TULIA_TESTS_CODEGEN_CHOSEN_TARGET_HPP
+#define TULIA_TESTS_CODEGEN_CHOSEN_TARGET_HPP
 
-#include "slang/codegen/target_cpu.hpp"
+#include "tulia/codegen/target_cpu.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 /// @brief Makes code for a system while it exists, and for this machine again afterwards.
 class ChosenTarget {
@@ -32,6 +32,6 @@ public:
   ChosenTarget& operator=(const ChosenTarget&) = delete;
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_TESTS_CODEGEN_CHOSEN_TARGET_HPP
+#endif // TULIA_TESTS_CODEGEN_CHOSEN_TARGET_HPP

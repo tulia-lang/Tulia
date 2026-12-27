@@ -1,21 +1,21 @@
 /// @file
 /// @brief Parsing of types and of generic parameters and arguments.
 
-#include "slang/ast/types.hpp"
+#include "tulia/ast/types.hpp"
 
 #include "parser_internal.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/expressions.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/parser/parser.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/parser/parser.hpp"
+#include "tulia/support/format.hpp"
 
 #include <span>
 #include <string_view>
 #include <vector>
 
-namespace slang::parser {
+namespace tulia::parser {
 
 using diag::Code;
 
@@ -183,4 +183,4 @@ const ast::TypeNode* Parser::parse_type(ast::BumpArena& arena) {
   return arena.make<ast::TypeNode>(ast::TypeNode{.span = tok.span, .kind = ast::ErrorType{}});
 }
 
-} // namespace slang::parser
+} // namespace tulia::parser

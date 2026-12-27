@@ -3,18 +3,18 @@
 
 #include "simulation.hpp"
 
-#include "slang/support/compiler.h"
+#include "tulia/support/compiler.h"
 
 #include <cinttypes>
 #include <cstdio>
 #include <cstdlib>
 #include <utility>
 
-#if SLANG_HAS_ASAN
+#if TULIA_HAS_ASAN
 #include <sanitizer/common_interface_defs.h>
 #endif
 
-namespace slang::rt::sim {
+namespace tulia::rt::sim {
 
 namespace {
 
@@ -40,7 +40,7 @@ void Simulation::end_run_with(Finding finding) {
 }
 
 void Simulation::print_stacks() {
-#if SLANG_HAS_ASAN
+#if TULIA_HAS_ASAN
   // Each thread is entered once more, prints itself and comes back
   prints_stacks_ = true;
   active_ = this;
@@ -57,7 +57,7 @@ void Simulation::print_stacks() {
 }
 
 void Simulation::print_stack_if_asked() {
-#if SLANG_HAS_ASAN
+#if TULIA_HAS_ASAN
   while (prints_stacks_) {
     __sanitizer_print_stack_trace();
     Fiber::switch_to(*threads_[current_].fiber, host_);
@@ -116,4 +116,4 @@ std::string Simulation::describe_threads() const {
   return text;
 }
 
-} // namespace slang::rt::sim
+} // namespace tulia::rt::sim

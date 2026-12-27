@@ -4,10 +4,10 @@
 #include "../support/temp_dir.hpp"
 #include "std_program.hpp"
 
-#include "slang/diag/diagnostic.hpp"
-#include "slang/driver/driver.hpp"
-#include "slang/lexer/lexer.hpp"
-#include "slang/source/source_buffer.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/driver/driver.hpp"
+#include "tulia/lexer/lexer.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -18,22 +18,21 @@
 #include <sstream>
 #include <string>
 
-using namespace slang::driver;
-using namespace slang::support;
+using namespace tulia::driver;
+using namespace tulia::support;
 
-TEST_CASE("Pure-simple_lang std.{core,collections,io,env,sync} work E2E",
-          "[driver][std][e2e][timing]") {
+TEST_CASE("Pure Tulia std.{core,collections,io,env,sync} work E2E", "[driver][std][e2e][timing]") {
   namespace fs = std::filesystem;
-  const fs::path std_dir = SLANG_SOURCE_STD_DIR;
+  const fs::path std_dir = TULIA_SOURCE_STD_DIR;
 
-  const fs::path tmp = slang::test_support::unique_temp_dir("slang_std_phase3_test");
+  const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_std_phase3_test");
   std::error_code ec;
   fs::remove_all(tmp, ec);
   fs::create_directories(tmp, ec);
 
-  const fs::path main_sl = tmp / "main.sl";
+  const fs::path main_tul = tmp / "main.tul";
   {
-    std::ofstream f(main_sl);
+    std::ofstream f(main_tul);
     f << "import std.core;\n"
       << "import std.collections;\n"
       << "import std.io;\n"
@@ -91,11 +90,11 @@ TEST_CASE("Pure-simple_lang std.{core,collections,io,env,sync} work E2E",
 
   const fs::path exe_out = tmp / "std_test_bin";
   DriverOptions opts;
-  opts.command = slang::driver::Command::Build;
+  opts.command = tulia::driver::Command::Build;
   opts.allow_unused = true; // Not what this test is about.
   opts.std_path = std_dir.string();
   opts.output_path = exe_out.string();
-  opts.input_files = {main_sl.string()};
+  opts.input_files = {main_tul.string()};
   Driver driver(opts);
   std::istringstream in;
   std::ostringstream out;
@@ -116,7 +115,7 @@ TEST_CASE("std containers, Rc, and Mutex own and destroy their elements",
           "[driver][std][e2e][ownership][timing]") {
   // Destructors append their id as a digit to `log`; a non-zero result names the first failed
   // check. Every D shares `log`, so it is a Cell.
-  CHECK(run_std_program("slang_std_ownership_test", R"SL(import std.core;
+  CHECK(run_std_program("tulia_std_ownership_test", R"SL(import std.core;
 import std.collections;
 import std.sync;
 
@@ -191,7 +190,7 @@ fun main() -> i64 {
 TEST_CASE("std.fs reads, writes, and replaces files without leaving debris",
           "[driver][std][e2e][fs]") {
   // A non-zero result names the first failed check; 99 is an I/O error.
-  CHECK(run_std_program("slang_std_fs_test", R"SL(import std.core;
+  CHECK(run_std_program("tulia_std_fs_test", R"SL(import std.core;
 import std.collections;
 import std.io;
 import std.fs;
@@ -278,7 +277,7 @@ fun main() -> i64 {
 }
 
 TEST_CASE("Buffered readers and writers wrap any reader or writer", "[driver][std][e2e][io]") {
-  CHECK(run_std_program("slang_std_buffered_io_test", R"SL(import std.core;
+  CHECK(run_std_program("tulia_std_buffered_io_test", R"SL(import std.core;
 import std.collections;
 import std.fs;
 import std.io;
@@ -355,7 +354,7 @@ fun main() -> i64 { return match run() { core.Result.Ok(n) => n, core.Result.Err
 
 TEST_CASE("Enum methods and the Option and Result helpers move their payloads",
           "[driver][std][e2e][enum]") {
-  CHECK(run_std_program("slang_std_enum_methods_test", R"SL(import std.core;
+  CHECK(run_std_program("tulia_std_enum_methods_test", R"SL(import std.core;
 import std.collections;
 
 struct D { id: i64; log: *core.Cell![i64]; fun drop(self: *mut Self) { self.log.set(self.log.get() * 10 + self.id); } }
@@ -400,7 +399,7 @@ fun main() -> i64 {
 }
 
 TEST_CASE("std hands out owned Strings and keys maps by them", "[driver][std][e2e][string]") {
-  CHECK(run_std_program("slang_std_string_test", R"SL(import std.core;
+  CHECK(run_std_program("tulia_std_string_test", R"SL(import std.core;
 import std.collections;
 import std.env;
 import std.fs;
@@ -426,7 +425,7 @@ fun main() -> i32 {
     const first = names.pop().unwrap_or(String());
     if first != "c" { return 13; }
 
-    if env.get("SLANG_DOES_NOT_EXIST").is_some() { return 4; }
+    if env.get("TULIA_DOES_NOT_EXIST").is_some() { return 4; }
     if env.get("PATH").is_none() { return 5; }
     const here = env.cwd().unwrap_or(String());
     if here.len() == 0 { return 6; }
@@ -449,7 +448,7 @@ fun main() -> i32 {
 
 TEST_CASE("Arguments that are not UTF-8 are no text", "[driver][std][e2e][string]") {
   const std::string command = "./program \"$(printf 'a\\377')\" plain";
-  CHECK(run_std_program("slang_std_argument_bytes", R"SL(import std.env;
+  CHECK(run_std_program("tulia_std_argument_bytes", R"SL(import std.env;
 fun main() -> i64 {
     if env.args_count() != 3 { return 1; }
     if env.arg(1).is_some() { return 2; }
@@ -462,7 +461,7 @@ fun main() -> i64 {
 )SL",
                         command) == 0);
   // All of them as texts cannot be had, and leaving one out would go unnoticed.
-  CHECK(run_std_program("slang_std_arguments_trap", R"SL(import std.env;
+  CHECK(run_std_program("tulia_std_arguments_trap", R"SL(import std.env;
 fun main() -> i64 { return env.args().len() as i64; }
 )SL",
                         command + " 2> stderr.txt; grep -q RT0012 stderr.txt") == 0);
@@ -471,7 +470,7 @@ fun main() -> i64 { return env.args().len() as i64; }
 TEST_CASE("Coroutines share values that change through Mutex and atomics",
           "[driver][std][e2e][borrow][timing]") {
   // Both share the counter as a *T; lock() and fetch_add take *Self.
-  CHECK(run_std_program("slang_share_test", R"SL(import std.sync;
+  CHECK(run_std_program("tulia_share_test", R"SL(import std.sync;
 
 fun add_locked(m: *sync.Mutex![i64], n: i64) {
     for _ <- 0..n {
@@ -505,10 +504,10 @@ fun main() -> i32 {
   // A cell or Rc belongs to the coroutine that made it.
   const std::string bump = "import std.core;\n"
                            "fun bump(c: *core.Cell![i64]) { c.set(c.get() + 1); }\n";
-  CHECK(std_errors("slang_cell_cor_test", bump + "fun main() { const c = core.Cell(0); "
+  CHECK(std_errors("tulia_cell_cor_test", bump + "fun main() { const c = core.Cell(0); "
                                                  "const t = cor bump(c.&); wait t; }")
             .contains("S0043"));
-  CHECK(std_errors("slang_rc_chan_test",
+  CHECK(std_errors("tulia_rc_chan_test",
                    "import std.core;\nfun main() { const ch = Chan![core.Rc![i64]](cap: 1); "
                    "ch <- core.Rc![i64](1); }")
             .contains("S0043"));
@@ -516,7 +515,7 @@ fun main() -> i32 {
 
 TEST_CASE("A RefCell lends its value and checks the lending while running",
           "[driver][std][e2e][borrow]") {
-  CHECK(run_std_program("slang_refcell_test", R"SL(import std.core;
+  CHECK(run_std_program("tulia_refcell_test", R"SL(import std.core;
 import std.collections;
 
 struct Node {
@@ -541,7 +540,7 @@ fun main() -> i32 {
 )SL") == 0);
   // Writing while a reader still holds its guard stops the program (RT0013); the shell reports
   // SIGABRT as 134.
-  CHECK(run_std_program("slang_refcell_conflict_test", R"SL(import std.core;
+  CHECK(run_std_program("tulia_refcell_conflict_test", R"SL(import std.core;
 fun main() -> i32 {
     const c = core.RefCell(1);
     const r = c.borrow();
@@ -562,28 +561,28 @@ TEST_CASE("A container cannot change while a pointer into it is used", "[driver]
   };
   // push may move the elements, so p would point at freed memory.
   CHECK(
-      std_errors("slang_vec_get_push_test", head + "const g = v.get(0); v.push(2); " +
+      std_errors("tulia_vec_get_push_test", head + "const g = v.get(0); v.push(2); " +
                                                 "match g { core.Option.Some(p) => { return p.*; } "
                                                 "core.Option.None => {} } return 0; }")
           .contains("S0042"));
-  CHECK(run_std_program("slang_vec_get_ok_test", head + first("return p.* - 1;")) == 0);
+  CHECK(run_std_program("tulia_vec_get_ok_test", head + first("return p.* - 1;")) == 0);
 }
 
 TEST_CASE("Every name in std is written in ASCII", "[driver][std][unicode]") {
   // Programs may name things in any script; std stays readable and typeable everywhere, as the
   // compiler's own sources do.
   namespace fs = std::filesystem;
-  for (const auto& entry : fs::recursive_directory_iterator(SLANG_SOURCE_STD_DIR)) {
-    if (entry.path().extension() != ".sl")
+  for (const auto& entry : fs::recursive_directory_iterator(TULIA_SOURCE_STD_DIR)) {
+    if (entry.path().extension() != ".tul")
       continue;
     std::ifstream in(entry.path(), std::ios::binary);
     std::stringstream text;
     text << in.rdbuf();
-    slang::source::SourceBuffer buffer(entry.path().string(), text.str());
-    slang::diag::DiagnosticEngine diag;
-    slang::lexer::Lexer lexer(buffer, diag);
+    tulia::source::SourceBuffer buffer(entry.path().string(), text.str());
+    tulia::diag::DiagnosticEngine diag;
+    tulia::lexer::Lexer lexer(buffer, diag);
     for (const auto& token : lexer.tokenize_all()) {
-      if (token.kind != slang::lexer::TokenKind::Identifier)
+      if (token.kind != tulia::lexer::TokenKind::Identifier)
         continue;
       INFO(entry.path().string() << ": " << token.lexeme);
       CHECK(std::ranges::all_of(token.lexeme,

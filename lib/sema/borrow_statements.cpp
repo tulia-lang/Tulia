@@ -3,13 +3,13 @@
 
 #include "borrow_pass.hpp"
 
-#include "slang/ast/operators.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -22,9 +22,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 void BorrowPass::visit_block(const HirBlock* blk) {
   if (blk == nullptr)
@@ -95,7 +95,7 @@ void BorrowPass::visit_stmt_kind(const HirLocalInit& s) {
       l.path.enter_half(field->field_index == 1);
   }
   const auto* call = s.init != nullptr ? std::get_if<HirCall>(&s.init->kind) : nullptr;
-  if (call != nullptr && call->callee_name == "$slang_split_at" &&
+  if (call != nullptr && call->callee_name == "$tulia_split_at" &&
       fn_->locals[s.local_id].gives_parts)
     split_slices_.insert(s.local_id);
   flow_.loans[s.local_id] = holds_ref_local(s.local_id) ? std::move(value) : Loans{};
@@ -476,4 +476,4 @@ bool BorrowPass::is_array(TypeId type) const {
   return type != kInvalidTypeId && std::holds_alternative<ArrayType>(mod_.types.get(type).kind);
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

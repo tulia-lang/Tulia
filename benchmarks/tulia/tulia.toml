@@ -1,0 +1,9 @@
+[package]
+name = "tulia_benchmarks"
+edition = "2026"
+entry = "bench_service"
+
+[paths]
+roots = ["bench_service"]
+
+[dependencies]

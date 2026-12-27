@@ -13,10 +13,10 @@
 /// @param size Number of bytes.
 /// @return 0, as libFuzzer asks.
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
-  static slang::fuzz::Tally tally;
-  slang::fuzz::Choices choices({data, size});
-  const auto mistake = slang::fuzz::make_mistake(choices, tally);
-  const std::string wrong = slang::fuzz::check_rejected(mistake);
+  static tulia::fuzz::Tally tally;
+  tulia::fuzz::Choices choices({data, size});
+  const auto mistake = tulia::fuzz::make_mistake(choices, tally);
+  const std::string wrong = tulia::fuzz::check_rejected(mistake);
   if (!wrong.empty()) {
     std::cerr << mistake.wrong << '\n' << wrong << '\n';
     std::abort();

@@ -1,7 +1,7 @@
 /// @file
 /// @brief What `m.lock()` does, for scenarios of the simulator.
-#ifndef SLANG_TESTS_RUNTIME_CORO_TAKE_MUTEX_HPP
-#define SLANG_TESTS_RUNTIME_CORO_TAKE_MUTEX_HPP
+#ifndef TULIA_TESTS_RUNTIME_CORO_TAKE_MUTEX_HPP
+#define TULIA_TESTS_RUNTIME_CORO_TAKE_MUTEX_HPP
 
 #include "coroutine_fixture.hpp"
 #include "mutex.hpp"
@@ -10,7 +10,7 @@
 
 #include <cstdint>
 
-namespace slang::rt::test {
+namespace tulia::rt::test {
 
 /// @brief Takes a mutex via the fast atomic path first, then waiting as often as need be.
 /// @param mutex The mutex.
@@ -47,6 +47,6 @@ inline TestCoroutine take_rwlock_write(RwLock& lock, bool& has_it) {
   while (has_it && waits_since != 0);
 }
 
-} // namespace slang::rt::test
+} // namespace tulia::rt::test
 
-#endif // SLANG_TESTS_RUNTIME_CORO_TAKE_MUTEX_HPP
+#endif // TULIA_TESTS_RUNTIME_CORO_TAKE_MUTEX_HPP

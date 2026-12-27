@@ -5,8 +5,8 @@
 /// They only have to be right within an order of magnitude: they decide how often a loop asks
 /// whether to yield, not what it computes.
 
-#ifndef SLANG_LIB_CODEGEN_CORO_LOOP_COSTS_HPP
-#define SLANG_LIB_CODEGEN_CORO_LOOP_COSTS_HPP
+#ifndef TULIA_LIB_CODEGEN_CORO_LOOP_COSTS_HPP
+#define TULIA_LIB_CODEGEN_CORO_LOOP_COSTS_HPP
 
 #include "coro_loop_site.hpp"
 
@@ -22,7 +22,7 @@ class Loop;
 class ScalarEvolution;
 } // namespace llvm
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 /// @brief Notes on a function how much a call of it takes at most, for units that only declare it.
 /// @param function The function.
@@ -89,6 +89,6 @@ private:
   llvm::DenseMap<const llvm::Loop*, std::uint64_t> whole_loops_;
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_CORO_LOOP_COSTS_HPP
+#endif // TULIA_LIB_CODEGEN_CORO_LOOP_COSTS_HPP

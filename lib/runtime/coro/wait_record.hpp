@@ -13,15 +13,15 @@
 ///
 /// Rejected: a flag in the task instead of a record. A late waker of an earlier wait could then end
 /// the next one.
-#ifndef SLANG_RUNTIME_CORO_WAIT_RECORD_HPP
-#define SLANG_RUNTIME_CORO_WAIT_RECORD_HPP
+#ifndef TULIA_RUNTIME_CORO_WAIT_RECORD_HPP
+#define TULIA_RUNTIME_CORO_WAIT_RECORD_HPP
 
 #include "sync_layer.hpp"
 
 #include <cassert>
 #include <cstdint>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 class Task;
 class WaitRecord;
@@ -246,6 +246,6 @@ inline void wake_all(WaitNode* chain) {
   }
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_WAIT_RECORD_HPP
+#endif // TULIA_RUNTIME_CORO_WAIT_RECORD_HPP

@@ -1,13 +1,13 @@
 /// @file
 /// @brief Scope-exit cleanup, drop glue, and ownership-flag emission.
 
-#ifndef SLANG_LIB_CODEGEN_CLEANUP_HPP
-#define SLANG_LIB_CODEGEN_CLEANUP_HPP
+#ifndef TULIA_LIB_CODEGEN_CLEANUP_HPP
+#define TULIA_LIB_CODEGEN_CLEANUP_HPP
 
 #include "emitter_state.hpp"
 
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/module.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/module.hpp"
 
 #include <llvm/IR/BasicBlock.h>
 #include <llvm/IR/Function.h>
@@ -21,7 +21,7 @@
 #include <string_view>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 class IrEmitter;
 
@@ -144,6 +144,6 @@ private:
   IrEmitter& e_;
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_CLEANUP_HPP
+#endif // TULIA_LIB_CODEGEN_CLEANUP_HPP

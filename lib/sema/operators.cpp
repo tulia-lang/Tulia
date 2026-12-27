@@ -1,7 +1,7 @@
 /// @file
 /// @brief Unary and binary operators.
 
-#include "slang/ast/operators.hpp"
+#include "tulia/ast/operators.hpp"
 
 #include "calls.hpp"
 #include "constants.hpp"
@@ -9,21 +9,21 @@
 #include "operator_methods.hpp"
 #include "syntax_queries.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/diag/diagnostic.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/support/format.hpp"
 
 #include <memory>
 #include <string_view>
 #include <utility>
 #include <variant>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::unique_ptr<HirExpr> ModuleAnalyzer::lower_unary_expr(const ast::UnaryExpr& u, TypeId expected,
                                                           source::SourceSpan span) {
@@ -35,7 +35,7 @@ std::unique_ptr<HirExpr> ModuleAnalyzer::lower_unary_expr(const ast::UnaryExpr& 
     const bool is_function =
         hc != nullptr && hc->is_coro_spawn &&
         (hc->callee_expr != nullptr || fn_sigs_.contains(hc->callee_name) ||
-         hc->callee_name == kInterfaceCall || hc->callee_name == "$slang_bound_method");
+         hc->callee_name == kInterfaceCall || hc->callee_name == "$tulia_bound_method");
     if (is_function || started->type == mod_.types.error_ty())
       return started;
     report_once(Code::S0013, "'cor' needs a call of a function; this runs in place", span,
@@ -306,4 +306,4 @@ std::unique_ptr<HirExpr> ModuleAnalyzer::lower_binary_expr(const ast::BinaryExpr
   });
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

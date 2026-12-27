@@ -1,13 +1,13 @@
 /// @file
 /// @brief The numbers that are characters.
-#ifndef SLANG_LIB_CODEGEN_CHAR_RANGE_HPP
-#define SLANG_LIB_CODEGEN_CHAR_RANGE_HPP
+#ifndef TULIA_LIB_CODEGEN_CHAR_RANGE_HPP
+#define TULIA_LIB_CODEGEN_CHAR_RANGE_HPP
 
 #include <llvm/IR/IRBuilder.h>
 
 #include <cstdint>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 /// @brief Tells whether a number belongs to no character.
 ///
@@ -28,6 +28,6 @@ inline llvm::Value* emit_is_no_char(llvm::IRBuilder<>& builder, llvm::Value* num
       builder.CreateICmpULT(builder.CreateSub(number, same_type(0xD800)), same_type(0x800)));
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_CHAR_RANGE_HPP
+#endif // TULIA_LIB_CODEGEN_CHAR_RANGE_HPP

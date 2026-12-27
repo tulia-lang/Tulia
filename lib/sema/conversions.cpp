@@ -6,13 +6,13 @@
 #include "module_analyzer.hpp"
 #include "operator_methods.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/packed.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/packed.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -25,9 +25,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::unique_ptr<HirExpr> ModuleAnalyzer::to_plain_pointer(std::unique_ptr<HirExpr> e) {
   const auto* pt = std::get_if<PointerType>(&mod_.types.get(e->type).kind);
@@ -59,7 +59,7 @@ std::unique_ptr<HirExpr> ModuleAnalyzer::lend_string(std::unique_ptr<HirExpr> va
     return value;
   const auto span = value->span;
   HirCall hc;
-  hc.callee_name = "$slang_string_view";
+  hc.callee_name = "$tulia_string_view";
   hc.args.push_back(std::move(value));
   return std::make_unique<HirExpr>(
       HirExpr{.type = mod_.types.str_ty(), .span = span, .kind = std::move(hc)});
@@ -225,4 +225,4 @@ void ModuleAnalyzer::check_try_propagation(TypeId source, bool is_option, source
   }
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

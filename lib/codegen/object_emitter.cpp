@@ -1,12 +1,12 @@
 /// @file
 /// @brief Native `.o` object emission via LLVM 21 TargetMachine.
 
-#include "slang/codegen/object_emitter.hpp"
+#include "tulia/codegen/object_emitter.hpp"
 
 #include "target_machine.hpp"
 
-#include "slang/support/format.hpp"
-#include "slang/support/logger.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/logger.hpp"
 
 #include <llvm/IR/GlobalVariable.h>
 #include <llvm/IR/LegacyPassManager.h>
@@ -33,7 +33,7 @@
 #include <utility>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 std::expected<void, std::string> emit_object_file(llvm::Module& module,
                                                   const std::filesystem::path& obj_path,
@@ -67,17 +67,17 @@ std::expected<void, std::string> emit_object_file(llvm::Module& module,
 }
 
 void require_fitting_runtime(llvm::Module& module, Sanitizer sanitizer) {
-  const char* name = "slang_rt_built_without_sanitizer";
+  const char* name = "tulia_rt_built_without_sanitizer";
   if (sanitizer == Sanitizer::Address)
-    name = "slang_rt_built_with_asan";
+    name = "tulia_rt_built_with_asan";
   else if (sanitizer == Sanitizer::Thread)
-    name = "slang_rt_built_with_race";
+    name = "tulia_rt_built_with_race";
   llvm::Constant* const mark =
       module.getOrInsertGlobal(name, llvm::Type::getInt8Ty(module.getContext()));
   auto* const use =
       new llvm::GlobalVariable(module, mark->getType(), /*isConstant=*/true,
-                               llvm::GlobalValue::PrivateLinkage, mark, "slang.fitting_runtime");
+                               llvm::GlobalValue::PrivateLinkage, mark, "tulia.fitting_runtime");
   llvm::appendToUsed(module, {use}); // or the linker drops it with the question it asks
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

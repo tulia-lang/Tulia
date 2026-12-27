@@ -16,11 +16,11 @@
 #include "simd_methods.hpp"
 #include "static_calls.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/expressions.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <array>
@@ -34,9 +34,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 namespace {
 
@@ -334,4 +334,4 @@ std::unique_ptr<HirExpr> Calls::lower_value_call(const ast::CallExpr& call, sour
   });
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

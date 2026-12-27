@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace slang::rt::sim {
+namespace tulia::rt::sim {
 
 namespace {
 
@@ -222,4 +222,4 @@ std::uint32_t Simulation::choose(std::uint32_t alternatives) {
   return alternatives < 2 ? 0 : strategy_->choose(alternatives);
 }
 
-} // namespace slang::rt::sim
+} // namespace tulia::rt::sim

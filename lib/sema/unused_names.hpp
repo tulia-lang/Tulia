@@ -1,14 +1,14 @@
 /// @file
 /// @brief Finds the names of a module that nothing uses.
 
-#ifndef SLANG_LIB_SEMA_UNUSED_NAMES_HPP
-#define SLANG_LIB_SEMA_UNUSED_NAMES_HPP
+#ifndef TULIA_LIB_SEMA_UNUSED_NAMES_HPP
+#define TULIA_LIB_SEMA_UNUSED_NAMES_HPP
 
 #include "module_analyzer.hpp"
 
 #include <span>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Reports private functions, methods, types and constants that nothing in their module
 ///        names (`W0006`, `W0007`), and parameters that a private function never reads (`W0008`).
@@ -41,6 +41,6 @@ private:
   ModuleAnalyzer& sema_; ///< The analysis, whose state is read.
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_UNUSED_NAMES_HPP
+#endif // TULIA_LIB_SEMA_UNUSED_NAMES_HPP

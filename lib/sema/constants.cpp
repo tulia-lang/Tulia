@@ -7,12 +7,12 @@
 #include "integer_ranges.hpp"
 #include "module_analyzer.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/expressions.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
-#include "slang/support/utf8.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/utf8.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -24,9 +24,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 void Constants::resolve_top_const(const std::string& name, const ast::ConstDecl* decl) {
   if (a_.resolved_consts_.contains(name))
@@ -277,4 +277,4 @@ void Constants::require_text(std::string_view text, source::SourceSpan span) {
                    span, "write 'b\"...\"' for arbitrary bytes");
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

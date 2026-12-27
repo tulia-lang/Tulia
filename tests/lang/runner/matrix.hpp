@@ -6,8 +6,8 @@
 /// on and off, and at every level. A line `//@ matrix: workers=1,4 monitor=on,off` runs it once
 /// with each combination.
 
-#ifndef SLANG_TESTS_LANG_RUNNER_MATRIX_HPP
-#define SLANG_TESTS_LANG_RUNNER_MATRIX_HPP
+#ifndef TULIA_TESTS_LANG_RUNNER_MATRIX_HPP
+#define TULIA_TESTS_LANG_RUNNER_MATRIX_HPP
 
 #include <compare>
 #include <expected>
@@ -16,14 +16,14 @@
 #include <string>
 #include <vector>
 
-namespace slang::lang_test {
+namespace tulia::lang_test {
 
 /// @brief How one run of a program is set up. What is empty is left to the runtime, whatever the
 ///        environment of the runner says.
 struct Setting {
-  std::optional<int> workers = {};  ///< `SLANG_WORKERS`.
-  std::optional<bool> monitor = {}; ///< `false` sets `SLANG_NO_MONITOR`.
-  std::optional<int> seed = {};     ///< `SLANG_SCHED_SEED`.
+  std::optional<int> workers = {};  ///< `TULIA_WORKERS`.
+  std::optional<bool> monitor = {}; ///< `false` sets `TULIA_NO_MONITOR`.
+  std::optional<int> seed = {};     ///< `TULIA_SCHED_SEED`.
   int level = 0;                    ///< The program is built with `-O<level>`.
 
   /// @brief Orders settings, to find the ones that are listed twice.
@@ -48,6 +48,6 @@ struct Setting {
 /// @return Changes for support::ProcessRequest::environment.
 [[nodiscard]] std::vector<std::string> environment(const Setting& setting);
 
-} // namespace slang::lang_test
+} // namespace tulia::lang_test
 
-#endif // SLANG_TESTS_LANG_RUNNER_MATRIX_HPP
+#endif // TULIA_TESTS_LANG_RUNNER_MATRIX_HPP

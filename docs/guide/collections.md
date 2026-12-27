@@ -18,7 +18,7 @@ Each starts empty with `Type()`, or with the elements of a list with `Type.from(
 
 ## A list that grows: `Vec`
 
-```slang run
+```tulia run
 import std.collections;
 
 fun main() {
@@ -48,7 +48,7 @@ A `Vec` is what you want most of the time. Its elements lie side by side, so rea
 
 Positions work as in an array too, and one that does not exist stops the program. When you are not sure, ask with `get`, which gives an `Option` instead, or with `get_or`, which has a replacement:
 
-```slang run
+```tulia run
 import std.collections;
 
 fun main() {
@@ -68,7 +68,7 @@ no such cage
 
 ### Sorting: `sort` and `sort_by`
 
-```slang run
+```tulia run
 import std.collections;
 
 fun main() {
@@ -93,7 +93,7 @@ fun main() {
 
 A table has a **key** on the left and a value on the right. To find the food for the seals, nobody reads the table from the top, and a `HashMap` does not either. It goes straight to the entry, however many there are:
 
-```slang run
+```tulia run
 import std.collections;
 
 fun main() {
@@ -120,7 +120,7 @@ we have no lions
 
 Counting is a common use. Each letter is a key, and its value is how often it was there:
 
-```slang run
+```tulia run
 import std.collections;
 
 fun main() {
@@ -149,7 +149,7 @@ A loop over a map gives the key and the value of each entry. The order of the en
 
 Sometimes the key is all there is. A `HashSet` knows which things are in it, each of them once:
 
-```slang run
+```tulia run
 import std.collections;
 
 fun main() {
@@ -178,7 +178,7 @@ You could search a `Vec` instead. For ten names that is fine, but with ten thous
 
 At the gate, people join at the back and leave at the front. Taking the first element out of a `Vec` would mean moving all others up by one. A `Deque`, a *double-ended queue*, is quick at both ends:
 
-```slang run
+```tulia run
 import std.collections;
 
 fun main() {
@@ -205,7 +205,7 @@ welcome, Cy
 
 A keeper does not work through problems in the order in which they came in. The escaped bear is first. `pop` of a `BinaryHeap` always takes the greatest element, however they were added:
 
-```slang run
+```tulia run
 import std.collections;
 
 fun main() {
@@ -234,7 +234,7 @@ Tuples are compared part by part, so the number in front decides. If you only ne
 
 What is in a collection belongs to it. For numbers and for `str` this makes no difference, since they are [copied](ownership.md#values-that-are-copied-copy) anyway. A `String` has memory of its own and exactly one owner, so it has to be handed over with `move`, and the variable is empty afterwards:
 
-```slang run
+```tulia run
 import std.collections;
 
 fun main() {
@@ -271,7 +271,7 @@ Inside of a [`region`](memory.md#many-values-that-end-together-region) block, co
 
 `from` is an ordinary function that takes an array. The length of an array is part of its type, so a function for arrays of any length has a parameter for it, `N: usize`:
 
-```slang run
+```tulia run
 struct Average {
     sum: f64;
     count: usize;

@@ -3,16 +3,16 @@
 
 #include "json_derive.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/patterns.hpp"
-#include "slang/ast/statements.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/hir/module.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/patterns.hpp"
+#include "tulia/ast/statements.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/support/format.hpp"
 
 #include <variant>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 using namespace hir;
 
@@ -297,4 +297,4 @@ JsonDerivation derive_json(ast::BumpArena& arena, const HirModule& mod,
   return finish();
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

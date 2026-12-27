@@ -1,9 +1,9 @@
 /// @file
 /// @brief Names of systems and processors for tests that have to run on every machine.
-#ifndef SLANG_TESTS_DRIVER_PROCESSORS_HPP
-#define SLANG_TESTS_DRIVER_PROCESSORS_HPP
+#ifndef TULIA_TESTS_DRIVER_PROCESSORS_HPP
+#define TULIA_TESTS_DRIVER_PROCESSORS_HPP
 
-namespace slang::driver_tests {
+namespace tulia::driver_tests {
 
 #if defined(__aarch64__)
 inline constexpr const char* kThisSystem = "aarch64-linux-gnu";
@@ -31,6 +31,6 @@ inline constexpr const char* kWideAddition = "vpaddq.*%ymm";
 inline constexpr const char* kMisspelledProcessor = "x86-64-v9";
 #endif
 
-} // namespace slang::driver_tests
+} // namespace tulia::driver_tests
 
-#endif // SLANG_TESTS_DRIVER_PROCESSORS_HPP
+#endif // TULIA_TESTS_DRIVER_PROCESSORS_HPP

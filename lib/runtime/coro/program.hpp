@@ -2,8 +2,8 @@
 /// @brief The one scheduler of a running program: made by the first task, gone at the end.
 ///
 /// A program that starts no coroutine never makes one, and so starts no thread.
-#ifndef SLANG_RUNTIME_CORO_PROGRAM_HPP
-#define SLANG_RUNTIME_CORO_PROGRAM_HPP
+#ifndef TULIA_RUNTIME_CORO_PROGRAM_HPP
+#define TULIA_RUNTIME_CORO_PROGRAM_HPP
 
 #include "exit_wait.hpp"
 #include "scheduler.hpp"
@@ -11,7 +11,7 @@
 
 #include <cstdint>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief The program's scheduler, made on the first call. Any thread may call it.
 /// @return The scheduler.
@@ -40,6 +40,6 @@ void set_exit_wait(const ExitWait& wait);
 ///         run, so the process has to end with end_this_process().
 [[nodiscard]] bool end_program();
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_PROGRAM_HPP
+#endif // TULIA_RUNTIME_CORO_PROGRAM_HPP

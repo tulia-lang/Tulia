@@ -3,12 +3,12 @@
 
 #include "syntax_queries.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/operators.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -17,7 +17,7 @@
 #include <string_view>
 #include <variant>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 std::string module_prefix_of(std::string_view canonical) {
   const auto dot = canonical.rfind('.');
@@ -152,4 +152,4 @@ bool is_made_of_params(const ast::TypeNode* node,
          (types.is_fixed_int(*plain) || *plain == types.bool_ty() || *plain == types.char_ty());
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

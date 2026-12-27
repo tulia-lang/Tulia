@@ -3,8 +3,8 @@
 
 #include "module_search.hpp"
 
-#include "slang/module/lockfile.hpp"
-#include "slang/module/manifest.hpp"
+#include "tulia/module/lockfile.hpp"
+#include "tulia/module/manifest.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -13,7 +13,7 @@
 #include <unistd.h>
 #include <utility>
 
-namespace slang::driver {
+namespace tulia::driver {
 
 std::filesystem::path get_self_exe_dir() {
   char buf[4096];
@@ -31,12 +31,12 @@ module::ModuleSearchConfig build_search_config(const std::filesystem::path& entr
   std::filesystem::path cur = entry_dir.empty() ? std::filesystem::current_path(ec)
                                                 : std::filesystem::absolute(entry_dir, ec);
   while (!cur.empty()) {
-    if (std::filesystem::exists(cur / "slang.toml", ec)) {
+    if (std::filesystem::exists(cur / "tulia.toml", ec)) {
       cfg.project_root = cur;
-      if (auto m = module::load_manifest_file(cur / "slang.toml"))
+      if (auto m = module::load_manifest_file(cur / "tulia.toml"))
         cfg.manifest = std::move(*m);
-      if (std::filesystem::exists(cur / "slang.lock", ec)) {
-        if (auto l = module::load_lockfile_file(cur / "slang.lock"))
+      if (std::filesystem::exists(cur / "tulia.lock", ec)) {
+        if (auto l = module::load_lockfile_file(cur / "tulia.lock"))
           cfg.lockfile = std::move(*l);
       }
       break;
@@ -46,13 +46,13 @@ module::ModuleSearchConfig build_search_config(const std::filesystem::path& entr
     cur = cur.parent_path();
   }
   if (cfg.project_root.empty()) {
-    // `slangc main.sl` names no directory: look in the current one.
+    // `tulia main.tul` names no directory: look in the current one.
     cfg.project_root = entry_dir.empty() ? "." : entry_dir;
   }
 
   if (!std_override.empty()) {
     cfg.std_root = std::filesystem::path(std_override);
-  } else if (const char* env_std = std::getenv("SLANG_STD_PATH")) {
+  } else if (const char* env_std = std::getenv("TULIA_STD_PATH")) {
     cfg.std_root = std::filesystem::path(env_std);
   } else {
     const auto exe_dir = get_self_exe_dir();
@@ -63,9 +63,9 @@ module::ModuleSearchConfig build_search_config(const std::filesystem::path& entr
       cfg.std_root = std::filesystem::weakly_canonical(installed, ec);
     } else if (!cfg.project_root.empty() && std::filesystem::exists(cfg.project_root / "std", ec)) {
       cfg.std_root = cfg.project_root / "std";
-    } else if (std::filesystem::exists(SLANG_SOURCE_STD_DIR, ec)) {
+    } else if (std::filesystem::exists(TULIA_SOURCE_STD_DIR, ec)) {
       // Running from a build directory, wherever it is.
-      cfg.std_root = SLANG_SOURCE_STD_DIR;
+      cfg.std_root = TULIA_SOURCE_STD_DIR;
     }
   }
   return cfg;
@@ -89,4 +89,4 @@ bool is_foreign(const std::filesystem::path& dir, const module::ModuleSearchConf
   });
 }
 
-} // namespace slang::driver
+} // namespace tulia::driver

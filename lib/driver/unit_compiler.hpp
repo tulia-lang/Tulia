@@ -2,20 +2,20 @@
 /// @brief Compiles one module of a program to an object or to ThinLTO bitcode, and runs such work
 ///        on all cores.
 
-#ifndef SLANG_DRIVER_UNIT_COMPILER_HPP
-#define SLANG_DRIVER_UNIT_COMPILER_HPP
+#ifndef TULIA_DRIVER_UNIT_COMPILER_HPP
+#define TULIA_DRIVER_UNIT_COMPILER_HPP
 
-#include "slang/codegen/ir_emitter.hpp"
-#include "slang/codegen/pass_pipeline.hpp"
-#include "slang/hir/fwd.hpp"
-#include "slang/support/logger.hpp"
+#include "tulia/codegen/ir_emitter.hpp"
+#include "tulia/codegen/pass_pipeline.hpp"
+#include "tulia/hir/fwd.hpp"
+#include "tulia/support/logger.hpp"
 
 #include <cstddef>
 #include <filesystem>
 #include <functional>
 #include <string>
 
-namespace slang::driver {
+namespace tulia::driver {
 
 /// @brief How to compile a unit.
 struct UnitTarget {
@@ -45,6 +45,6 @@ void prepare_threads();
 /// @param work What to do with each number; must touch nothing shared.
 void parallel_for(std::size_t count, const std::function<void(std::size_t)>& work);
 
-} // namespace slang::driver
+} // namespace tulia::driver
 
-#endif // SLANG_DRIVER_UNIT_COMPILER_HPP
+#endif // TULIA_DRIVER_UNIT_COMPILER_HPP

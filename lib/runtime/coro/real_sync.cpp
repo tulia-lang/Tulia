@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <memory>
 
-namespace slang::rt::sync {
+namespace tulia::rt::sync {
 
 namespace {
 
@@ -58,4 +58,4 @@ void Thread::join() {
   ::pthread_join(handle_, nullptr);
 }
 
-} // namespace slang::rt::sync
+} // namespace tulia::rt::sync

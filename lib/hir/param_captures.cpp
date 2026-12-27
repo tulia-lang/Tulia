@@ -1,13 +1,13 @@
 /// @file
 /// @brief Fixed-point non-capture analysis for HIR pointer parameters.
 
-#include "slang/hir/param_captures.hpp"
+#include "tulia/hir/param_captures.hpp"
 
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/hir/module.hpp"
-#include "slang/hir/statements.hpp"
-#include "slang/hir/types.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/hir/statements.hpp"
+#include "tulia/hir/types.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -17,7 +17,7 @@
 #include <unordered_map>
 #include <variant>
 
-namespace slang::hir {
+namespace tulia::hir {
 
 namespace {
 
@@ -201,7 +201,7 @@ private:
             const HirFunction* callee = nullptr;
             const bool can_trust_callee =
                 !node.is_coro_spawn && node.callee_expr == nullptr && !node.callee_name.empty() &&
-                node.callee_name != kInterfaceCall && !node.callee_name.starts_with("$slang_");
+                node.callee_name != kInterfaceCall && !node.callee_name.starts_with("$tulia_");
             if (can_trust_callee) {
               if (const auto it = fn_by_name_.find(node.callee_name); it != fn_by_name_.end())
                 callee = it->second;
@@ -304,7 +304,7 @@ void analyze_param_captures(HirModule& mod) {
   fn_by_name.reserve(mod.functions.size());
 
   // Start optimistically for concrete non-extern, non-suspending functions; cached foreign
-  // functions keep the mask loaded from their `.slmod` summary.
+  // functions keep the mask loaded from their `.tulia.mod` summary.
   for (HirFunction& fn : mod.functions) {
     fn_by_name.emplace(fn.name, &fn);
     if (fn.is_cached_foreign)
@@ -342,4 +342,4 @@ void analyze_param_captures(HirModule& mod) {
   }
 }
 
-} // namespace slang::hir
+} // namespace tulia::hir

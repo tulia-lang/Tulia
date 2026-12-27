@@ -1,8 +1,8 @@
 /// @file
 /// @brief Operators that types define, and the comparisons they get for free.
 
-#ifndef SLANG_LIB_SEMA_OPERATOR_METHODS_HPP
-#define SLANG_LIB_SEMA_OPERATOR_METHODS_HPP
+#ifndef TULIA_LIB_SEMA_OPERATOR_METHODS_HPP
+#define TULIA_LIB_SEMA_OPERATOR_METHODS_HPP
 
 #include "module_analyzer.hpp"
 
@@ -13,7 +13,7 @@
 #include <string_view>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Answers what `==`, `<`, `+` and so on mean for a type.
 ///
@@ -276,6 +276,6 @@ private:
   ModuleAnalyzer& sema_; ///< The analysis.
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_OPERATOR_METHODS_HPP
+#endif // TULIA_LIB_SEMA_OPERATOR_METHODS_HPP

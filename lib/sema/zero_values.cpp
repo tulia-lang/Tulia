@@ -7,11 +7,11 @@
 #include "module_analyzer.hpp"
 #include "zero_needs.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -23,9 +23,9 @@
 #include <utility>
 #include <variant>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::string ZeroValues::missing_for_new(const std::string& ctor, const std::string& type_name,
                                         std::set<TypeId>* open) const {
@@ -127,7 +127,7 @@ std::unique_ptr<HirExpr> ZeroValues::build_zero(TypeId ty, source::SourceSpan sp
     return make(std::move(hc));
   };
   if (!zero_takes_code(ty))
-    return call("$slang_zero");
+    return call("$tulia_zero");
 
   // Building parts can intern types, which moves nothing: types have stable addresses.
   const auto& kind = mod.types.get(ty).kind;
@@ -152,10 +152,10 @@ std::unique_ptr<HirExpr> ZeroValues::build_zero(TypeId ty, source::SourceSpan sp
     return make(std::move(lit));
   }
   if (std::holds_alternative<ChanType>(kind))
-    return call("slang_rt_chan_new");
+    return call("tulia_rt_chan_new");
   if (std::holds_alternative<RegionType>(kind)) {
     cur_fn->allocates = true;
-    return call("slang_rt_region_new");
+    return call("tulia_rt_region_new");
   }
   if (std::holds_alternative<BigIntType>(kind))
     return make(HirIntLit{.value = BigInt(0)});
@@ -163,7 +163,7 @@ std::unique_ptr<HirExpr> ZeroValues::build_zero(TypeId ty, source::SourceSpan sp
   // 0/1, or 0 with as many bits as an f64 holds
   const bool is_ratio = std::holds_alternative<BigRatType>(kind);
   HirCall hc;
-  hc.callee_name = is_ratio ? "slang_rt_bigrat_from_i64" : "slang_rt_bigfloat_from_i64";
+  hc.callee_name = is_ratio ? "tulia_rt_bigrat_from_i64" : "tulia_rt_bigfloat_from_i64";
   for (const int value : {0, is_ratio ? 1 : 53}) {
     hc.args.push_back(std::make_unique<HirExpr>(HirExpr{
         .type = mod.types.i64_ty(), .span = span, .kind = HirIntLit{.value = BigInt(value)}}));
@@ -186,4 +186,4 @@ std::unique_ptr<HirExpr> ZeroValues::zero_value(TypeId ty, source::SourceSpan sp
   return build_zero(ty, span);
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

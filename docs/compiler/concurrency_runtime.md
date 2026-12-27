@@ -51,7 +51,7 @@ When a value and a cancel arrive together, the value wins. The task then notices
 Time, pipes and other programs do not come from a task, so somebody has to look for them. `OutsideEvents` has both sources: the `TimerHeap` and the `Poller`.
 
 - **Who looks**: a worker without work sleeps in `OutsideEvents::sleep()`, one at a time, until the next timer, a ready descriptor, or new work. A busy worker looks every 61 turns, and the monitor looks when all of them are busy. So there is no thread just for this.
-- **Try first**: an operation on a descriptor, such as `slang_rt_io_try_read`, is tried at once, and tells in `seen` how often the descriptor had become ready before the try. Only when nothing was there does `slang_rt_io_wait` wait for a change since `seen`. A change in between is therefore never missed.
+- **Try first**: an operation on a descriptor, such as `tulia_rt_io_try_read`, is tried at once, and tells in `seen` how often the descriptor had become ready before the try. Only when nothing was there does `tulia_rt_io_wait` wait for a change since `seen`. A change in between is therefore never missed.
 - **Descriptors** are registered once, for both sides, when first waited for. Only the owner closes one, when nobody waits for it. Its `Descriptor` is used again but never freed, because an event for it may still be on its way.
 - **Another program** is a descriptor too (a `pidfd`), which is ready when the program has ended. Waiting for one needed no change in the scheduler.
 - **Another system** needs an implementation of `poller.hpp`, `system_io.hpp` and `system_process.hpp`; `epoll_poller.cpp`, `posix_io.cpp` and `posix_process.cpp` are those for Linux. `task_fiber.cpp`, only for `--race`, asks the system for stacks. No other file of `lib/runtime/coro/` includes system headers for this, which a test checks.
@@ -60,7 +60,7 @@ Time, pipes and other programs do not come from a task, so somebody has to look 
 
 - **A circle** (`RT0026`): a task that is about to wait for a task or a lock follows who waits for whom. The one that closes the circle reports it, also when the rest of the program goes on.
 - **Nobody left** (`RT0026`): when all workers sleep, no timer runs and no descriptor is waited for, nothing can wake a waiting task any more. `Scheduler::on_all_sleep` finds this. A program without a scheduler is asked when its only thread is about to wait.
-- **Left behind by a test** (`RT0027`): `slangc test` looks at the detached tasks when a test returns.
+- **Left behind by a test** (`RT0027`): `tulia test` looks at the detached tasks when a test returns.
 - **Locks in different orders** (`RT0028`), with `--race`: `LockOrder` remembers which lock was taken while which other was held, and reports an order that contradicts it, even when the run itself did not get stuck.
 - **Where**: only the innermost function of a coroutine is on a stack, and none while it waits. Each frame therefore knows its caller and, with `--trace=lines`, the line of its call. `call_places.hpp` follows them for traces and reports, which go on at least to the first function outside of `std`.
 
@@ -70,9 +70,9 @@ Time, pipes and other programs do not come from a task, so somebody has to look 
 
 - **The wait has a limit**, since a C function cannot be interrupted and a destructor may hang. It is never passed over in silence: a report comes after 3 seconds, and another one when the program gives up. Tests stop with `RT0027` then.
 - **Which thread waits**: `main` may end on another thread while the one it began on is stuck in a coroutine, for example in a call of C. So the thread on which it ends makes the exit status and does the waiting (`Scheduler::on_main_ended`), and ends the process itself when the time is over.
-- **After giving up** the stuck threads still run, so nothing they may use is destroyed: compiled programs and `slangc run` end with `slang_rt_process_exit()`, not by returning from `main`.
+- **After giving up** the stuck threads still run, so nothing they may use is destroyed: compiled programs and `tulia run` end with `tulia_rt_process_exit()`, not by returning from `main`.
 - **Signals**: `restore_stop_signals()` comes first. Nobody reads the requests of `process.stop_requests()` any more, so Ctrl-C has to end the process again.
-- **The calls of a running task** are written down by its own thread, which `running_calls.cpp` interrupts with a signal. That may end a call of the system early, so it is done only here and only for `SLANG_EXIT_DETAIL=calls`.
+- **The calls of a running task** are written down by its own thread, which `running_calls.cpp` interrupts with a signal. That may end a call of the system early, so it is done only here and only for `TULIA_EXIT_DETAIL=calls`.
 
 ## Finding races in programs
 
@@ -84,14 +84,14 @@ It also takes all that one thread does for ordered. So each task gets a *fiber*,
 - **What belongs to a thread**, such as a `Worker` or a `thread_local` variable, is now used by many fibers in no order. Code that a task calls hides what it does with it, as `region_descriptors.hpp`, or does without it: with `--race` neither frames, nor blocks of regions, nor the buffer of `println` are kept for reuse.
 - **At most 1,000 tasks at a time** have a fiber, because a busy one takes up to half a megabyte. Any further task acts under the name of its worker, as an ordinary function would. The program says at its end when that happened.
 - **Costs**: starting a task and waiting for it takes about ten times as long with a fiber as without one, mostly to get a stack that ThreadSanitizer knows nothing about yet.
-- **The order of ready tasks** is changed at random, so that a test does not always see the usual one. `SLANG_SCHED_SEED` picks another order.
+- **The order of ready tasks** is changed at random, so that a test does not always see the usual one. `TULIA_SCHED_SEED` picks another order.
 - A race can still be missed: between accesses at the very same moment, or when much has happened in between. No report is no proof.
-- `SLANG_RACE_RUNTIME=1` hides nothing, to look for races in the runtime itself; tasks then have no fibers. The quick check runs the coroutine programs both ways.
-- **An object** made with `--emit=obj` refers to `slang_rt_built_with_race`, `slang_rt_built_with_asan` or `slang_rt_built_without_sanitizer`, which only the fitting runtime has. Parts with different options cannot be linked into a program that would report wrong races, or none.
+- `TULIA_RACE_RUNTIME=1` hides nothing, to look for races in the runtime itself; tasks then have no fibers. The quick check runs the coroutine programs both ways.
+- **An object** made with `--emit=obj` refers to `tulia_rt_built_with_race`, `tulia_rt_built_with_asan` or `tulia_rt_built_without_sanitizer`, which only the fitting runtime has. Parts with different options cannot be linked into a program that would report wrong races, or none.
 
 ## Compiled code
 
-A function that may wait exists twice: as a plain function that blocks its thread while waiting, and as a coroutine, `NAME$coro`. The first field in a coroutine's frame is a `FrameHeader`. `include/slang/runtime/coroutine_layout.h` names the places that compiled code reads and writes itself.
+A function that may wait exists twice: as a plain function that blocks its thread while waiting, and as a coroutine, `NAME$coro`. The first field in a coroutine's frame is a `FrameHeader`. `include/tulia/runtime/coroutine_layout.h` names the places that compiled code reads and writes itself.
 
 - **Alignment**: whoever asks for memory says how aligned it has to be, since that depends on the type and on the system. For a frame it is `llvm.coro.align`; for the result of a task, the values of a channel and everything else in memory it is the `align_of` of the type. See [Differences between systems](layout.md#differences-between-systems).
 - **Calls**: the caller makes the callee's frame, tells the worker to switch to it, and stops. When the callee has ended, the worker goes on with the caller, which destroys the callee's frame. No C++ stack grows with the depth of calls. Short `@[inline]` suspending wrappers (such as `Mutex.lock`, `RwLock.read`/`write`, and `Semaphore.acquire`, which try a non-blocking fast path before calling a `@[noinline]` slow path) are instead inlined directly into a coroutine caller (`CallEmitter::emit_inline_coro_call`), avoiding any callee frame allocation on the uncontended fast path while preserving caller cancellation cleanup and debug locations.
@@ -108,7 +108,7 @@ A function that may wait exists twice: as a plain function that blocks its threa
 2. A class derived from `WaitOperation` with `start` and `finish`; `semaphore.cpp` is the shortest example.
 3. The three functions in `runtime_abi.cpp`, one macro line in the header, and the `@[suspends]` declaration in `std`.
 4. A source in `tests/runtime/coro/test_wait_sources.cpp`. It says how the thing gets ready; `check_wait_source()` then tries the races between waiting, waking and cancelling.
-5. A `.sl` program under `tests/lang/coroutines/`.
+5. A `.tul` program under `tests/lang/coroutines/`.
 
 If this takes a change in `task`, `worker` or `worker_pool`, the design is wrong somewhere: stop and find out where.
 

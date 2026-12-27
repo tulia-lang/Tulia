@@ -1,8 +1,8 @@
 /// @file
 /// @brief Validation and target-feature gating for `@[intrinsic("...")]` declarations.
 
-#ifndef SLANG_LIB_SEMA_INTRINSICS_HPP
-#define SLANG_LIB_SEMA_INTRINSICS_HPP
+#ifndef TULIA_LIB_SEMA_INTRINSICS_HPP
+#define TULIA_LIB_SEMA_INTRINSICS_HPP
 
 #include "module_analyzer.hpp"
 
@@ -10,7 +10,7 @@
 #include <optional>
 #include <string_view>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Architecture and feature requirement for a target-specific LLVM intrinsic.
 struct IntrinsicTargetReq {
@@ -51,6 +51,6 @@ intrinsic_target_req(std::string_view name) noexcept;
 void validate_intrinsic_signature(ModuleAnalyzer& sema, const FnSig& sig,
                                   std::string_view intrinsic_name, source::SourceSpan span);
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_INTRINSICS_HPP
+#endif // TULIA_LIB_SEMA_INTRINSICS_HPP

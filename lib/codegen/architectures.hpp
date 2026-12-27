@@ -4,16 +4,16 @@
 /// Purpose: supporting another architecture starts with a line in this table. Everything that LLVM
 /// knows, such as the width of pointers and the alignment of types, comes from LLVM instead.
 
-#ifndef SLANG_LIB_CODEGEN_ARCHITECTURES_HPP
-#define SLANG_LIB_CODEGEN_ARCHITECTURES_HPP
+#ifndef TULIA_LIB_CODEGEN_ARCHITECTURES_HPP
+#define TULIA_LIB_CODEGEN_ARCHITECTURES_HPP
 
-#include "slang/codegen/target_cpu.hpp"
+#include "tulia/codegen/target_cpu.hpp"
 
 #include <llvm/TargetParser/Triple.h>
 
 #include <cstdint>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 /// @brief The choices for one architecture.
 struct Architecture {
@@ -33,6 +33,6 @@ struct Architecture {
 /// @return They; for an architecture that is not in the table, what is most likely right.
 [[nodiscard]] const Architecture& architecture_of(const llvm::Triple& triple);
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_ARCHITECTURES_HPP
+#endif // TULIA_LIB_CODEGEN_ARCHITECTURES_HPP

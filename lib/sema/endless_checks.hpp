@@ -2,14 +2,14 @@
 /// @brief Warnings for recursion and loops that are provably endless (`W0010`, `W0011`), and
 ///        reachability helpers for `for { }` loops (`W0003`).
 
-#ifndef SLANG_LIB_SEMA_ENDLESS_CHECKS_HPP
-#define SLANG_LIB_SEMA_ENDLESS_CHECKS_HPP
+#ifndef TULIA_LIB_SEMA_ENDLESS_CHECKS_HPP
+#define TULIA_LIB_SEMA_ENDLESS_CHECKS_HPP
 
-#include "slang/diag/diagnostic.hpp"
-#include "slang/hir/module.hpp"
-#include "slang/hir/statements.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/hir/statements.hpp"
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Reports whether any `break` statement inside @p loop targets @p loop itself.
 ///
@@ -28,6 +28,6 @@ namespace slang::sema {
 void check_endless(const hir::HirModule& mod, diag::DiagnosticEngine& diag,
                    bool check_recursion = true);
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_ENDLESS_CHECKS_HPP
+#endif // TULIA_LIB_SEMA_ENDLESS_CHECKS_HPP

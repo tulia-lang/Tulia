@@ -6,8 +6,8 @@
 #include "system_process.hpp"
 #include "worker.hpp"
 
-#include "slang/runtime/rt_process.h"
-#include "slang/runtime/rt_string.h"
+#include "tulia/runtime/rt_process.h"
+#include "tulia/runtime/rt_string.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -17,14 +17,14 @@
 
 namespace {
 
-using namespace slang::rt;
+using namespace tulia::rt;
 
-IoHandle* unwrap(SlangIo* io) {
+IoHandle* unwrap(TuliaIo* io) {
   return reinterpret_cast<IoHandle*>(io);
 }
 
-SlangIo* adopt(int fd) {
-  return slang_rt_io_adopt(fd);
+TuliaIo* adopt(int fd) {
+  return tulia_rt_io_adopt(fd);
 }
 
 std::string_view text_of(const std::uint8_t* bytes, std::int64_t length) {
@@ -48,9 +48,9 @@ std::vector<std::string> words_of(std::string_view text) {
 /// @cond
 extern "C" {
 
-int32_t slang_rt_process_start(const uint8_t* words, int64_t words_len, const uint8_t* dir,
-                               int64_t dir_len, const int32_t* streams, SlangIo** pipes,
-                               SlangIo** child, int64_t* id) {
+int32_t tulia_rt_process_start(const uint8_t* words, int64_t words_len, const uint8_t* dir,
+                               int64_t dir_len, const int32_t* streams, TuliaIo** pipes,
+                               TuliaIo** child, int64_t* id) {
   ProgramToStart program{.words = words_of(text_of(words, words_len)),
                          .directory = std::string(text_of(dir, dir_len)),
                          .streams = {}};
@@ -58,7 +58,7 @@ int32_t slang_rt_process_start(const uint8_t* words, int64_t words_len, const ui
     program.streams[i] = static_cast<StreamTarget>(streams[i]);
 
   // What this program has printed comes before what the other one prints.
-  (void)slang_rt_stdout_flush();
+  (void)tulia_rt_stdout_flush();
   StartedProgram started;
   bool is_not_found = false;
   std::int32_t error = 0;
@@ -67,7 +67,7 @@ int32_t slang_rt_process_start(const uint8_t* words, int64_t words_len, const ui
     error = start_program(program, started, is_not_found);
   }
   if (error != 0)
-    return is_not_found ? SLANG_PROCESS_NOT_FOUND : error;
+    return is_not_found ? TULIA_PROCESS_NOT_FOUND : error;
   *child = adopt(started.descriptor);
   *id = started.id;
   for (std::size_t i = 0; i < started.pipes.size(); ++i)
@@ -75,26 +75,26 @@ int32_t slang_rt_process_start(const uint8_t* words, int64_t words_len, const ui
   return 0;
 }
 
-int64_t slang_rt_process_try_wait(SlangIo* child, uint32_t* seen) {
+int64_t tulia_rt_process_try_wait(TuliaIo* child, uint32_t* seen) {
   *seen = unwrap(child)->changes(Side::Read);
   return collect_program(unwrap(child)->fd());
 }
 
-int32_t slang_rt_process_end(SlangIo* child, int32_t at_once) {
+int32_t tulia_rt_process_end(TuliaIo* child, int32_t at_once) {
   return end_program_of(unwrap(child)->fd(), at_once != 0);
 }
 
-int64_t slang_rt_process_id(void) {
+int64_t tulia_rt_process_id(void) {
   return this_process_id();
 }
 
-void slang_rt_process_exit(int32_t status) {
+void tulia_rt_process_exit(int32_t status) {
   restore_stop_signals(); // the last write may have to wait for a reader; then a signal ends it
-  slang_rt_stdout_finish();
+  tulia_rt_stdout_finish();
   end_this_process(status);
 }
 
-int32_t slang_rt_process_watch_stops(SlangIo** requests) {
+int32_t tulia_rt_process_watch_stops(TuliaIo** requests) {
   int descriptor = -1;
   if (const std::int32_t error = watch_stop_requests(descriptor); error != 0)
     return error;
