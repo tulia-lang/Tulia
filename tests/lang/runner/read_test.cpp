@@ -261,8 +261,9 @@ std::string canonical_id(const LangTest& test, const fs::path& lang_root) {
   std::string id = (!rel.empty() && !rel.generic_string().starts_with(".."))
                        ? rel.generic_string()
                        : fs::relative(abs_path).generic_string();
-  if (id.ends_with(".tul"))
-    id.resize(id.size() - 3);
+  constexpr std::string_view kEnding = ".tul";
+  if (id.ends_with(kEnding))
+    id.resize(id.size() - kEnding.size());
   return id;
 }
 
