@@ -11,8 +11,8 @@
 ///
 /// Rejected: a wheel of slots. It rounds deadlines or needs several levels, and pays off only with
 /// many more timers than a heap handles well.
-#ifndef SLANG_RUNTIME_CORO_TIMER_HEAP_HPP
-#define SLANG_RUNTIME_CORO_TIMER_HEAP_HPP
+#ifndef TULIA_RUNTIME_CORO_TIMER_HEAP_HPP
+#define TULIA_RUNTIME_CORO_TIMER_HEAP_HPP
 
 #include "../target_constants.hpp"
 #include "sync_layer.hpp"
@@ -23,7 +23,7 @@
 #include <limits>
 #include <vector>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// A deadline that never comes.
 inline constexpr std::int64_t kNever = std::numeric_limits<std::int64_t>::max();
@@ -38,18 +38,18 @@ public:
 
   /// @brief Adds a deadline.
   /// @param node Node in no heap, with record and deadline.
-  void add(WaitNode& node) SLANG_EXCLUDES(lock_);
+  void add(WaitNode& node) TULIA_EXCLUDES(lock_);
 
   /// @brief Takes a deadline out, if it is still in.
   /// @param node Node of this heap or of none.
-  void remove(WaitNode& node) SLANG_EXCLUDES(lock_);
+  void remove(WaitNode& node) TULIA_EXCLUDES(lock_);
 
   /// @brief Ends the waits whose time has come.
   /// @param now_ns The present time.
   /// @param chain Where the waiters are added, earliest first, linked by WaitNode::next, for
   ///        wake_all().
   /// @return Where the next one is to be added.
-  WaitNode** claim_due(std::int64_t now_ns, WaitNode** chain) SLANG_EXCLUDES(lock_);
+  WaitNode** claim_due(std::int64_t now_ns, WaitNode** chain) TULIA_EXCLUDES(lock_);
 
   /// @brief The earliest deadline, without taking the lock.
   ///
@@ -67,14 +67,14 @@ private:
 
   static constexpr std::size_t kChildren = 4;
 
-  void place(Entry entry, std::size_t position) SLANG_REQUIRES(lock_);
-  void move_up(Entry entry, std::size_t position) SLANG_REQUIRES(lock_);
-  void move_down(Entry entry, std::size_t position) SLANG_REQUIRES(lock_);
-  void take_out(std::size_t position) SLANG_REQUIRES(lock_);
-  void publish_earliest() SLANG_REQUIRES(lock_);
+  void place(Entry entry, std::size_t position) TULIA_REQUIRES(lock_);
+  void move_up(Entry entry, std::size_t position) TULIA_REQUIRES(lock_);
+  void move_down(Entry entry, std::size_t position) TULIA_REQUIRES(lock_);
+  void take_out(std::size_t position) TULIA_REQUIRES(lock_);
+  void publish_earliest() TULIA_REQUIRES(lock_);
 
   sync::Lock lock_;
-  std::vector<Entry> entries_ SLANG_GUARDED_BY(lock_);
+  std::vector<Entry> entries_ TULIA_GUARDED_BY(lock_);
   sync::Atomic<std::int64_t> earliest_{kNever}; // changed under the lock
 };
 
@@ -85,6 +85,6 @@ void start_timer(WaitNode& node);
 /// @param node Node given to start_timer(), whether its time has come or not.
 void stop_timer(WaitNode& node);
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_TIMER_HEAP_HPP
+#endif // TULIA_RUNTIME_CORO_TIMER_HEAP_HPP

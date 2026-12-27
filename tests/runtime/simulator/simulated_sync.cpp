@@ -7,7 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 
-namespace slang::rt::sync {
+namespace tulia::rt::sync {
 
 namespace {
 
@@ -141,4 +141,4 @@ std::int64_t now_ns() noexcept {
   return run->now_ns();
 }
 
-} // namespace slang::rt::sync
+} // namespace tulia::rt::sync

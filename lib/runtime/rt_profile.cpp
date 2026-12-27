@@ -2,7 +2,7 @@
 /// @brief Runtime telemetry counters (`--count`) and function entry/exit tracing
 /// (`--instrument-functions`).
 
-#include "slang/runtime/rt_profile.h"
+#include "tulia/runtime/rt_profile.h"
 
 #include "rt_trace.hpp"
 
@@ -88,59 +88,59 @@ std::string json_escape(const std::string& s) {
 /// @cond
 extern "C" {
 
-void slang_rt_profile_enable(uint32_t flags) {
+void tulia_rt_profile_enable(uint32_t flags) {
   static std::once_flag once;
-  std::call_once(once, []() { std::atexit(slang_rt_profile_flush); });
+  std::call_once(once, []() { std::atexit(tulia_rt_profile_flush); });
   g_profile_flags.fetch_or(flags, std::memory_order_relaxed);
 }
 
-void slang_rt_profile_record_alloc(uint64_t bytes) {
-  if ((g_profile_flags.load(std::memory_order_relaxed) & SLANG_PROFILE_ALLOC) == 0U) {
+void tulia_rt_profile_record_alloc(uint64_t bytes) {
+  if ((g_profile_flags.load(std::memory_order_relaxed) & TULIA_PROFILE_ALLOC) == 0U) {
     return;
   }
   g_alloc_count.fetch_add(1, std::memory_order_relaxed);
   g_alloc_bytes.fetch_add(bytes, std::memory_order_relaxed);
 }
 
-void slang_rt_profile_record_region_create(void) {
-  if ((g_profile_flags.load(std::memory_order_relaxed) & SLANG_PROFILE_REGION) == 0U) {
+void tulia_rt_profile_record_region_create(void) {
+  if ((g_profile_flags.load(std::memory_order_relaxed) & TULIA_PROFILE_REGION) == 0U) {
     return;
   }
   g_region_creates.fetch_add(1, std::memory_order_relaxed);
 }
 
-void slang_rt_profile_record_region_slab(void) {
-  if ((g_profile_flags.load(std::memory_order_relaxed) & SLANG_PROFILE_REGION) == 0U) {
+void tulia_rt_profile_record_region_slab(void) {
+  if ((g_profile_flags.load(std::memory_order_relaxed) & TULIA_PROFILE_REGION) == 0U) {
     return;
   }
   g_region_slabs.fetch_add(1, std::memory_order_relaxed);
 }
 
-void slang_rt_profile_record_region_drop(uint64_t peak_bytes) {
-  if ((g_profile_flags.load(std::memory_order_relaxed) & SLANG_PROFILE_REGION) == 0U) {
+void tulia_rt_profile_record_region_drop(uint64_t peak_bytes) {
+  if ((g_profile_flags.load(std::memory_order_relaxed) & TULIA_PROFILE_REGION) == 0U) {
     return;
   }
   g_region_drops.fetch_add(1, std::memory_order_relaxed);
   update_max(g_region_peak_bytes, peak_bytes);
 }
 
-void slang_rt_profile_record_coro_spawn(void) {
-  if ((g_profile_flags.load(std::memory_order_relaxed) & SLANG_PROFILE_CORO) == 0U) {
+void tulia_rt_profile_record_coro_spawn(void) {
+  if ((g_profile_flags.load(std::memory_order_relaxed) & TULIA_PROFILE_CORO) == 0U) {
     return;
   }
   g_coro_spawns.fetch_add(1, std::memory_order_relaxed);
 }
 
-void slang_rt_profile_record_coro_yield(void) {
-  if ((g_profile_flags.load(std::memory_order_relaxed) & SLANG_PROFILE_CORO) == 0U) {
+void tulia_rt_profile_record_coro_yield(void) {
+  if ((g_profile_flags.load(std::memory_order_relaxed) & TULIA_PROFILE_CORO) == 0U) {
     return;
   }
   g_coro_yields.fetch_add(1, std::memory_order_relaxed);
 }
 
-void slang_rt_profile_flush(void) {
+void tulia_rt_profile_flush(void) {
   // Without a file the numbers go to standard error, so that asking for them never yields nothing.
-  const char* out_path = std::getenv("SLANG_PROFILE_OUT");
+  const char* out_path = std::getenv("TULIA_PROFILE_OUT");
   std::ofstream file;
   if (out_path != nullptr && out_path[0] != '\0') {
     file.open(out_path);
@@ -162,14 +162,14 @@ void slang_rt_profile_flush(void) {
     << "}\n";
 }
 
-void slang_rt_trace_enter(const char* fn_name) {
+void tulia_rt_trace_enter(const char* fn_name) {
   active_trace_stack().push_back(TraceFrame{
       .fn_name = fn_name != nullptr ? fn_name : "<anon>",
       .start = std::chrono::steady_clock::now(),
   });
 }
 
-void slang_rt_trace_exit(const char* fn_name) {
+void tulia_rt_trace_exit(const char* fn_name) {
   const auto now = std::chrono::steady_clock::now();
   uint64_t elapsed_ns = 0;
   const char* key_name = fn_name != nullptr ? fn_name : "<anon>";
@@ -188,8 +188,8 @@ void slang_rt_trace_exit(const char* fn_name) {
   st.total_ns += elapsed_ns;
 }
 
-void slang_rt_trace_flush(void) {
-  const char* out_path = std::getenv("SLANG_TRACE_OUT");
+void tulia_rt_trace_flush(void) {
+  const char* out_path = std::getenv("TULIA_TRACE_OUT");
   if (out_path == nullptr || out_path[0] == '\0')
     return;
   std::ofstream f(out_path);
@@ -212,7 +212,7 @@ void slang_rt_trace_flush(void) {
 
 /// @endcond
 
-namespace slang::rt {
+namespace tulia::rt {
 
 void swap_trace_stack(void*& slot) noexcept {
   if (tl_coro_trace_slot == &slot) {
@@ -226,4 +226,4 @@ void destroy_trace_stack(void* slot) noexcept {
   delete static_cast<std::vector<TraceFrame>*>(slot);
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

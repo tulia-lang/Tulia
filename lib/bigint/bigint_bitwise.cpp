@@ -5,7 +5,7 @@
 
 #include <algorithm>
 
-namespace slang::bigint {
+namespace tulia::bigint {
 
 std::vector<std::uint64_t> LimbOps::shl_bits(std::span<const std::uint64_t> a, std::size_t bits) {
   if (bits == 0 || (a.size() == 1 && a[0] == 0ULL))
@@ -114,4 +114,4 @@ BigInt operator^(const BigInt& lhs, const BigInt& rhs) {
   return apply_twos_complement_op(lhs, rhs, [](std::uint64_t a, std::uint64_t b) { return a ^ b; });
 }
 
-} // namespace slang::bigint
+} // namespace tulia::bigint

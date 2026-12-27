@@ -1,8 +1,8 @@
 /// @file
 /// @brief A directory in which the tests of the runner write language tests.
 
-#ifndef SLANG_TESTS_LANG_RUNNER_TEST_DIR_HPP
-#define SLANG_TESTS_LANG_RUNNER_TEST_DIR_HPP
+#ifndef TULIA_TESTS_LANG_RUNNER_TEST_DIR_HPP
+#define TULIA_TESTS_LANG_RUNNER_TEST_DIR_HPP
 
 #include "../../support/temp_dir.hpp"
 #include "lang_test.hpp"
@@ -13,14 +13,14 @@
 #include <string_view>
 #include <system_error>
 
-namespace slang::lang_test {
+namespace tulia::lang_test {
 
 /// @brief A directory of test files that is removed with its scope.
 class TestDir {
 public:
   /// @brief Makes the directory.
   /// @param name Unique name.
-  explicit TestDir(std::string_view name) : path_(slang::test_support::unique_temp_dir(name)) {
+  explicit TestDir(std::string_view name) : path_(tulia::test_support::unique_temp_dir(name)) {
     std::error_code ec;
     std::filesystem::remove_all(path_, ec);
     std::filesystem::create_directories(path_);
@@ -70,9 +70,9 @@ public:
     const auto test = read_test(path);
     if (!test)
       return "problem: " + test.error();
-    if (tools.slangc.empty())
-      tools.slangc = SLANG_TEST_SLANGC;
-    tools.filecheck = SLANG_TEST_FILECHECK;
+    if (tools.tulia.empty())
+      tools.tulia = TULIA_TEST_COMPILER;
+    tools.filecheck = TULIA_TEST_FILECHECK;
     std::string joined;
     for (const std::string& line : run_test(*test, tools))
       joined += line + '\n';
@@ -89,6 +89,6 @@ private:
   std::filesystem::path path_;
 };
 
-} // namespace slang::lang_test
+} // namespace tulia::lang_test
 
-#endif // SLANG_TESTS_LANG_RUNNER_TEST_DIR_HPP
+#endif // TULIA_TESTS_LANG_RUNNER_TEST_DIR_HPP

@@ -5,9 +5,9 @@
 #include "formatting.hpp"
 #include "ir_emitter_impl.hpp"
 
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/support/format.hpp"
 
 #include <llvm/IR/Constants.h>
 #include <llvm/IR/DerivedTypes.h>
@@ -19,9 +19,9 @@
 #include <string>
 #include <string_view>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::uint64_t IrEmitter::fnv1a64(std::string_view s) noexcept {
   std::uint64_t h = 14695981039346656037ULL;
@@ -48,7 +48,7 @@ llvm::Value* IrEmitter::get_type_desc(TypeId ty) {
                 llvm::ConstantInt::get(i64_ty_, is_boxed_in_any(ty) ? 1 : 0),
                 Formatting(*this).any_formatter(ty)});
   auto* gv = new llvm::GlobalVariable(mod_, desc_ty, true, llvm::GlobalValue::InternalLinkage, init,
-                                      support::format("__slang_td_{:016x}", tid));
+                                      support::format("__tulia_td_{:016x}", tid));
   type_desc_cache_[tname] = gv;
   return gv;
 }
@@ -68,7 +68,7 @@ llvm::Value* IrEmitter::emit_box_any(const HirBoxAny& box) {
     llvm::Function* destroy = nullptr;
     if (type_needs_drop(hir_, box.source_type)) {
       const std::string name =
-          support::format("__slang_any_drop {}", hir_.types.to_string(box.source_type));
+          support::format("__tulia_any_drop {}", hir_.types.to_string(box.source_type));
       destroy = mod_.getFunction(name);
       if (destroy == nullptr) {
         destroy = emit_helper_fn(name, void_ty_, {ptr_ty_}, [&](llvm::Function* fn) {
@@ -103,4 +103,4 @@ llvm::Value* IrEmitter::emit_union_wrap(const HirUnionWrap& uw, TypeId union_ty)
   return builder_.CreateLoad(u_ll, slot);
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

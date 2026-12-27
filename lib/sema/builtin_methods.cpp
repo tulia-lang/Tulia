@@ -12,10 +12,10 @@
 #include "operator_methods.hpp"
 #include "place.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <array>
@@ -28,9 +28,9 @@
 #include <utility>
 #include <variant>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::unique_ptr<HirExpr> Builtins::lower_split(std::unique_ptr<HirExpr> slice,
                                                const ast::CallExpr& call, source::SourceSpan span) {
@@ -48,7 +48,7 @@ std::unique_ptr<HirExpr> Builtins::lower_split(std::unique_ptr<HirExpr> slice,
   }
   const TypeId part = slice->type;
   HirCall split;
-  split.callee_name = "$slang_split_at";
+  split.callee_name = "$tulia_split_at";
   split.args.push_back(std::move(slice));
   split.args.push_back(a_.lower_expr(call.args[0], a_.mod_.types.usize_ty()));
   return std::make_unique<HirExpr>(HirExpr{
@@ -74,7 +74,7 @@ std::unique_ptr<HirExpr> Builtins::lower_builtin_method(std::unique_ptr<HirExpr>
        std::holds_alternative<ArrayType>(a_.mod_.types.get(recv_ty).kind) ||
        std::holds_alternative<StrType>(a_.mod_.types.get(recv_ty).kind))) {
     HirCall hc;
-    hc.callee_name = "$slang_slice_len";
+    hc.callee_name = "$tulia_slice_len";
     hc.args.push_back(value_of(std::move(recv)));
     return std::make_unique<HirExpr>(HirExpr{
         .type = a_.mod_.types.usize_ty(),
@@ -121,7 +121,7 @@ std::unique_ptr<HirExpr> Builtins::lower_builtin_method(std::unique_ptr<HirExpr>
     if ((rat || bits) && call.args.empty()) {
       HirCall hc;
       hc.callee_name =
-          bits ? "slang_rt_bigint_bit_len" : support::format("slang_rt_bigrat_{}", method);
+          bits ? "tulia_rt_bigint_bit_len" : support::format("tulia_rt_bigrat_{}", method);
       hc.args.push_back(value_of(std::move(recv)));
       return std::make_unique<HirExpr>(HirExpr{
           .type = bits ? a_.mod_.types.usize_ty() : a_.mod_.types.bigint_ty(),
@@ -131,7 +131,7 @@ std::unique_ptr<HirExpr> Builtins::lower_builtin_method(std::unique_ptr<HirExpr>
     }
   }
   // `sqrt`, `exp`, and the logarithms of a `bigfloat`. Only `log` takes a second number, the base.
-  if (std::string name = support::format("slang_rt_bigfloat_{}", method);
+  if (std::string name = support::format("tulia_rt_bigfloat_{}", method);
       std::holds_alternative<BigFloatType>(a_.mod_.types.get(recv_ty).kind) &&
       hir::is_bigfloat_method(name)) {
     if (const std::size_t wanted = method == "log" ? 1 : 0; call.args.size() != wanted) {
@@ -222,7 +222,7 @@ std::unique_ptr<HirExpr> Builtins::lower_task_method(std::unique_ptr<HirExpr> ta
     a_.cur_fn_->waits = true;
   HirCall hc;
   hc.callee_name =
-      is_timed ? "slang_rt_task_done_within" : support::format("slang_rt_task_{}", method);
+      is_timed ? "tulia_rt_task_done_within" : support::format("tulia_rt_task_{}", method);
   hc.args.push_back(std::move(task));
   if (is_timed)
     hc.args.push_back(a_.lower_expr(call.args[0], a_.mod_.types.i64_ty()));
@@ -248,7 +248,7 @@ std::unique_ptr<HirExpr> Builtins::view_string(std::unique_ptr<HirExpr> target, 
   if (!as_bytes)
     return view;
   HirCall hc;
-  hc.callee_name = "$slang_str_as_bytes";
+  hc.callee_name = "$tulia_str_as_bytes";
   hc.args.push_back(std::move(view));
   return std::make_unique<HirExpr>(HirExpr{
       .type = a_.mod_.types.intern_slice(a_.mod_.types.intern_unsigned(8)),
@@ -280,7 +280,7 @@ std::unique_ptr<HirExpr> Builtins::lower_region_alloc(std::unique_ptr<HirExpr> r
                    "a destructor could reach a value the region already "
                    "destroyed");
   HirCall hc;
-  hc.callee_name = "$slang_region_alloc";
+  hc.callee_name = "$tulia_region_alloc";
   hc.args.push_back(std::move(recv));
   hc.args.push_back(std::move(value));
   return std::make_unique<HirExpr>(HirExpr{
@@ -290,4 +290,4 @@ std::unique_ptr<HirExpr> Builtins::lower_region_alloc(std::unique_ptr<HirExpr> r
   });
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

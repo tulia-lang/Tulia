@@ -6,7 +6,7 @@
 #include <array>
 #include <string_view>
 
-namespace slang::fuzz {
+namespace tulia::fuzz {
 
 std::string make_specifier(Choices& choices, Formatted value) {
   if (!choices.chance(50))
@@ -45,4 +45,4 @@ std::string make_specifier(Choices& choices, Formatted value) {
   return spec == ":" ? std::string{} : spec;
 }
 
-} // namespace slang::fuzz
+} // namespace tulia::fuzz

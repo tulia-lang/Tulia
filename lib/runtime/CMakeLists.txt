@@ -64,24 +64,24 @@ set(sources
     trace/program_symbols.cpp
     trace/symbol_names.cpp
 )
-add_library(slang_rt STATIC ${sources})
+add_library(tulia_rt STATIC ${sources})
 
-target_include_directories(slang_rt PUBLIC "${PROJECT_SOURCE_DIR}/include")
+target_include_directories(tulia_rt PUBLIC "${PROJECT_SOURCE_DIR}/include")
 
-target_link_libraries(slang_rt PUBLIC slang_bigint PRIVATE slang_compiler_options)
+target_link_libraries(tulia_rt PUBLIC tulia_bigint PRIVATE tulia_compiler_options)
 
 # Linked into compiled programs too, which must not depend on LTO of this build
-set_target_properties(slang_rt PROPERTIES INTERPROCEDURAL_OPTIMIZATION OFF)
+set_target_properties(tulia_rt PROPERTIES INTERPROCEDURAL_OPTIMIZATION OFF)
 # tests/runtime/simulator/CMakeLists.txt says what this prevents
-set_target_properties(slang_rt PROPERTIES INTERFACE_SLANG_SYNC_LAYER real)
-set_target_properties(slang_rt PROPERTIES COMPATIBLE_INTERFACE_STRING SLANG_SYNC_LAYER)
+set_target_properties(tulia_rt PROPERTIES INTERFACE_TULIA_SYNC_LAYER real)
+set_target_properties(tulia_rt PROPERTIES COMPATIBLE_INTERFACE_STRING TULIA_SYNC_LAYER)
 
-# slang_add_runtime_variant(<target>)
+# tulia_add_runtime_variant(<target>)
 #
 # Declares the runtime and its big numbers once more, in one archive. What makes it different is up
 # to the caller.
-function(slang_add_runtime_variant name)
-    get_target_property(bigint_sources slang_bigint SOURCES)
+function(tulia_add_runtime_variant name)
+    get_target_property(bigint_sources tulia_bigint SOURCES)
     list(TRANSFORM bigint_sources PREPEND ${PROJECT_SOURCE_DIR}/lib/bigint/)
     list(TRANSFORM sources PREPEND ${PROJECT_SOURCE_DIR}/lib/runtime/)
     add_library(${name} STATIC EXCLUDE_FROM_ALL ${sources} ${bigint_sources})
@@ -89,66 +89,66 @@ function(slang_add_runtime_variant name)
     set_target_properties(${name} PROPERTIES INTERPROCEDURAL_OPTIMIZATION OFF)
 endfunction()
 
-# slang_add_sanitized_runtime(<target> <sanitizer>)
+# tulia_add_sanitized_runtime(<target> <sanitizer>)
 #
-# Builds the runtime and its big numbers once more, in one archive, for programs made with `slangc
-# build --asan` or `--race`. Without the sanitizer's library there is no archive, and slangc says
+# Builds the runtime and its big numbers once more, in one archive, for programs made with `tulia
+# build --asan` or `--race`. Without the sanitizer's library there is no archive, and tulia says
 # so.
-function(slang_add_sanitized_runtime name sanitizer)
-    slang_supported_sanitizers(supported ${sanitizer})
+function(tulia_add_sanitized_runtime name sanitizer)
+    tulia_supported_sanitizers(supported ${sanitizer})
     if(NOT supported)
         message(STATUS "No ${name}: -fsanitize=${sanitizer} does not work here")
         return()
     endif()
-    slang_add_runtime_variant(${name})
-    target_link_libraries(${name} PRIVATE slang_base_options)
-    target_compile_definitions(${name} PRIVATE SLANG_SANITIZED_RUNTIME)
+    tulia_add_runtime_variant(${name})
+    target_link_libraries(${name} PRIVATE tulia_base_options)
+    target_compile_definitions(${name} PRIVATE TULIA_SANITIZED_RUNTIME)
     # Line numbers and frame pointers make the reports readable
     target_compile_options(${name} PRIVATE -fsanitize=${sanitizer} -g1 -O1 -fno-omit-frame-pointer)
-    add_dependencies(slang_rt ${name})
+    add_dependencies(tulia_rt ${name})
 endfunction()
 
-slang_add_sanitized_runtime(slang_rt_asan address)
-if(TARGET slang_rt_asan)
+tulia_add_sanitized_runtime(tulia_rt_asan address)
+if(TARGET tulia_rt_asan)
     target_compile_definitions(
-        slang_rt_asan
-        PRIVATE SLANG_REGION_BLOCKS_ON_HEAP=1 SLANG_RT_BUILT_WITH=slang_rt_built_with_asan
+        tulia_rt_asan
+        PRIVATE TULIA_REGION_BLOCKS_ON_HEAP=1 TULIA_RT_BUILT_WITH=tulia_rt_built_with_asan
     )
 endif()
-slang_add_sanitized_runtime(slang_rt_tsan thread)
-if(TARGET slang_rt_tsan)
+tulia_add_sanitized_runtime(tulia_rt_tsan thread)
+if(TARGET tulia_rt_tsan)
     target_compile_definitions(
-        slang_rt_tsan
+        tulia_rt_tsan
         PRIVATE
-            SLANG_RT_RACE_DETECTOR=1
-            SLANG_REGION_BLOCKS_ON_HEAP=1
-            SLANG_RT_BUILT_WITH=slang_rt_built_with_race
+            TULIA_RT_RACE_DETECTOR=1
+            TULIA_REGION_BLOCKS_ON_HEAP=1
+            TULIA_RT_BUILT_WITH=tulia_rt_built_with_race
     )
 endif()
 
 # As on systems whose malloc aligns to 8 bytes, such as 32-bit ARM. Only a test uses it.
-slang_add_runtime_variant(slang_rt_malloc8)
-target_link_libraries(slang_rt_malloc8 PRIVATE slang_compiler_options)
-target_compile_definitions(slang_rt_malloc8 PUBLIC SLANG_MALLOC_ALIGN=8)
+tulia_add_runtime_variant(tulia_rt_malloc8)
+target_link_libraries(tulia_rt_malloc8 PRIVATE tulia_compiler_options)
+target_compile_definitions(tulia_rt_malloc8 PUBLIC TULIA_MALLOC_ALIGN=8)
 
 # Deterministic fault-injection runtimes for resource-exhaustion tests. Normal runtimes do not
-# define SLANG_RT_FAULT_INJECT and carry zero overhead.
-slang_add_runtime_variant(slang_rt_fault)
-target_link_libraries(slang_rt_fault PRIVATE slang_base_options)
-target_compile_definitions(slang_rt_fault PRIVATE SLANG_RT_FAULT_INJECT=1)
-if(TARGET slang_rt_asan)
-    slang_add_runtime_variant(slang_rt_fault_asan)
-    target_link_libraries(slang_rt_fault_asan PRIVATE slang_base_options)
+# define TULIA_RT_FAULT_INJECT and carry zero overhead.
+tulia_add_runtime_variant(tulia_rt_fault)
+target_link_libraries(tulia_rt_fault PRIVATE tulia_base_options)
+target_compile_definitions(tulia_rt_fault PRIVATE TULIA_RT_FAULT_INJECT=1)
+if(TARGET tulia_rt_asan)
+    tulia_add_runtime_variant(tulia_rt_fault_asan)
+    target_link_libraries(tulia_rt_fault_asan PRIVATE tulia_base_options)
     target_compile_definitions(
-        slang_rt_fault_asan
+        tulia_rt_fault_asan
         PRIVATE
-            SLANG_RT_FAULT_INJECT=1
-            SLANG_SANITIZED_RUNTIME
-            SLANG_REGION_BLOCKS_ON_HEAP=1
-            SLANG_RT_BUILT_WITH=slang_rt_built_with_asan
+            TULIA_RT_FAULT_INJECT=1
+            TULIA_SANITIZED_RUNTIME
+            TULIA_REGION_BLOCKS_ON_HEAP=1
+            TULIA_RT_BUILT_WITH=tulia_rt_built_with_asan
     )
     target_compile_options(
-        slang_rt_fault_asan
+        tulia_rt_fault_asan
         PRIVATE -fsanitize=address -g1 -O1 -fno-omit-frame-pointer
     )
 endif()

@@ -20,8 +20,8 @@
 ///
 /// The simulator itself reports lost wakeups (nobody can go on), memory used after it was freed (in
 /// builds with AddressSanitizer), and locks that are destroyed while held.
-#ifndef SLANG_TESTS_RUNTIME_CORO_WAIT_SOURCE_CHECK_HPP
-#define SLANG_TESTS_RUNTIME_CORO_WAIT_SOURCE_CHECK_HPP
+#ifndef TULIA_TESTS_RUNTIME_CORO_WAIT_SOURCE_CHECK_HPP
+#define TULIA_TESTS_RUNTIME_CORO_WAIT_SOURCE_CHECK_HPP
 
 #include "../../support/test_key.hpp"
 #include "coroutine_fixture.hpp"
@@ -33,16 +33,16 @@
 #include <string>
 #include <tuple>
 
-namespace slang::rt::test {
+namespace tulia::rt::test {
 
 /// @brief How long to search in scenarios with a whole scheduler, which take some hundred steps.
 ///
 /// The exhaustive part finds the same each time, so one build in a run is enough for it, and the
-/// others set `SLANG_SIM_RANDOM_ONLY=1`. The random part starts from the key of the run.
+/// others set `TULIA_SIM_RANDOM_ONLY=1`. The random part starts from the key of the run.
 /// @return Options for sim::explore().
 inline sim::Options scheduler_search() {
   constexpr std::uint32_t kRandomRuns = 5'000;
-  const bool is_random_only = std::getenv("SLANG_SIM_RANDOM_ONLY") != nullptr;
+  const bool is_random_only = std::getenv("TULIA_SIM_RANDOM_ONLY") != nullptr;
   return {.max_exhaustive_runs = is_random_only ? 0U : 60'000U,
           .random_runs = kRandomRuns,
           .first_seed = 1 + std::uint64_t{test_support::test_key()}};
@@ -160,6 +160,6 @@ template <class Source> void check_wait_source(const std::string& name) {
   });
 }
 
-} // namespace slang::rt::test
+} // namespace tulia::rt::test
 
-#endif // SLANG_TESTS_RUNTIME_CORO_WAIT_SOURCE_CHECK_HPP
+#endif // TULIA_TESTS_RUNTIME_CORO_WAIT_SOURCE_CHECK_HPP

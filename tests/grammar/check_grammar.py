@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Checks docs/simple_lang.g4 and docs/simple_lang_lexer.g4 with ANTLR4.
+"""Checks docs/Tulia.g4 and docs/TuliaLexer.g4 with ANTLR4.
 
 Generates the Java lexer/parser from the grammar files (with `-Werror`) and verifies:
-  - Every `.sl` source in `std/` and `benchmarks/kernels/slang/` parses cleanly.
-  - Every valid `.sl` test in `tests/lang/` (including semantic/module/warning `.reject.sl`
+  - Every `.tul` source in `std/` and `benchmarks/kernels/tulia/` parses cleanly.
+  - Every valid `.tul` test in `tests/lang/` (including semantic/module/warning `.reject.tul`
     files that have no `L`/`P` error markers) parses cleanly.
   - Every `P`-code parser-error test in `tests/lang/` and `docs/` is rejected, except an
     explicit allowlist of context-dependent parser checks (nesting depth, numeric range).
-  - Every non-`ignore=` `slang` code block in `docs/`, `std/`, and `README.md` matches its
+  - Every non-`ignore=` `tulia` code block in `docs/`, `std/`, and `README.md` matches its
     expected accept/reject status.
 
 When `antlr4`, `javac`, `java`, or `antlr4-runtime.jar` is unavailable on this host, the
@@ -29,7 +29,7 @@ from pathlib import Path
 # Parser-error tests that are syntactically valid context-free grammar and rejected only by
 # non-CFG parser checks (recursion depth limit or numeric range checks in format specs).
 CONTEXT_DEPENDENT_P_REJECTS: set[str] = {
-    "tests/lang/syntax/nesting.reject.sl",  # P0019: 1000+ nested `~` operators
+    "tests/lang/syntax/nesting.reject.tul",  # P0019: 1000+ nested `~` operators
 }
 
 # Lexer-error tests that require Unicode NFC/UTF-8/character-escape checks beyond CFG lexing.
@@ -61,7 +61,7 @@ def find_antlr_runtime(explicit: str | None) -> Path | None:
 
 
 def doc_comments_of(text: str) -> str:
-    """Extract `///` doc-comment lines from a `.sl` file (matching runner/text.cpp)."""
+    """Extract `///` doc-comment lines from a `.tul` file (matching runner/text.cpp)."""
     out: list[str] = []
     for line in text.splitlines():
         stripped = line.lstrip()
@@ -78,9 +78,9 @@ def doc_comments_of(text: str) -> str:
 def extract_doc_examples(
     path: Path, rel: str, tmp_dir: Path, counter: list[int]
 ) -> list[tuple[str, str, Path]]:
-    """Extract slang code blocks from Markdown or `.sl` doc comments."""
+    """Extract tulia code blocks from Markdown or `.tul` doc comments."""
     raw = path.read_text(encoding="utf-8")
-    text = doc_comments_of(raw) if path.suffix == ".sl" else raw
+    text = doc_comments_of(raw) if path.suffix == ".tul" else raw
     entries: list[tuple[str, str, Path]] = []
     in_example = False
     in_other = False
@@ -101,7 +101,7 @@ def extract_doc_examples(
                 label = f"{rel}:{start_line}"
                 if expect != "skip":
                     counter[0] += 1
-                    out_file = tmp_dir / f"doc_{counter[0]:05d}.sl"
+                    out_file = tmp_dir / f"doc_{counter[0]:05d}.tul"
                     out_file.write_text("\n".join(buf) + "\n", encoding="utf-8")
                     entries.append((expect, label, out_file))
 
@@ -112,7 +112,7 @@ def extract_doc_examples(
 
         info = bare[3:].strip()
         marks = info.split()
-        if marks and marks[0] == "slang" and "ignore=" not in info:
+        if marks and marks[0] == "tulia" and "ignore=" not in info:
             in_example = True
             start_line = lineno
             buf = []
@@ -137,21 +137,21 @@ def collect_manifest(repo: Path, tmp_dir: Path) -> list[tuple[str, str, Path]]:
     """Gather all (expect, label, path) checks across the repository."""
     entries: list[tuple[str, str, Path]] = []
 
-    # 1. std/ and benchmarks/kernels/slang/
-    for folder in (repo / "std", repo / "benchmarks" / "kernels" / "slang"):
+    # 1. std/ and benchmarks/kernels/tulia/
+    for folder in (repo / "std", repo / "benchmarks" / "kernels" / "tulia"):
         if not folder.is_dir():
             continue
 
-        for sl in sorted(folder.rglob("*.sl")):
-            rel = sl.relative_to(repo).as_posix()
-            entries.append(("accept", rel, sl))
+        for tul in sorted(folder.rglob("*.tul")):
+            rel = tul.relative_to(repo).as_posix()
+            entries.append(("accept", rel, tul))
 
     # 2. tests/lang/
     lang_dir = repo / "tests" / "lang"
-    for sl in sorted(lang_dir.rglob("*.sl")):
-        rel = sl.relative_to(repo).as_posix()
+    for tul in sorted(lang_dir.rglob("*.tul")):
+        rel = tul.relative_to(repo).as_posix()
         try:
-            text = sl.read_text(encoding="utf-8")
+            text = tul.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             # Invalid UTF-8 lexer test (e.g. L0006).
             continue
@@ -168,9 +168,9 @@ def collect_manifest(repo: Path, tmp_dir: Path) -> list[tuple[str, str, Path]]:
             if rel in CONTEXT_DEPENDENT_P_REJECTS:
                 continue
 
-            entries.append(("reject", rel, sl))
+            entries.append(("reject", rel, tul))
         else:
-            entries.append(("accept", rel, sl))
+            entries.append(("accept", rel, tul))
 
     # 3. Documentation examples in docs/, std/ doc comments, and README.md
     counter = [0]
@@ -178,7 +178,7 @@ def collect_manifest(repo: Path, tmp_dir: Path) -> list[tuple[str, str, Path]]:
     for root in (repo / "docs", repo / "std"):
         if root.is_dir():
             doc_sources.extend(
-                sorted(p for p in root.rglob("*") if p.suffix in {".md", ".sl"} and p.is_file())
+                sorted(p for p in root.rglob("*") if p.suffix in {".md", ".tul"} and p.is_file())
             )
 
     readme = repo / "README.md"
@@ -194,7 +194,7 @@ def collect_manifest(repo: Path, tmp_dir: Path) -> list[tuple[str, str, Path]]:
 
 def main() -> int:
     """Entry point for the ANTLR4 grammar verification test."""
-    parser = argparse.ArgumentParser(description="Verify docs/simple_lang.g4 using ANTLR4")
+    parser = argparse.ArgumentParser(description="Verify docs/Tulia.g4 using ANTLR4")
     parser.add_argument("--repo", required=True, help="Repository root directory")
     parser.add_argument("--antlr4", default=None, help="Path to antlr4 binary")
     parser.add_argument("--javac", default=None, help="Path to javac binary")
@@ -231,7 +231,7 @@ def main() -> int:
     docs_dir = repo / "docs"
     java_driver = repo / "tests" / "grammar" / "GrammarCheck.java"
 
-    with tempfile.TemporaryDirectory(prefix="slang_grammar_check_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="tulia_grammar_check_") as tmp:
         tmp_path = Path(tmp)
         gen_dir = tmp_path / "gen"
         gen_dir.mkdir()
@@ -240,7 +240,7 @@ def main() -> int:
 
         # 1. Generate lexer & parser with -Werror
         subprocess.run(
-            [antlr4, "-Werror", "-o", str(gen_dir), "simple_lang_lexer.g4"],
+            [antlr4, "-Werror", "-o", str(gen_dir), "TuliaLexer.g4"],
             cwd=docs_dir,
             check=True,
         )
@@ -252,7 +252,7 @@ def main() -> int:
                 str(gen_dir),
                 "-lib",
                 str(gen_dir),
-                "simple_lang.g4",
+                "Tulia.g4",
             ],
             cwd=docs_dir,
             check=True,

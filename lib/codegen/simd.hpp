@@ -1,14 +1,14 @@
 /// @file
 /// @brief LLVM IR lowering for portable SIMD vector operations (`Simd![T, N]`).
 
-#ifndef SLANG_LIB_CODEGEN_SIMD_HPP
-#define SLANG_LIB_CODEGEN_SIMD_HPP
+#ifndef TULIA_LIB_CODEGEN_SIMD_HPP
+#define TULIA_LIB_CODEGEN_SIMD_HPP
 
 #include "ir_emitter_impl.hpp"
 
 #include <optional>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 /// @brief Emits LLVM vector instructions (`<N x T>`) for `Simd![T, N]` builtins and operators.
 class SimdEmitter {
@@ -17,7 +17,7 @@ public:
   /// @param emitter Owning IR emitter.
   explicit SimdEmitter(IrEmitter& emitter) : e_(emitter) {}
 
-  /// @brief Lowers `$slang_simd_*` built-in calls (`splat`, `load`, `store`, `get`, `set`,
+  /// @brief Lowers `$tulia_simd_*` built-in calls (`splat`, `load`, `store`, `get`, `set`,
   ///        `shuffle`, `wrapping_*`, `reduce_*`, `any`, `all`).
   /// @param call HIR call expression.
   /// @param res_ty Resolved result TypeId.
@@ -77,6 +77,6 @@ private:
   IrEmitter& e_; ///< Owning IR emitter.
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_SIMD_HPP
+#endif // TULIA_LIB_CODEGEN_SIMD_HPP

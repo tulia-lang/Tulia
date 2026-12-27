@@ -5,15 +5,15 @@
 #include "bounds.hpp"
 #include "interface_values.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/patterns.hpp"
-#include "slang/ast/statements.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/statements.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/patterns.hpp"
+#include "tulia/ast/statements.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/statements.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <memory>
@@ -23,9 +23,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::optional<InterfaceValues::GenericParam> InterfaceValues::generic_param(const ast::Expr* expr) {
   ModuleAnalyzer& s = sema_;
@@ -236,4 +236,4 @@ std::unique_ptr<HirExpr> InterfaceValues::decided_match(const ast::MatchExpr& me
       HirExpr{.type = s.result_type(yields), .span = span, .kind = std::move(hi)});
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

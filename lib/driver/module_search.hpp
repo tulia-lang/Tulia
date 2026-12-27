@@ -1,25 +1,25 @@
 /// @file
 /// @brief Finds the project, its packages, and `std`, where imports are looked up.
 
-#ifndef SLANG_LIB_DRIVER_MODULE_SEARCH_HPP
-#define SLANG_LIB_DRIVER_MODULE_SEARCH_HPP
+#ifndef TULIA_LIB_DRIVER_MODULE_SEARCH_HPP
+#define TULIA_LIB_DRIVER_MODULE_SEARCH_HPP
 
-#include "slang/module/module_graph.hpp"
+#include "tulia/module/module_graph.hpp"
 
 #include <filesystem>
 #include <string_view>
 
-namespace slang::driver {
+namespace tulia::driver {
 
-/// @brief Folder with `std` and the runtime of an installed `slangc`, seen from the one that
-///        `slangc` is in. As in `cmake/install.cmake`.
-inline constexpr std::string_view kInstalledFiles = "../lib/slang";
+/// @brief Folder with `std` and the runtime of an installed `tulia`, seen from the one that
+///        `tulia` is in. As in `cmake/install.cmake`.
+inline constexpr std::string_view kInstalledFiles = "../lib/tulia";
 
-/// @brief Returns the directory of the running `slangc`.
+/// @brief Returns the directory of the running `tulia`.
 /// @return The directory, or an empty path when the system does not tell.
 [[nodiscard]] std::filesystem::path get_self_exe_dir();
 
-/// @brief Finds `slang.toml`, `slang.lock`, and std for a program.
+/// @brief Finds `tulia.toml`, `tulia.lock`, and std for a program.
 /// @param entry_dir Directory of the entry file.
 /// @param std_override Value of `--std-path`, or empty.
 /// @return Where imports are looked up.
@@ -33,6 +33,6 @@ inline constexpr std::string_view kInstalledFiles = "../lib/slang";
 [[nodiscard]] bool is_foreign(const std::filesystem::path& dir,
                               const module::ModuleSearchConfig& cfg);
 
-} // namespace slang::driver
+} // namespace tulia::driver
 
-#endif // SLANG_LIB_DRIVER_MODULE_SEARCH_HPP
+#endif // TULIA_LIB_DRIVER_MODULE_SEARCH_HPP

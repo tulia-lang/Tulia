@@ -12,8 +12,8 @@
 ///    before the function may run.
 ///  - At its end the function says who goes on, and stops for good. Whoever called it destroys the
 ///    frame then: the calling function, or the runtime.
-#ifndef SLANG_LIB_CODEGEN_COROUTINE_FRAME_HPP
-#define SLANG_LIB_CODEGEN_COROUTINE_FRAME_HPP
+#ifndef TULIA_LIB_CODEGEN_COROUTINE_FRAME_HPP
+#define TULIA_LIB_CODEGEN_COROUTINE_FRAME_HPP
 
 #include "emitter_state.hpp"
 
@@ -25,7 +25,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 class IrEmitter;
 
@@ -62,7 +62,7 @@ public:
   void finish();
 
   /// @brief Emits the address of a field of the running function's header.
-  /// @param offset One of `SLANG_FRAME_*`.
+  /// @param offset One of `TULIA_FRAME_*`.
   /// @return Its address.
   llvm::Value* header_field(std::uint64_t offset);
 
@@ -94,6 +94,6 @@ private:
   llvm::IRBuilderBase::InsertPointGuard insert_point_;
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_COROUTINE_FRAME_HPP
+#endif // TULIA_LIB_CODEGEN_COROUTINE_FRAME_HPP

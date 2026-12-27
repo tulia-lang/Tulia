@@ -1,13 +1,13 @@
 /// @file
 /// @brief Reading the parts of the texts that name a run.
-#ifndef SLANG_TESTS_SIMULATOR_REPLAY_TEXT_HPP
-#define SLANG_TESTS_SIMULATOR_REPLAY_TEXT_HPP
+#ifndef TULIA_TESTS_SIMULATOR_REPLAY_TEXT_HPP
+#define TULIA_TESTS_SIMULATOR_REPLAY_TEXT_HPP
 
 #include <charconv>
 #include <string_view>
 #include <system_error>
 
-namespace slang::rt::sim {
+namespace tulia::rt::sim {
 
 /// @brief Removes an expected word from the front of a text.
 /// @param text Shortened when it begins with @p word.
@@ -33,6 +33,6 @@ template <class Number> bool read_number(std::string_view& text, Number& number)
   return true;
 }
 
-} // namespace slang::rt::sim
+} // namespace tulia::rt::sim
 
-#endif // SLANG_TESTS_SIMULATOR_REPLAY_TEXT_HPP
+#endif // TULIA_TESTS_SIMULATOR_REPLAY_TEXT_HPP

@@ -7,8 +7,8 @@
 ///
 ///     TestCoroutine child(int& out) { out = 1; co_await YieldTurn(); }
 ///     TestCoroutine parent(int& out) { Task* t = spawn(child(out)); co_await join(t); }
-#ifndef SLANG_TESTS_RUNTIME_CORO_COROUTINE_FIXTURE_HPP
-#define SLANG_TESTS_RUNTIME_CORO_COROUTINE_FIXTURE_HPP
+#ifndef TULIA_TESTS_RUNTIME_CORO_COROUTINE_FIXTURE_HPP
+#define TULIA_TESTS_RUNTIME_CORO_COROUTINE_FIXTURE_HPP
 
 #include "coroutine_memory.hpp"
 #include "exit_wait.hpp"
@@ -24,7 +24,7 @@
 #include <exception>
 #include <tuple>
 
-namespace slang::rt::test {
+namespace tulia::rt::test {
 
 /// @brief What a coroutine function of a test returns: a call that has not begun.
 struct TestCoroutine {
@@ -124,7 +124,7 @@ inline Task* spawn(TestCoroutine call) {
 template <class Operation, class Result, class... Arguments> struct Await {
   std::tuple<Arguments...> arguments;
   Result* result = nullptr;
-  alignas(SLANG_WAIT_OPERATION_ALIGN) std::byte storage[sizeof(Operation)];
+  alignas(TULIA_WAIT_OPERATION_ALIGN) std::byte storage[sizeof(Operation)];
 
   [[nodiscard]] bool await_ready() {
     return std::apply(
@@ -189,6 +189,6 @@ template <class MainCall> void run_program(const SchedulerSettings& settings, Ma
   (void)end_detached_tasks(scheduler, ExitWait{}, sync::now_ns());
 }
 
-} // namespace slang::rt::test
+} // namespace tulia::rt::test
 
-#endif // SLANG_TESTS_RUNTIME_CORO_COROUTINE_FIXTURE_HPP
+#endif // TULIA_TESTS_RUNTIME_CORO_COROUTINE_FIXTURE_HPP

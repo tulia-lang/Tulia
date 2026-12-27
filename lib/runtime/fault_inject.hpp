@@ -1,16 +1,16 @@
 /// @file
 /// @brief Deterministic fault-injection hooks for runtime resource-exhaustion testing.
 ///
-/// Compiled into `slang_rt_fault` / `slang_rt_fault_asan` only (`SLANG_RT_FAULT_INJECT=1`).
+/// Compiled into `tulia_rt_fault` / `tulia_rt_fault_asan` only (`TULIA_RT_FAULT_INJECT=1`).
 /// In normal and sanitized production runtimes every helper is `constexpr` and folds away with
 /// zero instructions and zero runtime overhead.
-#ifndef SLANG_RUNTIME_FAULT_INJECT_HPP
-#define SLANG_RUNTIME_FAULT_INJECT_HPP
+#ifndef TULIA_RUNTIME_FAULT_INJECT_HPP
+#define TULIA_RUNTIME_FAULT_INJECT_HPP
 
 #include <cstddef>
 #include <cstdint>
 
-namespace slang::rt::fault {
+namespace tulia::rt::fault {
 
 /// @brief Resource category whose underlying system or allocator call may be failed.
 enum class Kind : std::uint8_t {
@@ -28,7 +28,7 @@ enum class WriteAction : std::uint8_t {
   Partial, ///< Write only half of the bytes (`len > 1`), then fail the next write with `ENOSPC`.
 };
 
-#if defined(SLANG_RT_FAULT_INJECT)
+#if defined(TULIA_RT_FAULT_INJECT)
 
 /// @brief Advances the counter for @p kind and reports whether this call should fail.
 /// @param kind Resource category being requested.
@@ -43,7 +43,7 @@ enum class WriteAction : std::uint8_t {
 
 /// @brief RAII guard suppressing fault injection on the current thread while in scope.
 ///
-/// Used around fatal trap reporting (`slang_rt_panic`) and count flushing so printing diagnostics
+/// Used around fatal trap reporting (`tulia_rt_panic`) and count flushing so printing diagnostics
 /// does not recursively trigger injected failures.
 class ScopedSuppress {
 public:
@@ -55,19 +55,19 @@ public:
 
 #else
 
-/// @brief Always returns false when `SLANG_RT_FAULT_INJECT` is not enabled.
+/// @brief Always returns false when `TULIA_RT_FAULT_INJECT` is not enabled.
 /// @return Always `false`.
 [[nodiscard]] constexpr bool should_fail(Kind /*kind*/) noexcept {
   return false;
 }
 
-/// @brief Always allows writes when `SLANG_RT_FAULT_INJECT` is not enabled.
+/// @brief Always allows writes when `TULIA_RT_FAULT_INJECT` is not enabled.
 /// @return Always `WriteAction::Allow`.
 [[nodiscard]] constexpr WriteAction check_write(std::size_t /*bytes*/) noexcept {
   return WriteAction::Allow;
 }
 
-/// @brief Zero-overhead no-op suppression guard when `SLANG_RT_FAULT_INJECT` is not enabled.
+/// @brief Zero-overhead no-op suppression guard when `TULIA_RT_FAULT_INJECT` is not enabled.
 class ScopedSuppress {
 public:
   constexpr ScopedSuppress() noexcept = default;
@@ -78,6 +78,6 @@ public:
 
 #endif
 
-} // namespace slang::rt::fault
+} // namespace tulia::rt::fault
 
-#endif // SLANG_RUNTIME_FAULT_INJECT_HPP
+#endif // TULIA_RUNTIME_FAULT_INJECT_HPP

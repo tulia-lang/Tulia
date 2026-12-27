@@ -6,13 +6,13 @@
 #include "operator_methods.hpp"
 #include "place.hpp"
 
-#include "slang/ast/operators.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/module.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/support/format.hpp"
 
 #include <set>
 #include <string>
@@ -23,13 +23,13 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 using diag::Code;
 
 namespace {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 /// @brief Walks all functions of one module.
 class TypeChecker {
@@ -526,7 +526,7 @@ void TypeChecker::check(const HirCall& e, const HirExpr& expr) {
               support::format("'{}' of '{}'", param.name, written_name(fn, mod_.types)));
     }
   } else if (e.callee_expr != nullptr || e.callee_name == kInterfaceCall ||
-             (e.callee_name == "$slang_bound_method" && e.type_arg != kInvalidTypeId)) {
+             (e.callee_name == "$tulia_bound_method" && e.type_arg != kInvalidTypeId)) {
     const auto* ft = std::get_if<FunctionType>(
         // NOLINTNEXTLINE(clang-analyzer-core.NullDereference): the condition asks for it
         &mod_.types.get(e.callee_expr != nullptr ? e.callee_expr->type : e.type_arg).kind);
@@ -677,4 +677,4 @@ void check_types(const HirModule& mod, const TypeCompatibility& compatible,
   TypeChecker(mod, compatible, diag).run();
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

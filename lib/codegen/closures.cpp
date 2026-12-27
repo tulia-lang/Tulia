@@ -6,9 +6,9 @@
 #include "ir_emitter_impl.hpp"
 #include "relocation.hpp"
 
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
 
 #include <llvm/IR/Constants.h>
 #include <llvm/IR/DerivedTypes.h>
@@ -19,9 +19,9 @@
 #include <string>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 void IrEmitter::emit_capture_unpack(const HirFunction& fn) {
   std::vector<llvm::Type*> fields;
@@ -49,7 +49,7 @@ llvm::Value* IrEmitter::emit_shared_new(llvm::Type* type, llvm::Function* destro
     dtor = llvm::ConstantPointerNull::get(ptr_ty_);
   const auto [size, align] = size_and_align(type);
   return builder_.CreateCall(
-      rt_fn("slang_rt_shared_new"),
+      rt_fn("tulia_rt_shared_new"),
       {llvm::ConstantInt::get(i64_ty_, size), llvm::ConstantInt::get(i64_ty_, align), dtor});
 }
 
@@ -104,4 +104,4 @@ llvm::Value* IrEmitter::emit_closure(const HirClosure& e) {
   return builder_.CreateInsertValue(agg, env_ptr, 1);
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

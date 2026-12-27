@@ -9,14 +9,14 @@
 /// Named variables are marked as alive in the whole function, see TaskEmitter. For the temporaries
 /// that would make every frame large, so only those are marked whose address has been given away
 /// when the function may stop.
-#ifndef SLANG_LIB_CODEGEN_COROUTINE_TEMPORARIES_HPP
-#define SLANG_LIB_CODEGEN_COROUTINE_TEMPORARIES_HPP
+#ifndef TULIA_LIB_CODEGEN_COROUTINE_TEMPORARIES_HPP
+#define TULIA_LIB_CODEGEN_COROUTINE_TEMPORARIES_HPP
 
 #include <llvm/IR/BasicBlock.h>
 #include <llvm/IR/Function.h>
 #include <llvm/IR/Instructions.h>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 /// @brief Makes LLVM keep in the frame what others may read while the coroutine is stopped.
 ///
@@ -29,6 +29,6 @@ namespace slang::codegen {
 void keep_lent_temporaries(llvm::Function& coroutine, llvm::Instruction& handle,
                            llvm::BasicBlock& end, const llvm::AllocaInst& header);
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_COROUTINE_TEMPORARIES_HPP
+#endif // TULIA_LIB_CODEGEN_COROUTINE_TEMPORARIES_HPP

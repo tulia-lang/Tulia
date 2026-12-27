@@ -7,11 +7,11 @@
 #include "constants.hpp"
 #include "lengths.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/operators.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/support/format.hpp"
 
 #include <cmath>
 #include <cstdint>
@@ -20,9 +20,9 @@
 #include <utility>
 #include <variant>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 TypeId ConstantTypes::target(const ast::TypeNode* node) {
   if (sema_.cur_type_env_ == nullptr)
@@ -134,4 +134,4 @@ std::optional<ConstValue> ConstantTypes::cast(const ConstValue& value, TypeId to
   return ConstValue{keep_low_bits(number, bits, with_sign != nullptr)};
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

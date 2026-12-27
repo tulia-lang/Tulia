@@ -3,8 +3,8 @@
 
 #include "runtime_functions.hpp"
 
-#include "slang/runtime/runtime_abi.h"
-#include "slang/support/format.hpp"
+#include "tulia/runtime/runtime_abi.h"
+#include "tulia/support/format.hpp"
 
 #include <llvm/ADT/SmallVector.h>
 #include <llvm/IR/DerivedTypes.h>
@@ -17,7 +17,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 namespace {
 
@@ -93,7 +93,7 @@ std::span<const RuntimeFunction> runtime_functions() {
   static const auto kTable = std::to_array<RuntimeFunction>({
 // Used only for the list, and undefined at its end.
 /// @cond
-#define SLANG_RUNTIME_FUNCTION(name) describe(#name, &(name)),
+#define TULIA_RUNTIME_FUNCTION(name) describe(#name, &(name)),
 #include "runtime_functions.def"
       /// @endcond
   });
@@ -120,7 +120,7 @@ llvm::FunctionType* llvm_type_of(llvm::LLVMContext& context, const RuntimeFuncti
 }
 
 std::string describe_mismatch(std::string_view name, llvm::FunctionType* declared) {
-  if (!name.starts_with("slang_rt_"))
+  if (!name.starts_with("tulia_rt_"))
     return {};
   const RuntimeFunction* const function = find_runtime_function(name);
   if (function == nullptr)
@@ -135,4 +135,4 @@ std::string describe_mismatch(std::string_view name, llvm::FunctionType* declare
 
 void RuntimeName::no_such_runtime_function() {}
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

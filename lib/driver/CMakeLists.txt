@@ -1,5 +1,5 @@
 add_library(
-    slang_driver
+    tulia_driver
     STATIC
     build_cache.cpp
     build_profile.cpp
@@ -19,23 +19,23 @@ add_library(
     unit_compiler.cpp
 )
 target_link_libraries(
-    slang_driver
+    tulia_driver
     PUBLIC
-        slang_lexer
-        slang_ast
-        slang_parser
-        slang_module
-        slang_hir
-        slang_sema
-        slang_codegen
-        slang_rt
-        slang_source
-        slang_diag
-        slang_support
-    PRIVATE slang_compiler_options
+        tulia_lexer
+        tulia_ast
+        tulia_parser
+        tulia_module
+        tulia_hir
+        tulia_sema
+        tulia_codegen
+        tulia_rt
+        tulia_source
+        tulia_diag
+        tulia_support
+    PRIVATE tulia_compiler_options
 )
-target_include_directories(slang_driver PUBLIC ${PROJECT_SOURCE_DIR}/include)
+target_include_directories(tulia_driver PUBLIC ${PROJECT_SOURCE_DIR}/include)
 target_compile_definitions(
-    slang_driver
-    PRIVATE SLANG_SOURCE_STD_DIR="${PROJECT_SOURCE_DIR}/std" SLANG_VERSION="${PROJECT_VERSION}"
+    tulia_driver
+    PRIVATE TULIA_SOURCE_STD_DIR="${PROJECT_SOURCE_DIR}/std" TULIA_VERSION="${PROJECT_VERSION}"
 )

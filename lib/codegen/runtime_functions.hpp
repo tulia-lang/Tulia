@@ -10,8 +10,8 @@
 /// What this cannot see, since LLVM has one type for all pointers: which struct a pointer means,
 /// arguments of the same type in the wrong order, signed or unsigned, and who frees what. Programs
 /// run with `--asan` and `--race` are the check for those.
-#ifndef SLANG_LIB_CODEGEN_RUNTIME_FUNCTIONS_HPP
-#define SLANG_LIB_CODEGEN_RUNTIME_FUNCTIONS_HPP
+#ifndef TULIA_LIB_CODEGEN_RUNTIME_FUNCTIONS_HPP
+#define TULIA_LIB_CODEGEN_RUNTIME_FUNCTIONS_HPP
 
 #include <cstdint>
 #include <span>
@@ -24,7 +24,7 @@ class LLVMContext;
 class Type;
 } // namespace llvm
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 /// @brief How a parameter or result travels between compiled code and the runtime.
 enum class AbiType : std::uint8_t {
@@ -64,7 +64,7 @@ struct RuntimeFunction {
 /// @brief Compares a declaration in the language with the function it means.
 /// @param name Name of the `extern "C"` function.
 /// @param declared The type it was given.
-/// @return What differs, or an empty string. Only names with `slang_rt_` are looked at.
+/// @return What differs, or an empty string. Only names with `tulia_rt_` are looked at.
 [[nodiscard]] std::string describe_mismatch(std::string_view name, llvm::FunctionType* declared);
 
 /// @brief Name of a runtime function that is in the table, checked while compiling.
@@ -88,7 +88,7 @@ private:
   static consteval bool is_listed(std::string_view name) {
 // Used only for the list, and undefined at its end.
 /// @cond
-#define SLANG_RUNTIME_FUNCTION(listed)                                                             \
+#define TULIA_RUNTIME_FUNCTION(listed)                                                             \
   if (name == #listed)                                                                             \
     return true;
 #include "runtime_functions.def"
@@ -102,6 +102,6 @@ private:
   std::string_view name_;
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_RUNTIME_FUNCTIONS_HPP
+#endif // TULIA_LIB_CODEGEN_RUNTIME_FUNCTIONS_HPP

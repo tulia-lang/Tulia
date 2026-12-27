@@ -12,14 +12,14 @@
 #include "syntax_queries.hpp"
 #include "zero_values.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <array>
@@ -35,9 +35,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::unique_ptr<HirExpr> Calls::lower_constructor_call(const std::string& base, CallSite site) {
   const ast::StructDecl* decl = a_.struct_decls_.at(base);
@@ -142,7 +142,7 @@ std::unique_ptr<HirExpr> Calls::construct(TypeId type, CallSite site) {
                                 a_.diag_))
       return a_.error_expr(site.span);
     HirCall hc;
-    hc.callee_name = is_chan ? "slang_rt_chan_new" : "slang_rt_region_with_cap";
+    hc.callee_name = is_chan ? "tulia_rt_chan_new" : "tulia_rt_region_with_cap";
     hc.args.push_back(a_.lower_expr(site.args[0], a_.mod_.types.usize_ty()));
     a_.cur_fn_->allocates = true;
     return std::make_unique<HirExpr>(
@@ -197,4 +197,4 @@ std::unique_ptr<HirExpr> Calls::lower_variant_call(TypeId ety, std::string_view 
   });
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

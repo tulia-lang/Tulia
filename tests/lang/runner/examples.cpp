@@ -14,7 +14,7 @@
 #include <system_error>
 #include <vector>
 
-namespace slang::lang_test {
+namespace tulia::lang_test {
 
 namespace fs = std::filesystem;
 using detail::doc_comments;
@@ -25,12 +25,12 @@ using detail::words;
 TestList doc_tests(const fs::path& path) {
   TestList found;
   std::string text = read_file(path);
-  if (path.extension() == ".sl")
+  if (path.extension() == ".tul")
     text = doc_comments(text);
   LangTest test;
   std::vector<ExampleFile> files; // Of the next example.
   std::string file_name;          // Of the block that is such a file.
-  bool in_example = false;        // Inside a block of simple_lang.
+  bool in_example = false;        // Inside a block of Tulia.
   bool in_output = false;         // Inside what the last example prints.
   bool in_other = false;          // Inside a block of something else.
   bool takes_output = false;
@@ -77,10 +77,10 @@ TestList doc_tests(const fs::path& path) {
     const std::string_view info = bare.substr(3);
     if (info.empty())
       found.problems.push_back(std::format(
-          "{}:{}: a block without a language; write 'slang', or 'text'", path.string(), number));
+          "{}:{}: a block without a language; write 'tulia', or 'text'", path.string(), number));
     const auto marks = words(info);
     in_output = takes_output && info == "text output";
-    in_example = !marks.empty() && marks[0] == "slang" && !info.contains(" ignore=");
+    in_example = !marks.empty() && marks[0] == "tulia" && !info.contains(" ignore=");
     in_other = !in_output && !in_example;
     if (!in_example)
       continue;
@@ -170,7 +170,7 @@ bool message_matches(std::string_view pattern, std::string_view message) {
 TestList find_examples(const fs::path& root) {
   TestList found;
   const auto add = [&found](const fs::path& path) {
-    if (path.extension() != ".md" && path.extension() != ".sl")
+    if (path.extension() != ".md" && path.extension() != ".tul")
       return;
     TestList examples = doc_tests(path);
     std::ranges::move(examples.tests, std::back_inserter(found.tests));
@@ -187,4 +187,4 @@ TestList find_examples(const fs::path& root) {
   return found;
 }
 
-} // namespace slang::lang_test
+} // namespace tulia::lang_test

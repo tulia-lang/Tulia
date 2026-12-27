@@ -11,7 +11,7 @@
 #include "scheduler.hpp"
 #include "turn_hooks.hpp"
 
-#include "slang/runtime/rt_panic.h"
+#include "tulia/runtime/rt_panic.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -19,7 +19,7 @@
 #include <string>
 #include <utility>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 namespace {
 
@@ -152,7 +152,7 @@ void stop_if_in_circle(Task& task) {
   std::string text = "coroutines wait for each other";
   for (const WaitLink& link : links)
     text += describe_below(link);
-  slang_rt_panic("RT0026", text.c_str());
+  tulia_rt_panic("RT0026", text.c_str());
 }
 
 void stop_because_all_wait(const std::vector<TaskReference>& first_tasks) {
@@ -164,14 +164,14 @@ void stop_because_all_wait(const std::vector<TaskReference>& first_tasks) {
       if (std::ranges::contains(shown, link.waiter.get()))
         break; // and so were those after it
       if (shown.size() == kMostShown) {
-        slang_rt_panic("RT0026", (text + "\n  and more").c_str());
+        tulia_rt_panic("RT0026", (text + "\n  and more").c_str());
         return;
       }
       shown.push_back(link.waiter.get());
       text += describe_below(link);
     }
   }
-  slang_rt_panic("RT0026", text.c_str());
+  tulia_rt_panic("RT0026", text.c_str());
 }
 
 void stop_if_only_thread_waits(const WaitRecord& record, WaitKind kind) {
@@ -181,7 +181,7 @@ void stop_if_only_thread_waits(const WaitRecord& record, WaitKind kind) {
   if (!record.is_open())
     return;
   const std::string text = std::string(kAllWait) + "\n  waiting for " + name_of(kind);
-  slang_rt_panic("RT0026", text.c_str());
+  tulia_rt_panic("RT0026", text.c_str());
 }
 
 void stop_because_left_behind(const std::vector<TaskReference>& tasks) {
@@ -191,7 +191,7 @@ void stop_because_left_behind(const std::vector<TaskReference>& tasks) {
     if (!links.empty())
       text += describe_below(links.front());
   }
-  slang_rt_panic("RT0027", text.c_str());
+  tulia_rt_panic("RT0027", text.c_str());
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

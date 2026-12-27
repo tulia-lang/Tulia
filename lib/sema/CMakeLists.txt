@@ -1,5 +1,5 @@
 add_library(
-    slang_sema
+    tulia_sema
     STATIC
     arguments.cpp
     block_expressions.cpp
@@ -72,10 +72,10 @@ add_library(
     zero_values.cpp
 )
 
-target_include_directories(slang_sema PUBLIC "${PROJECT_SOURCE_DIR}/include")
+target_include_directories(tulia_sema PUBLIC "${PROJECT_SOURCE_DIR}/include")
 
 target_link_libraries(
-    slang_sema
-    PUBLIC slang_ast slang_hir slang_diag slang_support
-    PRIVATE slang_compiler_options
+    tulia_sema
+    PUBLIC tulia_ast tulia_hir tulia_diag tulia_support
+    PRIVATE tulia_compiler_options
 )

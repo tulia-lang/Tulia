@@ -3,7 +3,7 @@
 
 #include "sleep.hpp"
 
-namespace slang::rt {
+namespace tulia::rt {
 
 std::int64_t deadline_after(std::int64_t duration_ns) noexcept {
   const std::int64_t now = sync::now_ns();
@@ -36,4 +36,4 @@ void sleep_in_thread(std::int64_t duration_ns) {
   (void)nobody_wakes_it.sleep_until(deadline);
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

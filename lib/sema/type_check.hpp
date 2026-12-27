@@ -1,16 +1,16 @@
 /// @file
 /// @brief Checks that every value handed over has the type its receiver needs.
 
-#ifndef SLANG_SEMA_TYPE_CHECK_HPP
-#define SLANG_SEMA_TYPE_CHECK_HPP
+#ifndef TULIA_SEMA_TYPE_CHECK_HPP
+#define TULIA_SEMA_TYPE_CHECK_HPP
 
-#include "slang/diag/diagnostic.hpp"
-#include "slang/hir/fwd.hpp"
-#include "slang/hir/types.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/hir/fwd.hpp"
+#include "tulia/hir/types.hpp"
 
 #include <functional>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Decides whether a value of the first type can be used as the second.
 using TypeCompatibility = std::function<bool(hir::TypeId, hir::TypeId)>;
@@ -26,6 +26,6 @@ using TypeCompatibility = std::function<bool(hir::TypeId, hir::TypeId)>;
 void check_types(const hir::HirModule& mod, const TypeCompatibility& compatible,
                  diag::DiagnosticEngine& diag);
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_SEMA_TYPE_CHECK_HPP
+#endif // TULIA_SEMA_TYPE_CHECK_HPP

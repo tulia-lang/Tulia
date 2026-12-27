@@ -5,7 +5,7 @@
 
 #include <utility>
 
-namespace slang::bigint {
+namespace tulia::bigint {
 
 BigInt BigInt::gcd(const BigInt& a, const BigInt& b) {
   BigInt x = a.abs();
@@ -133,4 +133,4 @@ std::expected<BigInt, BigIntError> BigInt::checked_mod_inv(const BigInt& modulus
   return old_s.checked_divmod_floor(modulus)->remainder;
 }
 
-} // namespace slang::bigint
+} // namespace tulia::bigint

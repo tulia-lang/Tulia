@@ -10,15 +10,15 @@
 ///    an event for a descriptor that was closed meanwhile does no harm.
 ///  - wake() is remembered until sleep() has returned because of it. A look() on another thread
 ///    must not use it up.
-#ifndef SLANG_RUNTIME_CORO_POLLER_HPP
-#define SLANG_RUNTIME_CORO_POLLER_HPP
+#ifndef TULIA_RUNTIME_CORO_POLLER_HPP
+#define TULIA_RUNTIME_CORO_POLLER_HPP
 
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <span>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 class Descriptor;
 
@@ -66,6 +66,6 @@ private:
   const std::unique_ptr<System> system_;
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_POLLER_HPP
+#endif // TULIA_RUNTIME_CORO_POLLER_HPP

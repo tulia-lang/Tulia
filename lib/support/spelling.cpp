@@ -1,12 +1,12 @@
 /// @file
 /// @brief Implementation of Closest and edit_distance.
 
-#include "slang/support/spelling.hpp"
+#include "tulia/support/spelling.hpp"
 
 #include <algorithm>
 #include <vector>
 
-namespace slang::support {
+namespace tulia::support {
 
 std::size_t edit_distance(std::string_view a, std::string_view b) {
   // Three rows of the usual table suffice: a swap looks two rows back.
@@ -53,4 +53,4 @@ std::string Closest::hint() const {
   return best_.empty() ? std::string{} : "did you mean '" + best_ + "'?";
 }
 
-} // namespace slang::support
+} // namespace tulia::support

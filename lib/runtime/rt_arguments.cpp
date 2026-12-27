@@ -3,7 +3,7 @@
 
 #include "program_start.hpp"
 
-#include "slang/runtime/rt_os.h"
+#include "tulia/runtime/rt_os.h"
 
 #include <mutex>
 #include <string>
@@ -30,8 +30,8 @@ ProcessArgsStore& process_args_store() {
 /// @cond
 extern "C" {
 
-void slang_rt_set_args(int32_t argc, const char* const* argv) {
-  slang::rt::prepare_process(); // every program calls this first
+void tulia_rt_set_args(int32_t argc, const char* const* argv) {
+  tulia::rt::prepare_process(); // every program calls this first
   auto& store = process_args_store();
   std::scoped_lock lock(store.mu);
   store.args.clear();
@@ -42,13 +42,13 @@ void slang_rt_set_args(int32_t argc, const char* const* argv) {
     store.args.emplace_back(argv[i] != nullptr ? argv[i] : "");
 }
 
-int64_t slang_rt_args_count(void) {
+int64_t tulia_rt_args_count(void) {
   auto& store = process_args_store();
   std::scoped_lock lock(store.mu);
   return static_cast<int64_t>(store.args.size());
 }
 
-void slang_rt_arg_at(int64_t index, SlangStr* out) {
+void tulia_rt_arg_at(int64_t index, TuliaStr* out) {
   auto& store = process_args_store();
   std::scoped_lock lock(store.mu);
   *out = {.ptr = "", .len = 0};

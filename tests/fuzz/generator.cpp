@@ -19,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-namespace slang::fuzz {
+namespace tulia::fuzz {
 
 std::uint64_t Choices::bits(std::size_t bytes) {
   std::uint64_t value = 0;
@@ -76,20 +76,20 @@ fun try_chain(a: i64, b: i64) -> core.Result![i64, i64] {
 }
 )";
 
-/// @brief Computes `simple_lang` arithmetic shift right on `i64` for the independent oracle.
+/// @brief Computes Tulia arithmetic shift right on `i64` for the independent oracle.
 /// @param lhs Left operand.
 /// @param rhs Shift count.
-/// @return Result matching `simple_lang`'s clamped-shift semantics.
+/// @return Result matching Tulia's clamped-shift semantics.
 std::int64_t oracle_ashr(std::int64_t lhs, std::int64_t rhs) {
   const auto u = static_cast<std::uint64_t>(rhs);
   const unsigned shift = u >= 64U ? 63U : static_cast<unsigned>(u);
   return lhs >> shift;
 }
 
-/// @brief Computes `simple_lang` shift left on `i64` for the independent oracle.
+/// @brief Computes Tulia shift left on `i64` for the independent oracle.
 /// @param lhs Left operand.
 /// @param rhs Shift count.
-/// @return Result matching `simple_lang`'s zero-on-overshift semantics.
+/// @return Result matching Tulia's zero-on-overshift semantics.
 std::int64_t oracle_shl(std::int64_t lhs, std::int64_t rhs) {
   const auto u = static_cast<std::uint64_t>(rhs);
   if (u >= 64U)
@@ -97,10 +97,10 @@ std::int64_t oracle_shl(std::int64_t lhs, std::int64_t rhs) {
   return static_cast<std::int64_t>(static_cast<std::uint64_t>(lhs) << u);
 }
 
-/// @brief Computes `simple_lang` unsigned shift right on `u64` for the independent oracle.
+/// @brief Computes Tulia unsigned shift right on `u64` for the independent oracle.
 /// @param lhs Left operand.
 /// @param rhs Shift count.
-/// @return Result matching `simple_lang`'s zero-on-overshift semantics.
+/// @return Result matching Tulia's zero-on-overshift semantics.
 std::uint64_t oracle_lshr(std::uint64_t lhs, std::uint64_t rhs) {
   return rhs >= 64U ? 0U : (lhs >> rhs);
 }
@@ -904,4 +904,4 @@ fun main() {{
   return {.lib = lib, .main = main};
 }
 
-} // namespace slang::fuzz
+} // namespace tulia::fuzz

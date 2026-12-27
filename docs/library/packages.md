@@ -4,7 +4,7 @@
 
 ### 3.1 `std.core`
 
-```slang ignore=a summary of std/core
+```tulia ignore=a summary of std/core
 pub enum Option![T] { None, Some(T) } // is_some, is_none, take, unwrap_or, map, and_then, ok_or
 pub enum Result![T, E] { Ok(T), Err(E) }
 pub enum Ordering { Less, Equal, Greater }
@@ -49,7 +49,7 @@ All containers have `len()`, `is_empty()`, and room for `cap` elements from the 
 
 ### 3.3 `std.io` & `std.env`
 
-```slang
+```tulia
 pub enum SeekFrom { Start(u64), Current(i64), End(i64) }
 pub enum IoError { NotFound, PermissionDenied, AlreadyExists, WouldBlock, BrokenPipe, UnexpectedEof, InvalidInput, OsError(i32) }
 
@@ -97,7 +97,7 @@ Every operation takes `*Self`, so tasks share these as `*T`.
 - DOM API: `parse(src: str)`, `parse_reader![R: Reader](r: *mut R)`, `encode![T](val: T) -> Result![String, JsonError]`, `encode_pretty![T](val: T)`, `encode_writer![W: Writer, T](w: *mut W, val: T, indent: usize = 0)`. Pass `x.&` to keep `x`. NaN and infinity have no JSON form and fail too.
 - Per-request pool: a server that answers the requests of a connection one after the other keeps one `Region` per connection and activates it for each request, so parsing reuses the same memory instead of calling `malloc`:
 
-  ```slang
+  ```tulia
   import std.json;
 
   struct Conn { pool: Region; }
@@ -114,7 +114,7 @@ Every operation takes `*Self`, so tasks share these as `*T`.
 
 ### 3.7 `std.time`, `std.random`, `std.process`
 
-```slang
+```tulia
 import std.random;
 import std.time;
 
@@ -141,7 +141,7 @@ fun main() {
 - `unix_nanos()` is an `i128`: an `i64` would only reach from 1677 to 2262.
 - `process.run(args)` runs another program to its end and gives what it has printed. An exit status other than 0 is an error, so `?` hides no failure:
 
-  ```slang
+  ```tulia
   import std.process;
   import std.time;
 

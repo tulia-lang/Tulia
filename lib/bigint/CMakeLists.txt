@@ -10,9 +10,9 @@ set(sources
     bigfloat.cpp
     rounding.cpp
 )
-add_library(slang_bigint STATIC ${sources})
-target_link_libraries(slang_bigint PRIVATE slang_compiler_options)
-target_include_directories(slang_bigint PUBLIC ${PROJECT_SOURCE_DIR}/include)
+add_library(tulia_bigint STATIC ${sources})
+target_link_libraries(tulia_bigint PRIVATE tulia_compiler_options)
+target_include_directories(tulia_bigint PUBLIC ${PROJECT_SOURCE_DIR}/include)
 
 # Linked into compiled programs too, which must not depend on LTO of this build
-set_target_properties(slang_bigint PROPERTIES INTERPROCEDURAL_OPTIMIZATION OFF)
+set_target_properties(tulia_bigint PROPERTIES INTERPROCEDURAL_OPTIMIZATION OFF)

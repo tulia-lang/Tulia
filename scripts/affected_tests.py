@@ -33,7 +33,7 @@ EVERYTHING = re.compile(
     r"|scripts/(verify\.sh|tools\.sh|affected_tests\.py)"
 )
 # The programs that make up the share `language`
-LANGUAGE = ("slang_lang_tests", "slangc")
+LANGUAGE = ("tulia_lang_tests", "tulia")
 # No test reads these
 NOTHING = re.compile(
     r"scripts/.*|\.[^/]*|\.github/.*|mise\.toml|ruff\.toml|Doxyfile|LICENSE"
@@ -44,10 +44,10 @@ NOTHING = re.compile(
 READERS = (
     (re.compile(r"(include|lib|tools)/.*\.(cpp|hpp|h)"), "test_portability"),
     (
-        re.compile(r"include/slang/runtime/.*|tests/lang/.*|docs/reference/systems\.md"),
+        re.compile(r"include/tulia/runtime/.*|tests/lang/.*|docs/reference/systems\.md"),
         "test_targets",
     ),
-    (re.compile(r"docs/simple_lang(_lexer)?\.g4"), "test_lexer"),
+    (re.compile(r"docs/Tulia(Lexer)?\.g4"), "test_lexer"),
     (re.compile(r"lib/runtime/coro/.*"), "test_runtime"),
 )
 
@@ -117,7 +117,7 @@ class Selection:
                 self.names += [r"docs\.examples\..*", "Every code and rule .*", r"docs\.grammar"]
                 # The pages of the errors are part of the compiler
                 code.append(path)
-            elif path.startswith("benchmarks/kernels/slang/"):
+            elif path.startswith("benchmarks/kernels/tulia/"):
                 self.names += [r"bench_.*", r"docs\.grammar"]
             elif path.endswith(CODE):
                 code.append(path)
@@ -229,7 +229,7 @@ def main(arguments: list[str]) -> int:
     if what == "targets":
         if selection.names:
             # What the tests in tests/lang, docs and benchmarks need
-            wanted = ("slang_lang_tests", "test_lang_runner", "slangc")
+            wanted = ("tulia_lang_tests", "test_lang_runner", "tulia")
             concerned |= {name for name in made if PurePosixPath(name).name in wanted}
 
         print("\n".join(sorted(name for name in concerned if belongs_to(share, name))))

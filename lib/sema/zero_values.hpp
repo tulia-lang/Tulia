@@ -1,18 +1,18 @@
 /// @file
 /// @brief Zero-value synthesis and eligibility checks (`Type()` and uninitialized locals).
 
-#ifndef SLANG_LIB_SEMA_ZERO_VALUES_HPP
-#define SLANG_LIB_SEMA_ZERO_VALUES_HPP
+#ifndef TULIA_LIB_SEMA_ZERO_VALUES_HPP
+#define TULIA_LIB_SEMA_ZERO_VALUES_HPP
 
-#include "slang/hir/fwd.hpp"
-#include "slang/hir/types.hpp"
-#include "slang/source/source_buffer.hpp"
+#include "tulia/hir/fwd.hpp"
+#include "tulia/hir/types.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <memory>
 #include <set>
 #include <string>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 class ModuleAnalyzer;
 
@@ -60,6 +60,6 @@ private:
   ModuleAnalyzer& a_;
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_ZERO_VALUES_HPP
+#endif // TULIA_LIB_SEMA_ZERO_VALUES_HPP

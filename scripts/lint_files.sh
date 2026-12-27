@@ -119,7 +119,7 @@ check_modes() {
       echo "$file: says how to run it, but cannot be run; chmod +x"
       status=1
     fi
-  done < <(sources '*.sh' '*.py' '*.cpp' '*.hpp' '*.md' '*.toml' '*.sl')
+  done < <(sources '*.sh' '*.py' '*.cpp' '*.hpp' '*.md' '*.toml' '*.tul')
   return "$status"
 }
 

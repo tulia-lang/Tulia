@@ -5,7 +5,7 @@
 
 #include "fault_inject.hpp"
 
-#include "slang/runtime/rt_panic.h"
+#include "tulia/runtime/rt_panic.h"
 
 #include <cerrno>
 #include <csignal>
@@ -14,7 +14,7 @@
 #include <new>
 #include <unistd.h>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 namespace {
 
@@ -27,7 +27,7 @@ void open_standard_streams() noexcept {
 void stop_without_memory() {
   // If showing the message needs memory as well, `new` has to fail instead of coming back here.
   std::set_new_handler(nullptr);
-  slang_rt_panic("RT0003", "out of memory");
+  tulia_rt_panic("RT0003", "out of memory");
 }
 
 } // namespace
@@ -43,4 +43,4 @@ void prepare_process() noexcept {
   std::set_new_handler(stop_without_memory);
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <cassert>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 using sync::LockScope;
 
@@ -100,4 +100,4 @@ void TimerHeap::publish_earliest() {
     earliest_.store(earliest);
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

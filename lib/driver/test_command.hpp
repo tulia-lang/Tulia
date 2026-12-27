@@ -1,10 +1,10 @@
 /// @file
-/// @brief Parts of `slangc test`: finding tests, and running them.
+/// @brief Parts of `tulia test`: finding tests, and running them.
 
-#ifndef SLANG_LIB_DRIVER_TEST_COMMAND_HPP
-#define SLANG_LIB_DRIVER_TEST_COMMAND_HPP
+#ifndef TULIA_LIB_DRIVER_TEST_COMMAND_HPP
+#define TULIA_LIB_DRIVER_TEST_COMMAND_HPP
 
-#include "slang/module/module_graph.hpp"
+#include "tulia/module/module_graph.hpp"
 
 #include <chrono>
 #include <cstddef>
@@ -16,7 +16,7 @@
 #include <string>
 #include <vector>
 
-namespace slang::driver {
+namespace tulia::driver {
 
 /// @brief A module with test files.
 struct TestModule {
@@ -24,7 +24,7 @@ struct TestModule {
   std::filesystem::path directory; ///< Where its files are.
 };
 
-/// @brief What the arguments of `slangc test` name.
+/// @brief What the arguments of `tulia test` name.
 struct TestSelection {
   std::vector<TestModule> modules; ///< Modules to compile with their tests.
   /// Test files whose tests run; empty for all files of the modules.
@@ -34,7 +34,7 @@ struct TestSelection {
 /// @brief Finds the modules that have test files.
 ///
 /// Directories are searched with everything below them, except for hidden directories and other
-/// projects, which have a `slang.toml` of their own.
+/// projects, which have a `tulia.toml` of their own.
 /// @param paths Directories and test files.
 /// @param cfg Search roots, which give the modules their names.
 /// @return The modules, or which path is not usable.
@@ -68,6 +68,6 @@ struct TestLimits {
 [[nodiscard]] int run_test_cases(const std::filesystem::path& exe, std::span<const TestCase> tests,
                                  TestLimits limits, std::ostream& out);
 
-} // namespace slang::driver
+} // namespace tulia::driver
 
-#endif // SLANG_LIB_DRIVER_TEST_COMMAND_HPP
+#endif // TULIA_LIB_DRIVER_TEST_COMMAND_HPP

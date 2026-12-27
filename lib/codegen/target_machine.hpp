@@ -1,11 +1,11 @@
 /// @file
 /// @brief The LLVM TargetMachine for the host, shared by optimisation and object emission.
 
-#ifndef SLANG_CODEGEN_TARGET_MACHINE_HPP
-#define SLANG_CODEGEN_TARGET_MACHINE_HPP
+#ifndef TULIA_CODEGEN_TARGET_MACHINE_HPP
+#define TULIA_CODEGEN_TARGET_MACHINE_HPP
 
-#include "slang/codegen/pass_pipeline.hpp"
-#include "slang/codegen/target_cpu.hpp"
+#include "tulia/codegen/pass_pipeline.hpp"
+#include "tulia/codegen/target_cpu.hpp"
 
 #include <llvm/Target/TargetMachine.h>
 #include <llvm/Target/TargetOptions.h>
@@ -14,7 +14,7 @@
 #include <memory>
 #include <string>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 /// @brief Registers the host target with LLVM, once per process.
 void init_target_once();
@@ -28,6 +28,6 @@ void init_target_once();
 [[nodiscard]] std::expected<std::unique_ptr<llvm::TargetMachine>, std::string>
 make_target_machine(OptLevel level, const llvm::TargetOptions& options = {});
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_CODEGEN_TARGET_MACHINE_HPP
+#endif // TULIA_CODEGEN_TARGET_MACHINE_HPP

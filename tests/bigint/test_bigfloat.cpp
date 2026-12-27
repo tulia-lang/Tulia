@@ -1,4 +1,4 @@
-#include "slang/bigint/bigfloat.hpp"
+#include "tulia/bigint/bigfloat.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -7,9 +7,9 @@
 #include <string>
 #include <vector>
 
-using slang::BigFloat;
-using slang::BigInt;
-using slang::BigIntError;
+using tulia::BigFloat;
+using tulia::BigInt;
+using tulia::BigIntError;
 
 TEST_CASE("BigFloat arithmetic, parsing, and high-precision sqrt", "[bigint][bigfloat]") {
   const auto a = BigFloat::parse("1.5", 128).value();
@@ -75,7 +75,7 @@ TEST_CASE("BigFloat rounds its last decimal digit", "[bigint][bigfloat]") {
   CHECK(BigFloat::parse("99.996", 128).value().to_string(4) == "100");
   CHECK(BigFloat::parse("99.94", 128).value().to_string(3) == "99.9");
   // The root of this number goes on behind the bits that are kept.
-  const BigFloat below(BigFloat::from_mantissa_exp(slang::BigInt(0xffff), 0, 16));
+  const BigFloat below(BigFloat::from_mantissa_exp(tulia::BigInt(0xffff), 0, 16));
   CHECK(below.checked_sqrt().value().to_string(5) == "256");
 }
 
@@ -83,7 +83,7 @@ TEST_CASE("BigFloat rounds its last decimal digit", "[bigint][bigfloat]") {
 
 TEST_CASE("BigFloat keeps its digits close to 1 and far from it", "[bigint][bigfloat]") {
   const auto power_of_two = [](std::int64_t exponent) {
-    return BigFloat::from_mantissa_exp(slang::BigInt(1), exponent, 200);
+    return BigFloat::from_mantissa_exp(tulia::BigInt(1), exponent, 200);
   };
   const auto ln_of = [](const BigFloat& x) {
     return x.checked_ln().value().to_string(50);
@@ -116,12 +116,12 @@ TEST_CASE("BigFloat keeps its digits close to 1 and far from it", "[bigint][bigf
 
 TEST_CASE("BigFloat shows very large and very small numbers quickly", "[bigint][bigfloat]") {
   const auto text_of = [](std::int64_t mantissa, std::int64_t exponent) {
-    return BigFloat::from_mantissa_exp(slang::BigInt(mantissa), exponent, 128).to_string(38);
+    return BigFloat::from_mantissa_exp(tulia::BigInt(mantissa), exponent, 128).to_string(38);
   };
   CHECK(text_of(1, 2147483647) == "8.8080652584198167660374657489592014283e+646456992");
   CHECK(text_of(1, -1073741824) == "2.3825649048879510732161697817326745204e-323228497");
   CHECK(text_of(3, 60000) == "1.8917384610053470071780078473770922849e+18062");
-  CHECK(BigFloat::from_mantissa_exp(slang::BigInt(1), -1073741824, 128).to_fixed(3) == "0.000");
+  CHECK(BigFloat::from_mantissa_exp(tulia::BigInt(1), -1073741824, 128).to_fixed(3) == "0.000");
 }
 
 TEST_CASE("BigFloat remainder is exact", "[bigint][bigfloat]") {

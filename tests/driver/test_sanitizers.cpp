@@ -2,8 +2,8 @@
 /// @brief Programs built with `--asan` and `--race` report mistakes in `@[unsafe]` code, and
 ///        nothing in correct programs.
 
-#include "slang/driver/driver.hpp"
-#include "slang/support/process.hpp"
+#include "tulia/driver/driver.hpp"
+#include "tulia/support/process.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -19,8 +19,8 @@
 
 namespace {
 
-using slang::codegen::OptLevel;
-using slang::codegen::Sanitizer;
+using tulia::codegen::OptLevel;
+using tulia::codegen::Sanitizer;
 
 /// @brief Builds a program with a sanitizer and runs it.
 /// @param src The program.
@@ -28,36 +28,36 @@ using slang::codegen::Sanitizer;
 /// @param level How much to optimise.
 /// @param environment Changes of the environment that it runs in, as `NAME=value`.
 /// @return How it ended.
-slang::support::ProcessResult run_checked(const std::string& src, Sanitizer sanitizer,
+tulia::support::ProcessResult run_checked(const std::string& src, Sanitizer sanitizer,
                                           OptLevel level,
                                           const std::vector<std::string>& environment = {}) {
   namespace fs = std::filesystem;
   // Tests run at the same time.
   const fs::path dir =
-      fs::temp_directory_path() / ("slang_test_sanitizers" + std::to_string(::getpid()));
+      fs::temp_directory_path() / ("tulia_test_sanitizers" + std::to_string(::getpid()));
   std::error_code ec;
   fs::remove_all(dir, ec);
   fs::create_directories(dir);
-  std::ofstream(dir / "main.sl") << src;
+  std::ofstream(dir / "main.tul") << src;
 
-  slang::driver::DriverOptions opts;
-  opts.command = slang::driver::Command::Build;
+  tulia::driver::DriverOptions opts;
+  opts.command = tulia::driver::Command::Build;
   opts.allow_unused = true; // Not what this test is about.
-  opts.std_path = SLANG_SOURCE_STD_DIR;
+  opts.std_path = TULIA_SOURCE_STD_DIR;
   opts.sanitizer = sanitizer;
   opts.opt_level = level;
   opts.emit_debug_info = true;
   opts.output_path = (dir / "program").string();
-  opts.input_files = {(dir / "main.sl").string()};
+  opts.input_files = {(dir / "main.tul").string()};
   std::istringstream in;
   std::ostringstream out;
   std::ostringstream err;
-  const int built = slang::driver::Driver(opts).run(in, out, err);
+  const int built = tulia::driver::Driver(opts).run(in, out, err);
   INFO(err.str());
   REQUIRE(built == 0);
   // Else addr2line may ask a server for the lines of libc.
   ::setenv("DEBUGINFOD_URLS", "", 1);
-  auto result = slang::support::run_process({.args = {opts.output_path},
+  auto result = tulia::support::run_process({.args = {opts.output_path},
                                              .environment = environment,
                                              .timeout = std::chrono::seconds(60)});
   fs::remove_all(dir, ec);
@@ -70,18 +70,18 @@ slang::support::ProcessResult run_checked(const std::string& src, Sanitizer sani
 /// @return Its source.
 std::string region_program(const std::string& before_read) {
   return R"(
-extern "C" fun slang_rt_region_new() -> RawPtr;
-extern "C" fun slang_rt_region_alloc(r: RawPtr, size: u64, align: u64) -> RawPtr;
-extern "C" fun slang_rt_region_free(r: RawPtr, ptr: RawPtr, size: u64);
-extern "C" fun slang_rt_region_reset(r: RawPtr);
-extern "C" fun slang_rt_region_drop(r: RawPtr);
+extern "C" fun tulia_rt_region_new() -> RawPtr;
+extern "C" fun tulia_rt_region_alloc(r: RawPtr, size: u64, align: u64) -> RawPtr;
+extern "C" fun tulia_rt_region_free(r: RawPtr, ptr: RawPtr, size: u64);
+extern "C" fun tulia_rt_region_reset(r: RawPtr);
+extern "C" fun tulia_rt_region_drop(r: RawPtr);
 
 @[unsafe]
 fun use_block() -> i64 {
-    const r = slang_rt_region_new();
+    const r = tulia_rt_region_new();
     const size: u64 = 24;
     const align: u64 = 8;
-    const block = slang_rt_region_alloc(r, size, align);
+    const block = tulia_rt_region_alloc(r, size, align);
     const last = ptr_offset(block, 16);
     ptr_write![i64](last, 41);
 )" + before_read +
@@ -148,20 +148,20 @@ fun main() {
 
 TEST_CASE("build --asan reports the use of region memory that is gone", "[driver][asan]") {
   const std::string read = "    const value = ptr_read![i64](last);\n";
-  const std::string drop = "    slang_rt_region_drop(r);\n";
+  const std::string drop = "    tulia_rt_region_drop(r);\n";
   for (const OptLevel level : {OptLevel::O0, OptLevel::O3}) {
     const auto good = run_checked(region_program(read + drop), Sanitizer::Address, level);
     INFO(good.err);
     CHECK(good.succeeded());
     CHECK(good.out == "42\n");
 
-    for (const std::string end : {"    slang_rt_region_free(r, block, size);\n",
-                                  "    slang_rt_region_reset(r);\n", drop.c_str()}) {
+    for (const std::string end : {"    tulia_rt_region_free(r, block, size);\n",
+                                  "    tulia_rt_region_reset(r);\n", drop.c_str()}) {
       const auto bad = run_checked(region_program(end + read), Sanitizer::Address, level);
       INFO(end << bad.err);
       CHECK_FALSE(bad.succeeded());
       CHECK(bad.err.contains("heap-use-after-free"));
-      CHECK(bad.err.contains("main.sl:"));
+      CHECK(bad.err.contains("main.tul:"));
     }
   }
 }
@@ -204,7 +204,7 @@ TEST_CASE("build --race reports a data race, and no race in a program with a loc
     INFO(bad.err);
     CHECK_FALSE(bad.succeeded());
     CHECK(bad.err.contains("ThreadSanitizer: data race"));
-    CHECK(bad.err.contains("main.sl:"));
+    CHECK(bad.err.contains("main.tul:"));
   }
 }
 
@@ -266,7 +266,7 @@ fun main() {
     INFO(bad.err);
     CHECK_FALSE(bad.succeeded());
     CHECK(bad.err.contains("ThreadSanitizer: data race"));
-    CHECK(bad.err.contains("main.sl:"));
+    CHECK(bad.err.contains("main.tul:"));
   }
 }
 
@@ -307,7 +307,7 @@ fun main() {
 }
 )";
   };
-  const std::vector<std::string> one_worker{"SLANG_WORKERS=1"};
+  const std::vector<std::string> one_worker{"TULIA_WORKERS=1"};
   const auto own = run_checked(program("counts[i as usize].& as RawPtr"), Sanitizer::Thread,
                                OptLevel::O0, one_worker);
   INFO(own.err);
@@ -318,7 +318,7 @@ fun main() {
   INFO(shared.err);
   CHECK_FALSE(shared.succeeded());
   CHECK(shared.err.contains("ThreadSanitizer: data race"));
-  CHECK(shared.err.contains("main.sl:"));
+  CHECK(shared.err.contains("main.tul:"));
 }
 
 TEST_CASE("build --race knows every way in which coroutines hand on", "[driver][race][timing]") {
@@ -435,7 +435,7 @@ fun main() {
     INFO(bad.err);
     CHECK_FALSE(bad.succeeded());
     CHECK(bad.err.contains("panic[RT0028]"));
-    CHECK(bad.err.contains("main.sl:4"));
-    CHECK(bad.err.contains("main.sl:5"));
+    CHECK(bad.err.contains("main.tul:4"));
+    CHECK(bad.err.contains("main.tul:5"));
   }
 }

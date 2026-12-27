@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-namespace slang::rt::test {
+namespace tulia::rt::test {
 namespace {
 
 constexpr std::int64_t kMilli = 1'000'000;
@@ -296,4 +296,4 @@ TEST_CASE("A heap gives deadlines in order, whatever is taken out", "[coro]") {
 }
 
 } // namespace
-} // namespace slang::rt::test
+} // namespace tulia::rt::test

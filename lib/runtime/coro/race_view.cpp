@@ -3,14 +3,14 @@
 
 #include "race_view.hpp"
 
-#ifdef SLANG_RT_RACE_DETECTOR
+#ifdef TULIA_RT_RACE_DETECTOR
 #include <cstdlib>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 namespace {
 // Read before `main`, so that no thread comes first and seems to be in an order with all.
-const bool g_is_runtime_checked = std::getenv("SLANG_RACE_RUNTIME") != nullptr;
+const bool g_is_runtime_checked = std::getenv("TULIA_RACE_RUNTIME") != nullptr;
 } // namespace
 
 // Threads are started while hidden, so ThreadSanitizer does not know that this was set before they
@@ -19,5 +19,5 @@ const bool g_is_runtime_checked = std::getenv("SLANG_RACE_RUNTIME") != nullptr;
   return g_is_runtime_checked;
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt
 #endif

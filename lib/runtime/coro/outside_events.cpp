@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <array>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 OutsideEvents::OutsideEvents(std::uint32_t heaps)
     : heap_count_(heaps), heaps_(std::make_unique<TimerHeap[]>(heaps)) {}
@@ -67,4 +67,4 @@ std::int64_t OutsideEvents::earliest() const noexcept {
   return result;
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

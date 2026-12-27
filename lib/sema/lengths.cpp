@@ -6,17 +6,17 @@
 #include "constants.hpp"
 #include "syntax_queries.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/hir/expressions.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/hir/expressions.hpp"
 
 #include <string>
 #include <utility>
 #include <variant>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 bool Lengths::is_length(TypeId type) const {
   if (type == kInvalidTypeId)
@@ -115,4 +115,4 @@ std::unique_ptr<HirExpr> Lengths::read(std::string_view name, source::SourceSpan
   return out;
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

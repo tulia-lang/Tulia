@@ -1,10 +1,10 @@
 /// @file
 /// @brief Private base-2^64 limb arithmetic helpers shared across `lib/bigint/`.
 
-#ifndef SLANG_BIGINT_INTERNAL_HPP
-#define SLANG_BIGINT_INTERNAL_HPP
+#ifndef TULIA_BIGINT_INTERNAL_HPP
+#define TULIA_BIGINT_INTERNAL_HPP
 
-#include "slang/bigint/bigint.hpp"
+#include "tulia/bigint/bigint.hpp"
 
 #include <bit>
 #include <compare>
@@ -14,13 +14,13 @@
 #include <utility>
 #include <vector>
 
-namespace slang::bigint {
+namespace tulia::bigint {
 
 /// @brief 128-bit unsigned accumulator type used for carry-free base-2^64 arithmetic.
 #if defined(__SIZEOF_INT128__)
 __extension__ using u128 = unsigned __int128;
 #else
-#error "slang::bigint requires 128-bit unsigned integer support on 64-bit targets"
+#error "tulia::bigint requires 128-bit unsigned integer support on 64-bit targets"
 #endif
 
 /// @brief Minimum limb count on both operands before switching to Karatsuba multiplication.
@@ -146,6 +146,6 @@ struct LimbOps {
   }
 };
 
-} // namespace slang::bigint
+} // namespace tulia::bigint
 
-#endif // SLANG_BIGINT_INTERNAL_HPP
+#endif // TULIA_BIGINT_INTERNAL_HPP

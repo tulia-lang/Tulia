@@ -1,19 +1,19 @@
 /// @file
 /// @brief Tasks: `cor f()`, `wait t`, cancelling, and the end of a handle.
-#ifndef SLANG_LIB_CODEGEN_TASK_EMITTER_HPP
-#define SLANG_LIB_CODEGEN_TASK_EMITTER_HPP
+#ifndef TULIA_LIB_CODEGEN_TASK_EMITTER_HPP
+#define TULIA_LIB_CODEGEN_TASK_EMITTER_HPP
 
 #include "emitter_state.hpp"
 
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
 
 #include <llvm/IR/Function.h>
 #include <llvm/IR/Value.h>
 
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 class IrEmitter;
 
@@ -60,6 +60,6 @@ private:
   IrEmitter& e_;
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_TASK_EMITTER_HPP
+#endif // TULIA_LIB_CODEGEN_TASK_EMITTER_HPP

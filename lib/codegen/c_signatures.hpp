@@ -8,8 +8,8 @@
 ///
 /// Covered are the rules of System V for x86-64 and of AAPCS64 for 64-bit ARM.
 
-#ifndef SLANG_LIB_CODEGEN_C_SIGNATURES_HPP
-#define SLANG_LIB_CODEGEN_C_SIGNATURES_HPP
+#ifndef TULIA_LIB_CODEGEN_C_SIGNATURES_HPP
+#define TULIA_LIB_CODEGEN_C_SIGNATURES_HPP
 
 #include <expected>
 #include <string>
@@ -24,7 +24,7 @@ class Triple;
 
 /// @endcond
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 /// @brief Notes that a function is written in C, or follows its rules.
 /// @param function The function.
@@ -43,6 +43,6 @@ void mark_as_c_function(llvm::Function& function);
 [[nodiscard]] std::expected<void, std::string> pass_structs_as_c(llvm::Module& module,
                                                                  const llvm::Triple& triple);
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_C_SIGNATURES_HPP
+#endif // TULIA_LIB_CODEGEN_C_SIGNATURES_HPP

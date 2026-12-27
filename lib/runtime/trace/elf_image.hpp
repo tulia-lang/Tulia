@@ -1,7 +1,7 @@
 /// @file
 /// @brief The sections and symbols of an ELF file in memory.
-#ifndef SLANG_RUNTIME_TRACE_ELF_IMAGE_HPP
-#define SLANG_RUNTIME_TRACE_ELF_IMAGE_HPP
+#ifndef TULIA_RUNTIME_TRACE_ELF_IMAGE_HPP
+#define TULIA_RUNTIME_TRACE_ELF_IMAGE_HPP
 
 #if defined(__linux__)
 
@@ -16,9 +16,9 @@
 #include <string_view>
 #include <vector>
 
-namespace slang::rt {
+namespace tulia::rt {
 
-/// @brief One ELF file in memory: the executable, or an object of `slangc run`.
+/// @brief One ELF file in memory: the executable, or an object of `tulia run`.
 class ElfImage {
 public:
   /// @brief Takes an image that someone else keeps in memory.
@@ -82,8 +82,8 @@ private:
   Elf64_Shdr names_{};
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
 #endif // __linux__
 
-#endif // SLANG_RUNTIME_TRACE_ELF_IMAGE_HPP
+#endif // TULIA_RUNTIME_TRACE_ELF_IMAGE_HPP

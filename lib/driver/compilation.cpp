@@ -11,29 +11,29 @@
 #include "test_command.hpp"
 #include "unit_compiler.hpp"
 
-#include "slang/ast/ast_printer.hpp"
-#include "slang/ast/declarations.hpp"
-#include "slang/codegen/ir_emitter.hpp"
-#include "slang/codegen/jit_engine.hpp"
-#include "slang/codegen/layout_report.hpp"
-#include "slang/codegen/llvm_context.hpp"
-#include "slang/codegen/object_emitter.hpp"
-#include "slang/codegen/target_cpu.hpp"
-#include "slang/codegen/thin_lto.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/diag/diagnostic.hpp"
-#include "slang/driver/driver.hpp"
-#include "slang/driver/repl.hpp"
-#include "slang/hir/hir_printer.hpp"
-#include "slang/hir/module.hpp"
-#include "slang/lexer/lexer.hpp"
-#include "slang/module/slmod_io.hpp"
-#include "slang/parser/parser.hpp"
-#include "slang/runtime/runtime_abi.h"
-#include "slang/sema/sema.hpp"
-#include "slang/source/source_buffer.hpp"
-#include "slang/support/format.hpp"
-#include "slang/support/oom.hpp"
+#include "tulia/ast/ast_printer.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/codegen/ir_emitter.hpp"
+#include "tulia/codegen/jit_engine.hpp"
+#include "tulia/codegen/layout_report.hpp"
+#include "tulia/codegen/llvm_context.hpp"
+#include "tulia/codegen/object_emitter.hpp"
+#include "tulia/codegen/target_cpu.hpp"
+#include "tulia/codegen/thin_lto.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/driver/driver.hpp"
+#include "tulia/driver/repl.hpp"
+#include "tulia/hir/hir_printer.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/lexer/lexer.hpp"
+#include "tulia/module/tulia_mod_io.hpp"
+#include "tulia/parser/parser.hpp"
+#include "tulia/runtime/runtime_abi.h"
+#include "tulia/sema/sema.hpp"
+#include "tulia/source/source_buffer.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/oom.hpp"
 
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/Module.h>
@@ -56,7 +56,7 @@
 #include <utility>
 #include <variant>
 
-namespace slang::driver::detail {
+namespace tulia::driver::detail {
 
 using diag::Code;
 
@@ -135,9 +135,9 @@ compute_foreign_module_hash(const LoadedModules& modules, const std::string& mod
   return h;
 }
 
-std::filesystem::path slmod_cache_path(const std::filesystem::path& dir, std::uint64_t hash) {
+std::filesystem::path tulia_mod_cache_path(const std::filesystem::path& dir, std::uint64_t hash) {
   // Among the objects, so that trimming and cleaning see it.
-  return dir / "objects" / support::format("sema_{:016x}.slmod", hash);
+  return dir / "objects" / support::format("sema_{:016x}.tulia.mod", hash);
 }
 
 } // namespace
@@ -292,7 +292,7 @@ int Compilation::report() {
   suggest_explain();
   if (unused > 0) {
     if (options_.error_format == diag::ErrorFormat::Full)
-      err_ << "note: 'slangc build' stops at names that are never used; "
+      err_ << "note: 'tulia build' stops at names that are never used; "
               "'--allow-unused' lets it go on\n";
     return 1;
   }
@@ -313,7 +313,7 @@ void Compilation::suggest_explain() {
   for (const auto& d : diags_.diagnostics()) {
     const std::string_view code = diag::to_string(d.code);
     if (d.severity == diag::DiagnosticSeverity::Error && code.starts_with('S')) {
-      err_ << "'slangc explain " << code << "' shows an example\n";
+      err_ << "'tulia explain " << code << "' shows an example\n";
       return;
     }
   }
@@ -371,8 +371,7 @@ int Compilation::test() {
     return options_.test_filter.empty() ? 0 : 1;
   }
   std::ranges::sort(tests, {}, [](const TestCase& t) { return std::pair(t.file, t.line); });
-  std::string directory =
-      (std::filesystem::temp_directory_path(ec) / "slangc-test-XXXXXX").string();
+  std::string directory = (std::filesystem::temp_directory_path(ec) / "tulia-test-XXXXXX").string();
   if (::mkdtemp(directory.data()) == nullptr)
     return fail("test", "cannot make a temporary directory");
   const auto exe = std::filesystem::path(directory) / "tests";
@@ -429,8 +428,8 @@ hir::HirModule Compilation::analyze(const ast::Program& program) {
         }
       }
       if (!found && !cache_.directory.empty()) {
-        const auto path = slmod_cache_path(cache_.directory, h);
-        if (auto art = module::read_slmod_file(path);
+        const auto path = tulia_mod_cache_path(cache_.directory, h);
+        if (auto art = module::read_tulia_mod_file(path);
             art && art->source_hash == h && art->module_name == imp.canonical_name) {
           for (const auto& fn : art->functions) {
             map[fn.name] = sema::ForeignFnSummary{
@@ -472,7 +471,7 @@ hir::HirModule Compilation::analyze(const ast::Program& program) {
       if (hit == foreign_hashes.end())
         continue;
       const std::uint64_t h = hit->second;
-      const auto art = module::extract_slmod_summary(hir, imp.canonical_name, h);
+      const auto art = module::extract_tulia_mod_summary(hir, imp.canonical_name, h);
       ForeignSummaryMap map;
       for (const auto& fn : art.functions) {
         map[fn.name] = sema::ForeignFnSummary{
@@ -493,12 +492,12 @@ hir::HirModule Compilation::analyze(const ast::Program& program) {
       }
       if (!cache_.directory.empty()) {
         std::error_code ec;
-        const auto final_path = slmod_cache_path(cache_.directory, h);
+        const auto final_path = tulia_mod_cache_path(cache_.directory, h);
         std::filesystem::create_directories(final_path.parent_path(), ec);
         // A file that was there could not be read, or the module would not have been analysed.
         auto tmp_path = final_path;
         tmp_path += support::format(".{}.tmp", ::getpid());
-        if (module::write_slmod_file(art, tmp_path))
+        if (module::write_tulia_mod_file(art, tmp_path))
           std::filesystem::rename(tmp_path, final_path, ec);
       }
     }
@@ -574,4 +573,4 @@ codegen::EmitOptions Compilation::emit_options() const {
   return emit_opts;
 }
 
-} // namespace slang::driver::detail
+} // namespace tulia::driver::detail

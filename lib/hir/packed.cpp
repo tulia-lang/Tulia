@@ -1,16 +1,16 @@
 /// @file
 /// @brief Layout of packed structs.
 
-#include "slang/hir/packed.hpp"
+#include "tulia/hir/packed.hpp"
 
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/module.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/module.hpp"
 
 #include <cstdint>
 #include <optional>
 #include <variant>
 
-namespace slang::hir {
+namespace tulia::hir {
 
 namespace {
 
@@ -77,4 +77,4 @@ const HirStruct* packed_owner(const HirModule& mod, const HirExpr& expr) {
   return &mod.structs[st->struct_id];
 }
 
-} // namespace slang::hir
+} // namespace tulia::hir

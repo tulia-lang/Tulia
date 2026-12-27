@@ -7,13 +7,13 @@
 #include "scheduler.hpp"
 #include "worker.hpp"
 
-#include "slang/runtime/rt_panic.h"
+#include "tulia/runtime/rt_panic.h"
 
 #include <algorithm>
 #include <cassert>
 #include <cstdio>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 using sync::LockScope;
 
@@ -225,9 +225,9 @@ void WorkerPool::start_searching_worker() {
   if (has_all_threads()) {
     char reason[192];
     std::snprintf(reason, sizeof reason,
-                  "exceeded SLANG_MAX_THREADS (%zu): that many threads are in blocking calls",
+                  "exceeded TULIA_MAX_THREADS (%zu): that many threads are in blocking calls",
                   limits_.most_threads);
-    slang_rt_panic("RT0003", reason);
+    tulia_rt_panic("RT0003", reason);
   }
   workers_.push_back(std::make_unique<Worker>(scheduler_, workers_.size()));
   Worker& worker = *workers_.back();
@@ -240,7 +240,7 @@ void WorkerPool::start_searching_worker() {
     char reason[160];
     std::snprintf(reason, sizeof reason, "the system cannot start another thread; %zu run already",
                   workers_.size() - 1);
-    slang_rt_panic("RT0003", reason);
+    tulia_rt_panic("RT0003", reason);
   }
 }
 
@@ -264,4 +264,4 @@ void WorkerPool::stop() {
   }
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

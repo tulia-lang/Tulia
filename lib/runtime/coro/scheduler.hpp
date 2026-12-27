@@ -5,8 +5,8 @@
 /// things to wait for know tasks and records, not the scheduler.
 ///
 /// Any thread may call submit(). There is at most one scheduler at a time.
-#ifndef SLANG_RUNTIME_CORO_SCHEDULER_HPP
-#define SLANG_RUNTIME_CORO_SCHEDULER_HPP
+#ifndef TULIA_RUNTIME_CORO_SCHEDULER_HPP
+#define TULIA_RUNTIME_CORO_SCHEDULER_HPP
 
 #include "detached_tasks.hpp"
 #include "monitor.hpp"
@@ -22,7 +22,7 @@
 #include <functional>
 #include <memory>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief What the environment of the program asks for.
 struct SchedulerSettings {
@@ -149,6 +149,6 @@ private:
   sync::Atomic<bool> has_reported_deadlock_{false};
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_SCHEDULER_HPP
+#endif // TULIA_RUNTIME_CORO_SCHEDULER_HPP

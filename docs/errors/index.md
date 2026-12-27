@@ -1,6 +1,6 @@
 # Errors
 
-Every mistake that the compiler or a running program reports has a code. `slangc explain S0041` prints its page: what it means, what usually causes it, and how to fix it. A code keeps its meaning for ever.
+Every mistake that the compiler or a running program reports has a code. `tulia explain S0041` prints its page: what it means, what usually causes it, and how to fix it. A code keeps its meaning for ever.
 
 ## Characters and words
 

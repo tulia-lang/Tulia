@@ -17,7 +17,7 @@
 #include <memory>
 #include <string>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 namespace {
 
 constexpr unsigned kBaseline = 128;
@@ -158,4 +158,4 @@ TEST_CASE("Narrow vectors, C functions and LLVM's own stay as they are", "[codeg
   CHECK(text_of(*module) == before);
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

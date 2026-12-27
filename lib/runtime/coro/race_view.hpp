@@ -12,12 +12,12 @@
 /// Tasks that run on the same thread are told apart by task_fiber.hpp. So what belongs to a thread
 /// is hidden too, wherever a task uses it.
 ///
-/// Hidden mistakes of the scheduler itself would stay hidden: with `SLANG_RACE_RUNTIME=1` nothing
+/// Hidden mistakes of the scheduler itself would stay hidden: with `TULIA_RACE_RUNTIME=1` nothing
 /// is hidden, to look for those. Tasks then act under the name of their thread.
-#ifndef SLANG_RUNTIME_CORO_RACE_VIEW_HPP
-#define SLANG_RUNTIME_CORO_RACE_VIEW_HPP
+#ifndef TULIA_RUNTIME_CORO_RACE_VIEW_HPP
+#define TULIA_RUNTIME_CORO_RACE_VIEW_HPP
 
-#ifdef SLANG_RT_RACE_DETECTOR
+#ifdef TULIA_RT_RACE_DETECTOR
 extern "C" {
 // NOLINTBEGIN(readability-identifier-naming): ThreadSanitizer's names
 void AnnotateIgnoreSyncBegin(const char* file, int line);
@@ -32,11 +32,11 @@ void __tsan_release(void* address);
 }
 #endif
 
-namespace slang::rt {
+namespace tulia::rt {
 
-#ifdef SLANG_RT_RACE_DETECTOR
+#ifdef TULIA_RT_RACE_DETECTOR
 
-/// @brief Whether `SLANG_RACE_RUNTIME` asks to check the scheduler too.
+/// @brief Whether `TULIA_RACE_RUNTIME` asks to check the scheduler too.
 /// @return The same during the whole run.
 [[nodiscard]] bool is_runtime_checked() noexcept;
 
@@ -136,6 +136,6 @@ private:
   const bool shows_;
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
-#endif // SLANG_RUNTIME_CORO_RACE_VIEW_HPP
+#endif // TULIA_RUNTIME_CORO_RACE_VIEW_HPP

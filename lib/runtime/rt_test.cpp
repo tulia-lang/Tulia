@@ -1,9 +1,9 @@
 /// @file
 /// @brief Failed checks and the directory of a test.
 
-#include "slang/runtime/rt_test.h"
+#include "tulia/runtime/rt_test.h"
 
-#include "slang/runtime/rt_os.h"
+#include "tulia/runtime/rt_os.h"
 
 #include <atomic>
 #include <cerrno>
@@ -31,8 +31,8 @@ std::atomic<bool> g_is_running{false};
 /// @param index Its place.
 /// @return Its text, empty when there are fewer.
 std::string_view argument(int64_t index) {
-  SlangStr text;
-  slang_rt_arg_at(index, &text);
+  TuliaStr text;
+  tulia_rt_arg_at(index, &text);
   return {text.ptr, text.len};
 }
 
@@ -58,7 +58,7 @@ void record_failure() {
 /// @cond
 extern "C" {
 
-int64_t slang_rt_test_index(void) {
+int64_t tulia_rt_test_index(void) {
 #if defined(__linux__)
   // Ubuntu pipes crash dumps to apport when RLIMIT_CORE is 0, adding ~3.4 s per trapping test. A
   // soft limit of 1 byte tells the kernel to skip the pipe without writing a core file.
@@ -76,25 +76,25 @@ int64_t slang_rt_test_index(void) {
   return is_number ? index : -1;
 }
 
-int32_t slang_rt_test_is_running(void) {
+int32_t tulia_rt_test_is_running(void) {
   return g_is_running.load() ? 1 : 0;
 }
 
-void slang_rt_test_check_failed(SlangString* text) {
+void tulia_rt_test_check_failed(TuliaString* text) {
   g_has_failed.store(true);
   record_failure();
   // Ends the line of the message, and writes it after what was printed.
-  slang_rt_print_end(text, 1, 1);
+  tulia_rt_print_end(text, 1, 1);
   if (argument(3) == "1")
     std::_Exit(1);
 }
 
-int64_t slang_rt_test_status(int64_t status) {
+int64_t tulia_rt_test_status(int64_t status) {
   return g_has_failed.load() ? 1 : status;
 }
 
-void slang_rt_test_directory(SlangStr* out) {
-  slang_rt_arg_at(2, out);
+void tulia_rt_test_directory(TuliaStr* out) {
+  tulia_rt_arg_at(2, out);
   if (out->len != 0 && ::mkdir(out->ptr, 0700) != 0 && errno != EEXIST)
     *out = {.ptr = "", .len = 0};
 }

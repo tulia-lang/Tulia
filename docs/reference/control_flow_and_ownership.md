@@ -10,7 +10,7 @@
 - Variant payload patterns are names or `_` (`Some(x)`, `Pair(_, b)`); literal or nested payload patterns such as `Some(3)` are rejected (`S0027`). <!-- rule: match.payload -->
 - Any `if`/`else`, `match`, `region`, or freestanding `{ ... }` block can produce a value via `yield`:
 
-```slang
+```tulia
 fun name_sign(x: i64) -> str {
     const label = if x > 0 { yield "pos"; } else { yield "non-pos"; };
     return label;

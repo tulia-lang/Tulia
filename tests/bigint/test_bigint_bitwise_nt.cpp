@@ -1,4 +1,4 @@
-#include "slang/bigint/bigint.hpp"
+#include "tulia/bigint/bigint.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -6,8 +6,8 @@
 #include <limits>
 #include <string>
 
-using slang::BigInt;
-using slang::BigIntError;
+using tulia::BigInt;
+using tulia::BigIntError;
 
 TEST_CASE("BigInt SVO inline boundaries, checked conversions, and LLVM APInt words",
           "[bigint][svo][convert]") {

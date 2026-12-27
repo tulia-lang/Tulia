@@ -13,9 +13,9 @@
 #include "param_attributes.hpp"
 #include "relocation.hpp"
 
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/support/format.hpp"
 
 #include <llvm/IR/Constants.h>
 #include <llvm/IR/DerivedTypes.h>
@@ -25,9 +25,9 @@
 #include <string>
 #include <variant>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 void TaskEmitter::emit_coroutine_copy(const HirFunction& fn) {
   llvm::Function* const copy = e_.coro_fn_map_.at(fn.name);
@@ -86,7 +86,7 @@ void TaskEmitter::emit_coroutine_copy(const HirFunction& fn) {
   });
 
   if (e_.traces_function(&fn)) {
-    e_.builder_.CreateCall(e_.rt_fn("slang_rt_trace_enter"), {e_.make_global_cstr(fn.name)});
+    e_.builder_.CreateCall(e_.rt_fn("tulia_rt_trace_enter"), {e_.make_global_cstr(fn.name)});
   }
   if (fn.body != nullptr)
     e_.emit_block(*fn.body);
@@ -141,11 +141,11 @@ llvm::Value* TaskEmitter::emit_start(const HirCall& call, TypeId result) {
   llvm::Value* destroy_result = llvm::ConstantPointerNull::get(e_.ptr_ty_);
   if (type_needs_drop(e_.hir_, result))
     destroy_result = CleanupEmitter(e_).region_dtor(result);
-  llvm::Value* task = b.CreateCall(e_.rt_fn("slang_rt_task_new"),
+  llvm::Value* task = b.CreateCall(e_.rt_fn("tulia_rt_task_new"),
                                    {b.getInt64(size), b.getInt64(align), destroy_result}, "task");
-  args.insert(args.begin(), b.CreateCall(e_.rt_fn("slang_rt_task_result"), {task}));
+  args.insert(args.begin(), b.CreateCall(e_.rt_fn("tulia_rt_task_result"), {task}));
   llvm::Value* frame = b.CreateCall(first, args, "task.frame");
-  b.CreateCall(e_.rt_fn("slang_rt_task_start"), {task, frame});
+  b.CreateCall(e_.rt_fn("tulia_rt_task_start"), {task, frame});
   return task;
 }
 
@@ -163,7 +163,7 @@ llvm::Function* TaskEmitter::emit_wrapper(const HirCall& call, TypeId result,
     params.push_back(arg->getType());
   auto* wrapper = llvm::Function::Create(
       llvm::FunctionType::get(e_.ptr_ty_, params, false), llvm::Function::InternalLinkage,
-      support::format("__slang_start_{}$coro", e_.thunk_counter_++), e_.mod_);
+      support::format("__tulia_start_{}$coro", e_.thunk_counter_++), e_.mod_);
 
   const OtherFunctionScope scope(e_);
   e_.cur_llvm_fn_ = wrapper;
@@ -220,7 +220,7 @@ llvm::Value* TaskEmitter::emit_wait(llvm::Value* task, TypeId result) {
   if (!type->isVoidTy())
     place = e_.create_entry_alloca(type, "wait.result");
   llvm::Value* has_result = CoroutineCalls(e_).emit_operation(
-      "slang_rt_task_wait", {task, place}, e_.i32_ty_, Cancel::Possible,
+      "tulia_rt_task_wait", {task, place}, e_.i32_ty_, Cancel::Possible,
       [&] { emit_cancel(task); }); // the handle is still ours then
   e_.emit_trap_if(e_.builder_.CreateIsNull(has_result), diag::Code::RT0009,
                   "waited on a task that was cancelled");
@@ -229,13 +229,13 @@ llvm::Value* TaskEmitter::emit_wait(llvm::Value* task, TypeId result) {
 
 llvm::Value* TaskEmitter::emit_done_within(llvm::Value* task, llvm::Value* nanoseconds) {
   llvm::Value* is_done = CoroutineCalls(e_).emit_operation(
-      "slang_rt_task_done_within", {task, nanoseconds}, e_.i32_ty_, Cancel::Possible);
+      "tulia_rt_task_done_within", {task, nanoseconds}, e_.i32_ty_, Cancel::Possible);
   return e_.builder_.CreateIsNotNull(is_done);
 }
 
 void TaskEmitter::emit_cancel(llvm::Value* task) {
-  (void)CoroutineCalls(e_).emit_operation("slang_rt_task_drop", {task}, e_.void_ty_,
+  (void)CoroutineCalls(e_).emit_operation("tulia_rt_task_drop", {task}, e_.void_ty_,
                                           Cancel::Impossible);
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

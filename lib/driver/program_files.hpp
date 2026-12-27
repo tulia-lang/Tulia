@@ -4,10 +4,10 @@
 /// A file with `fun main` is a program. The files without one belong to every program of the
 /// folder, and a program does not see the files of the others.
 
-#ifndef SLANG_LIB_DRIVER_PROGRAM_FILES_HPP
-#define SLANG_LIB_DRIVER_PROGRAM_FILES_HPP
+#ifndef TULIA_LIB_DRIVER_PROGRAM_FILES_HPP
+#define TULIA_LIB_DRIVER_PROGRAM_FILES_HPP
 
-#include "slang/module/module_graph.hpp"
+#include "tulia/module/module_graph.hpp"
 
 #include <expected>
 #include <filesystem>
@@ -15,7 +15,7 @@
 #include <string_view>
 #include <vector>
 
-namespace slang::driver {
+namespace tulia::driver {
 
 /// @brief What belongs to a program besides the file that was named.
 struct ProgramFiles {
@@ -48,11 +48,11 @@ programs_in(const std::filesystem::path& folder);
 only_program_in(const std::filesystem::path& folder);
 
 /// @brief Finds the program of the project around the current directory.
-/// @param cfg Where the project is, and what its `slang.toml` says.
+/// @param cfg Where the project is, and what its `tulia.toml` says.
 /// @return The program that `entry` names or whose folder it names, or why there is none.
 [[nodiscard]] std::expected<std::filesystem::path, std::string>
 program_of_project(const module::ModuleSearchConfig& cfg);
 
-} // namespace slang::driver
+} // namespace tulia::driver
 
-#endif // SLANG_LIB_DRIVER_PROGRAM_FILES_HPP
+#endif // TULIA_LIB_DRIVER_PROGRAM_FILES_HPP

@@ -1,10 +1,10 @@
 /// @file
 /// @brief Cached LLVM struct, enum, union, and type-descriptor layouts.
 
-#ifndef SLANG_LIB_CODEGEN_STATE_LAYOUT_HPP
-#define SLANG_LIB_CODEGEN_STATE_LAYOUT_HPP
+#ifndef TULIA_LIB_CODEGEN_STATE_LAYOUT_HPP
+#define TULIA_LIB_CODEGEN_STATE_LAYOUT_HPP
 
-#include "slang/hir/types.hpp"
+#include "tulia/hir/types.hpp"
 
 #include <llvm/IR/DerivedTypes.h>
 #include <llvm/IR/Value.h>
@@ -14,9 +14,9 @@
 #include <unordered_map>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 /// @brief Lowered LLVM aggregate types and field-slot maps.
 struct LayoutState {
@@ -37,6 +37,6 @@ struct LayoutState {
   std::unordered_map<std::string, llvm::Value*> type_desc_cache_;
 };
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_STATE_LAYOUT_HPP
+#endif // TULIA_LIB_CODEGEN_STATE_LAYOUT_HPP

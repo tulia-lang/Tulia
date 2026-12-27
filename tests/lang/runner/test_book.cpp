@@ -4,7 +4,7 @@
 #include "../../support/temp_dir.hpp"
 #include "book.hpp"
 
-#include "slang/diag/codes.hpp"
+#include "tulia/diag/codes.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -17,7 +17,7 @@
 #include <string_view>
 #include <vector>
 
-using namespace slang::lang_test;
+using namespace tulia::lang_test;
 namespace fs = std::filesystem;
 
 namespace {
@@ -40,14 +40,14 @@ constexpr std::string_view kPage = "# S0030: unknown field or method\n"
 /// @brief A small book in a directory that goes away with the test.
 class Book {
 public:
-  Book() : root_(slang::test_support::unique_temp_dir("slang_book_test")) {
+  Book() : root_(tulia::test_support::unique_temp_dir("tulia_book_test")) {
     fs::remove_all(root_);
     write("README.md", "[Names](docs/spec.md#names--types)\n");
     write("docs/spec.md", "# Spec\n\n## Names & Types\n\n"
                           "A rule. <!-- rule: a.b accept-only -->\n");
     write("docs/SUMMARY.md", "# Summary\n\n- [Spec](spec.md)\n- [Errors](errors/index.md)\n"
                              "- [End](spec.md)\n");
-    for (const auto& code : slang::diag::all_codes())
+    for (const auto& code : tulia::diag::all_codes())
       write(std::format("docs/errors/{}.md", code.name), kPage);
     write_error_lists(root_);
   }
@@ -106,7 +106,7 @@ TEST_CASE("An error page says what, why, and what to do", "[lang]") {
   }
 
   CHECK(has_page_form("# RT1: a\n\nB.\n\n## Cause\n\nC.\n\n"
-                      "```slang ignore=not yet\n```\n\n## Fix\n\nD.\n"));
+                      "```tulia ignore=not yet\n```\n\n## Fix\n\nD.\n"));
 }
 
 TEST_CASE("Mistakes in the book are found", "[lang]") {
@@ -127,7 +127,7 @@ TEST_CASE("Mistakes in the book are found", "[lang]") {
   }
   SECTION("lists that are out of date") {
     book.write("docs/errors/index.md", "# Errors\n");
-    CHECK(book.gaps() == Lines{"docs/errors/index.md: out of date; run with SLANG_BLESS=1"});
+    CHECK(book.gaps() == Lines{"docs/errors/index.md: out of date; run with TULIA_BLESS=1"});
   }
   SECTION("a page without its parts") {
     book.write("docs/errors/S0030.md", "# S0030: unknown field or method\n");

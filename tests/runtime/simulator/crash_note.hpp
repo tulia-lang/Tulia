@@ -3,14 +3,14 @@
 ///
 /// A use after free ends the program inside AddressSanitizer, and a failed assertion in abort().
 /// Neither returns to explore.cpp, so the note is printed on the way out.
-#ifndef SLANG_TESTS_SIMULATOR_CRASH_NOTE_HPP
-#define SLANG_TESTS_SIMULATOR_CRASH_NOTE_HPP
+#ifndef TULIA_TESTS_SIMULATOR_CRASH_NOTE_HPP
+#define TULIA_TESTS_SIMULATOR_CRASH_NOTE_HPP
 
 #include <csignal>
 #include <functional>
 #include <string>
 
-namespace slang::rt::sim {
+namespace tulia::rt::sim {
 
 /// @brief While it lives, a crash prints a note. One at a time.
 class CrashNote {
@@ -33,6 +33,6 @@ private:
   struct sigaction previous_abort_{};
 };
 
-} // namespace slang::rt::sim
+} // namespace tulia::rt::sim
 
-#endif // SLANG_TESTS_SIMULATOR_CRASH_NOTE_HPP
+#endif // TULIA_TESTS_SIMULATOR_CRASH_NOTE_HPP

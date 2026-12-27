@@ -5,17 +5,17 @@
 
 #include "type_queries.hpp"
 
-#include "slang/ast/operators.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/support/format.hpp"
 
 #include <string>
 #include <string_view>
 #include <variant>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 namespace {
 
@@ -95,4 +95,4 @@ void FormatSpecs::check(const ast::FormatSpec& spec, TypeId type, bool refers_to
     queries_.report_once(Code::S0058, std::move(what), spec.span, std::move(hint));
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

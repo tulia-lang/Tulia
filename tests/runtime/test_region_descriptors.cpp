@@ -1,7 +1,7 @@
 /// @file
 /// @brief Region descriptors are reused with a new generation, on any thread.
 
-#include "slang/runtime/rt_region.h"
+#include "tulia/runtime/rt_region.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -18,17 +18,17 @@ namespace {
 /// @param n How many regions.
 /// @return How many reuses had a stale generation; 0 when all is well.
 int churn(int n) {
-  std::map<const SlangRegion*, std::uint64_t> last;
+  std::map<const TuliaRegion*, std::uint64_t> last;
   int stale = 0;
   for (int i = 0; i < n; ++i) {
-    SlangRegion* r = slang_rt_region_new();
-    const std::uint64_t gen = slang_rt_region_gen(r);
+    TuliaRegion* r = tulia_rt_region_new();
+    const std::uint64_t gen = tulia_rt_region_gen(r);
     if (auto it = last.find(r); it != last.end() && gen <= it->second)
       ++stale;
     last[r] = gen;
     // The first allocation is what makes a region take memory.
-    (void)slang_rt_region_alloc(r, 16, 8);
-    slang_rt_region_drop(r);
+    (void)tulia_rt_region_alloc(r, 16, 8);
+    tulia_rt_region_drop(r);
   }
   return stale;
 }

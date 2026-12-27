@@ -1,15 +1,15 @@
 #include "../support/temp_dir.hpp"
 
-#include "slang/ast/ast_printer.hpp"
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/expressions.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/diag/diagnostic.hpp"
-#include "slang/module/lockfile.hpp"
-#include "slang/module/manifest.hpp"
-#include "slang/module/module_graph.hpp"
-#include "slang/parser/parser.hpp"
-#include "slang/source/source_buffer.hpp"
+#include "tulia/ast/ast_printer.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/module/lockfile.hpp"
+#include "tulia/module/manifest.hpp"
+#include "tulia/module/module_graph.hpp"
+#include "tulia/parser/parser.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -21,16 +21,16 @@
 #include <string_view>
 #include <vector>
 
-using namespace slang::ast;
-using namespace slang::diag;
-using namespace slang::module;
-using namespace slang::parser;
-using namespace slang::source;
+using namespace tulia::ast;
+using namespace tulia::diag;
+using namespace tulia::module;
+using namespace tulia::parser;
+using namespace tulia::source;
 
 namespace {
 
 ParseResult parse_src(std::string src, DiagnosticEngine& diag) {
-  SourceBuffer buf("unit.sl", std::move(src));
+  SourceBuffer buf("unit.tul", std::move(src));
   Parser p(buf, diag);
   return p.parse_program();
 }
@@ -40,7 +40,7 @@ ParseResult parse_src(std::string src, DiagnosticEngine& diag) {
 TEST_CASE("Parser enforces exact 10-level Pratt precedence and right-associative **",
           "[parser][expr]") {
   DiagnosticEngine diag;
-  SourceBuffer buf("expr.sl", "1 + 2 * 3 ** 2 ** 3 as i64 - -4");
+  SourceBuffer buf("expr.tul", "1 + 2 * 3 ** 2 ** 3 as i64 - -4");
   Parser p(buf, diag);
   BumpArena arena;
   const Expr* expr = p.parse_single_expr(arena);
@@ -219,13 +219,13 @@ version = 1
 [[package]]
 name = "acme_crypto"
 version = "0.4.1"
-root = ".slang/vendor/acme_crypto-0.4.1/src"
+root = ".tulia/vendor/acme_crypto-0.4.1/src"
 deps = []
 
 [[package]]
 name = "json_extra"
 version = "1.2.0"
-root = ".slang/vendor/json_extra-1.2.0/src"
+root = ".tulia/vendor/json_extra-1.2.0/src"
 deps = ["acme_crypto"]
 )";
   auto lf = parse_lockfile(lock_toml);
@@ -234,24 +234,24 @@ deps = ["acme_crypto"]
   REQUIRE(lf->packages.size() == 2);
   CHECK(lf->packages[0].name == "acme_crypto");
   CHECK(lf->packages[0].version == "0.4.1");
-  CHECK(lf->packages[0].root == ".slang/vendor/acme_crypto-0.4.1/src");
+  CHECK(lf->packages[0].root == ".tulia/vendor/acme_crypto-0.4.1/src");
   CHECK(lf->packages[1].deps == std::vector<std::string>{"acme_crypto"});
 
   namespace fs = std::filesystem;
-  const fs::path tmp = slang::test_support::unique_temp_dir("slang_mod_resolve_test");
+  const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_mod_resolve_test");
   std::error_code ec;
   fs::remove_all(tmp, ec);
   fs::create_directories(tmp / "std/io", ec);
   fs::create_directories(tmp / "proj/app/math", ec);
-  fs::create_directories(tmp / "proj/.slang/vendor/acme_crypto-0.4.1/src", ec);
+  fs::create_directories(tmp / "proj/.tulia/vendor/acme_crypto-0.4.1/src", ec);
 
   auto touch = [](const fs::path& p) {
     std::ofstream f(p);
     f << "pub fun noop() -> i64 { return 0; }\n";
   };
-  touch(tmp / "std/io/io.sl");
-  touch(tmp / "proj/app/math/ops.sl");
-  touch(tmp / "proj/.slang/vendor/acme_crypto-0.4.1/src/crypto.sl");
+  touch(tmp / "std/io/io.tul");
+  touch(tmp / "proj/app/math/ops.tul");
+  touch(tmp / "proj/.tulia/vendor/acme_crypto-0.4.1/src/crypto.tul");
 
   ModuleSearchConfig cfg;
   cfg.std_root = tmp / "std";
@@ -269,7 +269,7 @@ deps = ["acme_crypto"]
 
   auto r_pkg = resolve_import_directory("acme_crypto", cfg);
   REQUIRE(r_pkg.has_value());
-  CHECK(fs::equivalent(*r_pkg, tmp / "proj/.slang/vendor/acme_crypto-0.4.1/src"));
+  CHECK(fs::equivalent(*r_pkg, tmp / "proj/.tulia/vendor/acme_crypto-0.4.1/src"));
 
   fs::remove_all(tmp, ec);
 }

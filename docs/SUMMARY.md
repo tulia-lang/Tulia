@@ -1,6 +1,6 @@
 # Contents
 
-[simple_lang](README.md)
+[Tulia](README.md)
 
 # Guide
 

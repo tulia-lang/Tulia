@@ -14,14 +14,14 @@
 #include <string_view>
 #include <vector>
 
-using namespace slang::lang_test;
+using namespace tulia::lang_test;
 
 namespace {
 
 /// Stands in for the compiler where only the runner is tested, and takes no time to build: the
 /// lines of a test after its header are a shell script.
 constexpr std::string_view kScriptCompiler = R"(#!/bin/sh
-for arg; do case "$arg" in *.sl) source="$arg" ;; esac; done
+for arg; do case "$arg" in *.tul) source="$arg" ;; esac; done
 script() { echo '#!/bin/sh'; sed '/^\/\//d' "$source"; }
 case "$1" in
   run) script > in_compiler; exec sh in_compiler ;;
@@ -29,17 +29,17 @@ case "$1" in
 esac
 )";
 
-/// @brief Runs a shell script as the test `a.run.sl`.
+/// @brief Runs a shell script as the test `a.run.tul`.
 /// @param text Header lines and the script.
 /// @param output What it must print.
 /// @param tools Settings, such as a sanitizer.
 /// @return The report, joined to one text; empty when the test passed.
 std::string run_script(std::string_view text, std::string_view output, Tools tools = {}) {
-  const TestDir dir("slang_runner_matrix");
+  const TestDir dir("tulia_runner_matrix");
   dir.write("a.out", output);
-  tools.slangc = dir.write("slangc", kScriptCompiler);
-  std::filesystem::permissions(tools.slangc, std::filesystem::perms::owner_all);
-  return TestDir::run_at(dir.write("a.run.sl", text), tools);
+  tools.tulia = dir.write("tulia", kScriptCompiler);
+  std::filesystem::permissions(tools.tulia, std::filesystem::perms::owner_all);
+  return TestDir::run_at(dir.write("a.run.tul", text), tools);
 }
 
 /// @brief Counts how often a text contains another.
@@ -87,33 +87,34 @@ TEST_CASE("A matrix line gives every combination of its values", "[lang-runner]"
 
 TEST_CASE("A setting sets or removes every variable of the scheduler", "[lang-runner]") {
   using Changes = std::vector<std::string>;
-  CHECK(environment({}) == Changes{"SLANG_WORKERS", "SLANG_NO_MONITOR", "SLANG_SCHED_SEED"});
+  CHECK(environment({}) == Changes{"TULIA_WORKERS", "TULIA_NO_MONITOR", "TULIA_SCHED_SEED"});
   CHECK(environment({.workers = 4, .monitor = false, .seed = 9}) ==
-        Changes{"SLANG_WORKERS=4", "SLANG_NO_MONITOR=1", "SLANG_SCHED_SEED=9"});
-  CHECK(environment({.monitor = true})[1] == "SLANG_NO_MONITOR");
+        Changes{"TULIA_WORKERS=4", "TULIA_NO_MONITOR=1", "TULIA_SCHED_SEED=9"});
+  CHECK(environment({.monitor = true})[1] == "TULIA_NO_MONITOR");
 }
 
 TEST_CASE("Wrong matrix lines are problems", "[lang-runner]") {
-  const TestDir dir("slang_runner_matrix_lines");
+  const TestDir dir("tulia_runner_matrix_lines");
   const std::string main = "\nfun main() {}\n";
   for (const std::string line :
        {"workers=0", "workers=", "workers", "workers=1,", "workers=two", "monitor=yes", "seed=0",
         "level=4", "threads=1", "4", "workers=1 workers=2"}) {
     CAPTURE(line);
-    const auto test = read_test(dir.write("a.run.sl", std::format("//@ matrix: {}{}", line, main)));
+    const auto test =
+        read_test(dir.write("a.run.tul", std::format("//@ matrix: {}{}", line, main)));
     REQUIRE_FALSE(test.has_value());
-    CHECK(test.error().contains("a.run.sl:1: "));
+    CHECK(test.error().contains("a.run.tul:1: "));
   }
   // Only programs that run have settings to run with.
   const std::string line = "//@ matrix: workers=1" + main;
-  CHECK_FALSE(read_test(dir.write("a.ok.sl", line)).has_value());
-  CHECK(read_test(dir.write("a.trap.sl", "//@ trap: RT0001\n" + line)).has_value());
+  CHECK_FALSE(read_test(dir.write("a.ok.tul", line)).has_value());
+  CHECK(read_test(dir.write("a.trap.tul", "//@ trap: RT0001\n" + line)).has_value());
 }
 
 TEST_CASE("A program runs with each setting of its matrix", "[lang-runner]") {
   // It fails in all of them, so that the report shows what each run saw.
-  const TestDir dir("slang_runner_matrix");
-  const std::string report = dir.run("a.run.sl", R"(//@ matrix: workers=3 monitor=on,off level=3
+  const TestDir dir("tulia_runner_matrix");
+  const std::string report = dir.run("a.run.tul", R"(//@ matrix: workers=3 monitor=on,off level=3
 import std.env;
 fun has(name: str, value: str) -> bool {
     return match env.get(name) {
@@ -122,8 +123,8 @@ fun has(name: str, value: str) -> bool {
     };
 }
 fun main() -> i64 {
-    if not has("SLANG_WORKERS", "3") { return 0; }
-    return if has("SLANG_NO_MONITOR", "1") { yield 8; } else { yield 7; };
+    if not has("TULIA_WORKERS", "3") { return 0; }
+    return if has("TULIA_NO_MONITOR", "1") { yield 8; } else { yield 7; };
 }
 )");
   CAPTURE(report);
@@ -131,12 +132,12 @@ fun main() -> i64 {
                         "ended with exit status 7, not 0"));
   CHECK(report.contains("built with -O3, workers=3 monitor=off: "
                         "ended with exit status 8, not 0"));
-  CHECK_FALSE(report.contains("slangc run"));
+  CHECK_FALSE(report.contains("tulia run"));
 }
 
 TEST_CASE("A matrix names each setting that fails, and only the first in full", "[lang-runner]") {
   const std::string program = "//@ matrix: workers=1,2,4\n"
-                              "case \"$SLANG_WORKERS\" in\n"
+                              "case \"$TULIA_WORKERS\" in\n"
                               "  2 | 4) echo many ;;\n"
                               "  *) echo few ;;\n"
                               "esac\n";
@@ -154,16 +155,16 @@ TEST_CASE("A matrix names each setting that fails, and only the first in full", 
 TEST_CASE("A setting that hangs is run once and ends the test", "[lang-runner]") {
   // On a busy machine, merely starting the others has taken 2 s
   CHECK(run_script("//@ timeout: 10\n//@ matrix: workers=1,2,3\n"
-                   "if [ \"$SLANG_WORKERS\" = 2 ]; then sleep 60; fi\n",
+                   "if [ \"$TULIA_WORKERS\" = 2 ]; then sleep 60; fi\n",
                    "") == "built with -O0, workers=2: ran for more than 10 s\n");
 }
 
 TEST_CASE("Further rounds find what goes wrong only now and then", "[lang-runner]") {
   // It fails when its setting comes for the third time.
-  const TestDir dir("slang_runner_rounds");
+  const TestDir dir("tulia_runner_rounds");
   const std::string count = dir.write("count", "").string();
   const std::string program = "//@ matrix: workers=2 level=3\n"
-                              "[ -n \"$SLANG_WORKERS\" ] || exit 0\n"
+                              "[ -n \"$TULIA_WORKERS\" ] || exit 0\n"
                               "echo x >> " +
                               count + "\n[ $(wc -l < " + count + ") != 3 ]\n";
   CHECK(run_script(program, "") == "");
@@ -176,14 +177,14 @@ TEST_CASE("Further rounds find what goes wrong only now and then", "[lang-runner
 TEST_CASE("A matrix also applies to programs built with a sanitizer", "[lang-runner]") {
   // They are all built at one level, so the two levels are the same setting.
   const std::string report =
-      run_script("//@ matrix: workers=2 level=0,3\n[ \"$SLANG_WORKERS\" != 2 ]\n", "",
+      run_script("//@ matrix: workers=2 level=0,3\n[ \"$TULIA_WORKERS\" != 2 ]\n", "",
                  {.sanitizer = "--asan"});
   CAPTURE(report);
   CHECK(report == "built with -O1 --asan, workers=2: "
                   "ended with exit status 1, not 0\n");
   // A level in the test's own flags stays.
   CHECK(run_script("//@ flags: -O0\n//@ matrix: workers=2 level=3\n"
-                   "[ \"$SLANG_WORKERS\" != 2 ]\n",
+                   "[ \"$TULIA_WORKERS\" != 2 ]\n",
                    "")
             .starts_with("built with -O0, workers=2: "));
 }

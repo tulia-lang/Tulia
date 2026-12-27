@@ -3,13 +3,13 @@
 
 #include "core_module.hpp"
 
-#include "slang/diag/diagnostic.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/module.hpp"
-#include "slang/hir/verifier.hpp"
-#include "slang/hir/walk.hpp"
-#include "slang/parser/parser.hpp"
-#include "slang/source/source_buffer.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/hir/verifier.hpp"
+#include "tulia/hir/walk.hpp"
+#include "tulia/parser/parser.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -21,15 +21,15 @@
 #include <utility>
 #include <variant>
 
-using namespace slang;
-using namespace slang::hir;
+using namespace tulia;
+using namespace tulia::hir;
 
 namespace {
 
 /// @brief A correct module that a test then breaks.
 class Subject {
 public:
-  explicit Subject(std::string source) : buffer_("verifier_test.sl", std::move(source)) {
+  explicit Subject(std::string source) : buffer_("verifier_test.tul", std::move(source)) {
     parser::Parser parser(buffer_, diag_);
     const auto parsed = parser.parse_program();
     mod = analyze_with_core("test", parsed.program, diag_);

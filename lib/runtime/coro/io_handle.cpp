@@ -8,13 +8,13 @@
 #include "system_io.hpp"
 #include "worker.hpp"
 
-#include "slang/runtime/rt_io.h"
-#include "slang/runtime/rt_panic.h"
+#include "tulia/runtime/rt_io.h"
+#include "tulia/runtime/rt_panic.h"
 
 #include <cstdio>
 #include <cstring>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 IoHandle::IoHandle(int fd, Use use) noexcept : fd_(fd), use_(use) {
   if (use == Use::Own)
@@ -25,7 +25,7 @@ std::int64_t IoHandle::try_read(std::span<std::uint8_t> into) const noexcept {
   // Another program may be faster and take it in between. Then this read waits, as it would have
   // without coroutines.
   if (use_ == Use::Shared && !is_ready(fd_, Side::Read))
-    return SLANG_IO_NOT_NOW;
+    return TULIA_IO_NOT_NOW;
   return read_now(fd_, into);
 }
 
@@ -53,7 +53,7 @@ Descriptor& IoHandle::watched() {
     char reason[256];
     std::snprintf(reason, sizeof reason, "the system cannot watch another descriptor: %s",
                   std::strerror(error));
-    slang_rt_panic("RT0003", reason);
+    tulia_rt_panic("RT0003", reason);
   }
   watched_.store(descriptor);
   return *descriptor;
@@ -64,4 +64,4 @@ void IoHandle::wait_in_thread(Side side) const {
   wait_until_ready(fd_, side);
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

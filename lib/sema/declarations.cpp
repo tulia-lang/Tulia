@@ -1,7 +1,7 @@
 /// @file
 /// @brief Finds the declarations of a module and makes them known by name.
 
-#include "slang/ast/declarations.hpp"
+#include "tulia/ast/declarations.hpp"
 
 #include "bounds.hpp"
 #include "constants.hpp"
@@ -10,9 +10,9 @@
 #include "outside_methods.hpp"
 #include "syntax_queries.hpp"
 
-#include "slang/diag/codes.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <array>
@@ -26,9 +26,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 void ModuleAnalyzer::index_program_items(const ast::Program* prog, std::string_view prefix) {
   if (prog == nullptr)
@@ -331,4 +331,4 @@ source::SourceSpan ModuleAnalyzer::type_decl_span(const std::string& name) const
   return {};
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

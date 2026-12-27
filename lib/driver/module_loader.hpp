@@ -1,19 +1,19 @@
 /// @file
 /// @brief Finds, reads, and orders the modules that a program imports.
 
-#ifndef SLANG_LIB_DRIVER_MODULE_LOADER_HPP
-#define SLANG_LIB_DRIVER_MODULE_LOADER_HPP
+#ifndef TULIA_LIB_DRIVER_MODULE_LOADER_HPP
+#define TULIA_LIB_DRIVER_MODULE_LOADER_HPP
 
 #include "program_files.hpp"
 #include "test_command.hpp"
 
-#include "slang/ast/fwd.hpp"
-#include "slang/diag/diagnostic.hpp"
-#include "slang/module/module_graph.hpp"
-#include "slang/parser/parser.hpp"
-#include "slang/sema/sema.hpp"
-#include "slang/source/source_buffer.hpp"
-#include "slang/support/logger.hpp"
+#include "tulia/ast/fwd.hpp"
+#include "tulia/diag/diagnostic.hpp"
+#include "tulia/module/module_graph.hpp"
+#include "tulia/parser/parser.hpp"
+#include "tulia/sema/sema.hpp"
+#include "tulia/source/source_buffer.hpp"
+#include "tulia/support/logger.hpp"
 
 #include <filesystem>
 #include <map>
@@ -24,7 +24,7 @@
 #include <string_view>
 #include <vector>
 
-namespace slang::driver {
+namespace tulia::driver {
 
 /// @brief The modules that a program imports, with everything they refer to.
 struct LoadedModules {
@@ -65,6 +65,6 @@ void load_imported_modules(const ast::Program& entry_prog, ProgramFiles beside,
 void load_test_modules(std::span<const TestModule> tests, const module::ModuleSearchConfig& cfg,
                        support::Logger* logger, diag::DiagnosticEngine& diag, LoadedModules& out);
 
-} // namespace slang::driver
+} // namespace tulia::driver
 
-#endif // SLANG_LIB_DRIVER_MODULE_LOADER_HPP
+#endif // TULIA_LIB_DRIVER_MODULE_LOADER_HPP

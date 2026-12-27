@@ -15,7 +15,7 @@
 #include <vector>
 #endif
 
-namespace slang::rt {
+namespace tulia::rt {
 
 namespace {
 
@@ -64,4 +64,4 @@ std::uint32_t usable_cores() {
   return std::max(cores, 1U);
 }
 
-} // namespace slang::rt
+} // namespace tulia::rt

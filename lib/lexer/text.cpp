@@ -3,9 +3,9 @@
 
 #include "characters.hpp"
 
-#include "slang/diag/codes.hpp"
-#include "slang/lexer/lexer.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/lexer/lexer.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -13,7 +13,7 @@
 #include <string>
 #include <utility>
 
-namespace slang::lexer {
+namespace tulia::lexer {
 
 using diag::Code;
 
@@ -395,4 +395,4 @@ Token Lexer::lex_fstring_format_spec(source::SourceLocation start) {
   return make_token(TokenKind::Invalid, start, std::move(spec));
 }
 
-} // namespace slang::lexer
+} // namespace tulia::lexer

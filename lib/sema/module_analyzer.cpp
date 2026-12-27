@@ -17,19 +17,19 @@
 #include "unused_names.hpp"
 #include "zero_needs.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/module.hpp"
-#include "slang/hir/packed.hpp"
-#include "slang/hir/param_captures.hpp"
-#include "slang/hir/walk.hpp"
-#include "slang/hir/work_bounds.hpp"
-#include "slang/support/format.hpp"
-#include "slang/support/logger.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/hir/packed.hpp"
+#include "tulia/hir/param_captures.hpp"
+#include "tulia/hir/walk.hpp"
+#include "tulia/hir/work_bounds.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/logger.hpp"
 
 #include <algorithm>
 #include <array>
@@ -46,9 +46,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 ModuleAnalyzer::ModuleAnalyzer(std::string_view module_name, diag::DiagnosticEngine& diag,
                                support::Logger* logger, support::TargetInfo target)
@@ -458,9 +458,9 @@ void ModuleAnalyzer::propagate_call_graph_effects() {
         const auto* call = std::get_if<HirCall>(&expr.kind);
         if (found || call == nullptr || call->args.empty())
           return;
-        if (call->callee_name == "$slang_drop_in_place")
+        if (call->callee_name == "$tulia_drop_in_place")
           found = dropping_may_wait(mod_, call->type_arg, may_wait);
-        else if (call->callee_name == "$slang_drop")
+        else if (call->callee_name == "$tulia_drop")
           found = dropping_may_wait(mod_, call->args[0]->type, may_wait);
       });
       return found;
@@ -517,4 +517,4 @@ void ModuleAnalyzer::check_waiting_operators() {
   }
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

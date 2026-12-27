@@ -9,12 +9,12 @@
 #include "ir_emitter_impl.hpp"
 #include "packed.hpp"
 
-#include "slang/ast/operators.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/hir/packed.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/hir/packed.hpp"
+#include "tulia/support/format.hpp"
 
 #include <llvm/IR/Constants.h>
 #include <llvm/IR/DerivedTypes.h>
@@ -28,9 +28,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 namespace {
 
@@ -104,7 +104,7 @@ llvm::Value* Comparison::emit_compare_at(TypeId type, llvm::Value* a, llvm::Valu
                                e_.builder_.CreateAlignedLoad(lowered, b, align), is_order);
 
   const std::string name =
-      support::format("$slang_{}_{}", is_order ? "order" : "differ", e_.hir_.types.to_string(type));
+      support::format("$tulia_{}_{}", is_order ? "order" : "differ", e_.hir_.types.to_string(type));
   llvm::Function* glue = e_.compare_glue_[name];
   if (glue == nullptr) {
     glue = e_.emit_helper_fn(name, e_.i32_ty_, {e_.ptr_ty_, e_.ptr_ty_}, [&](llvm::Function* fn) {
@@ -283,4 +283,4 @@ void Comparison::emit_return_difference(llvm::Value* order) {
   e_.builder_.SetInsertPoint(same);
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

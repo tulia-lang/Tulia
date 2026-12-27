@@ -2,9 +2,9 @@
 /// @brief Sanitizer settings built into every test program, so that they apply however the test is
 ///        started.
 
-#include "slang/support/compiler.h"
+#include "tulia/support/compiler.h"
 
-#if SLANG_HAS_ASAN
+#if TULIA_HAS_ASAN
 /// @brief Turns on the AddressSanitizer checks that are off by default.
 /// @return Options in the format of `ASAN_OPTIONS`, which can override them.
 extern "C" const char* __asan_default_options() {

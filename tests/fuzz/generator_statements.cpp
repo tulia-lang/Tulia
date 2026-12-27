@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-namespace slang::fuzz::detail {
+namespace tulia::fuzz::detail {
 
 void Generator::line(std::string_view text) {
   body_ += std::string(4 * static_cast<std::size_t>(indent_), ' ');
@@ -404,4 +404,4 @@ void Generator::make_main() {
   line("}");
 }
 
-} // namespace slang::fuzz::detail
+} // namespace tulia::fuzz::detail

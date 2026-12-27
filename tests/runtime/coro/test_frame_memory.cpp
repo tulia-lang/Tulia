@@ -9,7 +9,7 @@
 #include <array>
 #include <cstddef>
 
-namespace slang::rt::test {
+namespace tulia::rt::test {
 TEST_CASE("A frame is aligned as it needs, whatever was freed before", "[coro][memory]") {
   FrameMemory memory;
   constexpr std::array<std::size_t, 4> kAligns{1, 16, 64, 256};
@@ -45,4 +45,4 @@ TEST_CASE("A frame gets the smallest block that holds it", "[coro][memory]") {
   }
 }
 
-} // namespace slang::rt::test
+} // namespace tulia::rt::test

@@ -1,21 +1,21 @@
 /// @file
 /// @brief Helpers shared by the files of the parser.
 
-#ifndef SLANG_LIB_PARSER_PARSER_INTERNAL_HPP
-#define SLANG_LIB_PARSER_PARSER_INTERNAL_HPP
+#ifndef TULIA_LIB_PARSER_PARSER_INTERNAL_HPP
+#define TULIA_LIB_PARSER_PARSER_INTERNAL_HPP
 
-#include "slang/ast/arena.hpp"
-#include "slang/ast/operators.hpp"
-#include "slang/ast/statements.hpp"
-#include "slang/lexer/token.hpp"
-#include "slang/source/source_buffer.hpp"
+#include "tulia/ast/arena.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/ast/statements.hpp"
+#include "tulia/lexer/token.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string_view>
 
-namespace slang::parser {
+namespace tulia::parser {
 
 /// @brief Merges two source spans into a single span covering [start, end].
 /// @param start Beginning location.
@@ -70,6 +70,6 @@ inline std::uint32_t decode_utf8_scalar(std::string_view utf8) noexcept {
   return b0;
 }
 
-} // namespace slang::parser
+} // namespace tulia::parser
 
-#endif // SLANG_LIB_PARSER_PARSER_INTERNAL_HPP
+#endif // TULIA_LIB_PARSER_PARSER_INTERNAL_HPP

@@ -14,7 +14,7 @@
 #include <string_view>
 #include <vector>
 
-namespace slang::fuzz {
+namespace tulia::fuzz {
 
 namespace {
 
@@ -736,4 +736,4 @@ Tally empty_tally() {
   return tally;
 }
 
-} // namespace slang::fuzz
+} // namespace tulia::fuzz

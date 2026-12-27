@@ -1,7 +1,7 @@
 /// @file
-/// @brief Implementation of heap-free out-of-memory handling for `slangc`.
+/// @brief Implementation of heap-free out-of-memory handling for `tulia`.
 
-#include "slang/support/oom.hpp"
+#include "tulia/support/oom.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -10,7 +10,7 @@
 #include <new>
 #include <unistd.h>
 
-namespace slang::support {
+namespace tulia::support {
 
 namespace {
 
@@ -48,7 +48,7 @@ void write_stderr(const char* text) noexcept {
     (void)!::write(STDERR_FILENO, text, len);
 }
 
-/// @brief `std::new_handler` installed for `slangc`: cleans up partial files and exits with `1`.
+/// @brief `std::new_handler` installed for `tulia`: cleans up partial files and exits with `1`.
 [[noreturn]] void compiler_oom_handler() noexcept {
   std::set_new_handler(nullptr);
   for (CleanupSlot& slot : g_cleanup_slots) {
@@ -111,4 +111,4 @@ void ScopedOomCleanupPath::disarm() noexcept {
   }
 }
 
-} // namespace slang::support
+} // namespace tulia::support

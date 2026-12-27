@@ -1,8 +1,8 @@
 /// @file
 /// @brief The generator of valid programs, shared by the files it is split over.
 
-#ifndef SLANG_TESTS_FUZZ_GENERATOR_IMPL_HPP
-#define SLANG_TESTS_FUZZ_GENERATOR_IMPL_HPP
+#ifndef TULIA_TESTS_FUZZ_GENERATOR_IMPL_HPP
+#define TULIA_TESTS_FUZZ_GENERATOR_IMPL_HPP
 
 #include "generator.hpp"
 
@@ -13,7 +13,7 @@
 #include <string_view>
 #include <vector>
 
-namespace slang::fuzz::detail {
+namespace tulia::fuzz::detail {
 
 /// @brief Number of a type in Generator::types_.
 using TypeId = std::size_t;
@@ -290,6 +290,6 @@ private:
   unsigned names_ = 0;
 };
 
-} // namespace slang::fuzz::detail
+} // namespace tulia::fuzz::detail
 
-#endif // SLANG_TESTS_FUZZ_GENERATOR_IMPL_HPP
+#endif // TULIA_TESTS_FUZZ_GENERATOR_IMPL_HPP

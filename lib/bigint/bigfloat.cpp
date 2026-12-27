@@ -1,7 +1,7 @@
 /// @file
-/// @brief Implementation of configurable-precision `slang::BigFloat` (`sqrt`, `exp`, `ln`, `log`).
+/// @brief Implementation of configurable-precision `tulia::BigFloat` (`sqrt`, `exp`, `ln`, `log`).
 
-#include "slang/bigint/bigfloat.hpp"
+#include "tulia/bigint/bigfloat.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -10,7 +10,7 @@
 #include <numbers>
 #include <utility>
 
-namespace slang::bigint {
+namespace tulia::bigint {
 
 namespace {
 
@@ -617,4 +617,4 @@ std::strong_ordering operator<=>(const BigFloat& lhs, const BigFloat& rhs) {
   return lm <=> rm;
 }
 
-} // namespace slang::bigint
+} // namespace tulia::bigint

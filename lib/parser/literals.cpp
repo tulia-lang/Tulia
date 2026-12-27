@@ -3,15 +3,15 @@
 
 #include "parser_internal.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/ast/expressions.hpp"
-#include "slang/ast/operators.hpp"
-#include "slang/ast/statements.hpp"
-#include "slang/ast/types.hpp"
-#include "slang/bigint/bigint.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/parser/parser.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/ast/operators.hpp"
+#include "tulia/ast/statements.hpp"
+#include "tulia/ast/types.hpp"
+#include "tulia/bigint/bigint.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/parser/parser.hpp"
+#include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <array>
@@ -27,7 +27,7 @@
 #include <utility>
 #include <vector>
 
-namespace slang::parser {
+namespace tulia::parser {
 
 using diag::Code;
 
@@ -410,4 +410,4 @@ const ast::Expr* Parser::parse_struct_literal_tail(ast::BumpArena& arena, const 
   });
 }
 
-} // namespace slang::parser
+} // namespace tulia::parser

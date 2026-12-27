@@ -1,24 +1,24 @@
 /// @file
-/// @brief Options from a profile and from `slang.toml` (`[build]`, `[profile.<name>]`).
+/// @brief Options from a profile and from `tulia.toml` (`[build]`, `[profile.<name>]`).
 
-#ifndef SLANG_LIB_DRIVER_BUILD_PROFILE_HPP
-#define SLANG_LIB_DRIVER_BUILD_PROFILE_HPP
+#ifndef TULIA_LIB_DRIVER_BUILD_PROFILE_HPP
+#define TULIA_LIB_DRIVER_BUILD_PROFILE_HPP
 
-#include "slang/driver/driver.hpp"
-#include "slang/module/manifest.hpp"
+#include "tulia/driver/driver.hpp"
+#include "tulia/module/manifest.hpp"
 
 #include <expected>
 #include <string>
 
-namespace slang::driver {
+namespace tulia::driver {
 
 /// @brief Sets the options that the command line leaves open from the chosen profile and
-///        `slang.toml`.
+///        `tulia.toml`.
 ///
-/// What wins, first to last: the command line, the profile in `slang.toml`, `[build]`, the built-in
+/// What wins, first to last: the command line, the profile in `tulia.toml`, `[build]`, the built-in
 /// profile (`dev`: nothing beyond the defaults; `release`: `-O2`, `--trace=names`), the defaults.
 /// @param opts Options as parsed; changed in place.
-/// @param manifest The project's `slang.toml`, or null outside a project.
+/// @param manifest The project's `tulia.toml`, or null outside a project.
 /// @return Nothing, or why the profile or a setting is wrong.
 [[nodiscard]] std::expected<void, std::string>
 apply_build_settings(DriverOptions& opts, const module::Manifest* manifest);
@@ -30,6 +30,6 @@ apply_build_settings(DriverOptions& opts, const module::Manifest* manifest);
 ///         link code for another system.
 [[nodiscard]] std::expected<void, std::string> select_code_target(const DriverOptions& opts);
 
-} // namespace slang::driver
+} // namespace tulia::driver
 
-#endif // SLANG_LIB_DRIVER_BUILD_PROFILE_HPP
+#endif // TULIA_LIB_DRIVER_BUILD_PROFILE_HPP

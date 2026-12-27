@@ -1,10 +1,10 @@
 /// @file
 /// @brief Classes of characters.
 
-#ifndef SLANG_LIB_LEXER_CHARACTERS_HPP
-#define SLANG_LIB_LEXER_CHARACTERS_HPP
+#ifndef TULIA_LIB_LEXER_CHARACTERS_HPP
+#define TULIA_LIB_LEXER_CHARACTERS_HPP
 
-namespace slang::lexer {
+namespace tulia::lexer {
 
 /// @brief Tests whether @p ch is an ASCII decimal digit (`0..9`).
 /// @param ch Character to classify.
@@ -40,6 +40,6 @@ constexpr bool is_id_continue(char ch) noexcept {
   return is_id_start(ch) || is_ascii_digit(ch);
 }
 
-} // namespace slang::lexer
+} // namespace tulia::lexer
 
-#endif // SLANG_LIB_LEXER_CHARACTERS_HPP
+#endif // TULIA_LIB_LEXER_CHARACTERS_HPP

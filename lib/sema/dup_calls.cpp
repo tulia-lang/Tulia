@@ -6,14 +6,14 @@
 #include "module_analyzer.hpp"
 #include "syntax_queries.hpp"
 
-#include "slang/ast/expressions.hpp"
-#include "slang/bigint/bigint.hpp"
-#include "slang/diag/codes.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/hir/statements.hpp"
-#include "slang/support/format.hpp"
+#include "tulia/ast/expressions.hpp"
+#include "tulia/bigint/bigint.hpp"
+#include "tulia/diag/codes.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/hir/statements.hpp"
+#include "tulia/support/format.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -23,9 +23,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 using diag::Code;
 
 namespace {
@@ -105,7 +105,7 @@ private:
   std::unique_ptr<HirExpr> copy(std::unique_ptr<HirExpr> place, TypeId type) {
     if (!handle_clone_fn(a_.mod_.types, type).empty()) {
       HirCall clone;
-      clone.callee_name = "$slang_clone";
+      clone.callee_name = "$tulia_clone";
       clone.args.push_back(std::move(place));
       return make(type, std::move(clone));
     }
@@ -276,7 +276,7 @@ std::string Calls::ensure_derived_dup(TypeId type, source::SourceSpan span) {
     owner = a_.mod_.structs[of_struct->struct_id].name;
   else if (const auto* of_enum = std::get_if<EnumType>(&kind))
     owner = a_.mod_.enums[of_enum->enum_id].name;
-  const std::string name = owner.empty() ? support::format("__slang_dup${}", types.to_string(type))
+  const std::string name = owner.empty() ? support::format("__tulia_dup${}", types.to_string(type))
                                          : support::format("{}.dup$derived", owner);
   if (a_.fn_sigs_.contains(name))
     return name;
@@ -351,7 +351,7 @@ std::unique_ptr<HirExpr> Calls::lower_dup_call(std::unique_ptr<HirExpr> recv, Ty
     if (std::holds_alternative<PointerType>(types.get(recv->type).kind))
       recv = a_.deref(std::move(recv));
     HirCall hc;
-    hc.callee_name = "$slang_clone";
+    hc.callee_name = "$tulia_clone";
     hc.args.push_back(std::move(recv));
     return std::make_unique<HirExpr>(HirExpr{
         .type = recv_ty,
@@ -370,4 +370,4 @@ std::unique_ptr<HirExpr> Calls::lower_dup_call(std::unique_ptr<HirExpr> recv, Ty
   return build_direct_call(derived, std::move(recv), std::move(site));
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

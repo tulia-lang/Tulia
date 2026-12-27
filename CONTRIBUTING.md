@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for helping. This page says how to get a change into `simple_lang`; the longer pages it links to say why things are as they are.
+Thank you for helping. This page says how to get a change into Tulia; the longer pages it links to say why things are as they are.
 
 ## Set up
 
@@ -17,7 +17,7 @@ A build takes much memory: with less than 8 GB, set `CMAKE_BUILD_PARALLEL_LEVEL=
 
 | You want to change | Look in |
 | --- | --- |
-| How source text is read | `lib/lexer`, `lib/parser`, [the grammar](docs/simple_lang.g4) ([lexer](docs/simple_lang_lexer.g4)) |
+| How source text is read | `lib/lexer`, `lib/parser`, [the grammar](docs/Tulia.g4) ([lexer](docs/TuliaLexer.g4)) |
 | What a program means, and most errors | `lib/sema`, [the list of errors](docs/errors/index.md) |
 | The machine code of a program | `lib/codegen` |
 | Tasks, memory, and what a running program needs | `lib/runtime`, [the runtime of coroutines](docs/compiler/concurrency_runtime.md) |
@@ -28,7 +28,7 @@ A build takes much memory: with less than 8 GB, set `CMAKE_BUILD_PARALLEL_LEVEL=
 
 ## Make the change
 
-- **Tests come with it.** A rule of the language is a sentence in `docs/reference` with a name, `<!-- rule: op.hash -->`. Programs in `tests/lang` show what it accepts and what it refuses. [How simple_lang is tested](docs/testing.md) explains the other kinds.
+- **Tests come with it.** A rule of the language is a sentence in `docs/reference` with a name, `<!-- rule: op.hash -->`. Programs in `tests/lang` show what it accepts and what it refuses. [How Tulia is tested](docs/testing.md) explains the other kinds.
 - **A bug fix starts with a test that fails** without the fix.
 - **Documentation comes with it** too, and its examples are compiled by the tests.
 - **C++** follows a mix of the LLVM and Google guides: 100 columns, `snake_case` for functions, opening braces on the same line, `///` comments with `@brief`. `mise run format` does the layout.
@@ -40,7 +40,7 @@ A build takes much memory: with less than 8 GB, set `CMAKE_BUILD_PARALLEL_LEVEL=
 mise run ci
 ```
 
-This is what GitHub runs for a pull request too. It checks the format, looks for common mistakes, builds with two compilers, and runs the tests that your change concerns. When a test with random programs fails, its output has a line with `SLANG_TEST_KEY`; the same key brings the same programs back.
+This is what GitHub runs for a pull request too. It checks the format, looks for common mistakes, builds with two compilers, and runs the tests that your change concerns. When a test with random programs fails, its output has a line with `TULIA_TEST_KEY`; the same key brings the same programs back.
 
 Commit messages start with a kind and a part, such as `fix(sema): refuse a hash that waits`, and then say why.
 

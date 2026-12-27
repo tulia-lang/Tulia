@@ -15,7 +15,7 @@
 #include <set>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 namespace {
 
@@ -32,7 +32,7 @@ bool may_keep_argument(const llvm::CallBase& call) {
     return false;
   const llvm::Function* const callee = call.getCalledFunction();
   // The runtime keeps only what an operation needs that has begun and not ended.
-  return callee == nullptr || !callee->getName().starts_with("slang_rt_") ||
+  return callee == nullptr || !callee->getName().starts_with("tulia_rt_") ||
          callee->getName().ends_with("_start") || may_have_address(call.getType());
 }
 
@@ -151,4 +151,4 @@ void keep_lent_temporaries(llvm::Function& coroutine, llvm::Instruction& handle,
   }
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

@@ -3,11 +3,11 @@
 
 #include "core_module.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/hir/module.hpp"
-#include "slang/parser/parser.hpp"
-#include "slang/sema/sema.hpp"
-#include "slang/source/source_buffer.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/parser/parser.hpp"
+#include "tulia/sema/sema.hpp"
+#include "tulia/source/source_buffer.hpp"
 
 #include <algorithm>
 #include <array>
@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-using namespace slang;
+using namespace tulia;
 
 namespace {
 
@@ -41,9 +41,9 @@ struct CoreFile {
 struct Core {
   Core() {
     std::vector<std::filesystem::path> paths;
-    for (const auto& entry : std::filesystem::directory_iterator(SLANG_SOURCE_STD_DIR "/core")) {
+    for (const auto& entry : std::filesystem::directory_iterator(TULIA_SOURCE_STD_DIR "/core")) {
       const auto name = entry.path().filename().string();
-      if (name.ends_with(".sl") && !name.ends_with("_test.sl"))
+      if (name.ends_with(".tul") && !name.ends_with("_test.tul"))
         paths.push_back(entry.path());
     }
     std::ranges::sort(paths);

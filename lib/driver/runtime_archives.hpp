@@ -1,21 +1,21 @@
 /// @file
 /// @brief Finds the runtime library that a program is linked with.
 
-#ifndef SLANG_DRIVER_RUNTIME_ARCHIVES_HPP
-#define SLANG_DRIVER_RUNTIME_ARCHIVES_HPP
+#ifndef TULIA_DRIVER_RUNTIME_ARCHIVES_HPP
+#define TULIA_DRIVER_RUNTIME_ARCHIVES_HPP
 
-#include "slang/codegen/pass_pipeline.hpp"
+#include "tulia/codegen/pass_pipeline.hpp"
 
 #include <expected>
 #include <filesystem>
 #include <string>
 #include <vector>
 
-namespace slang::driver {
+namespace tulia::driver {
 
 /// @brief Finds the archives that a program is linked with.
 ///
-/// Looks in the directory `SLANG_LIB_DIR`, in this build, and beside an installed `slangc`. The
+/// Looks in the directory `TULIA_LIB_DIR`, in this build, and beside an installed `tulia`. The
 /// archives of another system are in a directory below that has the system's name, so that those of
 /// several systems can lie side by side.
 /// @param sanitizer What the program is checked with.
@@ -25,6 +25,6 @@ namespace slang::driver {
 [[nodiscard]] std::expected<std::vector<std::filesystem::path>, std::string>
 find_runtime_archives(codegen::Sanitizer sanitizer, const std::string& target);
 
-} // namespace slang::driver
+} // namespace tulia::driver
 
-#endif // SLANG_DRIVER_RUNTIME_ARCHIVES_HPP
+#endif // TULIA_DRIVER_RUNTIME_ARCHIVES_HPP

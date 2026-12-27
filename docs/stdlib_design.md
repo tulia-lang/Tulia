@@ -1,4 +1,4 @@
-# `simple_lang` Standard Library (`std`)
+# Tulia Standard Library (`std`)
 
 The standard library design is split under `docs/library/`:
 

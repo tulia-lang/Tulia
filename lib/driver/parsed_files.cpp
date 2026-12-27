@@ -3,7 +3,7 @@
 
 #include "parsed_files.hpp"
 
-#include "slang/support/format.hpp"
+#include "tulia/support/format.hpp"
 
 #include <compare>
 #include <fstream>
@@ -14,7 +14,7 @@
 #include <system_error>
 #include <utility>
 
-namespace slang::driver {
+namespace tulia::driver {
 
 namespace {
 
@@ -133,4 +133,4 @@ std::expected<ParsedFile, std::string> parse_foreign_file(const std::filesystem:
   return file;
 }
 
-} // namespace slang::driver
+} // namespace tulia::driver

@@ -10,11 +10,11 @@
 #include "syntax_queries.hpp"
 #include "zero_needs.hpp"
 
-#include "slang/ast/declarations.hpp"
-#include "slang/hir/drop_info.hpp"
-#include "slang/hir/items.hpp"
-#include "slang/support/format.hpp"
-#include "slang/support/target_features.hpp"
+#include "tulia/ast/declarations.hpp"
+#include "tulia/hir/drop_info.hpp"
+#include "tulia/hir/items.hpp"
+#include "tulia/support/format.hpp"
+#include "tulia/support/target_features.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -28,9 +28,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::sema {
+namespace tulia::sema {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 std::map<TypeId, TypeId> Bounds::interface_env(const Bound& bound) {
   std::map<TypeId, TypeId> env;
@@ -236,4 +236,4 @@ std::vector<std::string> Bounds::interface_problems(TypeId concrete, const Bound
   return problems;
 }
 
-} // namespace slang::sema
+} // namespace tulia::sema

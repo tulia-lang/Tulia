@@ -8,7 +8,7 @@
 #include <limits>
 #include <string>
 
-namespace slang::bigint {
+namespace tulia::bigint {
 
 namespace {
 
@@ -328,4 +328,4 @@ std::expected<std::string, BigIntError> BigInt::to_string(int radix) const {
   return out;
 }
 
-} // namespace slang::bigint
+} // namespace tulia::bigint

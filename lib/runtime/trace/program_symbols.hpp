@@ -1,7 +1,7 @@
 /// @file
 /// @brief Names and lines for addresses of the running program.
-#ifndef SLANG_RUNTIME_TRACE_PROGRAM_SYMBOLS_HPP
-#define SLANG_RUNTIME_TRACE_PROGRAM_SYMBOLS_HPP
+#ifndef TULIA_RUNTIME_TRACE_PROGRAM_SYMBOLS_HPP
+#define TULIA_RUNTIME_TRACE_PROGRAM_SYMBOLS_HPP
 
 #if defined(__linux__)
 
@@ -13,12 +13,12 @@
 #include <cstdint>
 #include <vector>
 
-namespace slang::rt {
+namespace tulia::rt {
 
 /// @brief The symbols and lines of the program, read for one report.
 class ProgramSymbols {
 public:
-  /// @brief Maps the executable, or takes the code that `slangc run` has made.
+  /// @brief Maps the executable, or takes the code that `tulia run` has made.
   ProgramSymbols();
   ~ProgramSymbols();
 
@@ -46,8 +46,8 @@ private:
   std::vector<ElfImage> images_;
 };
 
-} // namespace slang::rt
+} // namespace tulia::rt
 
 #endif // __linux__
 
-#endif // SLANG_RUNTIME_TRACE_PROGRAM_SYMBOLS_HPP
+#endif // TULIA_RUNTIME_TRACE_PROGRAM_SYMBOLS_HPP

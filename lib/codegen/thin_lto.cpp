@@ -1,12 +1,12 @@
 /// @file
 /// @brief Implementation of optimised builds with ThinLTO.
 
-#include "slang/codegen/thin_lto.hpp"
+#include "tulia/codegen/thin_lto.hpp"
 
 #include "architectures.hpp"
 #include "target_machine.hpp"
 
-#include "slang/support/format.hpp"
+#include "tulia/support/format.hpp"
 
 #include <llvm/Analysis/ModuleSummaryAnalysis.h>
 #include <llvm/Analysis/ProfileSummaryInfo.h>
@@ -27,7 +27,7 @@
 #include <set>
 #include <system_error>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 namespace {
 
@@ -149,7 +149,7 @@ thin_link(std::span<const std::filesystem::path> bitcode, const std::filesystem:
   if (!cache.empty()) {
     // A result from the cache is copied to where the stream would write.
     auto local = llvm::localCache(
-        "ThinLTO", "slang-thin", cache.string(),
+        "ThinLTO", "tulia-thin", cache.string(),
         [&](unsigned task, const llvm::Twine&, std::unique_ptr<llvm::MemoryBuffer> buffer) {
           const auto path = object_of(task);
           std::error_code ec;
@@ -169,4 +169,4 @@ thin_link(std::span<const std::filesystem::path> bitcode, const std::filesystem:
   return objects;
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

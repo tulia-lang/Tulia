@@ -3,10 +3,10 @@
 
 #include "unit_compiler.hpp"
 
-#include "slang/codegen/llvm_context.hpp"
-#include "slang/codegen/object_emitter.hpp"
-#include "slang/codegen/thin_lto.hpp"
-#include "slang/hir/module.hpp"
+#include "tulia/codegen/llvm_context.hpp"
+#include "tulia/codegen/object_emitter.hpp"
+#include "tulia/codegen/thin_lto.hpp"
+#include "tulia/hir/module.hpp"
 
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/Module.h>
@@ -19,7 +19,7 @@
 #include <thread>
 #include <vector>
 
-namespace slang::driver {
+namespace tulia::driver {
 
 std::string compile_unit(const hir::HirModule& hir, const codegen::EmitOptions& opts,
                          const std::filesystem::path& object, const UnitTarget& target,
@@ -66,4 +66,4 @@ void parallel_for(std::size_t count, const std::function<void(std::size_t)>& wor
   worker();
 }
 
-} // namespace slang::driver
+} // namespace tulia::driver

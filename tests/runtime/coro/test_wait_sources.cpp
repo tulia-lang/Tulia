@@ -15,7 +15,7 @@
 #include <cstdint>
 #include <tuple>
 
-namespace slang::rt::test {
+namespace tulia::rt::test {
 namespace {
 
 /// A channel that lives as long as its owner.
@@ -51,7 +51,7 @@ public:
 
 private:
   bool attempt(WaitNode& node, Channel::Attempt (Channel::*what)(WaitNode&))
-      SLANG_UNCHECKED_LOCKING {
+      TULIA_UNCHECKED_LOCKING {
     Channel::Attempt result;
     {
       const sync::LockScope scope(channel_->lock());
@@ -409,4 +409,4 @@ TEST_CASE("An event for all wakes every waiter", "[coro][sim]") {
 }
 
 } // namespace
-} // namespace slang::rt::test
+} // namespace tulia::rt::test

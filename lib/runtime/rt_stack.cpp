@@ -5,12 +5,12 @@
 /// page of a large frame in order, so a stack that grows too far always hits them, close to the
 /// stack pointer.
 
-#include "slang/runtime/rt_stack.h"
+#include "tulia/runtime/rt_stack.h"
 
 #include "fault_inject.hpp"
 #include "rt_unwatched.hpp"
 
-#include "slang/runtime/rt_string.h"
+#include "tulia/runtime/rt_string.h"
 
 #include <csignal>
 #include <cstddef>
@@ -54,7 +54,7 @@ struct sigaction g_previous{};
 /// @brief Reads the stack pointer at the time of a signal.
 /// @param context Third argument of the signal handler.
 /// @return The stack pointer, or 0 when this processor is not known.
-SLANG_RT_UNWATCHED std::uintptr_t stack_pointer(const void* context) noexcept {
+TULIA_RT_UNWATCHED std::uintptr_t stack_pointer(const void* context) noexcept {
   const auto& machine = static_cast<const ucontext_t*>(context)->uc_mcontext;
 #if defined(__linux__) && defined(__x86_64__)
   return static_cast<std::uintptr_t>(machine.gregs[REG_RSP]);
@@ -72,7 +72,7 @@ SLANG_RT_UNWATCHED std::uintptr_t stack_pointer(const void* context) noexcept {
 /// behind that room differs from run to run.
 /// @param context Third argument of the signal handler.
 /// @return `false` when the processor is not known, too.
-SLANG_RT_UNWATCHED bool is_noting_call(const void* context) noexcept {
+TULIA_RT_UNWATCHED bool is_noting_call(const void* context) noexcept {
   // Longer than the function, shorter than the way to others that write.
   constexpr std::uintptr_t kLength = 96;
   const auto start = reinterpret_cast<std::uintptr_t>(&__tsan_func_entry);
@@ -90,7 +90,7 @@ SLANG_RT_UNWATCHED bool is_noting_call(const void* context) noexcept {
 
 /// @brief Stops the program when the stack is full; else restores the handler before this one,
 ///        which gets the signal when the access is repeated.
-SLANG_RT_UNWATCHED void on_invalid_access(int /*signal*/, siginfo_t* info, void* context) {
+TULIA_RT_UNWATCHED void on_invalid_access(int /*signal*/, siginfo_t* info, void* context) {
   const auto at = reinterpret_cast<std::uintptr_t>(info->si_addr);
   const std::uintptr_t sp = stack_pointer(context);
   const bool is_near = sp != 0 && (at < sp ? sp - at : at - sp) <= kNearBytes;
@@ -98,7 +98,7 @@ SLANG_RT_UNWATCHED void on_invalid_access(int /*signal*/, siginfo_t* info, void*
     ::sigaction(SIGSEGV, &g_previous, nullptr);
     return;
   }
-  slang_rt_stdout_rescue();
+  tulia_rt_stdout_rescue();
   // Only what is safe in a signal handler: no formatting, no allocation.
   constexpr char kMessage[] =
       "panic[RT0017]: stack overflow: calls are nested too deeply, or local "
@@ -125,7 +125,7 @@ public:
     if (::sigaltstack(nullptr, &current) != 0 || (current.ss_flags & SS_DISABLE) == 0)
       return;
     const std::size_t bytes = handler_stack_bytes();
-    if (slang::rt::fault::should_fail(slang::rt::fault::Kind::Memory))
+    if (tulia::rt::fault::should_fail(tulia::rt::fault::Kind::Memory))
       return;
     memory_.reset(static_cast<unsigned char*>(std::malloc(bytes)));
     if (memory_ == nullptr)
@@ -163,7 +163,7 @@ private:
 /// @cond
 extern "C" {
 
-void slang_rt_stack_watch(void) {
+void tulia_rt_stack_watch(void) {
   static thread_local const HandlerStack kStack;
   static std::once_flag installed;
   std::call_once(installed, [] {

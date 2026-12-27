@@ -2,8 +2,8 @@
 /// @brief Functions called on a type rather than a value: `i64.from_str(text)`, and
 ///        `T.from_str(text)` on a type parameter.
 
-#ifndef SLANG_LIB_SEMA_STATIC_CALLS_HPP
-#define SLANG_LIB_SEMA_STATIC_CALLS_HPP
+#ifndef TULIA_LIB_SEMA_STATIC_CALLS_HPP
+#define TULIA_LIB_SEMA_STATIC_CALLS_HPP
 
 #include "module_analyzer.hpp"
 
@@ -11,7 +11,7 @@
 #include <optional>
 #include <string_view>
 
-namespace slang::sema {
+namespace tulia::sema {
 
 /// @brief Lowers calls of the functions of a type that a type parameter or the name of a built-in
 ///        number type names.
@@ -58,6 +58,6 @@ private:
   ModuleAnalyzer& sema_; ///< The analysis.
 };
 
-} // namespace slang::sema
+} // namespace tulia::sema
 
-#endif // SLANG_LIB_SEMA_STATIC_CALLS_HPP
+#endif // TULIA_LIB_SEMA_STATIC_CALLS_HPP

@@ -5,7 +5,7 @@
 
 #include <algorithm>
 
-namespace slang::bigint {
+namespace tulia::bigint {
 
 std::vector<std::uint64_t> LimbOps::add_abs(std::span<const std::uint64_t> a,
                                             std::span<const std::uint64_t> b) {
@@ -133,4 +133,4 @@ BigInt operator-(const BigInt& lhs, const BigInt& rhs) {
   return BigInt(LimbOps::sub_abs(b, a), !lhs.is_negative_);
 }
 
-} // namespace slang::bigint
+} // namespace tulia::bigint

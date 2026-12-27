@@ -3,9 +3,9 @@
 
 #include "coroutine_use.hpp"
 
-#include "slang/hir/expressions.hpp"
-#include "slang/hir/module.hpp"
-#include "slang/hir/walk.hpp"
+#include "tulia/hir/expressions.hpp"
+#include "tulia/hir/module.hpp"
+#include "tulia/hir/walk.hpp"
 
 #include <algorithm>
 #include <array>
@@ -16,9 +16,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 namespace {
 
@@ -28,8 +28,8 @@ bool is_coroutine_operation(const HirExpr& expr) {
     return unary->op == ast::UnaryOp::Wait;
   if (const auto* call = std::get_if<HirCall>(&expr.kind)) {
     static constexpr std::array<std::string_view, 5> kOperations = {
-        "slang_rt_task_wait", "slang_rt_task_take", "slang_rt_task_cancel",
-        "slang_rt_task_done_within", "slang_rt_coro_yield"};
+        "tulia_rt_task_wait", "tulia_rt_task_take", "tulia_rt_task_cancel",
+        "tulia_rt_task_done_within", "tulia_rt_coro_yield"};
     return call->is_coro_spawn || std::ranges::contains(kOperations, call->callee_name);
   }
   return std::holds_alternative<HirSelect>(expr.kind);
@@ -82,4 +82,4 @@ bool uses_coroutines(const HirModule& hir) {
   return std::ranges::any_of(hir.functions, body_uses_coroutines);
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen

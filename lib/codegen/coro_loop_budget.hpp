@@ -1,8 +1,8 @@
 /// @file
 /// @brief Makes a loop ask whether to yield only when its budget is used up.
 
-#ifndef SLANG_LIB_CODEGEN_CORO_LOOP_BUDGET_HPP
-#define SLANG_LIB_CODEGEN_CORO_LOOP_BUDGET_HPP
+#ifndef TULIA_LIB_CODEGEN_CORO_LOOP_BUDGET_HPP
+#define TULIA_LIB_CODEGEN_CORO_LOOP_BUDGET_HPP
 
 #include "coro_loop_site.hpp"
 
@@ -13,7 +13,7 @@ class AllocaInst;
 class Loop;
 } // namespace llvm
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
 /// @brief Cuts a loop into stretches that ask nothing.
 ///
@@ -47,6 +47,6 @@ YieldPoint limit_loop(llvm::Loop& loop, const LoopQuestion& question, std::uint6
 /// @param question Question to remove. Blocks that only yield become unreachable.
 void drop_question(const LoopQuestion& question);
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
 
-#endif // SLANG_LIB_CODEGEN_CORO_LOOP_BUDGET_HPP
+#endif // TULIA_LIB_CODEGEN_CORO_LOOP_BUDGET_HPP

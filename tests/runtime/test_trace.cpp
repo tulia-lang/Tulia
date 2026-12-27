@@ -6,13 +6,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-using slang::rt::format_frame;
-using slang::rt::source_name;
-using slang::rt::TraceFrame;
+using tulia::rt::format_frame;
+using tulia::rt::source_name;
+using tulia::rt::TraceFrame;
 
 TEST_CASE("Symbols are shown as the source spells them", "[runtime][trace]") {
   CHECK(source_name("_.area") == "area");
-  CHECK(source_name("__slang_main") == "main");
+  CHECK(source_name("__tulia_main") == "main");
   CHECK(source_name("std.core.String.len") == "std.core.String.len");
   CHECK(source_name("Pair!i64!str.fmt") == "Pair![i64, str].fmt");
   CHECK(source_name("std.core.Option!_28usize_2c_20char_29.take") ==
@@ -25,8 +25,8 @@ TEST_CASE("Symbols are shown as the source spells them", "[runtime][trace]") {
 TEST_CASE("Each frame shows what is known of it", "[runtime][trace]") {
   // Code built with --trace=lines, with --trace=names, and code without a symbol (written in C, or
   // built with --trace=none) side by side.
-  CHECK(format_frame(TraceFrame{.address = 0x10, .name = "_.f", .file = "main.sl", .line = 3}) ==
-        "  at f (main.sl:3)\n");
+  CHECK(format_frame(TraceFrame{.address = 0x10, .name = "_.f", .file = "main.tul", .line = 3}) ==
+        "  at f (main.tul:3)\n");
   CHECK(format_frame(TraceFrame{.address = 0x20, .name = "_.g", .file = "", .line = 0}) ==
         "  at g\n");
   CHECK(format_frame(TraceFrame{.address = 0x30, .name = "", .file = "", .line = 0}) ==

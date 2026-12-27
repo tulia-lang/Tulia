@@ -5,7 +5,7 @@
 
 #include <cstdint>
 
-#if defined(SLANG_SIM_USE_UCONTEXT)
+#if defined(TULIA_SIM_USE_UCONTEXT)
 
 // fiber.cpp asks the system.
 
@@ -14,9 +14,9 @@
 // NOLINTNEXTLINE(portability-no-assembler): nothing else can change the stack
 asm(R"(
     .pushsection .text
-    .globl slang_sim_switch_stack
-    .type slang_sim_switch_stack, @function
-slang_sim_switch_stack:
+    .globl tulia_sim_switch_stack
+    .type tulia_sim_switch_stack, @function
+tulia_sim_switch_stack:
     pushq %rbp
     pushq %rbx
     pushq %r12
@@ -32,11 +32,11 @@ slang_sim_switch_stack:
     popq %rbx
     popq %rbp
     ret
-    .size slang_sim_switch_stack, .-slang_sim_switch_stack
+    .size tulia_sim_switch_stack, .-tulia_sim_switch_stack
     .popsection
 )");
 
-void* slang::rt::sim::prepare_stack(void* top, void (*entry)()) {
+void* tulia::rt::sim::prepare_stack(void* top, void (*entry)()) {
   // Six registers and where to return to. Above it a null return address, where a printed stack
   // ends. It also puts the stack where a function expects it: 8 bytes past a multiple of 16.
   auto* const words = static_cast<std::uintptr_t*>(top);
@@ -46,14 +46,14 @@ void* slang::rt::sim::prepare_stack(void* top, void (*entry)()) {
 
 #elif defined(__aarch64__)
 
-// A new stack begins in slang_sim_begin_stack. It clears the return address, where a printed stack
+// A new stack begins in tulia_sim_begin_stack. It clears the return address, where a printed stack
 // ends, which `ret` cannot do since it jumps to just that register.
 // NOLINTNEXTLINE(portability-no-assembler): as above
 asm(R"(
     .pushsection .text
-    .globl slang_sim_switch_stack
-    .type slang_sim_switch_stack, %function
-slang_sim_switch_stack:
+    .globl tulia_sim_switch_stack
+    .type tulia_sim_switch_stack, %function
+tulia_sim_switch_stack:
     stp x29, x30, [sp, #-160]!
     stp x19, x20, [sp, #16]
     stp x21, x22, [sp, #32]
@@ -78,24 +78,24 @@ slang_sim_switch_stack:
     ldp d14, d15, [sp, #144]
     ldp x29, x30, [sp], #160
     ret
-    .size slang_sim_switch_stack, .-slang_sim_switch_stack
+    .size tulia_sim_switch_stack, .-tulia_sim_switch_stack
 
-    .globl slang_sim_begin_stack
-    .type slang_sim_begin_stack, %function
-slang_sim_begin_stack:
+    .globl tulia_sim_begin_stack
+    .type tulia_sim_begin_stack, %function
+tulia_sim_begin_stack:
     mov x30, xzr
     br x19
-    .size slang_sim_begin_stack, .-slang_sim_begin_stack
+    .size tulia_sim_begin_stack, .-tulia_sim_begin_stack
     .popsection
 )");
 
 /// @brief First code on a new stack: calls what is in x19. Not for C++.
-extern "C" void slang_sim_begin_stack();
+extern "C" void tulia_sim_begin_stack();
 
-void* slang::rt::sim::prepare_stack(void* top, void (*entry)()) {
+void* tulia::rt::sim::prepare_stack(void* top, void (*entry)()) {
   // The 160 bytes that the switch takes back; the registers not named here start with 0.
   auto* const registers = static_cast<std::uintptr_t*>(top) - 20;
-  registers[1] = reinterpret_cast<std::uintptr_t>(&slang_sim_begin_stack); // x30
+  registers[1] = reinterpret_cast<std::uintptr_t>(&tulia_sim_begin_stack); // x30
   registers[2] = reinterpret_cast<std::uintptr_t>(entry);                  // x19
   return registers;
 }

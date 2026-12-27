@@ -8,7 +8,7 @@
 #include "runtime_attributes.hpp"
 #include "task_emitter.hpp"
 
-#include "slang/hir/module.hpp"
+#include "tulia/hir/module.hpp"
 
 #include <llvm/IR/Attributes.h>
 #include <llvm/IR/BasicBlock.h>
@@ -25,9 +25,9 @@
 #include <variant>
 #include <vector>
 
-namespace slang::codegen {
+namespace tulia::codegen {
 
-using namespace slang::hir;
+using namespace tulia::hir;
 
 llvm::Function* IrEmitter::emit_run_entry() {
   llvm::Function* entry = nullptr;
@@ -39,16 +39,16 @@ llvm::Function* IrEmitter::emit_run_entry() {
     std::vector<llvm::Function*> tests;
     tests.reserve(opts_.tests.size());
     for (const std::string& test : opts_.tests)
-      tests.push_back(emit_status_function("__slang_test." + test, test));
+      tests.push_back(emit_status_function("__tulia_test." + test, test));
     entry = emit_helper_fn(kRunEntry, i64_ty_, {}, [&](llvm::Function* fn) {
-      llvm::Value* index = builder_.CreateCall(rt_fn("slang_rt_test_index"), {});
+      llvm::Value* index = builder_.CreateCall(rt_fn("tulia_rt_test_index"), {});
       auto* none = llvm::BasicBlock::Create(ctx_, "none", fn);
       auto* choice = builder_.CreateSwitch(index, none, static_cast<unsigned>(tests.size()));
       for (std::size_t i = 0; i < tests.size(); ++i) {
         auto* block = llvm::BasicBlock::Create(ctx_, "test", fn);
         choice->addCase(llvm::ConstantInt::get(i64_ty_, i), block);
         builder_.SetInsertPoint(block);
-        builder_.CreateRet(builder_.CreateCall(rt_fn("slang_rt_test_status"),
+        builder_.CreateRet(builder_.CreateCall(rt_fn("tulia_rt_test_status"),
                                                {builder_.CreateCall(tests[i], {})}));
       }
       builder_.SetInsertPoint(none);
@@ -65,7 +65,7 @@ llvm::Function* IrEmitter::emit_status_function(const std::string& symbol,
   const TypeId ret = meta.ret_type;
   llvm::Function* status_of = emit_result_status(symbol + ".status", ret);
   return emit_helper_fn(symbol, i64_ty_, {}, [&](llvm::Function*) {
-    builder_.CreateCall(rt_fn("slang_rt_stack_watch"), {});
+    builder_.CreateCall(rt_fn("tulia_rt_stack_watch"), {});
     active_region_slot_ = create_entry_alloca(ptr_ty_, "__active_region");
     llvm::Value* no_region = llvm::ConstantPointerNull::get(ptr_ty_);
     builder_.CreateStore(no_region, active_region_slot_);
@@ -83,7 +83,7 @@ llvm::Function* IrEmitter::emit_status_function(const std::string& symbol,
       llvm::CallInst* frame = builder_.CreateCall(coro_fn_map_.at(target), args);
       frame->setIsNoInline();
       builder_.CreateRet(
-          builder_.CreateCall(rt_fn("slang_rt_coro_run_main"), {frame, status_of, place}));
+          builder_.CreateCall(rt_fn("tulia_rt_coro_run_main"), {frame, status_of, place}));
     } else {
       if (meta.allocates && target != "main")
         args.push_back(no_region);
@@ -145,4 +145,4 @@ void IrEmitter::emit_error_status(llvm::Value* res, TypeId type, std::uint32_t e
   builder_.CreateRet(builder_.CreateZExt(is_err, i64_ty_));
 }
 
-} // namespace slang::codegen
+} // namespace tulia::codegen
