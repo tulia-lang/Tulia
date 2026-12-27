@@ -697,9 +697,9 @@ void Generator::make_const_oracle() {
                                                         "3.75", "4.0",  "-0.25"};
   const std::string_view fa = kHalfFloats[choices_.below(kHalfFloats.size())];
   const std::string_view fb = kHalfFloats[choices_.below(kHalfFloats.size())];
-  const std::string ci = fresh("k_int_");
-  const std::string cf = fresh("k_flt_");
-  const std::string cb = fresh("k_bool_");
+  const std::string ci = fresh("K_INT_");
+  const std::string cf = fresh("K_FLT_");
+  const std::string cb = fresh("K_BOOL_");
   declarations_ += std::format(
       "const {}: i64 = (({}) * ({}) + ({})) - (({}) / ({})) + (1 << {});\n", ci, a, b, c, a, b, c);
   declarations_ += std::format("const {}: f64 = ({}) * ({}) + ({}) - ({});\n", cf, fa, fb, fa, fb);
@@ -785,29 +785,30 @@ void Generator::make_bigint_oracle() {
   const std::uint32_t exp = choices_.below(12);
   const std::uint64_t wlo = choices_.bits(8);
   const std::uint64_t whi = choices_.bits(4);
-  oracles_ += std::format("    {{ var ba: i64 = {}; var bb: i64 = {}; var be: i64 = {};\n"
-                          "      if ((ba + bb) as bigint) != (ba as bigint) + (bb as bigint) {{ "
-                          "panic(\"big add\"); }}\n"
-                          "      if ((ba * bb) as bigint) != (ba as bigint) * (bb as bigint) {{ "
-                          "panic(\"big mul\"); }}\n"
-                          "      if ((ba / bb) as bigint) != (ba as bigint) / (bb as bigint) {{ "
-                          "panic(\"big div\"); }}\n"
-                          "      if ((ba % bb) as bigint) != (ba as bigint) % (bb as bigint) {{ "
-                          "panic(\"big mod\"); }}\n"
-                          "      const pbase: i64 = (ba % 5) + 2;\n"
-                          "      if ((pbase ** be) as bigint) != ((pbase as bigint) ** (be as "
-                          "bigint)) {{ panic(\"big pow\"); }}\n"
-                          "      var w1: u192 = (({} as u192) << 128) | ({} as u192);\n"
-                          "      var w2: u192 = ({} as u192) + 7;\n"
-                          "      if ((w1 + w2) as bigint) != (w1 as bigint) + (w2 as bigint) {{ "
-                          "panic(\"wide big add\"); }}\n"
-                          "      if ((w1 / w2) as bigint) != (w1 as bigint) / (w2 as bigint) {{ "
-                          "panic(\"wide big div\"); }}\n"
-                          "      if ((w1 % w2) as bigint) != (w1 as bigint) % (w2 as bigint) {{ "
-                          "panic(\"wide big mod\"); }}\n"
-                          "      const wr = w1.rotl(17 as u192);\n"
-                          "      if wr.rotr(17 as u192) != w1 {{ panic(\"wide rot\"); }} }}\n",
-                          a, b, exp, whi, wlo, b);
+  oracles_ += std::format(
+      "    {{ var ba: i64 = {}; var bb: i64 = {}; var be: i64 = {};\n"
+      "      if ((ba + bb) as bigint) != (ba as bigint) + (bb as bigint) {{ "
+      "panic(\"big add\"); }}\n"
+      "      if ((ba * bb) as bigint) != (ba as bigint) * (bb as bigint) {{ "
+      "panic(\"big mul\"); }}\n"
+      "      if ((ba / bb) as bigint) != (ba as bigint) / (bb as bigint) {{ "
+      "panic(\"big div\"); }}\n"
+      "      if ((ba % bb) as bigint) != (ba as bigint) % (bb as bigint) {{ "
+      "panic(\"big mod\"); }}\n"
+      "      const pbase: i64 = (ba % 5) + 2;\n"
+      "      if ((pbase ** be) as bigint) != ((pbase as bigint) ** (be as "
+      "bigint)) {{ panic(\"big pow\"); }}\n"
+      "      var bi_w1: u192 = (({} as u192) << 128) | ({} as u192);\n"
+      "      var bi_w2: u192 = ({} as u192) + 7;\n"
+      "      if ((bi_w1 + bi_w2) as bigint) != (bi_w1 as bigint) + (bi_w2 as bigint) {{ "
+      "panic(\"wide big add\"); }}\n"
+      "      if ((bi_w1 / bi_w2) as bigint) != (bi_w1 as bigint) / (bi_w2 as bigint) {{ "
+      "panic(\"wide big div\"); }}\n"
+      "      if ((bi_w1 % bi_w2) as bigint) != (bi_w1 as bigint) % (bi_w2 as bigint) {{ "
+      "panic(\"wide big mod\"); }}\n"
+      "      const bi_wr = bi_w1.rotl(17 as u192);\n"
+      "      if bi_wr.rotr(17 as u192) != bi_w1 {{ panic(\"wide rot\"); }} }}\n",
+      a, b, exp, whi, wlo, b);
 }
 
 std::string Generator::fresh(std::string_view prefix) {
