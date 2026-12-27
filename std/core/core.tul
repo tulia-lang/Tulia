@@ -258,9 +258,49 @@ pub fun compare![T: Ord](a: *T, b: *T) -> Ordering {
     return a.* <=> b.*;
 }
 
+/// Returns the smaller of `a` and `b`.
+pub fun min![T: Ord](a: T, b: T) -> T {
+    if a <= b {
+        return move a;
+    }
+    return move b;
+}
+
+/// Returns the larger of `a` and `b`.
+pub fun max![T: Ord](a: T, b: T) -> T {
+    if a >= b {
+        return move a;
+    }
+    return move b;
+}
+
+/// Restricts `x` to `[lo, hi]`. Panics when `lo > hi`.
+pub fun clamp![T: Ord](x: T, lo: T, hi: T) -> T {
+    if lo > hi {
+        panic("clamp bounds are invalid");
+    }
+    if x < lo {
+        return move lo;
+    }
+    if x > hi {
+        return move hi;
+    }
+    return move x;
+}
+
 /// Orders floats where each needs a place, as for sorting: by value, and every NaN
 /// after all numbers.
 pub fun compare_floats(a: *f64, b: *f64) -> Ordering {
+    const a_is_nan = a.* != a.*;
+    const b_is_nan = b.* != b.*;
+    if a_is_nan or b_is_nan {
+        return a_is_nan <=> b_is_nan;
+    }
+    return if a.* < b.* { yield Ordering.Less; } else if a.* > b.* { yield Ordering.Greater; } else { yield Ordering.Equal; };
+}
+
+/// Orders `f32` values by value, with every NaN after all numbers.
+pub fun compare_f32(a: *f32, b: *f32) -> Ordering {
     const a_is_nan = a.* != a.*;
     const b_is_nan = b.* != b.*;
     if a_is_nan or b_is_nan {

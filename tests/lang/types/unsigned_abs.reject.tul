@@ -1,0 +1,7 @@
+// Unsigned integers do not have `.abs()`.
+
+fun main() {
+    const x: u64 = 5;
+    const y = x.abs(); //~ S0030
+    println(y);
+}

@@ -63,7 +63,8 @@ std::optional<TypeId> StaticCalls::named_type(const ast::Expr* target, std::stri
   if (const auto param = sema_.cur_type_env_->find(std::string(id->name));
       param != sema_.cur_type_env_->end())
     return param->second;
-  if (method != "from_str" && method != "min" && method != "max")
+  if (method != "from_str" && method != "min" && method != "max" && method != "infinity" &&
+      method != "nan" && method != "from_bits")
     return std::nullopt;
   if (!is_number_name(id->name))
     return std::nullopt;
@@ -129,6 +130,47 @@ std::unique_ptr<HirExpr> StaticCalls::lower(const ast::FieldExpr& fld, CallSite&
         .type = *type,
         .span = site.span,
         .kind = HirFloatLit{.value = is_max ? bound : -bound},
+    });
+  } else if ((fld.field == "infinity" || fld.field == "nan") &&
+             std::holds_alternative<FloatType>(kind)) {
+    if (!site.args.empty()) {
+      sema_.diag_.report(Code::S0016, support::format("'{}' takes no arguments", fld.field),
+                         site.span);
+      return sema_.error_expr(site.span);
+    }
+    const double val = fld.field == "infinity" ? std::numeric_limits<double>::infinity()
+                                               : std::numeric_limits<double>::quiet_NaN();
+    return std::make_unique<HirExpr>(HirExpr{
+        .type = *type,
+        .span = site.span,
+        .kind = HirFloatLit{.value = val},
+    });
+  } else if (fld.field == "from_bits" && std::holds_alternative<FloatType>(kind)) {
+    if (site.args.size() != 1) {
+      sema_.diag_.report(
+          Code::S0016,
+          support::format("'from_bits' expects 1 argument(s), got {}", site.args.size()),
+          site.span);
+      return sema_.error_expr(site.span);
+    }
+    const auto& fl = std::get<FloatType>(kind);
+    const TypeId bits_ty = fl.bits == 32 ? sema_.mod_.types.intern_unsigned(32) : types.u64_ty();
+    auto bits = sema_.lower_expr(site.args[0], bits_ty);
+    if (bits->type != bits_ty) {
+      if (bits->type != types.error_ty())
+        sema_.diag_.report(Code::S0010,
+                           support::format("the argument of 'from_bits' must be '{}', not '{}'",
+                                           types.to_string(bits_ty), types.to_string(bits->type)),
+                           bits->span, "convert it with 'as'");
+      return sema_.error_expr(site.span);
+    }
+    HirCall hc;
+    hc.callee_name = "$tulia_f_from_bits";
+    hc.args.push_back(std::move(bits));
+    return std::make_unique<HirExpr>(HirExpr{
+        .type = *type,
+        .span = site.span,
+        .kind = std::move(hc),
     });
   }
   sema_.report_once(Code::S0030,

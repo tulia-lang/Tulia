@@ -1,0 +1,50 @@
+// Tests integer built-in methods (abs, min, max, clamp, checked_pow, saturating_add/sub)
+// and generic core.min / core.max / core.clamp.
+
+import std.core;
+
+fun main() {
+    // abs on signed integers
+    assert((-42).abs() == 42);
+    assert((42).abs() == 42);
+    assert((0).abs() == 0);
+    const tiny: i8 = -127;
+    assert(tiny.abs() == 127);
+
+    // min / max / clamp on signed and unsigned
+    assert((-5).min(3) == -5);
+    assert((-5).max(3) == 3);
+    assert((10 as u8).min(20) == 10);
+    assert((10 as u8).max(20) == 20);
+    assert((15).clamp(0, 10) == 10);
+    assert((-3).clamp(0, 10) == 0);
+    assert((7).clamp(0, 10) == 7);
+    assert((250 as u8).clamp(10, 200) == 200);
+
+    // checked_pow
+    assert((2).checked_pow(0) == Option![i64].Some(1));
+    assert((2).checked_pow(10) == Option![i64].Some(1024));
+    assert((-3).checked_pow(3) == Option![i64].Some(-27));
+    assert((-3).checked_pow(4) == Option![i64].Some(81));
+    assert((2 as u8).checked_pow(7) == Option![u8].Some(128));
+    assert((2 as u8).checked_pow(8) == Option![u8].None);
+    assert((10 as i8).checked_pow(3) == Option![i8].None);
+    assert((1 as i8).checked_pow(1000) == Option![i8].Some(1));
+    assert((0 as i64).checked_pow(0) == Option![i64].Some(1));
+    assert((0 as i64).checked_pow(5) == Option![i64].Some(0));
+
+    // saturating_add / saturating_sub
+    assert((250 as u8).saturating_add(20) == 255);
+    assert((10 as u8).saturating_sub(20) == 0);
+    assert((120 as i8).saturating_add(20) == 127);
+    assert((-120 as i8).saturating_sub(20) == -128);
+    assert((100).saturating_add(50) == 150);
+    assert((100).saturating_sub(150) == -50);
+
+    // Generic core.min / core.max / core.clamp
+    assert(core.min("apple", "banana") == "apple");
+    assert(core.max("apple", "banana") == "banana");
+    assert(core.clamp("zebra", "b", "m") == "m");
+    assert(core.clamp("ant", "b", "m") == "b");
+    assert(core.clamp("cat", "b", "m") == "cat");
+}

@@ -231,6 +231,8 @@ std::string NameLookup::near_member(TypeId owner, std::string_view member) const
         near.offer(name);
   } else if (mod_.types.is_fixed_int(owner)) {
     IntegerMethods::offer_names(near);
+  } else if (std::holds_alternative<FloatType>(kind)) {
+    IntegerMethods::offer_float_names(near);
   }
   return near.hint();
 }
