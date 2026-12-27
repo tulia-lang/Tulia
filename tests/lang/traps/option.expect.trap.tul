@@ -1,0 +1,8 @@
+//@ trap: RT0014
+// `Option.expect(msg)` traps with RT0014 when `None`.
+
+fun main() {
+    const x: Option![i64] = Option![i64].None;
+    const v = x.expect("value was missing");
+    println(f"{v}");
+}
