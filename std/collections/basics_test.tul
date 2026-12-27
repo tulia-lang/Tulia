@@ -1,0 +1,179 @@
+/// @file std/collections/basics_test.tul
+/// @brief Tests for everyday Vec, Deque, HashMap, Entry, and HashSet methods (owned, non-Dup,
+/// and region-allocated elements).
+
+import std.core;
+
+/// Non-Dup owned struct with a drop counter.
+struct Tracked {
+    id: i64;
+    drops: *core.Cell![i64];
+
+    pub fun drop(self: *mut Self) {
+        self.drops.set(self.drops.get() + 1);
+    }
+}
+
+@[test]
+fun vec_everyday_methods_and_non_dup() {
+    const drops = core.Cell(0);
+    {
+        var v = Vec![Tracked]();
+        assert(v.first().is_none() and v.last().is_none());
+        v.push(Tracked.{ id: 1, drops: drops.& });
+        v.push(Tracked.{ id: 3, drops: drops.& });
+        v.insert(1, Tracked.{ id: 2, drops: drops.& });
+        v.insert(0, Tracked.{ id: 0, drops: drops.& });
+        v.insert(4, Tracked.{ id: 4, drops: drops.& });
+        assert(v.len() == 5);
+        assert(v.first().expect("first").id == 0);
+        assert(v.last().expect("last").id == 4);
+
+        const mid = v.remove(2);
+        assert(mid.id == 2);
+        // [0, 1, 3, 4]
+        const swapped = v.swap_remove(1);
+        assert(swapped.id == 1);
+        // [0, 4, 3]
+        v.reverse();
+        // [3, 4, 0]
+        assert(v[0].id == 3 and v[1].id == 4 and v[2].id == 0);
+
+        v.retain(fun(t: *Tracked) -> bool { return t.id >= 3; });
+        // [3, 4]; id 0 was dropped inside retain
+        assert(v.len() == 2);
+        assert(v[0].id == 3 and v[1].id == 4);
+    }
+    assert(drops.get() == 5);
+
+    // Owned String elements + contains with Lent![String] (`str`)
+    var words = Vec![String].from([String("alpha"), String("beta"), String("gamma")]);
+    assert(words.contains("beta"));
+    assert(not words.contains("delta"));
+    words.first_mut().expect("first").extend("!");
+    words.last_mut().expect("last").extend("?");
+    assert(words[0] == "alpha!" and words[2] == "gamma?");
+}
+
+@[test]
+fun deque_everyday_methods_with_wraparound() {
+    var d = Deque![i64]();
+    assert(d.cap() == 0 and d.first().is_none() and d.last().is_none());
+    d.push_back(2);
+    d.push_back(3);
+    d.push_front(1);
+    d.push_front(0);
+    // Ring wrapped around! Elements are [0, 1, 2, 3].
+    assert(d.cap() >= 4);
+    assert(d.first().expect("first").* == 0);
+    assert(d.last().expect("last").* == 3);
+    assert(d.contains(2) and not d.contains(99));
+
+    d.insert(2, 99);
+    // [0, 1, 99, 2, 3]
+    assert(d.len() == 5 and d[2] == 99);
+    assert(d.remove(2) == 99);
+    // [0, 1, 2, 3]
+    d.swap(0, 3);
+    // [3, 1, 2, 0]
+    assert(d[0] == 3 and d[3] == 0);
+    d.reverse();
+    // [0, 2, 1, 3]
+    assert(d[0] == 0 and d[1] == 2 and d[2] == 1 and d[3] == 3);
+    d.retain(fun(x: *i64) -> bool { return x.* % 2 == 0; });
+    // [0, 2]
+    assert(d.len() == 2 and d[0] == 0 and d[1] == 2);
+    d.truncate(1);
+    assert(d.len() == 1 and d[0] == 0);
+
+    // Owned String deque
+    var sd = Deque![String].from([String("one"), String("two")]);
+    assert(sd.contains("one") and not sd.contains("three"));
+}
+
+@[test]
+fun hashmap_entry_keys_values_retain_and_regions() {
+    var counts = HashMap![String, i64]();
+    counts.reserve(16);
+    assert(counts.cap() >= 16);
+
+    // Single-probe entry: insert and modify in place
+    const words: [5]str = ["apple", "banana", "apple", "cherry", "apple"];
+    for w <- words {
+        const slot = counts.entry(String(w)).or_insert(0);
+        slot.* += 1;
+    }
+    assert(counts["apple"] == 3);
+    assert(counts["banana"] == 1);
+    assert(counts["cherry"] == 1);
+
+    // and_modify + or_insert_with
+    _ = counts.entry(String("banana")).and_modify(fun(v: *mut i64) { v.* += 10; }).or_insert_with(fun() -> i64 { return 99; });
+    _ = counts.entry(String("date")).and_modify(fun(v: *mut i64) { v.* += 10; }).or_insert_with(fun() -> i64 { return 42; });
+    assert(counts["banana"] == 11);
+    assert(counts["date"] == 42);
+
+    // entry.get / entry.remove
+    assert(counts.entry(String("date")).remove() == Option![i64].Some(42));
+    assert(not counts.contains("date"));
+
+    // keys, values, values_mut
+    var key_count: usize = 0;
+    for _ <- counts.keys() {
+        key_count += 1;
+    }
+    assert(key_count == 3);
+    var sum: i64 = 0;
+    for v <- counts.values() {
+        sum += v;
+    }
+    assert(sum == 15);
+    for v <- counts.values_mut() {
+        v.* *= 2;
+    }
+    assert(counts["apple"] == 6 and counts["banana"] == 22 and counts["cherry"] == 2);
+
+    // retain
+    counts.retain(fun(_: *String, v: *mut i64) -> bool { return v.* >= 6; });
+    assert(counts.len() == 2 and not counts.contains("cherry"));
+
+    // Region-allocated map
+    region r {
+        var local = HashMap![str, i64]();
+        local.entry("k").or_insert(7).* += 3;
+        assert(local["k"] == 10);
+    }
+}
+
+@[test]
+fun hashset_everyday_and_set_algebra() {
+    var a = HashSet![i64].from([1, 2, 3]);
+    var b = HashSet![i64].from([2, 3, 4]);
+    a.reserve(10);
+    assert(a.cap() >= 10);
+
+    // Dup and ==
+    const a_copy = a.dup();
+    assert(a == a_copy and a != b);
+
+    // Set relations
+    const sub = HashSet![i64].from([1, 2]);
+    const disj = HashSet![i64].from([9, 10]);
+    assert(sub.is_subset(a.&));
+    assert(a.is_superset(sub.&));
+    assert(not a.is_subset(b.&));
+    assert(a.is_disjoint(disj.&));
+    assert(not a.is_disjoint(b.&));
+
+    // Set algebra
+    assert(a.union(b.&) == HashSet![i64].from([1, 2, 3, 4]));
+    assert(a.intersection(b.&) == HashSet![i64].from([2, 3]));
+    assert(a.difference(b.&) == HashSet![i64].from([1]));
+    assert(a.symmetric_difference(b.&) == HashSet![i64].from([1, 4]));
+
+    // retain & clear
+    a.retain(fun(x: *i64) -> bool { return x.* != 2; });
+    assert(a == HashSet![i64].from([1, 3]));
+    a.clear();
+    assert(a.is_empty());
+}

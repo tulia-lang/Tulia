@@ -203,6 +203,259 @@ pub fun HashMap![K, V].is_empty(self: *Self) -> bool {
     return self.len() == 0;
 }
 
+/// Reserves room for at least `extra` more entries without rehashing.
+@[unsafe]
+pub fun HashMap![K, V].reserve(self: *mut Self, extra: usize) {
+    self.arena.check();
+    const needed = self.length.checked_add(extra).unwrap_or(-1 as usize);
+    if needed > self.cap() {
+        self.rehash(slots_for(needed));
+    }
+}
+
+/// Keeps only the entries for which `pred` returns `true`, dropping the rest.
+@[unsafe]
+pub fun HashMap![K, V].retain(self: *mut Self, pred: fun(*K, *mut V) -> bool) {
+    self.arena.check();
+    for var i: usize = 0; i < self.slots; i += 1 {
+        if self.state(i) == 1 {
+            if not pred(self.key_slot(i) as *K, self.val_slot(i) as *mut V) {
+                self.mark_deleted(i);
+                self.length -= 1;
+                self.tombstones += 1;
+                drop_in_place![K](self.key_slot(i));
+                drop_in_place![V](self.val_slot(i));
+            }
+        }
+    }
+}
+
+/// Zero-allocation iterator over borrowed keys of a `HashMap`.
+pub struct MapKeys![K: Eq + Hash, V] {
+    map: *HashMap![K, V];
+    idx: usize;
+
+    @[unsafe]
+    pub fun next(self: *mut Self) -> Option![*K] {
+        self.map.arena.check();
+        for self.idx < self.map.slots {
+            const i = self.idx;
+            self.idx += 1;
+            if self.map.state(i) == 1 {
+                return Option![*K].Some(self.map.key_slot(i) as *K);
+            }
+        }
+        return Option![*K].None;
+    }
+}
+
+/// Zero-allocation iterator over borrowed values of a `HashMap`.
+pub struct MapValues![K: Eq + Hash, V] {
+    map: *HashMap![K, V];
+    idx: usize;
+
+    @[unsafe]
+    pub fun next(self: *mut Self) -> Option![*V] {
+        self.map.arena.check();
+        for self.idx < self.map.slots {
+            const i = self.idx;
+            self.idx += 1;
+            if self.map.state(i) == 1 {
+                return Option![*V].Some(self.map.val_slot(i) as *V);
+            }
+        }
+        return Option![*V].None;
+    }
+}
+
+/// Zero-allocation iterator over mutably borrowed values of a `HashMap`.
+pub struct MapValuesMut![K: Eq + Hash, V] {
+    map: *mut HashMap![K, V];
+    idx: usize;
+
+    @[unsafe]
+    pub fun next(self: *mut Self) -> Option![*mut V] {
+        self.map.arena.check();
+        for self.idx < self.map.slots {
+            const i = self.idx;
+            self.idx += 1;
+            if self.map.state(i) == 1 {
+                return Option![*mut V].Some(self.map.val_slot(i) as *mut V);
+            }
+        }
+        return Option![*mut V].None;
+    }
+}
+
+/// Returns an iterator over the keys of the map.
+pub fun HashMap![K, V].keys(self: *Self) -> MapKeys![K, V] {
+    return MapKeys![K, V].{ map: self, idx: 0 };
+}
+
+/// Returns an iterator over the values of the map.
+pub fun HashMap![K, V].values(self: *Self) -> MapValues![K, V] {
+    return MapValues![K, V].{ map: self, idx: 0 };
+}
+
+/// Returns an iterator over mutable references to the values of the map.
+pub fun HashMap![K, V].values_mut(self: *mut Self) -> MapValuesMut![K, V] {
+    return MapValuesMut![K, V].{ map: self, idx: 0 };
+}
+
+/// Single-probe entry handle into a `HashMap`, returned by `map.entry(key)`.
+pub struct Entry![K: Eq + Hash, V] {
+    map: *mut HashMap![K, V];
+    slot: usize;
+    hash: u64;
+    key: Option![K];
+    occupied: bool;
+
+    /// Whether the key is already present in the map.
+    pub fun is_occupied(self: *Self) -> bool {
+        return self.occupied;
+    }
+
+    /// Inserts `val` into a vacant entry and returns a mutable pointer to its slot.
+    @[unsafe]
+    fun insert_vacant(self: Self, val: V) -> *mut V {
+        var me = move self;
+        const m_raw = me.map as RawPtr;
+        const m = m_raw as *mut HashMap![K, V];
+        var idx = me.slot;
+        const hash = me.hash;
+        const k = me.key.take().expect("vacant entry holds key");
+        if m.slots == 0 or m.length + m.tombstones + 1 > m.cap() {
+            m.rehash(if (m.length + 1) * 2 > m.cap() { yield core.grown(m.slots, LEAST_SLOTS); } else { yield m.slots; });
+            idx = m.claim_slot(hash);
+        } else {
+            if m.state(idx) == 2 {
+                m.tombstones -= 1;
+            }
+            ptr_write![u8](ptr_offset(m.states, idx), (hash >> 57) as u8);
+            m.length += 1;
+        }
+        ptr_write![K](m.key_slot(idx), move k);
+        ptr_write![V](m.val_slot(idx), move val);
+        return m.val_slot(idx) as *mut V;
+    }
+
+    /// Ensures a value is in the entry by inserting `default` if empty, and returns a mutable
+    /// reference to the value.
+    @[unsafe]
+    pub fun or_insert(self: Self, default: V) -> *mut V {
+        if self.occupied {
+            return self.map.val_slot(self.slot) as *mut V;
+        }
+        return (move self).insert_vacant(move default);
+    }
+
+    /// Ensures a value is in the entry by calling `f` if empty, and returns a mutable reference.
+    @[unsafe]
+    pub fun or_insert_with(self: Self, f: fun() -> V) -> *mut V {
+        if self.occupied {
+            return self.map.val_slot(self.slot) as *mut V;
+        }
+        return (move self).insert_vacant(f());
+    }
+
+    /// Runs `f` on the existing value if occupied, then returns the entry for chaining.
+    @[unsafe]
+    pub fun and_modify(self: Self, f: fun(*mut V) -> ()) -> Self {
+        if self.occupied {
+            f(self.map.val_slot(self.slot) as *mut V);
+        }
+        return move self;
+    }
+
+    /// Lends the value if occupied.
+    @[unsafe]
+    pub fun get(self: *Self) -> Option![*V] {
+        if not self.occupied {
+            return Option![*V].None;
+        }
+        return Option![*V].Some(self.map.val_slot(self.slot) as *V);
+    }
+
+    /// Lends the value mutably if occupied.
+    @[unsafe]
+    pub fun get_mut(self: *mut Self) -> Option![*mut V] {
+        if not self.occupied {
+            return Option![*mut V].None;
+        }
+        return Option![*mut V].Some(self.map.val_slot(self.slot) as *mut V);
+    }
+
+    /// Removes and returns the value if occupied.
+    @[unsafe]
+    pub fun remove(self: Self) -> Option![V] {
+        if not self.occupied {
+            return Option![V].None;
+        }
+        const m = self.map;
+        const idx = self.slot;
+        m.mark_deleted(idx);
+        m.length -= 1;
+        m.tombstones += 1;
+        drop_in_place![K](m.key_slot(idx));
+        return Option![V].Some(ptr_read![V](m.val_slot(idx)));
+    }
+}
+
+/// Probes the table once for `key` and returns an `Entry` for in-place inspection, modification,
+/// or insertion without hashing or searching twice.
+@[unsafe]
+pub fun HashMap![K, V].entry(self: *mut Self, key: K) -> Entry![K, V] {
+    self.arena.check();
+    const hash = core.hash_of_key(key.&, self.seed);
+    if self.slots == 0 {
+        return Entry![K, V].{
+            map: self,
+            slot: 0,
+            hash: hash,
+            key: Option![K].Some(move key),
+            occupied: false,
+        };
+    }
+    const tag = (hash >> 57) as u8;
+    const mask = self.slots / 8 - 1;
+    var g = (hash as usize) & mask;
+    var first_free = self.slots;
+    for var step: usize = 1; step <= mask + 1; step += 1 {
+        const group = self.group(g);
+        var hits = matching(group, tag);
+        for hits != 0 {
+            const idx = g * 8 + (hits.trailing_zeros() / 8) as usize;
+            if core.is_same_key(self.key_slot(idx) as *K, key.&) {
+                return Entry![K, V].{
+                    map: self,
+                    slot: idx,
+                    hash: hash,
+                    key: Option![K].None,
+                    occupied: true,
+                };
+            }
+            hits &= hits - 1;
+        }
+        if first_free == self.slots {
+            const free = group & HIGH_BITS;
+            if free != 0 {
+                first_free = g * 8 + (free.trailing_zeros() / 8) as usize;
+            }
+        }
+        if empties(group) != 0 {
+            break;
+        }
+        g = (g + step) & mask;
+    }
+    return Entry![K, V].{
+        map: self,
+        slot: first_free,
+        hash: hash,
+        key: Option![K].Some(move key),
+        occupied: false,
+    };
+}
+
 /// 1 when slot `idx` holds an entry, 0 when it was never used, 2 when its entry
 /// was removed.
 @[unsafe]
@@ -511,8 +764,86 @@ pub struct HashSet![T: Eq + Hash] {
         return self.inner.len();
     }
 
+    pub fun cap(self: *Self) -> usize {
+        return self.inner.cap();
+    }
+
     pub fun is_empty(self: *Self) -> bool {
         return self.len() == 0;
+    }
+
+    pub fun reserve(self: *mut Self, extra: usize) {
+        self.inner.reserve(extra);
+    }
+
+    pub fun clear(self: *mut Self) {
+        self.inner.clear();
+    }
+
+    /// Keeps only the elements for which `pred` returns `true`, dropping the rest.
+    @[unsafe]
+    pub fun retain(self: *mut Self, pred: fun(*T) -> bool) {
+        self.inner.arena.check();
+        for var i: usize = 0; i < self.inner.slots; i += 1 {
+            if self.inner.state(i) == 1 {
+                if not pred(self.inner.key_slot(i) as *T) {
+                    self.inner.mark_deleted(i);
+                    self.inner.length -= 1;
+                    self.inner.tombstones += 1;
+                    drop_in_place![T](self.inner.key_slot(i));
+                    drop_in_place![u8](self.inner.val_slot(i));
+                }
+            }
+        }
+    }
+
+    /// Whether every element of `self` is also in `other`.
+    @[unsafe]
+    pub fun is_subset(self: *Self, other: *Self) -> bool {
+        self.inner.arena.check();
+        other.inner.arena.check();
+        if self.len() > other.len() {
+            return false;
+        }
+        for var i: usize = 0; i < self.inner.slots; i += 1 {
+            if self.inner.state(i) == 1 {
+                const k = self.inner.key_slot(i) as *T;
+                if other.inner.find(k) == other.inner.slots {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /// Whether every element of `other` is also in `self`.
+    pub fun is_superset(self: *Self, other: *Self) -> bool {
+        return other.is_subset(self);
+    }
+
+    /// Whether `self` and `other` share no elements.
+    @[unsafe]
+    pub fun is_disjoint(self: *Self, other: *Self) -> bool {
+        self.inner.arena.check();
+        other.inner.arena.check();
+        if self.len() <= other.len() {
+            for var i: usize = 0; i < self.inner.slots; i += 1 {
+                if self.inner.state(i) == 1 and other.inner.find(self.inner.key_slot(i) as *T) < other.inner.slots {
+                    return false;
+                }
+            }
+            return true;
+        }
+        for var i: usize = 0; i < other.inner.slots; i += 1 {
+            if other.inner.state(i) == 1 and self.inner.find(other.inner.key_slot(i) as *T) < self.inner.slots {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    op ==(self: *Self, other: *Self) -> bool {
+        return self.inner == other.inner;
     }
 
     pub fun insert(self: *mut Self, val: T) -> bool {
@@ -580,4 +911,89 @@ fits core.Dup for HashMap![K: Eq + Hash + core.Dup, V: core.Dup] {
         }
         return out;
     }
+}
+
+fits core.Dup for HashSet![T: Eq + Hash + core.Dup] {
+    @[unsafe]
+    fun dup(self: *Self) -> Self {
+        return HashSet![T].{ inner: self.inner.dup() };
+    }
+}
+
+/// Returns a new set with every element from `self` or `other`.
+@[unsafe]
+pub fun HashSet![T: Eq + Hash + core.Dup].union(self: *Self, other: *Self) -> Self {
+    self.inner.arena.check();
+    other.inner.arena.check();
+    var out = HashSet![T]@(region: active_region())(cap: self.len() + other.len());
+    for var i: usize = 0; i < self.inner.slots; i += 1 {
+        if self.inner.state(i) == 1 {
+            _ = out.insert((self.inner.key_slot(i) as *T).dup());
+        }
+    }
+    for var i: usize = 0; i < other.inner.slots; i += 1 {
+        if other.inner.state(i) == 1 {
+            _ = out.insert((other.inner.key_slot(i) as *T).dup());
+        }
+    }
+    return out;
+}
+
+/// Returns a new set with the elements present in both `self` and `other`.
+@[unsafe]
+pub fun HashSet![T: Eq + Hash + core.Dup].intersection(self: *Self, other: *Self) -> Self {
+    self.inner.arena.check();
+    other.inner.arena.check();
+    var out = HashSet![T]@(region: active_region())();
+    for var i: usize = 0; i < self.inner.slots; i += 1 {
+        if self.inner.state(i) == 1 {
+            const k = self.inner.key_slot(i) as *T;
+            if other.inner.find(k) < other.inner.slots {
+                _ = out.insert(k.dup());
+            }
+        }
+    }
+    return out;
+}
+
+/// Returns a new set with the elements in `self` that are not in `other`.
+@[unsafe]
+pub fun HashSet![T: Eq + Hash + core.Dup].difference(self: *Self, other: *Self) -> Self {
+    self.inner.arena.check();
+    other.inner.arena.check();
+    var out = HashSet![T]@(region: active_region())();
+    for var i: usize = 0; i < self.inner.slots; i += 1 {
+        if self.inner.state(i) == 1 {
+            const k = self.inner.key_slot(i) as *T;
+            if other.inner.find(k) == other.inner.slots {
+                _ = out.insert(k.dup());
+            }
+        }
+    }
+    return out;
+}
+
+/// Returns a new set with the elements in either `self` or `other`, but not both.
+@[unsafe]
+pub fun HashSet![T: Eq + Hash + core.Dup].symmetric_difference(self: *Self, other: *Self) -> Self {
+    self.inner.arena.check();
+    other.inner.arena.check();
+    var out = HashSet![T]@(region: active_region())();
+    for var i: usize = 0; i < self.inner.slots; i += 1 {
+        if self.inner.state(i) == 1 {
+            const k = self.inner.key_slot(i) as *T;
+            if other.inner.find(k) == other.inner.slots {
+                _ = out.insert(k.dup());
+            }
+        }
+    }
+    for var i: usize = 0; i < other.inner.slots; i += 1 {
+        if other.inner.state(i) == 1 {
+            const k = other.inner.key_slot(i) as *T;
+            if self.inner.find(k) == self.inner.slots {
+                _ = out.insert(k.dup());
+            }
+        }
+    }
+    return out;
 }

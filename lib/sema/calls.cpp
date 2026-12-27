@@ -326,7 +326,7 @@ std::unique_ptr<HirExpr> Calls::lower_value_call(const ast::CallExpr& call, sour
       ret_ty = ft->ret;
       // In a generic instance `()` may stand for a type parameter.
       hc.returns_nothing =
-          !is_coro_spawn && ret_ty == a_.mod_.types.void_ty() && !a_.cur_fn_->is_monomorphized;
+          !is_coro_spawn && ret_ty == a_.mod_.types.void_ty() && !a_.cur_fn_->is_instance;
       for (std::size_t i = 0; i < call.args.size(); ++i) {
         const TypeId pty = i < ft->params.size() ? ft->params[i] : kInvalidTypeId;
         hc.args.push_back(a_.lower_expr(call.args[i], pty));
