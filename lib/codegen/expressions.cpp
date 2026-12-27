@@ -84,8 +84,11 @@ llvm::Value* IrEmitter::emit_expr_kind(const HirExpr& node) {
         } else if constexpr (std::is_same_v<T, HirBoolLit>) {
           return llvm::ConstantInt::get(i1_ty_, e.value ? 1 : 0);
         } else if constexpr (std::is_same_v<T, HirLocalRef>) {
-          llvm::Value* val = builder_.CreateLoad(
-              local_types_[e.local_id], CleanupEmitter(*this).local_ptr(e.local_id), e.name);
+          llvm::Type* ty = local_types_[e.local_id];
+          llvm::Value* val = size_and_align(ty).size == 0
+                                 ? static_cast<llvm::Value*>(llvm::Constant::getNullValue(ty))
+                                 : static_cast<llvm::Value*>(builder_.CreateLoad(
+                                       ty, CleanupEmitter(*this).local_ptr(e.local_id), e.name));
           if (e.is_move)
             CleanupEmitter(*this).set_flag(local_flags_[e.local_id], false);
           return val;

@@ -1,0 +1,2 @@
+count=2 sum=183
+{"kind":"filtered","items":[{"name":"ada","score":95,"active":true},{"name":"grace","score":88,"active":true}]}

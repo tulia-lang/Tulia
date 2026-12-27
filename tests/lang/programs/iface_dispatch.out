@@ -1,0 +1,4 @@
+rect(3x4) area=12
+square(5) area=25
+dyn:rect(2x6)
+dyn:square(7)

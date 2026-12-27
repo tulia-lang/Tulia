@@ -7,6 +7,7 @@
 #include "channel_emitter.hpp"
 #include "cleanup.hpp"
 #include "coroutine_calls.hpp"
+#include "coroutine_frame.hpp"
 #include "formatting.hpp"
 #include "hashing.hpp"
 #include "intrinsics.hpp"
@@ -481,9 +482,11 @@ llvm::Value* CallEmitter::emit_inline_coro_call(const HirFunction& callee,
       ret_ty->isVoidTy() ? nullptr : e_.create_entry_alloca(ret_ty, "inline.result");
   mark_lifetime("llvm.lifetime.start.p0", result_slot);
   auto* done_bb = llvm::BasicBlock::Create(e_.ctx_, "inline.done", e_.cur_llvm_fn_);
+  auto* cancel_bb = llvm::BasicBlock::Create(e_.ctx_, "inline.cancel", e_.cur_llvm_fn_);
 
-  // Save per-HIR-function emission state while keeping the active coroutine frame and cleanup stack
-  // so cancellation on a suspending slow branch destroys both callee and caller locals.
+  // Save per-HIR-function emission state while keeping the active coroutine frame. Cancellation in
+  // the inlined body runs callee cleanups first and branches to `cancel_bb`, where caller cleanups
+  // (including caller `finally` blocks) are emitted with the caller's restored `FnState`.
   const HirFunction* saved_hir_fn = std::exchange(e_.cur_hir_fn_, &callee);
   auto saved_slots = std::move(e_.local_slots_);
   auto saved_alias = std::move(e_.alias_slots_);
@@ -493,6 +496,7 @@ llvm::Value* CallEmitter::emit_inline_coro_call(const HirFunction& callee,
   const HirExpr* saved_block_lived = std::exchange(e_.block_lived_, nullptr);
   auto saved_control = std::move(e_.control_stack_);
   llvm::BasicBlock* saved_ret_bb = std::exchange(e_.inline_return_bb_, done_bb);
+  llvm::BasicBlock* saved_cancel_bb = std::exchange(e_.inline_cancel_bb_, cancel_bb);
   llvm::AllocaInst* saved_ret_slot = std::exchange(e_.inline_result_slot_, result_slot);
   const std::size_t base_depth = e_.cleanups_.size();
   const std::size_t saved_cleanup_base = std::exchange(e_.inline_cleanup_base_, base_depth);
@@ -537,8 +541,19 @@ llvm::Value* CallEmitter::emit_inline_coro_call(const HirFunction& callee,
   e_.block_lived_ = saved_block_lived;
   e_.control_stack_ = std::move(saved_control);
   e_.inline_return_bb_ = saved_ret_bb;
+  e_.inline_cancel_bb_ = saved_cancel_bb;
   e_.inline_result_slot_ = saved_ret_slot;
   e_.inline_cleanup_base_ = saved_cleanup_base;
+
+  if (!cancel_bb->use_empty()) {
+    e_.builder_.SetInsertPoint(cancel_bb);
+    for (llvm::AllocaInst* slot : inlined_slots)
+      mark_lifetime("llvm.lifetime.end.p0", slot);
+    mark_lifetime("llvm.lifetime.end.p0", result_slot);
+    CoroutineFrame(e_).emit_continue_cancelled();
+  } else {
+    cancel_bb->eraseFromParent();
+  }
 
   e_.builder_.SetInsertPoint(done_bb);
   for (llvm::AllocaInst* slot : inlined_slots)

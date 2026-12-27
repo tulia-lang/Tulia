@@ -70,6 +70,12 @@ foreach(entry IN LISTS entries)
     endif()
 endforeach()
 set_tests_properties(lang.coroutines PROPERTIES LABELS timing)
+if(TEST lang.interactions)
+    set_tests_properties(lang.interactions PROPERTIES LABELS timing)
+endif()
+if(TEST lang.programs)
+    set_tests_properties(lang.programs PROPERTIES LABELS timing)
+endif()
 
 # The tests of std, in its own files; std has no warnings either
 add_test(

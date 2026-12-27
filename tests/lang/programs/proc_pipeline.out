@@ -1,0 +1,3 @@
+STEP greet ok=true out=hello-proc
+STEP check ok=true out=
+STEP math ok=true out=42

@@ -52,6 +52,7 @@ void Generator::statement() {
   case 5:
     return jump();
   case 6:
+    note("if_stmt");
     block(std::format("if {}", value(0)));
     body_.pop_back();
     body_ += choices_.below(2) != 0 ? " else" : "";
@@ -65,6 +66,7 @@ void Generator::statement() {
   case 8:
     return loop_over_array();
   case 9:
+    note("match_stmt");
     return match_statement();
   default:
     return block("");
@@ -86,6 +88,7 @@ void Generator::declare() {
   const bool can_change = choices_.below(3) != 0;
   const std::string name = fresh("v");
   if (has_zero(type) && choices_.chance(15)) {
+    note("declare_zero");
     line(std::format("var {}: {};", name, types_[type].name));
     variables_.push_back({name, type, true});
     return;
@@ -149,6 +152,7 @@ bool Generator::has_zero(TypeId id) const {
 void Generator::jump() {
   if (loops_ == 0)
     return assign();
+  note("break_continue");
   line(std::format("if {} {{ {}; }}", value(0), choices_.below(2) != 0 ? "continue" : "break"));
 }
 
@@ -161,12 +165,15 @@ void Generator::loop() {
   std::string head;
   switch (choices_.below(3)) {
   case 0:
+    note("loop_range");
     head = std::format("for {} <- (0 as {})..{}", i, type, count);
     break;
   case 1:
+    note("loop_counted");
     head = std::format("for var {0}: {1} = 0; {0} < {2}; {0} += 1", i, type, count);
     break;
   default:
+    note("loop_counted");
     head = std::format("for var {0}: {1} = {2}; {0} > 0; {0} -= 1", i, type, count);
     break;
   }
@@ -174,6 +181,7 @@ void Generator::loop() {
 }
 
 void Generator::long_loop() {
+  note("loop_long");
   constexpr std::array<std::uint32_t, 6> kCounts{0, 1, 300, 8191, 8192, 8200};
   const std::uint32_t count = kCounts[choices_.below(kCounts.size())];
   const std::string i = fresh("n");
@@ -203,6 +211,7 @@ void Generator::loop_over_array() {
   const TypeId type = any_type();
   if (types_[type].shape != Shape::Array)
     return loop();
+  note("loop_array");
   const std::string i = fresh("n");
   const std::string item = fresh("v");
   const std::string array = fresh("v");
@@ -253,8 +262,10 @@ void Generator::make_function() {
     f.params.push_back({fresh("p"), any_type(), has_default});
     const Param& p = f.params.back();
     params += std::format("{}{}: {}", params.empty() ? "" : ", ", p.name, types_[p.type].name);
-    if (has_default)
+    if (has_default) {
+      note("default_arg");
       params += " = " + value(p.type, kMostDepth - 1);
+    }
     // The defaults after it may read it.
     variables_.push_back({p.name, p.type, false});
   }
@@ -307,6 +318,62 @@ std::string Generator::specifier(TypeId type) {
                                                           : Formatted::Other);
 }
 
+void Generator::make_feature_mix() {
+  const std::int64_t seed_val = 1 + static_cast<std::int64_t>(choices_.below(20));
+  const bool early_break = choices_.below(2) != 0;
+  // 1. `if var` mutates a copy without changing the original Option.
+  note("if_var");
+  line(std::format("{{ const opt: Option![i64] = Option.Some({}); var seen: i64 = 0; "
+                   "if var Option.Some(x) = opt {{ x += 7; seen = x; }} "
+                   "println(f\"ifvar {{seen}} {{opt}}\"); }}",
+                   seed_val));
+  // 2. Composable `then` and `finally` with `break`/`continue` and mutation inside `finally`.
+  note("loop_then");
+  note("loop_finally");
+  line(std::format("{{ var acc: i64 = 0; var fin: i64 = 0; "
+                   "for i <- 0..4 {{ acc += i; if {} and i == 2 {{ break; }} }} "
+                   "then {{ acc += 100; }} finally {{ fin = acc + {}; }} "
+                   "println(f\"loop {{acc}} {{fin}}\"); }}",
+                   early_break ? "true" : "false", seed_val));
+  // 3. Owned container fields (`String`, `Vec`, `HashMap`, `Deque`), mutating method, destructor.
+  note("owned_fields_drop");
+  line(std::format("{{ var bag = OwnedBag.{{ label: String(\"b\"), "
+                   "items: collections.Vec![String](), "
+                   "counts: collections.HashMap![String, i64](), "
+                   "queue: collections.Deque![i64](), total: 0 }}; "
+                   "bag.bump(\"x\", {}); bag.bump(\"y\", {}); "
+                   "println(f\"bag {{bag.total}} {{bag.items.len()}} {{bag.queue.len()}}\"); }}",
+                   seed_val, seed_val + 3));
+  // 4. `?` operator error propagation.
+  note("try_op");
+  line(std::format("{{ const r1 = try_chain({}, 2); const r2 = try_chain({}, 0); "
+                   "println(f\"try {{r1.is_ok()}} {{r2.is_err()}}\"); }}",
+                   seed_val * 2, seed_val));
+  // 5. Capturing closure spawned inside `cor` task + `select` over channels.
+  note("coro_closure");
+  note("select_stmt");
+  line(std::format("{{ const ch = Chan![i64](cap: 2); const base: i64 = {}; "
+                   "const work = fun[base](c: Chan![i64]) -> i64 {{ "
+                   "c <- base + 5; return base * 2; }}; "
+                   "const t = cor work(ch); "
+                   "var got: i64 = 0; "
+                   "select {{ const v <- ch {{ got = v; }} }} "
+                   "const done = wait t; "
+                   "println(f\"sel {{got}} {{done}}\"); }}",
+                   seed_val));
+  // 6. `region` combined with `cor` task and `Chan` (owned summary returned across boundary).
+  note("region_channel");
+  line(std::format("{{ const ch = Chan![String](cap: 1); "
+                   "const t = cor fun(c: Chan![String]) {{ "
+                   "const out = region r {{ "
+                   "var v = collections.Vec![i64]@(region: r)(); "
+                   "v.push({}); v.push({}); "
+                   "yield f\"reg:{{v[0] + v[1]}}\"; }}; "
+                   "c <- move out; }}(ch); "
+                   "const msg = <- ch; wait t; println(msg); }}",
+                   seed_val, seed_val + 1));
+}
+
 void Generator::make_main() {
   variables_.clear();
   cost_ = 1;
@@ -321,10 +388,15 @@ void Generator::make_main() {
         continue;
       cost_ += f.cost;
       // In a coroutine its loops ask whether to yield, and must not compute anything else for that.
-      line(std::format("println(f\"{{{}{}({}){}}}\");", choices_.below(2) != 0 ? "wait cor " : "",
-                       f.name, arguments(f, kMostDepth - 1), specifier(f.result)));
+      const bool as_coro = choices_.below(2) != 0;
+      if (as_coro)
+        note("coro_call");
+      line(std::format("println(f\"{{{}{}({}){}}}\");", as_coro ? "wait cor " : "", f.name,
+                       arguments(f, kMostDepth - 1), specifier(f.result)));
     }
   }
+  make_feature_mix();
+  body_ += oracles_;
   body_ += probes_;
   for (const Variable& v : variables_)
     line(std::format("println(f\"{{{}{}}}\");", v.name, specifier(v.type)));

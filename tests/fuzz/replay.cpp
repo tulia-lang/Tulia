@@ -135,6 +135,7 @@ int main(int argc, char* argv[]) {
   std::size_t shard_total = 1;
   bool print = false;
   bool list_only = false;
+  bool generate_only = false;
   bool unused = false;
   for (const std::string_view arg : args.subspan(2)) {
     if (arg.starts_with("--random=")) {
@@ -158,6 +159,8 @@ int main(int argc, char* argv[]) {
       print = true;
     } else if (arg == "--list") {
       list_only = true;
+    } else if (arg == "--generate-only") {
+      generate_only = true;
     } else if (arg == "--unused") {
       unused = true;
     } else {
@@ -168,9 +171,10 @@ int main(int argc, char* argv[]) {
   const std::size_t files = inputs.size();
   std::size_t checked = 0;
   int failures = 0;
-  Tally tally = target == "references" ? empty_tally()
-                : target == "rejected" ? empty_mistake_tally()
-                                       : Tally{};
+  Tally tally = target == "programs"     ? empty_program_tally()
+                : target == "references" ? empty_tally()
+                : target == "rejected"   ? empty_mistake_tally()
+                                         : Tally{};
   Watchdog watchdog;
   for (std::size_t i = 0; i < files + count; ++i) {
     if (i % shard_total != shard_index)
@@ -178,6 +182,8 @@ int main(int argc, char* argv[]) {
     ++checked;
     std::string input;
     Mistake mistake;
+    MultiModuleProgram multi_mod;
+    bool has_multi_mod = false;
     std::string name = "input " + std::to_string(i + 1);
     if (i < files) {
       if (list_only) {
@@ -202,7 +208,11 @@ int main(int argc, char* argv[]) {
       const auto bytes = random_bytes(number, target == "frontend" ? 64 : 16384);
       Choices choices(bytes);
       if (target == "programs") {
-        input = generate_program(choices);
+        input = generate_program(choices, &tally);
+        if ((i - files) % 4 == 0) {
+          multi_mod = generate_multi_module_program(choices, &tally);
+          has_multi_mod = true;
+        }
       } else if (target == "references") {
         watchdog.start(name);
         input = generate_references(choices, is_accepted, tally);
@@ -214,13 +224,17 @@ int main(int argc, char* argv[]) {
         input = change_tokens(inputs[random() % files], inputs[random() % files], choices);
       }
     }
+    if (generate_only)
+      continue;
     watchdog.start(name);
     if (print)
       std::cout << "// " << name << ", " << resident_mb() << " MB\n" << input << '\n' << std::flush;
-    const std::string wrong = target == "programs"     ? check_program(input)
-                              : target == "references" ? check_references(input)
-                              : target == "rejected"   ? check_rejected(mistake)
-                                                       : check_text(input, &tally);
+    std::string wrong = target == "programs"     ? check_program(input)
+                        : target == "references" ? check_references(input)
+                        : target == "rejected"   ? check_rejected(mistake)
+                                                 : check_text(input, &tally);
+    if (wrong.empty() && has_multi_mod)
+      wrong = check_multi_module_program(multi_mod);
     if (!wrong.empty()) {
       ++failures;
       std::cout << "FAILED " << name << '\n' << wrong << '\n' << std::flush;
@@ -234,8 +248,10 @@ int main(int argc, char* argv[]) {
   }
   if (unused) {
     for (const auto& [entry, uses] : tally) {
-      if (uses == 0)
+      if (uses == 0) {
         std::cout << "unused: " << entry << '\n';
+        ++failures;
+      }
     }
   }
   std::cout << checked - static_cast<std::size_t>(failures) << " of " << checked

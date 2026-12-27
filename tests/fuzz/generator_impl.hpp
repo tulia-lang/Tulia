@@ -23,6 +23,7 @@ enum class Shape : std::uint8_t {
   Bool,
   Int,
   Float,
+  Unit,
   Array,
   Simd,
   Tuple,
@@ -75,13 +76,22 @@ constexpr unsigned kMostDepth = 3;
 class Generator {
 public:
   /// @brief Takes the decisions from @p choices.
-  explicit Generator(Choices& choices) : choices_(choices) {}
+  /// @param choices Entropy source.
+  /// @param tally Optional construct-coverage tally.
+  explicit Generator(Choices& choices, Tally* tally = nullptr) : choices_(choices), tally_(tally) {}
 
   /// @brief Writes the program.
   /// @return Its source.
   std::string run();
 
 private:
+  /// @brief Records one use of a construct category in @c tally_ when present.
+  /// @param key Construct name matching `empty_program_tally()`.
+  void note(std::string_view key) {
+    if (tally_ != nullptr)
+      ++(*tally_)[key];
+  }
+
   // Types
 
   /// @brief Adds the types that need no declaration.
@@ -93,7 +103,7 @@ private:
 
   /// @brief Picks an integer type. Number 1 is `i64`.
   TypeId int_type() {
-    return 1 + choices_.below(16);
+    return 1 + choices_.below(20);
   }
 
   /// @brief Picks a type that a field of a packed struct can have.
@@ -113,10 +123,14 @@ private:
   static std::string decimal(Wide value, bool negative);
 
   static std::string most(const Type& type) {
+    if (type.width > 128)
+      return type.name + ".max()";
     return decimal(most_of(type), false);
   }
 
   static std::string least(const Type& type) {
+    if (type.width > 128)
+      return type.name + ".min()";
     return decimal(most_of(type) + 1, true);
   }
 
@@ -239,6 +253,19 @@ private:
   ///        of their type. Most mistakes of an optimizer about arithmetic show only there.
   void make_probe();
 
+  /// @brief Writes compile-time constant declarations paired with runtime checks in `main`.
+  void make_const_oracle();
+
+  /// @brief Writes an arithmetic check block in `main` whose expected values are computed by C++.
+  void make_int_oracle();
+
+  /// @brief Writes a fixed-width vs. `bigint` cross-check block in `main` (including widths >128).
+  void make_bigint_oracle();
+
+  /// @brief Writes statements exercising `if var`, `finally`, `then`, `select`, capturing closures
+  ///        in tasks, regions with channels, owned container fields/destructors, and `?`.
+  void make_feature_mix();
+
   /// @brief Makes a format specifier for a value of @p type, or nothing.
   std::string specifier(TypeId type);
 
@@ -246,8 +273,10 @@ private:
   void make_main();
 
   Choices& choices_;
+  Tally* tally_ = nullptr;
   std::string declarations_;
   std::string body_;
+  std::string oracles_;
   std::string probes_; ///< Statements of `main` that call the probes.
   std::vector<Type> types_;
   std::size_t scalars_ = 0; ///< Types before this one are single values.

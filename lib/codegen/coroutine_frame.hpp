@@ -54,6 +54,10 @@ public:
   /// @param before_cleanups Emits more to clean up first, or null.
   void emit_leave_cancelled(llvm::function_ref<void()> before_cleanups);
 
+  /// @brief Continues cancellation after an inlined suspending callee has run its own cleanups and
+  ///        the caller's function state has been restored.
+  void emit_continue_cancelled();
+
   /// @brief Emits the end of the function, after the body.
   void finish();
 

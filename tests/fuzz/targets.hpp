@@ -20,6 +20,11 @@ namespace tulia::fuzz {
 /// @return What is wrong, or an empty string.
 [[nodiscard]] std::string check_program(const std::string& source);
 
+/// @brief Builds and runs a two-module project at `-O0`, `-O3`, and `--asan`, comparing outputs.
+/// @param program Generated `lib.tul` and `main.tul` sources.
+/// @return What is wrong, or an empty string.
+[[nodiscard]] std::string check_multi_module_program(const MultiModuleProgram& program);
+
 /// @brief Tells whether the compiler finds no error in a program, in this process and without
 ///        translating it.
 /// @param source The program.

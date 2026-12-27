@@ -188,6 +188,18 @@ TestCoroutine detach_and_end(Semaphore& semaphore, bool later) {
   co_return;
 }
 
+/// Sleeps briefly and then runs a turn before finishing, exercising the wakeup window during
+/// `stop_if_tasks_are_left()`.
+TestCoroutine sleep_and_finish() {
+  (void)co_await run_operation<SleepOperation>(static_cast<Nothing*>(nullptr), std::int64_t{1000});
+  co_await YieldTurn();
+}
+
+TestCoroutine detach_waking_task() {
+  spawn(sleep_and_finish())->detach();
+  co_return;
+}
+
 } // namespace
 
 TEST_CASE("A program in which everybody waits is reported", "[coro][sim]") {
@@ -238,4 +250,16 @@ TEST_CASE("A test that leaves coroutines waiting is reported", "[coro][sim]") {
                    SIM_CHECK(trap.count() == (later ? 0 : 1));
                  });
   }
+  sim::explore("left behind: waking detached task", scheduler_search(), [&] {
+    const ExpectTrap trap("RT0027", [] {});
+    {
+      Scheduler scheduler(simulated_workers(2));
+      Task& main_task = task_of(detach_waking_task());
+      scheduler.run_main(main_task);
+      main_task.drop_reference();
+      (void)scheduler.stop_if_tasks_are_left(sync::now_ns() + 1'000'000'000);
+      SIM_CHECK(end_detached_tasks(scheduler, ExitWait{}, sync::now_ns()));
+    }
+    SIM_CHECK(trap.count() == 0);
+  });
 }

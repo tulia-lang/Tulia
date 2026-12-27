@@ -85,6 +85,18 @@
                 "TULIA_ENABLE_FUZZING": true,
                 "TULIA_ENABLE_TESTING": false
             }
+        },
+        {
+            "name": "coverage",
+            "description": "Clang source-based code coverage (run manually with scripts/coverage.sh; not a percentage gate)",
+            "inherits": ["configure-base"],
+            "binaryDir": "build/coverage",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+                "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O1 -g1",
+                "TULIA_SANITIZERS": "none",
+                "TULIA_ENABLE_COVERAGE": true
+            }
         }
     ],
     "buildPresets": [
@@ -125,7 +137,8 @@
             "configurePreset": "release-debug",
             "configuration": "RelWithDebInfo"
         },
-        { "name": "fuzz", "configurePreset": "fuzz" }
+        { "name": "fuzz", "configurePreset": "fuzz" },
+        { "name": "coverage", "configurePreset": "coverage", "configuration": "RelWithDebInfo" }
     ],
     "testPresets": [
         {
@@ -168,6 +181,11 @@
             "name": "release-debug",
             "inherits": ["tests-base"],
             "configurePreset": "release-debug"
+        },
+        {
+            "name": "coverage",
+            "inherits": ["tests-base"],
+            "configurePreset": "coverage"
         }
     ]
 }

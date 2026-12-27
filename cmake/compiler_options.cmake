@@ -11,6 +11,11 @@ include(CheckLinkerFlag)
 
 option(TULIA_USE_FAST_LINKER "Prefer mold or lld over the default linker when available" ON)
 option(TULIA_ENABLE_LTO "Link-time optimization in Release builds" ON)
+option(
+    TULIA_ENABLE_COVERAGE
+    "Build with Clang source-based code coverage (-fprofile-instr-generate -fcoverage-mapping)"
+    OFF
+)
 set(TULIA_SANITIZERS
     "all"
     CACHE STRING
@@ -128,16 +133,23 @@ elseif(TULIA_SANITIZERS STREQUAL "address")
 elseif(NOT TULIA_SANITIZERS STREQUAL "none")
     message(FATAL_ERROR "TULIA_SANITIZERS is all, address or none")
 endif()
+set(_tulia_sanitize_extra_flags "")
+if(TULIA_ACTIVE_SANITIZERS)
+    tulia_supported_flags(
+        _tulia_sanitize_extra_flags
+        # UBSan otherwise prints a message and continues, and the test passes
+        -fno-sanitize-recover=all
+        -fsanitize-address-use-after-scope
+        "-fsanitize-ignorelist=${CMAKE_CURRENT_LIST_DIR}/sanitizer_ignorelist.txt"
+    )
+endif()
 tulia_supported_flags(
     _tulia_checked_flags
-    # UBSan otherwise prints a message and continues, and the test passes
-    -fno-sanitize-recover=all
-    -fsanitize-address-use-after-scope
     # An uninitialized variable holds garbage every time, not zero by luck
     -ftrivial-auto-var-init=pattern
     -fstack-protector-strong
-    "-fsanitize-ignorelist=${CMAKE_CURRENT_LIST_DIR}/sanitizer_ignorelist.txt"
 )
+list(APPEND _tulia_checked_flags ${_tulia_sanitize_extra_flags})
 
 # Release: fails at run time on overflows whose bounds the compiler knows. ASan does this better, so
 # the configurations above don't use it.
@@ -183,6 +195,27 @@ if(TULIA_ENABLE_FUZZING)
     endif()
     target_compile_options(tulia_compiler_options INTERFACE -fsanitize=fuzzer-no-link)
     target_link_options(tulia_compiler_options INTERFACE -fsanitize=fuzzer-no-link)
+endif()
+
+# Clang source-based code coverage for manual reach audits (not a percentage gate).
+if(TULIA_ENABLE_COVERAGE)
+    set(CMAKE_REQUIRED_FLAGS "-fprofile-instr-generate -fcoverage-mapping")
+    check_cxx_source_compiles("int main() { return 0; }" TULIA_HAS_COVERAGE)
+    unset(CMAKE_REQUIRED_FLAGS)
+    if(NOT TULIA_HAS_COVERAGE)
+        message(
+            FATAL_ERROR
+            "TULIA_ENABLE_COVERAGE needs Clang (-fprofile-instr-generate -fcoverage-mapping)"
+        )
+    endif()
+    target_compile_options(
+        tulia_compiler_options
+        INTERFACE -fprofile-instr-generate -fcoverage-mapping
+    )
+    target_link_options(
+        tulia_compiler_options
+        INTERFACE -fprofile-instr-generate -fcoverage-mapping
+    )
 endif()
 
 # _GLIBCXX_ASSERTIONS checks indexes and empty containers in libstdc++. Unlike _GLIBCXX_DEBUG it

@@ -180,9 +180,11 @@ bool Scheduler::stop_if_tasks_are_left(std::int64_t deadline_ns) {
   if (waits_until_all_sleep_.exchange(nullptr) == nullptr && !was_woken)
     all_sleep.sleep(); // somebody took it, and its wake is on the way
   // Whoever still runs, or waits for something outside, may wake the others.
-  const bool do_all_wait = pool_.do_all_sleep();
-  if (!do_all_wait || events_.can_wake_somebody() || has_ready_tasks())
-    return do_all_wait || detached_tasks_.list().empty();
+  // Check outside events and ready tasks before `do_all_sleep()` (as in `does_everybody_wait()`),
+  // and verify twice so a worker that wakes from an event or registers a new one mid-check is
+  // never reported as left behind.
+  if (!does_everybody_wait() || !does_everybody_wait())
+    return pool_.do_all_sleep() || detached_tasks_.list().empty();
   if (const std::vector<TaskReference> left = detached_tasks_.list(); !left.empty())
     stop_because_left_behind(left);
   return true;
