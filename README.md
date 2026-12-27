@@ -1,6 +1,18 @@
 # Tulia
 
-Tulia (`tulia`) is an arbitrary-precision programming language and LLVM 21 compiler foundation written in **C++23** (`-fno-exceptions`). It combines arbitrary-precision and arbitrary bit-width integers (`bigint`, `i1..i512`, `u1..u512`) with GC-free region memory management and dual-entry stackless coroutines.
+**Simple to write. Fast to run.**
+
+*Tulia* is Swahili for "relax, settle down", and that is how programming in it should feel. It is a compiled, statically typed language for everything from a ten-line script to a production application. You write straightforward code, and the compiler catches most mistakes before your program runs.
+
+- **Easy to start.** `tulia run hello.tul` compiles and runs a file in one step. Types are inferred for local variables, and the same tool builds, checks and tests your code.
+- **Memory-safe, without a garbage collector.** Every value has one owner and is cleaned up when that owner goes out of scope. The compiler checks that nothing is used after it is gone.
+- **Regions for short-lived data.** Put many values in one `region` block and release their memory together when it ends.
+- **Concurrency without a second kind of function.** Put `cor` before a call to run it alongside the rest of your program, and `wait` for its result. The compiler rejects code where two tasks could change the same value at once.
+- **No nulls, no exceptions.** Missing values and errors are ordinary values, and the compiler won't let you ignore an error.
+- **Your own types, from the start.** Structs, enums, interfaces and generics work together, with no inheritance to untangle.
+- **Numbers that fit the problem.** Use integers from 1 to 512 bits wide, or `bigint` when there should be no limit.
+
+Tulia is under active development, so expect rough edges and changes to the language.
 
 ## Prerequisites
 
@@ -18,7 +30,7 @@ Tulia (`tulia`) is an arbitrary-precision programming language and LLVM 21 compi
 │   └── errors/             # What each error means, what causes it, and how to fix it
 ├── include/tulia/          # Public C++23 headers (support, diag, source, bigint, lexer, driver, codegen)
 ├── lib/                    # Modular C++23 library implementations
-├── tools/tulia/           # compiler CLI binary entry point
+├── tools/tulia/            # compiler CLI binary entry point
 ├── benchmarks/kernels/     # Small programs in Tulia, Go, Rust and Python, to compare speed
 ├── scripts/                # Standalone helper & encoding scripts
 └── tests/                  # Tests of the compiler's parts (Catch2) and micro-benchmarks

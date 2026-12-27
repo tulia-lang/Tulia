@@ -192,7 +192,7 @@ int ReplSession::handle_meta_command(std::string_view cmd, std::ostream& out, st
         << "  :ast <code>       Print parsed AST\n"
         << "  :hir <code>       Print typed HIR\n"
         << "  :ir <code>        Print LLVM 21 IR\n"
-        << "  :load <file.tul>   Load declarations from file\n"
+        << "  :load <file.tul>  Load declarations from file\n"
         << "  :reset            Clear session declarations & bindings\n"
         << "  :quit | exit      Exit the REPL\n";
     return 0;
