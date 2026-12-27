@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <iterator>
 #include <mutex>
@@ -71,10 +72,25 @@ int main(int argc, char* argv[]) {
   std::size_t shard_index = 0;
   std::size_t shard_total = 1;
   bool use_batch = true;
+  bool list_only = false;
+  bool emit_index = false;
+  std::filesystem::path index_path;
+  std::vector<std::string> filters;
+  std::vector<std::string> kind_filters;
+  const std::filesystem::path lang_root =
+      std::filesystem::path(TULIA_TEST_SOURCE_DIR) / "tests/lang";
   TestList all;
   bool examples = false;
   const auto add = [&](const std::filesystem::path& path) {
-    TestList found = examples ? find_examples(path) : find_tests(path);
+    std::filesystem::path resolved = path;
+    if (!examples && !std::filesystem::exists(resolved)) {
+      if (const auto as_file = lang_root / (path.string() + ".tul");
+          std::filesystem::exists(as_file))
+        resolved = as_file;
+      else if (const auto as_dir = lang_root / path; std::filesystem::exists(as_dir))
+        resolved = as_dir;
+    }
+    TestList found = examples ? find_examples(resolved) : find_tests(resolved);
     std::ranges::move(found.tests, std::back_inserter(all.tests));
     std::ranges::move(found.problems, std::back_inserter(all.problems));
   };
@@ -104,6 +120,17 @@ int main(int argc, char* argv[]) {
         std::cerr << "invalid --rounds (need a number above 0): " << arg.substr(9) << '\n';
         return 1;
       }
+    } else if (arg.starts_with("--filter=")) {
+      filters.emplace_back(arg.substr(9));
+    } else if (arg.starts_with("--kind=")) {
+      kind_filters.emplace_back(arg.substr(7));
+    } else if (arg == "--list") {
+      list_only = true;
+    } else if (arg == "--index") {
+      emit_index = true;
+    } else if (arg.starts_with("--index=")) {
+      emit_index = true;
+      index_path = arg.substr(8);
     } else if (arg == "--no-batch") {
       use_batch = false;
     } else if (arg == "--asan" || arg == "--race") {
@@ -120,6 +147,47 @@ int main(int argc, char* argv[]) {
   }
   if (!has_path)
     add("tests/lang");
+
+  if (!filters.empty()) {
+    std::erase_if(all.tests, [&](const LangTest& test) {
+      const std::string id = canonical_id(test, lang_root);
+      return std::ranges::none_of(filters,
+                                  [&id](const std::string& pat) { return id.contains(pat); });
+    });
+  }
+  if (!kind_filters.empty()) {
+    std::erase_if(all.tests, [&](const LangTest& test) {
+      const auto labels = effective_labels(test, lang_root);
+      return std::ranges::none_of(kind_filters, [&labels](const std::string& want) {
+        return std::ranges::contains(labels, want);
+      });
+    });
+  }
+
+  if (emit_index) {
+    const std::string md = render_test_index(all.tests, lang_root);
+    if (index_path.empty()) {
+      std::cout << md;
+    } else {
+      std::ofstream out(index_path, std::ios::binary);
+      out << md;
+      if (!out) {
+        std::cerr << "cannot write index to '" << index_path.string() << "'\n";
+        return 1;
+      }
+    }
+    return all.problems.empty() ? 0 : 1;
+  }
+  if (list_only) {
+    for (const LangTest& test : all.tests) {
+      const auto labels = effective_labels(test, lang_root);
+      std::cout << canonical_id(test, lang_root);
+      for (const std::string& label : labels)
+        std::cout << " [" << label << ']';
+      std::cout << '\n';
+    }
+    return all.problems.empty() ? 0 : 1;
+  }
 
   if (!tools.sanitizer.empty()) {
     // Addresses of libc's source lines are not worth asking a server for.
@@ -160,7 +228,7 @@ int main(int argc, char* argv[]) {
             continue;
           ++failures;
           const std::scoped_lock lock(output);
-          print_failure(std::filesystem::relative(test.path).string(), report);
+          print_failure(canonical_id(test, lang_root), report);
         }
       });
     }

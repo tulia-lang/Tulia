@@ -101,6 +101,15 @@ constexpr std::array kRules{
         "S0016",
         R"({ const q = fun(s: []i64) -> usize { return s.len(); }; const s = [1, 2]; _ = q(<%...%%>s[..]); })"},
     Rule{"P0016", R"({ const q = fun(s: i64<% = 1%%>) -> i64 { return s; }; _ = q(1); })"},
+    Rule{
+        "S0005",
+        R"({ var q = Option![String].Some(String("a")); if var Option.Some(s) = <%q%q.take()%> { s.extend("x"); } })"},
+    Rule{
+        "S0008",
+        R"({ const p = Both![Union![i64, <%sync.Atomic![i64]%bool%>], i64].{ a: 1, b: 2 }; _ = p.b; })"},
+    Rule{
+        "S0043",
+        R"({ const rc = core.Rc(1); const t = cor fun[<%move rc%%>]() -> i64 { return 1; }(); _ = wait t; })"},
 };
 
 /// @brief A construct with statements in it.
@@ -218,7 +227,7 @@ Mistake make_mistake(Choices& choices, Tally& tally) {
                              ? program.rfind('}')
                              : starts[choices.below(static_cast<std::uint32_t>(starts.size()))];
   program.insert(at, text + "\n");
-  program = "import std.core; import std.collections;\n" + program + declarations;
+  program += declarations;
 
   const std::size_t mark = program.find(kMark);
   const auto with = [&](bool wrong) {

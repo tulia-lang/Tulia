@@ -11,8 +11,10 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace tulia::lang_test {
@@ -46,15 +48,17 @@ struct ExampleFile {
 
 /// @brief One test: a file, a directory with a `tulia.toml`, or an example in a document.
 struct LangTest {
-  std::filesystem::path path = {};     ///< The file or directory.
-  std::filesystem::path entry = {};    ///< The file with `main`.
-  Kind kind = Kind::Ok;                ///< What it must show.
-  std::vector<std::string> rules = {}; ///< `rule:` ids.
-  std::vector<std::string> args = {};  ///< `args:` of the program.
-  std::vector<std::string> flags = {}; ///< `flags:` of the compiler.
-  std::filesystem::path input = {};    ///< `stdin:` file, or empty.
-  std::string trap = {};               ///< `trap:` code.
-  int exit_status = 0;                 ///< `exit:` status.
+  std::filesystem::path path = {};                             ///< The file or directory.
+  std::filesystem::path entry = {};                            ///< The file with `main`.
+  Kind kind = Kind::Ok;                                        ///< What it must show.
+  std::vector<std::string> rules = {};                         ///< `rule:` ids.
+  std::vector<std::pair<std::string, std::string>> pairs = {}; ///< `pair:` `(holder, use)` cells.
+  std::vector<std::string> labels = {};                        ///< `kind:` labels.
+  std::vector<std::string> args = {};                          ///< `args:` of the program.
+  std::vector<std::string> flags = {};                         ///< `flags:` of the compiler.
+  std::filesystem::path input = {};                            ///< `stdin:` file, or empty.
+  std::string trap = {};                                       ///< `trap:` code.
+  int exit_status = 0;                                         ///< `exit:` status.
   /// `timeout:` of each process. It only has to end a hang: on a small machine that has run out of
   /// memory for its file cache, a program of one second was seen to wait 25 s for the disk.
   std::chrono::seconds timeout{120};
@@ -140,6 +144,28 @@ struct TestList {
 /// @param path File to read.
 /// @return Its content; empty when it cannot be read.
 [[nodiscard]] std::string read_file(const std::filesystem::path& path);
+
+/// @brief Computes the canonical test identifier (e.g. `references/region_ring.run`).
+/// @param test Language test or doc example.
+/// @param lang_root Absolute or relative path to `tests/lang`.
+/// @return Canonical ID used identically in logs, filters, `--list`, and failure summaries.
+[[nodiscard]] std::string canonical_id(const LangTest& test,
+                                       const std::filesystem::path& lang_root);
+
+/// @brief Computes the sorted, deduplicated kind labels (`rule`, `pair`, `program`, `timing`) of a
+///        test from explicit `//@ kind:` headers and test metadata.
+/// @param test Language test.
+/// @param lang_root Absolute or relative path to `tests/lang`.
+/// @return Sorted kind labels.
+[[nodiscard]] std::vector<std::string> effective_labels(const LangTest& test,
+                                                        const std::filesystem::path& lang_root);
+
+/// @brief Generates a browsable Markdown index of tests grouped by kind and feature directory.
+/// @param tests Tests to index.
+/// @param lang_root Path to `tests/lang` for canonical IDs.
+/// @return Markdown index document.
+[[nodiscard]] std::string render_test_index(std::span<const LangTest> tests,
+                                            const std::filesystem::path& lang_root);
 
 } // namespace tulia::lang_test
 

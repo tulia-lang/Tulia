@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <functional>
 #include <iterator>
 #include <sstream>
@@ -249,6 +250,51 @@ std::string check_program(const std::string& source) {
   if (!checked.failure.empty())
     return checked.failure;
   return compare("--asan", checked.result.out, plain.result.out);
+}
+
+std::string check_multi_module_program(const MultiModuleProgram& program) {
+  ::setenv("TULIA_SCHED_SEED", "7", 0);
+  const fs::path dir = fs::temp_directory_path() / ("tulia_fuzz_mm_" + std::to_string(::getpid()));
+  std::error_code ec;
+  fs::remove_all(dir, ec);
+  fs::create_directories(dir / "lib", ec);
+  const auto cleanup = [&] {
+    std::error_code rm_ec;
+    fs::remove_all(dir, rm_ec);
+  };
+  {
+    std::ofstream(dir / "tulia.toml", std::ios::binary) << "[package]\nname = \"fuzz_mm\"\n";
+    std::ofstream(dir / "lib/lib.tul", std::ios::binary) << program.lib;
+    std::ofstream(dir / "main.tul", std::ios::binary) << program.main;
+  }
+  const std::string entry = (dir / "main.tul").string();
+  const std::string exe = (dir / "app").string();
+  const std::string compiler = compiler_for(program.lib + program.main);
+  const auto plain = run({compiler, "run", "-O0", entry}, {});
+  if (!plain.failure.empty()) {
+    cleanup();
+    return plain.failure;
+  }
+  for (const std::vector<std::string>& flags :
+       {std::vector<std::string>{"-O3"}, std::vector<std::string>{"--asan", "-O1"}}) {
+    std::vector<std::string> args{compiler, "build", "--allow-unused"};
+    args.insert(args.end(), flags.begin(), flags.end());
+    args.insert(args.end(), {"-o", exe, entry});
+    auto outcome = run(std::move(args), {});
+    if (outcome.failure.empty())
+      outcome = run({exe}, {});
+    if (!outcome.failure.empty()) {
+      cleanup();
+      return outcome.failure;
+    }
+    if (std::string wrong = compare(flags.front(), outcome.result.out, plain.result.out);
+        !wrong.empty()) {
+      cleanup();
+      return wrong;
+    }
+  }
+  cleanup();
+  return {};
 }
 
 std::string check_rejected(const Mistake& mistake) {

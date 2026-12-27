@@ -4,6 +4,7 @@
 
 #include "tulia/runtime/rt_region.h"
 
+#include "coro/race_view.hpp"
 #include "region_descriptors.hpp"
 #include "region_slabs.hpp"
 
@@ -62,6 +63,7 @@ std::atomic<bool> region_was_used{false};
 /// @brief Returns every slab in the list starting at @p head to the thread-local pool.
 /// @param head First slab, or null.
 void release_slabs(void* head) noexcept {
+  const Hidden from_race_detector;
   auto* cur = static_cast<Slab*>(head);
   while (cur != nullptr) {
     Slab* nxt = cur->next;
@@ -100,6 +102,7 @@ Slab* take_slab(TuliaRegion* region, size_t min_bytes) {
     link = &s->next;
   }
   tulia_rt_profile_record_region_slab();
+  const Hidden from_race_detector;
   return tl_slab_pool.acquire(min_bytes);
 }
 
@@ -252,13 +255,22 @@ TuliaRegion* tulia_rt_region_with_cap(uint64_t cap) {
   // Only the first one writes, so that threads do not fight for the cache line.
   if (!region_was_used.load(std::memory_order_relaxed))
     region_was_used.store(true, std::memory_order_relaxed);
-  TuliaRegionHeader* hdr = tl_descriptors.acquire();
+  TuliaRegionHeader* hdr = nullptr;
+  {
+    // Thread-local pools belong to the OS worker thread, not the TSan task fiber.
+    const Hidden from_race_detector;
+    hdr = tl_descriptors.acquire();
+  }
   if (hdr == nullptr) {
     tulia_rt_panic("RT0003", "out of memory allocating Region descriptor");
     return nullptr;
   }
   if (!kBlocksOnHeap && cap > 0) {
-    Slab* slab = tl_slab_pool.acquire(cap);
+    Slab* slab = nullptr;
+    {
+      const Hidden from_race_detector;
+      slab = tl_slab_pool.acquire(cap);
+    }
     tulia_rt_profile_record_region_slab();
     if (slab != nullptr) {
       hdr->slab_head = slab;
@@ -414,6 +426,7 @@ void tulia_rt_region_drop(TuliaRegion* region) {
   if (kBlocksOnHeap)
     heap_blocks_free(region);
   reclaim_region_slabs(region);
+  const Hidden from_race_detector;
   tl_descriptors.retire(region);
 }
 

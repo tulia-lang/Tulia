@@ -120,10 +120,15 @@ Inventory take_inventory(const fs::path& root) {
       found.explained.insert(code);
   }
 
+  for (const std::string_view holder : kInteractionHolders)
+    found.interaction_holders.emplace_back(holder);
+  for (const std::string_view use : kInteractionUses)
+    found.interaction_uses.emplace_back(use);
   for (const LangTest& test : find_tests(root / "tests/lang").tests) {
     const bool is_accepted = test.kind != Kind::Reject && test.kind != Kind::Trap;
     auto& rules = is_accepted ? found.accepted : found.rejected;
     rules.insert(test.rules.begin(), test.rules.end());
+    found.interaction_pairs.insert(test.pairs.begin(), test.pairs.end());
   }
   return found;
 }
@@ -155,6 +160,22 @@ std::vector<std::string> find_gaps(const Inventory& inventory) {
     for (const std::string& rule : *tested) {
       if (!inventory.rules.contains(rule))
         gaps.insert(rule + ": tested, but no document states it");
+    }
+  }
+  if (!inventory.interaction_holders.empty() || !inventory.interaction_uses.empty()) {
+    const std::set<std::string> valid_holders(inventory.interaction_holders.begin(),
+                                              inventory.interaction_holders.end());
+    const std::set<std::string> valid_uses(inventory.interaction_uses.begin(),
+                                           inventory.interaction_uses.end());
+    for (const std::string& holder : inventory.interaction_holders) {
+      for (const std::string& use : inventory.interaction_uses) {
+        if (!inventory.interaction_pairs.contains({holder, use}))
+          gaps.insert(std::format("pair {} x {}: no interaction test", holder, use));
+      }
+    }
+    for (const auto& [holder, use] : inventory.interaction_pairs) {
+      if (!valid_holders.contains(holder) || !valid_uses.contains(use))
+        gaps.insert(std::format("pair {} x {}: not in the interaction matrix", holder, use));
     }
   }
   return {gaps.begin(), gaps.end()};
