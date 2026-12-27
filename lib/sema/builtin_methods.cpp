@@ -110,7 +110,8 @@ std::unique_ptr<HirExpr> Builtins::lower_builtin_method(std::unique_ptr<HirExpr>
       if (pat->type == a_.mod_.types.error_ty())
         return a_.error_expr(span);
       const bool is_char = pat->type == a_.mod_.types.char_ty();
-      const std::string target = is_char ? std::string(base_target) + "_char" : std::string(base_target);
+      const std::string target =
+          is_char ? std::string(base_target) + "_char" : std::string(base_target);
       const auto sig = a_.fn_sigs_.find(target);
       if (sig == a_.fn_sigs_.end())
         return a_.error_expr(span);
@@ -118,11 +119,10 @@ std::unique_ptr<HirExpr> Builtins::lower_builtin_method(std::unique_ptr<HirExpr>
         if (pat->type == a_.mod_.types.string_ty()) {
           pat = OperatorMethods(a_).borrowed(std::move(pat));
         } else if (pat->type != a_.mod_.types.str_ty()) {
-          a_.report_once(
-              Code::S0010,
-              support::format("'{}' expects 'str' or 'char', got '{}'", name,
-                              a_.mod_.types.to_string(pat->type)),
-              pat->span);
+          a_.report_once(Code::S0010,
+                         support::format("'{}' expects 'str' or 'char', got '{}'", name,
+                                         a_.mod_.types.to_string(pat->type)),
+                         pat->span);
           return a_.error_expr(span);
         }
       }
@@ -194,10 +194,7 @@ std::unique_ptr<HirExpr> Builtins::lower_builtin_method(std::unique_ptr<HirExpr>
       const auto sig = a_.fn_sigs_.find(std::string(target));
       if (sig == a_.fn_sigs_.end() || sig->second.ast == nullptr)
         return a_.error_expr(span);
-      CallSite site{.args = call.args,
-                    .options = call.options,
-                    .span = span,
-                    .is_chosen = true};
+      CallSite site{.args = call.args, .options = call.options, .span = span, .is_chosen = true};
       if (!bind_arguments(site, sig->second.ast->params.subspan(1), false, name, a_.derived_code_,
                           a_.diag_, sig->second.ast->is_variadic))
         return a_.error_expr(span);

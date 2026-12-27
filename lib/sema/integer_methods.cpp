@@ -72,38 +72,22 @@ struct FloatMethod {
 };
 
 constexpr std::array<FloatMethod, 33> kFloatMethods{{
-    {"is_nan", 0, FloatReturn::Bool},
-    {"is_infinite", 0, FloatReturn::Bool},
-    {"is_finite", 0, FloatReturn::Bool},
-    {"abs", 0, FloatReturn::Same},
-    {"floor", 0, FloatReturn::Same},
-    {"ceil", 0, FloatReturn::Same},
-    {"round", 0, FloatReturn::Same},
-    {"trunc", 0, FloatReturn::Same},
-    {"sqrt", 0, FloatReturn::Same},
-    {"min", 1, FloatReturn::Same},
-    {"max", 1, FloatReturn::Same},
-    {"clamp", 2, FloatReturn::Same},
-    {"copysign", 1, FloatReturn::Same},
-    {"mul_add", 2, FloatReturn::Same},
-    {"to_bits", 0, FloatReturn::Bits},
-    {"sin", 0, FloatReturn::Same},
-    {"cos", 0, FloatReturn::Same},
-    {"tan", 0, FloatReturn::Same},
-    {"asin", 0, FloatReturn::Same},
-    {"acos", 0, FloatReturn::Same},
-    {"atan", 0, FloatReturn::Same},
-    {"atan2", 1, FloatReturn::Same},
-    {"sinh", 0, FloatReturn::Same},
-    {"cosh", 0, FloatReturn::Same},
-    {"tanh", 0, FloatReturn::Same},
-    {"exp", 0, FloatReturn::Same},
-    {"exp2", 0, FloatReturn::Same},
-    {"ln", 0, FloatReturn::Same},
-    {"log2", 0, FloatReturn::Same},
-    {"log10", 0, FloatReturn::Same},
-    {"log", 1, FloatReturn::Same},
-    {"hypot", 1, FloatReturn::Same},
+    {"is_nan", 0, FloatReturn::Bool},    {"is_infinite", 0, FloatReturn::Bool},
+    {"is_finite", 0, FloatReturn::Bool}, {"abs", 0, FloatReturn::Same},
+    {"floor", 0, FloatReturn::Same},     {"ceil", 0, FloatReturn::Same},
+    {"round", 0, FloatReturn::Same},     {"trunc", 0, FloatReturn::Same},
+    {"sqrt", 0, FloatReturn::Same},      {"min", 1, FloatReturn::Same},
+    {"max", 1, FloatReturn::Same},       {"clamp", 2, FloatReturn::Same},
+    {"copysign", 1, FloatReturn::Same},  {"mul_add", 2, FloatReturn::Same},
+    {"to_bits", 0, FloatReturn::Bits},   {"sin", 0, FloatReturn::Same},
+    {"cos", 0, FloatReturn::Same},       {"tan", 0, FloatReturn::Same},
+    {"asin", 0, FloatReturn::Same},      {"acos", 0, FloatReturn::Same},
+    {"atan", 0, FloatReturn::Same},      {"atan2", 1, FloatReturn::Same},
+    {"sinh", 0, FloatReturn::Same},      {"cosh", 0, FloatReturn::Same},
+    {"tanh", 0, FloatReturn::Same},      {"exp", 0, FloatReturn::Same},
+    {"exp2", 0, FloatReturn::Same},      {"ln", 0, FloatReturn::Same},
+    {"log2", 0, FloatReturn::Same},      {"log10", 0, FloatReturn::Same},
+    {"log", 1, FloatReturn::Same},       {"hypot", 1, FloatReturn::Same},
     {"cbrt", 0, FloatReturn::Same},
 }};
 
@@ -139,19 +123,17 @@ std::unique_ptr<HirExpr> IntegerMethods::lower(std::unique_ptr<HirExpr>& recv, T
     if (method == kFloatMethods.end())
       return nullptr;
     if (!fld.generic_args.empty()) {
-      sema_.diag_.report(
-          Code::S0009,
-          support::format("'{}' expects 0 type argument(s), got {}", fld.field,
-                          fld.generic_args.size()),
-          span);
+      sema_.diag_.report(Code::S0009,
+                         support::format("'{}' expects 0 type argument(s), got {}", fld.field,
+                                         fld.generic_args.size()),
+                         span);
       return sema_.error_expr(span);
     }
     if (call.args.size() != method->arity) {
-      sema_.diag_.report(
-          Code::S0016,
-          support::format("'{}' expects {} argument(s), got {}", fld.field, method->arity,
-                          call.args.size()),
-          span);
+      sema_.diag_.report(Code::S0016,
+                         support::format("'{}' expects {} argument(s), got {}", fld.field,
+                                         method->arity, call.args.size()),
+                         span);
       return sema_.error_expr(span);
     }
     HirCall hc;
@@ -178,11 +160,11 @@ std::unique_ptr<HirExpr> IntegerMethods::lower(std::unique_ptr<HirExpr>& recv, T
       }
       hc.args.push_back(std::move(operand));
     }
-    const TypeId result = method->ret == FloatReturn::Bool ? sema_.mod_.types.bool_ty()
-                          : method->ret == FloatReturn::Bits
-                              ? (fl->bits == 32 ? sema_.mod_.types.intern_unsigned(32)
-                                                : sema_.mod_.types.u64_ty())
-                              : recv_ty;
+    const TypeId result =
+        method->ret == FloatReturn::Bool ? sema_.mod_.types.bool_ty()
+        : method->ret == FloatReturn::Bits
+            ? (fl->bits == 32 ? sema_.mod_.types.intern_unsigned(32) : sema_.mod_.types.u64_ty())
+            : recv_ty;
     return std::make_unique<HirExpr>(HirExpr{.type = result, .span = span, .kind = std::move(hc)});
   }
 

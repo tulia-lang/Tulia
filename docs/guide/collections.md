@@ -265,6 +265,31 @@ Rosie
 
 A `Vec` asks for more memory now and then as it grows, and moves its elements there. If you know how many will come, you can ask for the room at once with `Vec![T](cap: 100)`. All collections take `cap`, and it always counts elements. It never limits anything, it only saves some of the moving.
 
+### Updating in place: `HashMap.entry` and `retain`
+
+When counting or updating map entries, `map.entry(key)` hashes and probes the table once instead of searching twice with `get` and `insert`:
+
+```tulia run
+import std.collections;
+
+fun main() {
+    var counts = collections.HashMap![str, i64]();
+    for word <- "cat dog cat bird cat".split() {
+        counts.entry(word).or_insert(0).* += 1;
+    }
+    println(counts["cat"]);
+    println(counts["dog"]);
+    counts.retain(fun(_: *str, n: *mut i64) -> bool { return n.* > 1; });
+    println(counts.len());
+}
+```
+
+```text output
+3
+1
+1
+```
+
 Inside of a [`region`](memory.md#many-values-that-end-together-region) block, collections take their memory from that region. The program looks the same.
 
 ## A `from` for your own type: `![N: usize]`
