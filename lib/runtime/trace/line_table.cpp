@@ -159,10 +159,19 @@ void LineTable::run_program(ByteReader& r, std::uintptr_t pc, std::size_t addres
   std::int64_t line = 1;
   // The row before the current one: `pc` lies in it when the current one starts past `pc`.
   bool have_prev = false;
+  // Linkers (`--gc-sections`) relocate discarded sections' `DW_LNE_set_address` to a tombstone
+  // (`0`, `1`, or `~0`). Ignore the whole sequence so it cannot overlap low live addresses.
+  bool dead_sequence = false;
   std::uint64_t prev_address = 0;
   std::uint64_t prev_file = 0;
   std::int64_t prev_line = 0;
   const auto row = [&](bool end) {
+    if (dead_sequence) {
+      if (end)
+        dead_sequence = false;
+      have_prev = false;
+      return false;
+    }
     const std::uint64_t at = image_.loaded(address);
     if (have_prev && prev_address <= pc && pc < at && prev_line > 0) {
       frame.line = static_cast<unsigned>(prev_line);
@@ -196,8 +205,11 @@ void LineTable::run_program(ByteReader& r, std::uintptr_t pc, std::size_t addres
         address = 0;
         file = 1;
         line = 1;
+        dead_sequence = false;
       } else if (sub == 2) { // set address
         address = relocated(r, address_size);
+        dead_sequence = address <= 1 || address == ~std::uint64_t{0} ||
+                        (address_size == 4 && address == ~std::uint32_t{0});
       }
       r.pos = next;
       break;
