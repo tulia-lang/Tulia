@@ -1,0 +1,115 @@
+/// @file std/math/math_test.tul
+/// @brief Tests for `std.math` constants and `f32`/`f64` built-in methods.
+
+import std.core;
+
+fun approx(a: f64, b: f64, tol: f64) -> bool {
+    return (a - b).abs() <= tol;
+}
+
+fun approx32(a: f32, b: f32, tol: f32) -> bool {
+    return (a - b).abs() <= tol;
+}
+
+@[test]
+fun math_constants_and_classification() {
+    assert(approx(PI, 3.141592653589793, 1.0e-15));
+    assert(approx(TAU, 2.0 * PI, 1.0e-15));
+    assert(approx(E, 2.718281828459045, 1.0e-15));
+    assert(approx(FRAC_PI_2, PI / 2.0, 1.0e-15));
+    assert(approx(FRAC_PI_4, PI / 4.0, 1.0e-15));
+    assert(approx(LN_2, (2.0).ln(), 1.0e-15));
+    assert(approx(LN_10, (10.0).ln(), 1.0e-15));
+    assert(approx(SQRT_2, (2.0).sqrt(), 1.0e-15));
+
+    assert(INFINITY.is_infinite() and not INFINITY.is_finite() and not INFINITY.is_nan());
+    assert(NEG_INFINITY.is_infinite() and NEG_INFINITY < 0.0);
+    assert(NAN.is_nan() and not NAN.is_finite() and not NAN.is_infinite());
+    assert((0.0).is_finite() and not (0.0).is_nan() and not (0.0).is_infinite());
+
+    const inf32 = f32.infinity();
+    const nan32 = f32.nan();
+    assert(inf32.is_infinite() and not inf32.is_finite());
+    assert(nan32.is_nan() and not nan32.is_finite());
+}
+
+@[test]
+fun math_rounding_bits_and_clamp() {
+    assert((-3.5).abs() == 3.5);
+    assert((3.5).abs() == 3.5);
+    assert((2.3).floor() == 2.0 and (-2.3).floor() == -3.0);
+    assert((2.3).ceil() == 3.0 and (-2.3).ceil() == -2.0);
+    assert((2.5).round() == 3.0 and (-2.5).round() == -3.0);
+    assert((2.9).trunc() == 2.0 and (-2.9).trunc() == -2.0);
+    assert((9.0).sqrt() == 3.0);
+    assert(approx((27.0).cbrt(), 3.0, 1.0e-15));
+    assert((3.0).hypot(4.0) == 5.0);
+
+    // min / max / clamp (including NaN behavior)
+    assert((3.0).min(5.0) == 3.0);
+    assert((3.0).max(5.0) == 5.0);
+    assert(NAN.min(5.0) == 5.0);
+    assert((5.0).max(NAN) == 5.0);
+    assert((10.0).clamp(0.0, 5.0) == 5.0);
+    assert((-2.0).clamp(0.0, 5.0) == 0.0);
+    assert((2.5).clamp(0.0, 5.0) == 2.5);
+    assert(NAN.clamp(0.0, 5.0).is_nan());
+
+    // copysign & mul_add
+    assert((3.0).copysign(-1.0) == -3.0);
+    assert((-3.0).copysign(1.0) == 3.0);
+    assert((2.0).mul_add(3.0, 4.0) == 10.0);
+
+    // to_bits / from_bits round-trip (f64 and f32)
+    const bits64 = (1.5).to_bits();
+    assert(bits64 == 0x3FF8000000000000);
+    assert(f64.from_bits(bits64) == 1.5);
+    const neg_zero = (-0.0).to_bits();
+    assert(neg_zero == 0x8000000000000000);
+    assert(f64.from_bits(neg_zero).copysign(1.0).to_bits() == 0);
+
+    const x32: f32 = 1.5;
+    const bits32 = x32.to_bits();
+    assert(bits32 == 0x3FC00000);
+    assert(f32.from_bits(bits32) == 1.5);
+}
+
+@[test]
+fun math_transcendentals_and_compare_f32() {
+    assert(approx((0.0).sin(), 0.0, 1.0e-15));
+    assert(approx(FRAC_PI_2.sin(), 1.0, 1.0e-15));
+    assert(approx((0.0).cos(), 1.0, 1.0e-15));
+    assert(approx(PI.cos(), -1.0, 1.0e-15));
+    assert(approx(FRAC_PI_4.tan(), 1.0, 1.0e-14));
+    assert(approx((1.0).asin(), FRAC_PI_2, 1.0e-14));
+    assert(approx((0.0).acos(), FRAC_PI_2, 1.0e-14));
+    assert(approx((1.0).atan(), FRAC_PI_4, 1.0e-14));
+    assert(approx((1.0).atan2(1.0), FRAC_PI_4, 1.0e-14));
+
+    assert(approx((0.0).sinh(), 0.0, 1.0e-15));
+    assert(approx((0.0).cosh(), 1.0, 1.0e-15));
+    assert(approx((0.0).tanh(), 0.0, 1.0e-15));
+
+    assert(approx((1.0).exp(), E, 1.0e-14));
+    assert(approx((3.0).exp2(), 8.0, 1.0e-14));
+    assert(approx(E.ln(), 1.0, 1.0e-14));
+    assert(approx((8.0).log2(), 3.0, 1.0e-14));
+    assert(approx((1000.0).log10(), 3.0, 1.0e-14));
+    assert(approx((81.0).log(3.0), 4.0, 1.0e-13));
+
+    // f32 transcendentals
+    const half_pi: f32 = FRAC_PI_2 as f32;
+    assert(approx32(half_pi.sin(), 1.0, 1.0e-6));
+    assert(approx32((8.0 as f32).log2(), 3.0, 1.0e-6));
+    assert(approx32((9.0 as f32).sqrt(), 3.0, 1.0e-6));
+
+    // core.compare_f32 (NaN orders after all finite/infinite values)
+    const a: f32 = 1.0;
+    const b: f32 = 2.0;
+    const n: f32 = f32.nan();
+    assert(core.compare_f32(a.&, b.&) == core.Ordering.Less);
+    assert(core.compare_f32(b.&, a.&) == core.Ordering.Greater);
+    assert(core.compare_f32(a.&, a.&) == core.Ordering.Equal);
+    assert(core.compare_f32(b.&, n.&) == core.Ordering.Less);
+    assert(core.compare_f32(n.&, n.&) == core.Ordering.Equal);
+}

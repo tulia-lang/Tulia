@@ -333,6 +333,55 @@ fun main() {
 
 An array never grows. For a list that does, there is `Vec`, which comes with the [collections](collections.md).
 
+## Everyday text and number methods
+
+`str` (and `String` via `op borrow`) has Unicode-aware methods for searching, trimming, splitting, replacing, and changing case. Methods that inspect text return borrowed `str` slices without allocating; methods that build new text (`replace`, `to_lower`, `to_upper`, `to_ascii_lower`, `to_ascii_upper`) return a `String` in the active region.
+
+```tulia run
+fun main() {
+    const line = "  alpha, beta; gamma  ";
+    println(line.trim());
+    println(line.contains("beta"));
+    for part <- line.trim().split(", ", "; ") {
+        println(part);
+    }
+    println("Straße".to_upper());
+    println("Hello".to_ascii_lower());
+}
+```
+
+```text output
+alpha, beta; gamma
+true
+alpha
+beta
+gamma
+STRASSE
+hello
+```
+
+Fixed-width integers have `abs()` (signed only; traps `RT0016` on `T.min()`), `min(y)`, `max(y)`, `clamp(lo, hi)`, `checked_pow(exp)`, `saturating_add(y)`, and `saturating_sub(y)`. `f32` and `f64` have `is_nan`, `is_infinite`, `is_finite`, `abs`, `floor`, `ceil`, `round`, `trunc`, `sqrt`, `min`, `max`, `clamp`, `copysign`, `mul_add`, `to_bits`/`from_bits`, and transcendental methods (`sin`, `cos`, `exp`, `ln`, `log2`, `log10`, `hypot`, `cbrt`, and more); `std.math` provides `PI`, `TAU`, `E`, `SQRT_2`, `INFINITY`, `NEG_INFINITY`, and `NAN`.
+
+```tulia run
+import std.math;
+
+fun main() {
+    println((-7).abs());
+    println((250 as u8).saturating_add(20));
+    println((2).checked_pow(10).expect("fits"));
+    println((9.0).sqrt());
+    println((math.FRAC_PI_2).sin());
+}
+```
+
+```text output
+7
+255
+1024
+3
+1
+```
+
 ## What to use
 
 | You have | Use |

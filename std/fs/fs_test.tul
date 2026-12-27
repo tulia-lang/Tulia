@@ -43,3 +43,60 @@ fun a_missing_file_is_an_error() {
     };
     assert(not found);
 }
+
+@[test]
+fun dir_create_list_copy_symlink_and_remove_all() -> Result![(), io.IoError] {
+    const root = "tulia_fs_test_dir_tree";
+    _ = Dir.remove_all(root);
+
+    // Dir.create_all + Dir.open + Dir methods
+    const nested = Dir.create_all("tulia_fs_test_dir_tree/a/b")?;
+    assert(nested.path() == "tulia_fs_test_dir_tree/a/b");
+    var f = nested.create_file("hello.txt")?;
+    f.write_all("hello tulia!" as []u8)?;
+    f.close()?;
+    assert(nested.exists("hello.txt"));
+
+    // File.copy + File.exists + File.rename
+    const copied = File.copy("tulia_fs_test_dir_tree/a/b/hello.txt", "tulia_fs_test_dir_tree/a/copy.txt")?;
+    assert(copied == 12);
+    assert(File.exists("tulia_fs_test_dir_tree/a/copy.txt"));
+    const copy_text = read_text("tulia_fs_test_dir_tree/a/copy.txt")?;
+    assert(copy_text == "hello tulia!");
+
+    // File.symlink + File.read_link + File.symlink_metadata
+    File.symlink("copy.txt", "tulia_fs_test_dir_tree/a/link.txt")?;
+    assert(File.read_link("tulia_fs_test_dir_tree/a/link.txt")? == "copy.txt");
+    const lmeta = File.symlink_metadata("tulia_fs_test_dir_tree/a/link.txt")?;
+    assert(lmeta.is_symlink and not lmeta.is_file);
+    const tmeta = File.stat("tulia_fs_test_dir_tree/a/link.txt")?;
+    assert(tmeta.is_file and not tmeta.is_symlink);
+
+    // Dir.entries() streaming iteration
+    const dir_a = Dir.open("tulia_fs_test_dir_tree/a")?;
+    var saw_b = false;
+    var saw_copy = false;
+    var saw_link = false;
+    var count: usize = 0;
+    var it = dir_a.entries()?;
+    for entry_res <- it {
+        const entry = (move entry_res)?;
+        count += 1;
+        if entry.name() == "b" {
+            assert(entry.is_dir());
+            saw_b = true;
+        } else if entry.name() == "copy.txt" {
+            assert(entry.is_file());
+            saw_copy = true;
+        } else if entry.name() == "link.txt" {
+            assert(entry.is_symlink());
+            saw_link = true;
+        }
+    }
+    assert(count == 3 and saw_b and saw_copy and saw_link);
+
+    // Dir.remove_all cleans up everything including symlinks
+    Dir.remove_all(root)?;
+    assert(not File.exists(root));
+    return Result![(), io.IoError].Ok(());
+}

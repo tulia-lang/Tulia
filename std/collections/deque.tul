@@ -60,6 +60,10 @@ pub struct Deque![T] {
         return self.length;
     }
 
+    pub fun cap(self: *Self) -> usize {
+        return self.cap;
+    }
+
     pub fun is_empty(self: *Self) -> bool {
         return self.len() == 0;
     }
@@ -193,6 +197,140 @@ pub struct Deque![T] {
         return Option![*mut T].Some(self.slot(idx) as *mut T);
     }
 
+    /// Lends the front element, or `None` when empty.
+    pub fun first(self: *Self) -> Option![*T] {
+        return self.get(0);
+    }
+
+    /// Lends the front element mutably, or `None` when empty.
+    pub fun first_mut(self: *mut Self) -> Option![*mut T] {
+        return self.get_mut(0);
+    }
+
+    /// Lends the back element, or `None` when empty.
+    pub fun last(self: *Self) -> Option![*T] {
+        if self.length == 0 {
+            return Option![*T].None;
+        }
+        return self.get(self.length - 1);
+    }
+
+    /// Lends the back element mutably, or `None` when empty.
+    pub fun last_mut(self: *mut Self) -> Option![*mut T] {
+        if self.length == 0 {
+            return Option![*mut T].None;
+        }
+        return self.get_mut(self.length - 1);
+    }
+
+    /// Exchanges the elements at `i` and `j`. Stops with `RT0010` when either is out of range.
+    @[unsafe]
+    pub fun swap(self: *mut Self, i: usize, j: usize) {
+        const pi = self.checked_slot(i);
+        const pj = self.checked_slot(j);
+        if i != j {
+            const a = ptr_read![T](pi);
+            ptr_write![T](pi, ptr_read![T](pj));
+            ptr_write![T](pj, move a);
+        }
+    }
+
+    /// Destroys the elements from `new_len` on.
+    @[unsafe]
+    pub fun truncate(self: *mut Self, new_len: usize) {
+        self.arena.check();
+        for self.length > new_len {
+            self.length -= 1;
+            drop_in_place![T](self.slot(self.length));
+        }
+    }
+
+    /// Inserts `val` at `idx`, shifting elements from `idx` onward right by one.
+    /// Stops with `RT0010` when `idx > len()`.
+    @[unsafe]
+    pub fun insert(self: *mut Self, idx: usize, val: T) {
+        self.arena.check();
+        if idx > self.length {
+            tulia_rt_panic(str_ptr("RT0010"), str_ptr("insert index past the end of a Deque"));
+        }
+        if idx == 0 {
+            self.push_front(move val);
+            return;
+        }
+        if idx == self.length {
+            self.push_back(move val);
+            return;
+        }
+        if self.length >= self.cap {
+            self.grow_to(self.cap + 1);
+        }
+        var i = self.length;
+        for i > idx {
+            ptr_write![T](self.slot(i), ptr_read![T](self.slot(i - 1)));
+            i -= 1;
+        }
+        ptr_write![T](self.slot(idx), move val);
+        self.length += 1;
+    }
+
+    /// Removes and returns the element at `idx`. Stops with `RT0010` when `idx >= len()`.
+    @[unsafe]
+    pub fun remove(self: *mut Self, idx: usize) -> T {
+        self.arena.check();
+        if idx >= self.length {
+            tulia_rt_panic(str_ptr("RT0010"), str_ptr("index past the end of a Deque"));
+        }
+        if idx == 0 {
+            return self.pop_front().expect("non-empty deque");
+        }
+        if idx + 1 == self.length {
+            return self.pop_back().expect("non-empty deque");
+        }
+        const removed = ptr_read![T](self.slot(idx));
+        const last = self.length - 1;
+        for var i = idx; i < last; i += 1 {
+            ptr_write![T](self.slot(i), ptr_read![T](self.slot(i + 1)));
+        }
+        self.length = last;
+        return removed;
+    }
+
+    /// Reverses the elements in place.
+    @[unsafe]
+    pub fun reverse(self: *mut Self) {
+        self.arena.check();
+        if self.length <= 1 {
+            return;
+        }
+        var lo: usize = 0;
+        var hi = self.length - 1;
+        for lo < hi {
+            const a = ptr_read![T](self.slot(lo));
+            ptr_write![T](self.slot(lo), ptr_read![T](self.slot(hi)));
+            ptr_write![T](self.slot(hi), move a);
+            lo += 1;
+            hi -= 1;
+        }
+    }
+
+    /// Keeps only the elements for which `pred` returns `true`, dropping the rest in order.
+    @[unsafe]
+    pub fun retain(self: *mut Self, pred: fun(*T) -> bool) {
+        self.arena.check();
+        var write: usize = 0;
+        for var read: usize = 0; read < self.length; read += 1 {
+            if pred(self.slot(read) as *T) {
+                if write != read {
+                    ptr_write![T](self.slot(write), ptr_read![T](self.slot(read)));
+                }
+                write += 1;
+            } else {
+                drop_in_place![T](self.slot(read));
+            }
+        }
+        self.length = write;
+    }
+
     /// The address of element `idx`; the program stops when there is none.
     @[unsafe]
     fun checked_slot(self: *Self, idx: usize) -> RawPtr {
@@ -257,6 +395,18 @@ pub struct Deque![T] {
 /// A copy of element `idx`, or `fallback` when there is none.
 pub fun Deque![T: Copy].get_or(self: *Self, idx: usize, fallback: T) -> T {
     return if idx < self.len() { yield self[idx]; } else { yield fallback; };
+}
+
+/// Whether `self` contains an element equal to `needle`.
+@[unsafe]
+pub fun Deque![T: Eq].contains(self: *Self, needle: core.Lent![T]) -> bool {
+    self.arena.check();
+    for var i: usize = 0; i < self.length; i += 1 {
+        if core.is_same_key(self.slot(i) as *T, needle.&) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /// Duplicates every element of each slice in `slices` onto the back of `self`, reserving once.

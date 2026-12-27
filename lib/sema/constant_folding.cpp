@@ -17,6 +17,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <type_traits>
@@ -112,6 +113,21 @@ std::optional<Constants::Folded> Constants::fold(const ast::Expr* expr, TypeId e
         } else if constexpr (std::is_same_v<T, ast::BinaryExpr>) {
           return fold_operator(e, expected, expr->span);
         } else if constexpr (std::is_same_v<T, ast::CallExpr>) {
+          if (e.args.empty()) {
+            if (const auto* fld = std::get_if<ast::FieldExpr>(&e.callee->kind)) {
+              if (const auto* base = std::get_if<ast::IdentExpr>(&fld->target->kind);
+                  base != nullptr && base->generic_args.empty() &&
+                  (base->name == "f32" || base->name == "f64") &&
+                  (fld->field == "infinity" || fld->field == "nan")) {
+                const TypeId fty =
+                    base->name == "f32" ? a_.mod_.types.f32_ty() : a_.mod_.types.f64_ty();
+                const double val = fld->field == "infinity"
+                                       ? std::numeric_limits<double>::infinity()
+                                       : std::numeric_limits<double>::quiet_NaN();
+                return Folded{.value = ConstValue{val}, .type = fty};
+              }
+            }
+          }
           auto value = target_question(e);
           return value ? untyped(std::move(*value)) : std::nullopt;
         } else {

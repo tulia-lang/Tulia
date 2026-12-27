@@ -220,10 +220,38 @@ std::string NameLookup::near_member(TypeId owner, std::string_view member) const
     if (std::holds_alternative<SliceType>(kind))
       near.offer("split_at");
     if (std::holds_alternative<StrType>(kind))
-      for (const std::string_view name : {"get", "is_char_boundary", "char_start"})
+      for (const std::string_view name : {"get",
+                                          "is_char_boundary",
+                                          "char_start",
+                                          "is_empty",
+                                          "find",
+                                          "rfind",
+                                          "contains",
+                                          "starts_with",
+                                          "ends_with",
+                                          "strip_prefix",
+                                          "strip_suffix",
+                                          "split_once",
+                                          "rsplit_once",
+                                          "trim",
+                                          "trim_start",
+                                          "trim_end",
+                                          "trim_ascii",
+                                          "trim_ascii_start",
+                                          "trim_ascii_end",
+                                          "split",
+                                          "lines",
+                                          "replace",
+                                          "eq_ignore_ascii_case",
+                                          "to_ascii_lower",
+                                          "to_ascii_upper",
+                                          "to_lower",
+                                          "to_upper"})
         near.offer(name);
   } else if (mod_.types.is_fixed_int(owner)) {
     IntegerMethods::offer_names(near);
+  } else if (std::holds_alternative<FloatType>(kind)) {
+    IntegerMethods::offer_float_names(near);
   }
   return near.hint();
 }

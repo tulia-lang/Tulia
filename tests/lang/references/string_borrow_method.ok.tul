@@ -1,0 +1,9 @@
+// Accepted twin of `string_borrow_method.reject.tul`: using `owned.trim()` before `owned.clear()`.
+
+fun main() {
+    var owned = String("  hello  ");
+    const t = owned.trim();
+    assert(t == "hello");
+    owned.clear();
+    assert(owned.is_empty());
+}

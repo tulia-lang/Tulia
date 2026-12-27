@@ -1,0 +1,9 @@
+//@ rule: trap.overflow
+//@ trap: RT0016
+// `i64.min().abs()` overflows because `-i64.min()` does not fit in `i64`.
+
+fun main() {
+    const x = i64.min();
+    const y = x.abs();
+    println(f"{y}");
+}

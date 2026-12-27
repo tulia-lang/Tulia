@@ -1,0 +1,45 @@
+/// Scans and splits a ~10 MB text with `str.find` and `str.split`.
+import std.env;
+
+fun size(usual: i64) -> i64 {
+    return match env.arg(1) {
+        Option.Some(text) => i64.from_str(text).unwrap_or(usual),
+        Option.None => usual,
+    };
+}
+
+fun main() {
+    const blocks = size(160);
+    // Build ~10 MB (160 * ~64 KB): 1024 records of 64 bytes per block, ending with "NEEDLE".
+    var buf = String(cap: (blocks as usize) * 65536);
+    for var b: i64 = 0; b < blocks; b += 1 {
+        for var i: i64 = 0; i < 1023; i += 1 {
+            buf.extend("alpha,beta,gamma,delta,epsilon,zeta,eta,theta,iota,kappa,lambda,");
+        }
+        buf.extend("alpha,beta,gamma,delta,epsilon,zeta,eta,theta,iota,kappa,NEEDLE,");
+    }
+    const text = buf[..];
+
+    // 1. Repeated substring `find("NEEDLE")` across the entire 10 MB buffer.
+    var found: usize = 0;
+    var pos: usize = 0;
+    for pos < text.len() {
+        match text[pos..text.len()].find("NEEDLE") {
+            Option.Some(rel) => {
+                found += 1;
+                pos += rel + 6;
+            },
+            Option.None => { break; },
+        }
+    }
+
+    // 2. Zero-allocation `split(",")` across the entire 10 MB buffer.
+    var pieces: usize = 0;
+    var chars_sum: usize = 0;
+    for part <- text.split(",") {
+        pieces += 1;
+        chars_sum += part.len();
+    }
+
+    println(f"{found} {pieces} {chars_sum}");
+}
