@@ -263,7 +263,23 @@ panic[RT0015]: assertion failed: prices.len() > 0
   at main (office.tul:8)
 ```
 
-`panic("message")` stops in any case. Use it for a place that the program should never get to.
+`panic("message")` stops in any case. Use it for a place that the program should never get to. When an `Option` or `Result` must have a value by invariant, `expect("reason")` unpacks it or panics with your explanation; `or_else(fallback)` and `unwrap_or_else(f)` supply alternatives without panicking:
+
+```tulia run
+fun main() {
+    const present: Option![i64] = Option.Some(42);
+    const missing: Option![i64] = Option.None;
+    println(present.expect("always set"));
+    println(missing.or_else(Option.Some(7)).expect("fallback"));
+    println(missing.unwrap_or_else(fun() -> i64 { return 99; }));
+}
+```
+
+```text output
+42
+7
+99
+```
 
 The language stops a program in the same way when going on would be wrong, for example at an index outside of an array ([`RT0010`](../errors/RT0010.md)), at a division by zero ([`RT0001`](../errors/RT0001.md)), or at a number that does [not fit its type](values_and_types.md#when-a-result-does-not-fit-rt0016). Each of these messages has a code that starts with `RT`, and `tulia explain RT0010` explains it.
 

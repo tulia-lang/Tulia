@@ -320,8 +320,7 @@ int64_t tulia_rt_os_readlink(const char* path, int64_t path_len, uint8_t* buf, i
   const std::string p = to_cstr(path, path_len);
   if (has_nul(p))
     return -EINVAL;
-  const ssize_t n =
-      ::readlink(p.c_str(), reinterpret_cast<char*>(buf), static_cast<size_t>(cap));
+  const ssize_t n = ::readlink(p.c_str(), reinterpret_cast<char*>(buf), static_cast<size_t>(cap));
   if (n < 0)
     return -errno;
   if (n >= cap)

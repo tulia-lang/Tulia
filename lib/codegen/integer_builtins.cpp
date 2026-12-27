@@ -119,8 +119,7 @@ std::optional<llvm::Value*> IrEmitter::emit_integer_builtin(const HirCall& call,
       llvm::Value* bad = builder_.CreateFCmpUGT(lo, hi);
       emit_trap_if(bad, diag::Code::RT0015, "clamp bounds are invalid");
       llvm::Value* is_nan = builder_.CreateFCmpUNO(a, a);
-      llvm::Value* hi_clamped =
-          builder_.CreateSelect(builder_.CreateFCmpOGT(a, hi), hi, a);
+      llvm::Value* hi_clamped = builder_.CreateSelect(builder_.CreateFCmpOGT(a, hi), hi, a);
       llvm::Value* clamped =
           builder_.CreateSelect(builder_.CreateFCmpOLT(hi_clamped, lo), lo, hi_clamped);
       return builder_.CreateSelect(is_nan, a, clamped);
@@ -173,8 +172,8 @@ std::optional<llvm::Value*> IrEmitter::emit_integer_builtin(const HirCall& call,
   if (name == "clamp" && call.args.size() == 3) {
     const auto ops = emit_operands(call.args);
     const bool is_unsigned = is_unsigned_type(call.args[0]->type);
-    llvm::Value* bad =
-        is_unsigned ? builder_.CreateICmpUGT(ops[1], ops[2]) : builder_.CreateICmpSGT(ops[1], ops[2]);
+    llvm::Value* bad = is_unsigned ? builder_.CreateICmpUGT(ops[1], ops[2])
+                                   : builder_.CreateICmpSGT(ops[1], ops[2]);
     emit_trap_if(bad, diag::Code::RT0015, "clamp bounds are invalid");
     const auto max_id = is_unsigned ? llvm::Intrinsic::umax : llvm::Intrinsic::smax;
     const auto min_id = is_unsigned ? llvm::Intrinsic::umin : llvm::Intrinsic::smin;
@@ -257,8 +256,10 @@ std::optional<llvm::Value*> IrEmitter::emit_integer_builtin(const HirCall& call,
         builder_.CreateCondBr(builder_.CreateICmpEQ(left, exp_zero), done, body);
         builder_.SetInsertPoint(body);
         llvm::Value* odd = builder_.CreateTrunc(left, i1_ty_);
-        const Overflowing product = emit_overflowing(ast::BinaryOp::Mul, is_unsigned, result, square);
-        const Overflowing squared = emit_overflowing(ast::BinaryOp::Mul, is_unsigned, square, square);
+        const Overflowing product =
+            emit_overflowing(ast::BinaryOp::Mul, is_unsigned, result, square);
+        const Overflowing squared =
+            emit_overflowing(ast::BinaryOp::Mul, is_unsigned, square, square);
         llvm::Value* rest = builder_.CreateLShr(left, exp_one);
         llvm::Value* lost_now = builder_.CreateOr(
             builder_.CreateAnd(odd, product.overflows),
