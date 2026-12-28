@@ -110,9 +110,10 @@ struct YieldInfo {
 
 /// @brief One open lexical scope.
 struct ScopeFrame {
-  std::string label = {}; ///< Label, or empty.
-  bool is_loop = false;   ///< `break` and `continue` may target it.
-  bool is_region = false; ///< Body of a `region` block.
+  std::string label = {};         ///< Label, or empty.
+  bool is_loop = false;           ///< `break` and `continue` may target it.
+  bool is_region = false;         ///< Body of a `region` block.
+  bool is_repl_top_scope = false; ///< Top-level REPL line scope (exempt from `W0001`).
   /// Variable that names the region, when it has a name.
   std::optional<LocalId> region_local = std::nullopt;
   YieldInfo* yields = nullptr;               ///< Null when `yield` cannot target the scope.

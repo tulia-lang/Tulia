@@ -4,10 +4,12 @@
 #ifndef TULIA_CODEGEN_JIT_ENGINE_HPP
 #define TULIA_CODEGEN_JIT_ENGINE_HPP
 
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <filesystem>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -55,21 +57,43 @@ public:
   /// @return Empty expected on success, or why it could not be read or added.
   [[nodiscard]] std::expected<void, std::string> add_object(const std::filesystem::path& object);
 
+  /// @brief Adds an in-memory relocatable native object buffer to the JIT.
+  /// @param object Raw object bytes compiled for this host.
+  /// @param name Logical buffer name for diagnostics and debug traces.
+  /// @param dylib_name Optional child JITDylib name (created if absent, linking to main); empty
+  ///        loads into the main JITDylib.
+  /// @return Empty expected on success, or an LLVM error string.
+  [[nodiscard]] std::expected<void, std::string>
+  add_object_buffer(std::span<const std::byte> object, std::string_view name = "<repl>",
+                    std::string_view dylib_name = {});
+
+  /// @brief Defines a fixed host address as an exported symbol in the main JITDylib.
+  /// @param symbol_name Unmangled symbol name.
+  /// @param address Host memory address to bind.
+  /// @return Empty expected on success, or an LLVM error string.
+  [[nodiscard]] std::expected<void, std::string>
+  define_absolute_symbol(std::string_view symbol_name, void* address);
+
   /// @brief Looks up a JIT-compiled symbol address by name.
   /// @param symbol_name Unmangled function symbol name.
+  /// @param dylib_name Optional child JITDylib to search first; empty searches main.
   /// @return Raw function address on success, or a lookup error string.
   [[nodiscard]] std::expected<std::uintptr_t, std::string>
-  lookup_address(std::string_view symbol_name);
+  lookup_address(std::string_view symbol_name, std::string_view dylib_name = {});
 
   /// @brief Invokes a nullary JIT-compiled function returning `int64_t`.
   /// @param symbol_name Target function name (e.g. `"main"`).
+  /// @param dylib_name Optional child JITDylib to search first.
   /// @return Returned 64-bit integer, or an error string.
-  [[nodiscard]] std::expected<std::int64_t, std::string> run_i64(std::string_view symbol_name);
+  [[nodiscard]] std::expected<std::int64_t, std::string> run_i64(std::string_view symbol_name,
+                                                                 std::string_view dylib_name = {});
 
   /// @brief Calls a JIT-compiled `fun(out: *mut String)` with an empty `String`.
   /// @param symbol_name Target function name.
+  /// @param dylib_name Optional child JITDylib to search first.
   /// @return Copy of the text it wrote, or an error string.
-  [[nodiscard]] std::expected<std::string, std::string> run_str(std::string_view symbol_name);
+  [[nodiscard]] std::expected<std::string, std::string> run_str(std::string_view symbol_name,
+                                                                std::string_view dylib_name = {});
 
 private:
   struct Impl;

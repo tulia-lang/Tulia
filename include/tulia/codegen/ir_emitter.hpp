@@ -26,11 +26,27 @@ namespace tulia::codegen {
 /// An `Err` returned by `main` is printed to stderr and gives status 1.
 inline constexpr const char* kRunEntry = "__tulia_run";
 
+/// @brief Layout and destructor metadata for one newly exported REPL session variable slot.
+struct ReplSlotLayout {
+  std::string external_symbol;       ///< Storage global symbol (e.g. `__repl_var_0`).
+  std::string external_alive_symbol; ///< 1-byte alive flag symbol (e.g. `__repl_alive_0`).
+  std::string dtor_symbol;           ///< Destructor symbol (`void(ptr)`), or empty if trivial.
+  std::size_t size = 0;              ///< Storage size in bytes from LLVM DataLayout.
+  std::size_t align = 1;             ///< Required alignment in bytes from LLVM DataLayout.
+};
+
 /// @brief Options controlling LLVM IR emission, debug metadata, and instrumentation.
 struct EmitOptions {
   bool emit_entry_shim = false; ///< Wrap user `main` in C-ABI `int main(int argc, char** argv)`.
   bool emit_run_entry = false;  ///< Emit kRunEntry, which the JIT calls to run the program.
   std::string fuzz_entry = {};  ///< Emit `LLVMFuzzerTestOneInput` calling this `fun([]u8)`.
+  /// When non-empty, emit a coroutine-backed `<repl_entry>$run` entry point and slot destructors.
+  std::string repl_entry = {};
+  /// Force coroutine (`$coro`) copies for all suspending functions even when `uses_coroutines()`
+  /// is false (used when pre-compiling cached `std.*` units for the REPL session).
+  bool force_coro = false;
+  /// Optional output vector receiving layout/dtor metadata for `is_repl_export` slots.
+  std::vector<ReplSlotLayout>* repl_slots_out = nullptr;
   std::vector<std::string> tests = {}; ///< Functions that kRunEntry can call: the program's first
                                        ///< argument is the index of one. Empty for `main`.
   bool emit_debug_info = false;        ///< Emit DWARF v5 debug info (`-g`) via `llvm::DIBuilder`.

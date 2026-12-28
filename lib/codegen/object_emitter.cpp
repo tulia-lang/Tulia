@@ -8,6 +8,7 @@
 #include "tulia/support/format.hpp"
 #include "tulia/support/logger.hpp"
 
+#include <llvm/ADT/SmallVector.h>
 #include <llvm/IR/GlobalVariable.h>
 #include <llvm/IR/LegacyPassManager.h>
 #include <llvm/IR/Module.h>
@@ -24,6 +25,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -64,6 +66,31 @@ std::expected<void, std::string> emit_object_file(llvm::Module& module,
   pm.run(module);
   dest.flush();
   return {};
+}
+
+std::expected<std::vector<std::byte>, std::string>
+emit_object_buffer(llvm::Module& module, OptLevel opt_level, support::Logger* logger) {
+  support::ScopedPhaseTimer timer(logger, support::LogCategory::Codegen, "emit_object_buffer");
+  llvm::TargetOptions opts;
+  auto made = make_target_machine(opt_level, opts);
+  if (!made)
+    return std::unexpected(made.error());
+  const std::unique_ptr<llvm::TargetMachine> tm = std::move(*made);
+  module.setTargetTriple(tm->getTargetTriple());
+  module.setDataLayout(tm->createDataLayout());
+
+  llvm::SmallVector<char, 0> raw;
+  llvm::raw_svector_ostream dest(raw);
+  llvm::legacy::PassManager pm;
+  if (tm->addPassesToEmitFile(pm, dest, nullptr, llvm::CodeGenFileType::ObjectFile)) {
+    return std::unexpected(std::string("TargetMachine cannot emit native object files"));
+  }
+
+  pm.run(module);
+  std::vector<std::byte> out(raw.size());
+  if (!raw.empty())
+    std::memcpy(out.data(), raw.data(), raw.size());
+  return out;
 }
 
 void require_fitting_runtime(llvm::Module& module, Sanitizer sanitizer) {

@@ -6,10 +6,12 @@
 
 #include "tulia/codegen/pass_pipeline.hpp"
 
+#include <cstddef>
 #include <expected>
 #include <filesystem>
 #include <span>
 #include <string>
+#include <vector>
 
 // Documented where they are defined.
 /// @cond
@@ -37,6 +39,15 @@ namespace tulia::codegen {
 emit_object_file(llvm::Module& module, const std::filesystem::path& obj_path,
                  OptLevel opt_level = OptLevel::O0, support::Logger* logger = nullptr,
                  const std::filesystem::path& stack_usage = {});
+
+/// @brief Emits a relocatable native object file (`.o`) for @p module directly into memory.
+/// @param module Verified LLVM module.
+/// @param opt_level Optimization level applied to TargetMachine code generation.
+/// @param logger Optional logger for phase timings.
+/// @return Raw object file bytes on success, or an error description.
+[[nodiscard]] std::expected<std::vector<std::byte>, std::string>
+emit_object_buffer(llvm::Module& module, OptLevel opt_level = OptLevel::O0,
+                   support::Logger* logger = nullptr);
 
 /// @brief Makes an object link only with the runtime that fits the options it was made with.
 ///

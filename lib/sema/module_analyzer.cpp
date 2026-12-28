@@ -61,8 +61,10 @@ ModuleAnalyzer::ModuleAnalyzer(std::string_view module_name, diag::DiagnosticEng
 
 HirModule ModuleAnalyzer::run(std::span<const ast::Program* const> programs,
                               std::span<const ImportedModule> imports,
-                              std::span<const std::string> names_elsewhere, ZeroNeeds zero_needs) {
+                              std::span<const std::string> names_elsewhere, ZeroNeeds zero_needs,
+                              ReplSemaContext* repl_ctx) {
   zero_needs_ = std::move(zero_needs);
+  repl_ctx_ = repl_ctx;
   support::ScopedPhaseTimer timer(logger_, support::LogCategory::Sema, "analyze_module");
   cached_foreign_summaries_.clear();
   for (const auto& imp : imports) {
@@ -93,7 +95,9 @@ HirModule ModuleAnalyzer::run(std::span<const ast::Program* const> programs,
 }
 
 ZeroNeeds ModuleAnalyzer::check_generics(std::span<const ast::Program* const> programs,
-                                         std::span<const ImportedModule> imports) {
+                                         std::span<const ImportedModule> imports,
+                                         ReplSemaContext* repl_ctx) {
+  repl_ctx_ = repl_ctx;
   pass1_index_symbols(programs, imports);
   const std::size_t signature_work = pending_mono_funs_.size();
   Bounds(*this).check_generic_types();
@@ -322,6 +326,22 @@ void ModuleAnalyzer::lower_function(const std::string& canonical_name, const ast
     const LocalId lid = declare_local(later.name, mod_.types.void_ty(), true, true, later.span,
                                       std::nullopt, std::nullopt, std::nullopt);
     local_states_[lid].unusable = why_unusable(sig.later_params, later);
+  }
+  if (repl_ctx_ != nullptr && canonical_name == repl_ctx_->line_fn_name) {
+    for (const ReplExternalVar& var : repl_ctx_->existing_vars) {
+      TypeId vty = mod_.types.error_ty();
+      if (const auto it = alias_decls_.find(var.type_alias); it != alias_decls_.end())
+        vty = resolve_type(it->second->target, type_env, owner_struct);
+      const LocalId lid = declare_local(var.name, vty, var.is_const, false, decl->span,
+                                        std::nullopt, std::nullopt, std::nullopt);
+      auto& loc = fn.locals[lid];
+      loc.is_repl_import = true;
+      loc.repl_initially_moved = var.moved;
+      loc.external_symbol = var.external_symbol;
+      loc.external_alive_symbol = var.external_alive_symbol;
+      local_states_[lid].moved = var.moved;
+      local_states_[lid].used = true;
+    }
   }
 
   left_out_branch_ = false;

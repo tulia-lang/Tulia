@@ -61,34 +61,42 @@ void IrEmitter::emit_stmt(const HirStmt& stmt) {
 
 void IrEmitter::emit_stmt_kind(const HirLocalInit& s) {
   local_region_depth_[s.local_id] = Relocation(*this).open_region_count();
+  const HirLocal& loc = cur_hir_fn_->locals[s.local_id];
+  llvm::Value* dst = CleanupEmitter(*this).local_ptr(s.local_id);
+  const auto mark_owned = [&] {
+    if (loc.is_repl_export)
+      CleanupEmitter(*this).set_flag(local_flags_[s.local_id], true);
+    else
+      CleanupEmitter(*this).own_local(s.local_id);
+  };
   if (s.init == nullptr) {
-    if (!lower_type(cur_hir_fn_->locals[s.local_id].type)->isVoidTy()) {
+    if (!lower_type(loc.type)->isVoidTy()) {
       // One store of a large array would become one per element.
-      builder_.CreateMemSet(local_slots_[s.local_id], builder_.getInt8(0),
+      builder_.CreateMemSet(dst, builder_.getInt8(0),
                             mod_.getDataLayout().getTypeAllocSize(local_types_[s.local_id]),
-                            local_slots_[s.local_id]->getAlign());
+                            mod_.getDataLayout().getABITypeAlign(local_types_[s.local_id]));
     }
-    CleanupEmitter(*this).own_local(s.local_id);
+    mark_owned();
     return;
   }
 
   // Filled in place; a large array is not built as a value first.
   if (const auto* lit = std::get_if<HirArrayLit>(&s.init->kind); lit != nullptr) {
     if (lit->repeat != 0)
-      fill_array(local_slots_[s.local_id], *lit->elements.front(), lit->repeat, lit->each_anew);
+      fill_array(dst, *lit->elements.front(), lit->repeat, lit->each_anew);
     else
-      store_array_lit(local_slots_[s.local_id], *lit, s.init->type);
+      store_array_lit(dst, *lit, s.init->type);
     if (is_terminated())
       return;
-    CleanupEmitter(*this).own_local(s.local_id);
+    mark_owned();
     return;
   }
   if (const HirConst* array = const_array(*s.init)) {
     llvm::GlobalVariable* source = const_array_global(*array);
     const llvm::DataLayout& layout = mod_.getDataLayout();
-    builder_.CreateMemCpy(local_slots_[s.local_id], llvm::MaybeAlign(), source, llvm::MaybeAlign(),
+    builder_.CreateMemCpy(dst, llvm::MaybeAlign(), source, llvm::MaybeAlign(),
                           layout.getTypeAllocSize(source->getValueType()));
-    CleanupEmitter(*this).own_local(s.local_id);
+    mark_owned();
     return;
   }
 
@@ -106,9 +114,11 @@ void IrEmitter::emit_stmt_kind(const HirLocalInit& s) {
   block_lived_ = saved;
   if (is_terminated())
     return;
+  if (loc.is_repl_export && val != nullptr && !val->getType()->isVoidTy())
+    val = Relocation(*this).relocate_out_of_open(val, loc.type, std::nullopt);
   if (val != nullptr && !val->getType()->isVoidTy())
-    builder_.CreateStore(val, local_slots_[s.local_id]);
-  CleanupEmitter(*this).own_local(s.local_id);
+    builder_.CreateStore(val, dst);
+  mark_owned();
 }
 
 void IrEmitter::emit_stmt_kind(const HirAssign& s) {
@@ -184,6 +194,7 @@ void IrEmitter::emit_return(llvm::Value* val) {
       builder_.CreateBr(inline_return_bb_);
     return;
   }
+  flush_repl_alive_flags();
   CleanupEmitter(*this).emit_cleanups_for_jump(0);
   if (is_terminated())
     return;

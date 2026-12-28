@@ -45,10 +45,12 @@ public:
   /// @param imports Modules it can refer to.
   /// @param names_elsewhere Names, in order, that count as used.
   /// @param zero_needs What check_generics() returned for the same files.
+  /// @param repl_ctx Optional REPL session context for persistent variables and warning scoping.
   /// @return The lowered module; only usable when no error was reported.
   HirModule run(std::span<const ast::Program* const> programs,
                 std::span<const ImportedModule> imports = {},
-                std::span<const std::string> names_elsewhere = {}, ZeroNeeds zero_needs = {});
+                std::span<const std::string> names_elsewhere = {}, ZeroNeeds zero_needs = {},
+                ReplSemaContext* repl_ctx = nullptr);
 
   /// @brief Checks the body of every generic function where it is written, with its type parameters
   ///        standing for unknown types.
@@ -57,9 +59,11 @@ public:
   /// instances made of placeholder types are not code.
   /// @param programs Files of the module.
   /// @param imports Imported modules.
+  /// @param repl_ctx Optional REPL session context.
   /// @return The zero values that generic functions need.
   ZeroNeeds check_generics(std::span<const ast::Program* const> programs,
-                           std::span<const ImportedModule> imports);
+                           std::span<const ImportedModule> imports,
+                           ReplSemaContext* repl_ctx = nullptr);
 
   /// @brief Reports a duplicate declaration (`S0001`).
   /// @param what Kind of declaration, for the message.

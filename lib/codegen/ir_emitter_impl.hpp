@@ -158,6 +158,17 @@ public:
   /// @return It, or `nullptr` when there is nothing to run.
   llvm::Function* emit_run_entry();
 
+  /// @brief Emits the coroutine-backed `<repl_entry>$run` entry point and slot destructors.
+  /// @return The emitted entry function, or `nullptr` when `opts_.repl_entry` is not found.
+  llvm::Function* emit_repl_entry_and_drops();
+
+  /// @brief Binds `is_repl_import` / `is_repl_export` locals to their external session globals.
+  /// @param fn Current HIR function.
+  void bind_repl_locals(const HirFunction& fn);
+
+  /// @brief Stores updated liveness flags of REPL session locals back to their external flags.
+  void flush_repl_alive_flags();
+
   /// @brief Ends a status function whose target returns a `Result`.
   /// @param res Result value, destroyed here.
   /// @param type Type of @p res.

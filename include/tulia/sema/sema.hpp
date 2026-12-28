@@ -49,6 +49,23 @@ struct ImportedModule {
   const std::unordered_map<std::string, ForeignFnSummary>* cached_summary = nullptr;
 };
 
+/// @brief Descriptor of an existing persistent REPL session variable visible to the current line.
+struct ReplExternalVar {
+  std::string name;                  ///< User variable name.
+  std::string type_alias;            ///< Synthetic type alias in the wrapper (e.g. `__repl_ty_0`).
+  std::string external_symbol;       ///< Session storage symbol (e.g. `__repl_var_0`).
+  std::string external_alive_symbol; ///< Session 1-byte alive flag symbol (e.g. `__repl_alive_0`).
+  bool is_const = false;             ///< `true` for `const`, `false` for `var`.
+  bool moved = false;                ///< `true` if moved out on an earlier line.
+};
+
+/// @brief Optional REPL session context passed into SemanticAnalyzer.
+struct ReplSemaContext {
+  std::string line_fn_name;                   ///< Wrapper function name for the user's line.
+  std::vector<ReplExternalVar> existing_vars; ///< Active (unshadowed) session variables.
+  std::size_t next_slot_id = 0;               ///< Next slot index for new top-level bindings.
+};
+
 /// @brief Two-pass frontend analyzer turning one or more parsed AST Programs (all `.tul` files in a
 ///        module) into a verified Typed hir::HirModule.
 class SemanticAnalyzer {
@@ -81,11 +98,13 @@ public:
   /// @param imports Resolved imported modules visible via their local alias or canonical name.
   /// @param names_elsewhere Names, in order, that other programs of the folder or its tests write:
   ///        what only they use is not reported as unused.
+  /// @param repl_ctx Optional REPL session context for persistent variables and warning scoping.
   /// @return Lowered Typed HirModule.
   [[nodiscard]] hir::HirModule
   analyze_with_imports(std::string_view module_name, std::span<const ast::Program* const> programs,
                        std::span<const ImportedModule> imports,
-                       std::span<const std::string> names_elsewhere = {});
+                       std::span<const std::string> names_elsewhere = {},
+                       ReplSemaContext* repl_ctx = nullptr);
 
 private:
   diag::DiagnosticEngine& diag_;

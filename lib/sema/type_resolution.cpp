@@ -62,8 +62,20 @@ TypeId ModuleAnalyzer::resolve_type(const ast::TypeNode* node,
           }
           std::string name = resolve_local_or_qualified(t.path.back());
           if (t.path.size() >= 2) {
-            if (const std::string* imported = find_import(t.path[0], node->span))
+            if (const std::string* imported = find_import(t.path[0], node->span)) {
               name = imported_item(*imported, t.path[1], node->span);
+            } else if (repl_ctx_ != nullptr) {
+              std::string joined;
+              for (const std::string_view seg : t.path) {
+                if (!joined.empty())
+                  joined.push_back('.');
+                joined += seg;
+              }
+              if (struct_decls_.contains(joined) || enum_decls_.contains(joined) ||
+                  interface_decls_.contains(joined) || alias_decls_.contains(joined)) {
+                name = std::move(joined);
+              }
+            }
           }
 
           if (name == "Self") {

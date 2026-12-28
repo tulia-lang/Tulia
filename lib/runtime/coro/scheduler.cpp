@@ -83,6 +83,8 @@ void Scheduler::submit(Task& task, Placement placement) {
 
 void Scheduler::run_main(Task& main_task, OnMainEnded on_main_ended) {
   Worker& worker = pool_.adopt_this_thread();
+  main_has_ended_.store(false);
+  may_main_return_.store(false);
   main_worker_ = &worker;
   main_task_ = &main_task;
   on_main_ended_ = std::move(on_main_ended);
@@ -92,6 +94,8 @@ void Scheduler::run_main(Task& main_task, OnMainEnded on_main_ended) {
   lane_of(worker).add_last(main_task);
   worker.run(&may_main_return_);
   comes_after(&main_task);
+  on_main_ended_ = {};
+  main_task_ = nullptr;
   pool_.thread_leaves();
 }
 

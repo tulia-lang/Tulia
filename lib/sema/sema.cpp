@@ -34,18 +34,21 @@ hir::HirModule SemanticAnalyzer::analyze_module(std::string_view module_name,
   return analyze_with_imports(module_name, programs, {});
 }
 
-hir::HirModule SemanticAnalyzer::analyze_with_imports(
-    std::string_view module_name, std::span<const ast::Program* const> programs,
-    std::span<const ImportedModule> imports, std::span<const std::string> names_elsewhere) {
+hir::HirModule SemanticAnalyzer::analyze_with_imports(std::string_view module_name,
+                                                      std::span<const ast::Program* const> programs,
+                                                      std::span<const ImportedModule> imports,
+                                                      std::span<const std::string> names_elsewhere,
+                                                      ReplSemaContext* repl_ctx) {
   diag::DiagnosticEngine generic_diag;
-  ZeroNeeds zero_needs =
-      ModuleAnalyzer(module_name, generic_diag, nullptr, target_).check_generics(programs, imports);
+  ZeroNeeds zero_needs = ModuleAnalyzer(module_name, generic_diag, nullptr, target_)
+                             .check_generics(programs, imports, repl_ctx);
   diag::DiagnosticEngine found;
   for (const auto& d : diag_.diagnostics())
     found.report(d);
   const std::size_t known = found.diagnostics().size();
-  hir::HirModule module = ModuleAnalyzer(module_name, found, logger_, target_)
-                              .run(programs, imports, names_elsewhere, std::move(zero_needs));
+  hir::HirModule module =
+      ModuleAnalyzer(module_name, found, logger_, target_)
+          .run(programs, imports, names_elsewhere, std::move(zero_needs), repl_ctx);
 
   // An instance may report the same mistake. The report from the generic code itself speaks of `T`,
   // which its author wrote, so it is the one to show.

@@ -301,7 +301,15 @@ void OwnershipPass::visit_function(HirFunction& fn) {
   for (const LocalId id : fn.capture_unpack_locals)
     bind_local(id, false);
   flow_ = Flow{.moved = std::vector<bool>(fn.locals.size(), false), .reachable = true};
+  for (const auto& loc : fn.locals) {
+    if (loc.is_repl_import)
+      flow_.set_moved(loc.id, loc.repl_initially_moved);
+  }
   visit_block(fn.body.get());
+  for (auto& loc : fn.locals) {
+    if (loc.is_repl_import || loc.is_repl_export)
+      loc.repl_moved_out = flow_.moved[loc.id];
+  }
   if (fn.body != nullptr && flow_.reachable && fn.ret_type != mod_.types.void_ty() &&
       fn.ret_type != mod_.types.error_ty()) {
     report(Code::S0032,

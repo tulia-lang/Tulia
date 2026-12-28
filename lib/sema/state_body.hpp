@@ -21,6 +21,8 @@ namespace tulia::sema {
 
 using namespace tulia::hir;
 
+struct ReplSemaContext;
+
 /// @brief Active function lowering context: scopes, locals, regions, and `Self`.
 struct BodyState {
   /// Locals naming the region of a `region` block in the current function.
@@ -54,6 +56,8 @@ struct BodyState {
   /// @brief Canonical CPU features active inside the current function (`target_info_.features`
   ///        union `@[target_feature("...")]`).
   std::set<std::string> cur_target_features_;
+  /// @brief Optional REPL session context when analyzing an interactive line.
+  ReplSemaContext* repl_ctx_ = nullptr;
 };
 
 } // namespace tulia::sema
