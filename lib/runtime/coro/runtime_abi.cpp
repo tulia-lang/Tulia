@@ -241,12 +241,12 @@ int32_t tulia_rt_chan_recv(TuliaChan* ch, void* value) {
 TULIA_DEFINE_IN_COROUTINE(tulia_rt_chan_recv, ReceiveOperation, int32_t,
                           (TuliaChan * ch, void* value), unwrap(ch), value)
 
-int32_t tulia_rt_select(void* arms, uint32_t count, int32_t has_default) {
-  return run_in_thread<SelectOperation, int32_t>(static_cast<SelectArm*>(arms), count, has_default);
+int32_t tulia_rt_select(void* arms, uint32_t count, int32_t mode, int64_t timeout_ns) {
+  return select_in_thread(static_cast<SelectArm*>(arms), count, mode, timeout_ns);
 }
 TULIA_DEFINE_IN_COROUTINE(tulia_rt_select, SelectOperation, int32_t,
-                          (void* arms, uint32_t count, int32_t has_default),
-                          static_cast<SelectArm*>(arms), count, has_default)
+                          (void* arms, uint32_t count, int32_t mode, int64_t timeout_ns),
+                          static_cast<SelectArm*>(arms), count, mode, timeout_ns)
 
 // ---- Time ----
 

@@ -258,6 +258,7 @@ enum class SelectArmKind {
   Recv,    ///< `const v <- ch` or `const v, ok <- ch`.
   Send,    ///< `ch <- val`.
   Default, ///< `_` fallback arm.
+  After,   ///< `after <expr> { ... }` timeout arm (`Duration` or `Instant`).
 };
 
 /// @brief Single arm inside a Go-style `select { ... }` expression.
@@ -266,9 +267,9 @@ struct SelectArm {
   std::string_view recv_name = {};             ///< Name of the value for `Recv`; empty for `_`.
   std::string_view ok_name = {};               ///< Optional bound ok-flag identifier for `Recv`.
   const Expr* chan = nullptr;                  ///< Channel expression for `Recv`/`Send`.
-  const Expr* send_val = nullptr;              ///< Value expression for `Send`.
-  const BlockStmt* body = nullptr;             ///< Arm body block.
-  source::SourceSpan span;                     ///< Span covering this arm.
+  const Expr* send_val = nullptr;  ///< Value expression for `Send`, or timeout for `After`.
+  const BlockStmt* body = nullptr; ///< Arm body block.
+  source::SourceSpan span;         ///< Span covering this arm.
 };
 
 /// @brief Go-style channel `select { ... }` expression without `=>`.

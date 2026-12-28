@@ -276,6 +276,7 @@ enum class HirSelectArmKind {
   Recv,    ///< Non-blocking receive (`v <- ch` or `v, ok <- ch`).
   Send,    ///< Non-blocking send (`ch <- val`).
   Default, ///< Immediate fallback (`_`).
+  After,   ///< Timeout arm (`after <Duration|Instant> { ... }`).
 };
 
 /// @brief Single typed arm inside a HirSelect expression.
@@ -284,9 +285,10 @@ struct HirSelectArm {
   LocalId recv_local = kInvalidLocalId;              ///< Bound received value local (for `Recv`).
   LocalId ok_local = kInvalidLocalId;                ///< Optional bound ok-flag local (for `Recv`).
   TypeId elem_type = kInvalidTypeId;                 ///< Channel element TypeId.
-  std::unique_ptr<HirExpr> chan;                     ///< Channel expression (for `Recv`/`Send`).
-  std::unique_ptr<HirExpr> send_val;                 ///< Value expression (for `Send`).
-  std::unique_ptr<HirBlock> body;                    ///< Arm body block.
+  bool timeout_is_instant = false;   ///< `true` when `After` takes `std.time.Instant`.
+  std::unique_ptr<HirExpr> chan;     ///< Channel expression (for `Recv`/`Send`).
+  std::unique_ptr<HirExpr> send_val; ///< Sent value (`Send`) or timeout (`After`).
+  std::unique_ptr<HirBlock> body;    ///< Arm body block.
 };
 
 /// @brief Typed Go-style `select { ... }` expression.

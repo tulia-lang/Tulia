@@ -1,0 +1,110 @@
+// Tests built-in `select` `after <Duration|Instant>` arm, contextual `after` identifier rules,
+// plain-thread timed select, and cancellation cleanup.
+import std.time;
+
+struct Holder {
+    ch: Chan![i64];
+}
+
+fun pick(ch: Chan![i64]) -> Chan![i64] {
+    return ch;
+}
+
+fun wait_with_duration(ch: Chan![i64]) -> i64 {
+    return select {
+        const v <- ch { yield v; }
+        after time.millis(5) { yield -1; }
+    };
+}
+
+fun wait_with_instant(ch: Chan![i64], deadline: time.Instant) -> i64 {
+    return select {
+        const v <- ch { yield v; }
+        after deadline { yield -2; }
+    };
+}
+
+fun main() {
+    // 1. Duration timeout in a coroutine
+    const empty = Chan![i64](cap: 1);
+    const t1 = cor wait_with_duration(empty);
+    assert(wait t1 == -1);
+
+    // 2. Instant deadline (future and already-past)
+    const past = time.Instant.now();
+    const t2 = cor wait_with_instant(empty, past);
+    assert(wait t2 == -2);
+
+    const soon = time.Instant.now().add(time.millis(5));
+    const t3 = cor wait_with_instant(empty, soon);
+    assert(wait t3 == -2);
+
+    // 3. Channel ready beats zero/past timeout
+    const ready = Chan![i64](cap: 1);
+    ready <- 42;
+    const got = select {
+        const v <- ready { yield v; }
+        after time.millis(0) { yield -99; }
+    };
+    assert(got == 42);
+
+    // 4. Plain-thread timed select (not inside a coroutine)
+    const plain = select {
+        const v <- empty { yield v; }
+        after time.millis(2) { yield 77; }
+    };
+    assert(plain == 77);
+
+    // 5. Contextual `after` as an ordinary variable name (`after <-`, `after.ch <-`, `after[0] <-`, `(after(ch)) <-`)
+    const after = Chan![i64](cap: 1);
+    select {
+        after <- 10 {}
+        _ {}
+    }
+    assert(<-after == 10);
+
+    const h = Holder.{ ch: Chan![i64](cap: 1) };
+    {
+        const after = move h;
+        select {
+            after.ch <- 20 {}
+            _ {}
+        }
+        assert(<-after.ch == 20);
+    }
+    {
+        const after: [1]Chan![i64] = [Chan![i64](cap: 1)];
+        select {
+            after[0] <- 30 {}
+            _ {}
+        }
+        assert(<-after[0] == 30);
+    }
+    {
+        const after = pick;
+        const c = Chan![i64](cap: 1);
+        select {
+            (after(c)) <- 40 {}
+            _ {}
+        }
+        assert(<-c == 40);
+    }
+    {
+        const dur_ch = Chan![time.Duration](cap: 1);
+        dur_ch <- time.millis(2);
+        const got_dur = select {
+            const v <- empty { yield v; }
+            after (<-dur_ch) { yield 88; }
+        };
+        assert(got_dur == 88);
+    }
+
+    // 6. Cancelling a coroutine blocked in `select` with `after` cleanly unlinks timer
+    {
+        const never = Chan![i64](cap: 1);
+        const sleeper = cor wait_with_instant(never, time.Instant.now().add(time.seconds(60)));
+        time.sleep(time.millis(2));
+        _ = sleeper.is_done();
+        // `sleeper` dropped here -> cancelled, timer unlinked immediately
+    }
+}

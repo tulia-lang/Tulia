@@ -53,6 +53,12 @@ void close_descriptor(int fd) noexcept;
 /// @param fd Descriptor.
 /// @param side What to be ready for.
 void wait_until_ready(int fd, Side side) noexcept;
+/// @brief Blocks the thread until a descriptor is ready or @p timeout_ms elapses.
+/// @param fd Descriptor.
+/// @param side What to be ready for.
+/// @param timeout_ms Maximum wait in milliseconds (`<= 0` polls without blocking).
+/// @return `true` if ready/ended/failed, `false` if the timeout elapsed.
+[[nodiscard]] bool wait_until_ready_for(int fd, Side side, std::int64_t timeout_ms) noexcept;
 /// @}
 
 } // namespace tulia::rt
