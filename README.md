@@ -90,7 +90,7 @@ tulia run hello.tul
 | `tulia test [paths]` | Runs the functions marked `@[test]` in files named `*_test.tul` |
 | `tulia repl` | Reads, evaluates, and prints, one line at a time |
 
-[The command line](docs/compiler/cli.md) has all of them. For editors there are a [language server](https://github.com/tulia-lang/tulia-lsp) and a [Tree-sitter grammar](https://github.com/tulia-lang/tree-sitter-tulia).
+[The command line](docs/compiler/cli.md) has all of them. Editor support is in development: [tulia-lsp](https://github.com/tulia-lang/tulia-lsp) has a VS Code extension with syntax highlighting and snippets, and will hold the language server, and [tree-sitter-tulia](https://github.com/tulia-lang/tree-sitter-tulia) has a grammar for Tree-sitter. Their own pages say what works today.
 
 ## Documentation
 
