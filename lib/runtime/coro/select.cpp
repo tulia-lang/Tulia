@@ -49,6 +49,8 @@ std::uint64_t any_number() {
 }
 
 /// @brief Acquires every distinct channel lock in sorted `lock_order`.
+/// @param arms Array of select arms.
+/// @param count Number of elements in @p arms.
 void lock_arms(SelectArm* arms, std::uint32_t count) TULIA_UNCHECKED_LOCKING {
   const Channel* before = nullptr;
   for (std::uint32_t i = 0; i < count; ++i) {
@@ -60,6 +62,8 @@ void lock_arms(SelectArm* arms, std::uint32_t count) TULIA_UNCHECKED_LOCKING {
 }
 
 /// @brief Releases every distinct channel lock in sorted `lock_order`.
+/// @param arms Array of select arms.
+/// @param count Number of elements in @p arms.
 void unlock_arms(SelectArm* arms, std::uint32_t count) TULIA_UNCHECKED_LOCKING {
   const Channel* before = nullptr;
   for (std::uint32_t i = 0; i < count; ++i) {
@@ -252,6 +256,8 @@ std::int32_t select_in_thread(SelectArm* arms, std::uint32_t count, std::int32_t
 }
 
 /// @brief Acquires every distinct channel lock in sorted `lock_order`.
+/// @param arms Array of select arms.
+/// @param count Number of elements in @p arms.
 void lock_arms(SelectArm* arms, std::uint32_t count) TULIA_UNCHECKED_LOCKING {
   const Channel* before = nullptr;
   for (std::uint32_t i = 0; i < count; ++i) {
@@ -263,6 +269,8 @@ void lock_arms(SelectArm* arms, std::uint32_t count) TULIA_UNCHECKED_LOCKING {
 }
 
 /// @brief Releases every distinct channel lock in sorted `lock_order`.
+/// @param arms Array of select arms.
+/// @param count Number of elements in @p arms.
 void unlock_arms(SelectArm* arms, std::uint32_t count) TULIA_UNCHECKED_LOCKING {
   const Channel* before = nullptr;
   for (std::uint32_t i = 0; i < count; ++i) {

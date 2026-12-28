@@ -51,7 +51,11 @@ All containers have `len()`, `is_empty()`, and room for `cap` elements from the 
 
 ```tulia
 pub enum SeekFrom { Start(u64), Current(i64), End(i64) }
-pub enum IoError { NotFound, PermissionDenied, AlreadyExists, WouldBlock, BrokenPipe, UnexpectedEof, InvalidInput, OsError(i32) }
+pub enum IoError {
+    NotFound, PermissionDenied, AlreadyExists, WouldBlock, BrokenPipe, UnexpectedEof, InvalidInput,
+    ConnectionRefused, ConnectionReset, NotConnected, AddressInUse, AddressNotAvailable,
+    Unreachable, TimedOut, TooManyOpenFiles, OsError(i32),
+}
 
 pub interface Reader { fun read(self: *mut Self, buf: []mut u8) -> Result![usize, IoError]; }
 pub interface Writer {
@@ -163,15 +167,18 @@ fun main() {
 - A started program gets its three standard streams and no other open file.
 - `process.stop_requests()` gives a channel that receives `StopRequest.Interrupt` for Ctrl-C and `StopRequest.Terminate` when the system asks the program to end; neither ends it any more. `process.exit(status)` ends the program at once, without destructors.
 - `process.set_exit_wait(limit: time.seconds(30))` gives detached coroutines more time for their destructors after `main` has returned, than the 5 seconds that are usual.
+- `process.raise_open_file_limit(to: usize = 0) -> Result![usize, IoError]` raises the process's soft open-file limit (`RLIMIT_NOFILE`) up to `to` (or the hard limit when `to` is `0`) without ever lowering it; child programs started afterwards inherit the raised limit.
 - The same seed gives the same numbers on every machine and in every later version. Keys and tokens come from the system's random bytes, not from `Random`.
 
 ### 3.8 `std.net`, `std.crypto`, `std.tls`, `std.quic`, `std.http`
 
-`std.crypto` exists: hashes (`Sha256`, `Sha384`, `Sha512`), HMAC with each of them, HKDF with SHA-256 and SHA-384, `Aes128Gcm`, `ChaCha20Poly1305`, `x25519`, `ed25519_sign`, `ed25519_verify` and `random_bytes`. Secrets are compared with `ct_eq` and wiped with `ct_zero`.
+`std.crypto` and `std.net` exist:
+
+- `std.crypto`: hashes (`Sha256`, `Sha384`, `Sha512`), HMAC with each of them, HKDF with SHA-256 and SHA-384, `Aes128Gcm`, `ChaCha20Poly1305`, `x25519`, `ed25519_sign`, `ed25519_verify` and `random_bytes`. Secrets are compared with `ct_eq` and wiped with `ct_zero`.
+- `std.net` (see [Networking](net.md)): `SocketAddr` (IPv4 & IPv6 RFC 4291/5952), `TcpListener`, `TcpStream` (with deadlines and `split()` into `(TcpReader, TcpWriter)`), and `UdpSocket` (connected/unconnected, truncation reporting, `share()`).
 
 The other packages do not exist yet. This is their planned shape, and names may still change:
 
-- `std.net`: `SocketAddr.from_str("127.0.0.1:8443")`, `TcpListener.bind(addr)`, `TcpStream.connect(addr)`, `UdpSocket.bind(addr)`.
 - `std.tls`: `TlsClientConfig` (whom to trust) and `TlsServerConfig` (certificate and key), `TlsStream.connect(tcp, config, name)`, `TlsStream.accept(tcp, config)`, `TlsListener`.
 - `std.quic`: `QuicEndpoint.bind(addr, config)`, `QuicConn`, `QuicStream` (`Reader`, `Writer`, `Closer`).
 - `std.http`: `Client` and `Server` with the same `Request`, `Response`, `Headers` and `Body` for every version of HTTP. A server calls the `serve(self: *Self, ctx: *mut Context, req: *Request) -> Response` of a `Handler`; what all requests share is in the handler's own fields, and `Context` holds the deadline, the cancellation and the values of one request.

@@ -1,6 +1,6 @@
 #!/bin/bash
-# Searches for inputs that the compiler handles wrongly. Run it with
-# `mise run fuzz <programs|references|rejected|frontend> [seconds]`.
+# Searches for inputs that the compiler or a network parser handles wrongly. Run it with
+# `mise run fuzz <programs|references|rejected|frontend|net_socket_addr|...> [seconds]`.
 #
 # The inputs found so far stay in build/fuzz/found, so that the next run goes on
 # from there; those that fail are in build/fuzz/failed.
@@ -39,8 +39,15 @@ case "$target" in
     done < <(find tests/lang tests/fuzz/corpus/frontend std -name '*.tul' | sort)
     options=(-max_len=6000 "$found" "$seeds")
     ;;
+  net_*)
+    net_name="${target#net_}"
+    corpus="tests/fuzz/corpus/network/$net_name"
+    exec "build/fuzz/tests/fuzz/fuzz_$target" -max_total_time="$seconds" \
+      -max_len=65536 -rss_limit_mb=512 -malloc_limit_mb=512 -timeout=5 \
+      -print_final_stats=1 -artifact_prefix=build/fuzz/failed/ "$found" "$corpus"
+    ;;
   *)
-    echo "usage: scripts/fuzz.sh programs|references|rejected|frontend [seconds]" >&2; exit 2
+    echo "usage: scripts/fuzz.sh programs|references|rejected|frontend|net_<name> [seconds]" >&2; exit 2
     ;;
 esac
 # The limits make an input that takes memory or time without end a failure
