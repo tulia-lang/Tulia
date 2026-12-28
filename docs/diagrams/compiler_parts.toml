@@ -1,0 +1,109 @@
+title = "The parts of the compiler in layers. The program tulia uses the driver, which uses parser, sema, module and codegen. Below them are lexer, hir and the runtime, then diag and ast, and at the bottom source and bigint. Every part uses only parts below it."
+
+[[groups]]
+label = "each part uses only parts below it"
+rows = [
+  [
+    { id = "cli", title = "`tools/tulia`", lines = [
+      "the program",
+    ] },
+  ],
+  [
+    { id = "driver", title = "`driver`", accent = "violet", lines = [
+      "commands, modules to compile, build cache",
+    ] },
+  ],
+  [
+    { id = "parser", title = "`parser`", accent = "blue", lines = [
+      "text to syntax tree",
+    ] },
+    { id = "module", title = "`module`", accent = "slate", lines = [
+      "`tulia.toml`, module files",
+    ] },
+    { id = "sema", title = "`sema`", accent = "blue", lines = [
+      "types, ownership",
+    ] },
+    { id = "codegen", title = "`codegen`", accent = "blue", lines = [
+      "machine code, with LLVM",
+    ] },
+  ],
+  [
+    { id = "lexer", title = "`lexer`", accent = "cyan", lines = [
+      "text to words",
+    ] },
+    { id = "hir", title = "`hir`", accent = "cyan", lines = [
+      "the checked program",
+    ] },
+    { id = "runtime", title = "`runtime`", accent = "emerald", lines = [
+      "what programs need",
+    ] },
+  ],
+  [
+    { id = "diag", title = "`diag`", lines = [
+      "errors and their codes",
+    ] },
+    { id = "ast", title = "`ast`", lines = [
+      "the syntax tree",
+    ] },
+  ],
+  [
+    { id = "source", title = "`source`", lines = [
+      "files and places in them",
+    ] },
+    { id = "bigint", title = "`bigint`", lines = [
+      "numbers of any size",
+    ] },
+  ],
+]
+
+[[edges]]
+from = "cli.bottom"
+to = "driver.top"
+
+[[edges]]
+from = "driver.bottom"
+to = "parser.top"
+
+[[edges]]
+from = "driver.bottom"
+to = "module.top"
+
+[[edges]]
+from = "driver.bottom"
+to = "sema.top"
+
+[[edges]]
+from = "driver.bottom"
+to = "codegen.top"
+
+[[edges]]
+from = "parser.bottom"
+to = "lexer.top"
+
+[[edges]]
+from = "module.bottom"
+to = "hir.top-40"
+
+[[edges]]
+from = "sema.bottom"
+to = "hir.top+40"
+
+[[edges]]
+from = "codegen.bottom"
+to = "runtime.top"
+
+[[edges]]
+from = "lexer.bottom"
+to = "diag.top"
+
+[[edges]]
+from = "hir.bottom"
+to = "ast.top"
+
+[[edges]]
+from = "diag.bottom"
+to = "source.top"
+
+[[edges]]
+from = "ast.bottom"
+to = "bigint.top"

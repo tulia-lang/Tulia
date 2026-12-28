@@ -4,28 +4,9 @@
 
 ## Subsystem Dependency Architecture
 
-```mermaid
-flowchart TD
-    TULIA["tools/tulia (CLI)"] --> DRIVER["tulia::driver"]
-    DRIVER --> MODULE["tulia::module"]
-    DRIVER --> LEXER["tulia::lexer"]
-    DRIVER --> PARSER["tulia::parser"]
-    DRIVER --> SEMA["tulia::sema"]
-    DRIVER --> HIR["tulia::hir"]
-    DRIVER --> CODEGEN["tulia::codegen"]
-    PARSER --> AST["tulia::ast"]
-    PARSER --> LEXER
-    SEMA --> AST
-    SEMA --> HIR
-    HIR --> AST
-    CODEGEN --> HIR
-    CODEGEN --> RUNTIME["tulia::runtime"]
-    CODEGEN --> LLVM["LLVM 21"]
-    LEXER --> SOURCE["tulia::source"]
-    LEXER --> DIAG["tulia::diag"]
-    AST --> BIGINT["tulia::bigint"]
-    DIAG --> SOURCE
-```
+![The parts of the compiler in layers. The program tulia uses the driver, which uses parser, sema, module and codegen. Below them are lexer, hir and the runtime, then diag and ast, and at the bottom source and bigint. Every part uses only parts below it.](../images/compiler_parts.svg)
+
+The arrows show the next layer only. Beyond it, `parser` and `sema` use `ast` and `diag`, `codegen` uses `hir` and `diag`, `hir` and `ast` use `source` and `bigint`, and most use `support`, which needs nothing. `target_link_libraries` in each `CMakeLists.txt` is what counts.
 
 ## Repository Layout
 
@@ -34,7 +15,7 @@ flowchart TD
 | **Support** | `support/{compiler.h,format.hpp,logger.hpp,process.hpp,spelling.hpp}` | `support/*.cpp` | Compiler attribute macros, out-of-line `support::format`, category-filtered `Logger`, timed `run_process`, and `Closest` typo suggestions. |
 | **Source** | `source/{source_buffer,source_reader}.hpp` | `source/*.cpp` | Pre-indexed line slicing / byte-offset lookup (`SourceBuffer`) and byte-safe `SourceReader`. |
 | **Diagnostics** | `diag/{codes.def,codes.hpp,diagnostic.hpp,explain.hpp}` | `diag/*.cpp` | Exhaustive diagnostic code registry (`codes.def`), `DiagnosticEngine` with forward-declared `Code`, caret/short rendering, and `tulia explain` lookup. |
-| **BigInt** | `bigint/{bigint,bigrat,bigfloat}.hpp` | `bigint/*.cpp` | Arbitrary-precision integers (`base 10^9`, radices `2..62`, Karatsuba, Knuth Alg. D), rationals, and floats. |
+| **BigInt** | `bigint/{bigint,bigrat,bigfloat}.hpp` | `bigint/*.cpp` | Arbitrary-precision integers (words of 64 bits, radices `2..62`, Karatsuba, Knuth Alg. D), rationals, and floats. |
 | **Lexer & AST** | `lexer/*.hpp`, `ast/{fwd,arena,operators,prelude,types,patterns,expressions,statements,declarations,ast_printer}.hpp` | `lexer/*.cpp`, `ast/*.cpp` | UTF-8 tokenization, bump-arena AST nodes split into narrow headers, and S-expression AST printer. |
 | **Parser** | `parser/parser.hpp` | `parser/*.cpp` | Recursive-descent + Pratt expression parser split by grammar construct. |
 | **HIR** | `hir/{fwd,types,expressions,statements,items,module,drop_info,hir_printer,packed,verifier,walk}.hpp` | `hir/*.cpp` | Interned semantic types, typed HIR nodes with out-of-line `std::default_delete`, HIR printer, walker, and pre-codegen verifier. |

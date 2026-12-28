@@ -1,0 +1,79 @@
+title = "Compiled code calls the runtime through runtime_abi. That starts one of the things to wait for, which all use the wait record. A task that becomes ready goes to the scheduler, and only the sync layer below it knows real threads and clocks."
+
+[[groups]]
+label = "waiting"
+accent = "blue"
+rows = [
+  [
+    { id = "code", title = "compiled code", lines = [
+      "`cor`, `wait`, `<-`",
+    ] },
+  ],
+  [
+    { id = "abi", title = "`runtime_abi`", lines = [
+      "the functions that it calls",
+    ] },
+  ],
+  [
+    { id = "ops", title = "things to wait for", accent = "blue", lines = [
+      "`task_join`, `channel`, `select`,",
+      "`mutex`, `semaphore`, `wait_group`",
+    ] },
+  ],
+  [
+    { id = "wait", title = "`wait_operation`", accent = "blue", lines = [
+      "with its `wait_record`",
+    ] },
+  ],
+]
+
+[[groups]]
+label = "running"
+accent = "emerald"
+rows = [
+  [
+    { id = "sync", title = "`sync_layer`", lines = [
+      "threads and clocks,",
+      "real or simulated",
+    ] },
+  ],
+  [
+    { id = "scheduler", title = "scheduler", accent = "emerald", lines = [
+      "`ready_queue`, `worker_pool`,",
+      "`worker`, `monitor`",
+    ] },
+  ],
+  [
+    { id = "task", title = "`task`", accent = "emerald", lines = [
+      "one started coroutine",
+    ] },
+  ],
+]
+
+[[edges]]
+from = "code.bottom"
+to = "abi.top"
+
+[[edges]]
+from = "abi.bottom"
+to = "ops.top"
+
+[[edges]]
+from = "ops.bottom"
+to = "wait.top"
+
+[[edges]]
+from = "wait.right"
+to = "task.left"
+label = "wakes"
+accent = "blue"
+
+[[edges]]
+from = "task.top"
+to = "scheduler.bottom"
+label = "`submit()`"
+accent = "emerald"
+
+[[edges]]
+from = "scheduler.top"
+to = "sync.bottom"
