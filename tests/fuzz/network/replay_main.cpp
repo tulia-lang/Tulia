@@ -16,8 +16,9 @@
 #include <vector>
 
 extern "C" {
-int LLVMFuzzerInitialize(int* argc, char*** argv);
-int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size);
+int LLVMFuzzerInitialize(int* argc, char*** argv); // NOLINT(readability-identifier-naming)
+int LLVMFuzzerTestOneInput(const std::uint8_t* data,
+                           std::size_t size); // NOLINT(readability-identifier-naming)
 }
 
 namespace {
