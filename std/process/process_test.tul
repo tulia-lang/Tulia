@@ -224,3 +224,13 @@ fun a_child_does_not_inherit_how_signals_are_handled() -> Result![(), ProcessErr
     check(ended_by(child.wait().unwrap_or(Status.Exited(0)), 15));
     return Result.Ok(());
 }
+
+@[test]
+fun raise_open_file_limit_never_lowers() -> Result![(), ProcessError] {
+    const lim = match raise_open_file_limit(to: 1) {
+        Result.Ok(n) => n,
+        Result.Err(e) => { return Result.Err(ProcessError.Io(e)); },
+    };
+    check(lim >= 64);
+    return Result.Ok(());
+}

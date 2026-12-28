@@ -25,6 +25,16 @@ pub enum IoError {
     BrokenPipe,
     UnexpectedEof,
     InvalidInput,
+    ConnectionRefused,
+    ConnectionReset,
+    NotConnected,
+    AddressInUse,
+    AddressNotAvailable,
+    Unreachable,
+    TimedOut,
+    /// The process reached its open-file limit; call `process.raise_open_file_limit()` at startup
+    /// if a server needs more simultaneous files and sockets.
+    TooManyOpenFiles,
     OsError(i32),
 }
 
@@ -41,6 +51,14 @@ pub fun io_error_from_errno(code: i32) -> IoError {
         4 => IoError.WouldBlock,
         5 => IoError.BrokenPipe,
         6 => IoError.InvalidInput,
+        7 => IoError.ConnectionRefused,
+        8 => IoError.ConnectionReset,
+        9 => IoError.NotConnected,
+        10 => IoError.AddressInUse,
+        11 => IoError.AddressNotAvailable,
+        12 => IoError.Unreachable,
+        13 => IoError.TimedOut,
+        14 => IoError.TooManyOpenFiles,
         _ => IoError.OsError(error),
     };
 }

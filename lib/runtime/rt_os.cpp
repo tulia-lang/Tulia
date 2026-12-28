@@ -160,9 +160,54 @@ int32_t tulia_rt_os_error_kind(int32_t error) {
     return 5;
   case EINVAL:
     return 6;
+  case ECONNREFUSED:
+    return 7;
+  case ECONNRESET:
+  case ECONNABORTED:
+    return 8;
+  case ENOTCONN:
+    return 9;
+  case EADDRINUSE:
+    return 10;
+  case EADDRNOTAVAIL:
+    return 11;
+  case ENETUNREACH:
+  case EHOSTUNREACH:
+    return 12;
+  case ETIMEDOUT:
+    return 13;
+  case EMFILE:
+  case ENFILE:
+    return 14;
   default:
     return 0;
   }
+}
+
+int32_t tulia_rt_os_raise_open_file_limit(uint64_t to, uint64_t* out_limit) {
+  struct rlimit rl{};
+  if (::getrlimit(RLIMIT_NOFILE, &rl) < 0)
+    return -errno;
+  const rlim_t cur = rl.rlim_cur;
+  const rlim_t max = rl.rlim_max;
+  rlim_t target = cur;
+  if (to == 0) {
+    if (max != RLIM_INFINITY)
+      target = max;
+  } else {
+    if (max != RLIM_INFINITY && to > static_cast<uint64_t>(max))
+      return -EPERM;
+    if (to > static_cast<uint64_t>(cur))
+      target = static_cast<rlim_t>(to);
+  }
+  if (target > cur) {
+    rl.rlim_cur = target;
+    if (::setrlimit(RLIMIT_NOFILE, &rl) < 0)
+      return -errno;
+  }
+  if (out_limit != nullptr)
+    *out_limit = static_cast<uint64_t>(rl.rlim_cur);
+  return 0;
 }
 
 int64_t tulia_rt_os_read(int32_t fd, uint8_t* buf, int64_t len) {
