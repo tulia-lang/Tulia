@@ -6,6 +6,7 @@ import std.io;
 import std.time;
 
 extern "C" fun tulia_rt_os_cpu_time(user: *mut i64, system: *mut i64);
+extern "C" fun tulia_rt_os_raise_open_file_limit(to: u64, out_limit: *mut u64) -> i32;
 extern "C" fun tulia_rt_io_close(io: RawPtr);
 extern "C" fun tulia_rt_io_try_read(io: RawPtr, buf: RawPtr, len: i64, seen: *mut u32) -> i64;
 extern "C" fun tulia_rt_exit_wait_set(longest_ns: i64, report_after_ns: i64, detail: i32);
@@ -45,6 +46,23 @@ pub fun id() -> i64 { return tulia_rt_process_id(); }
 /// `main` is the better way out where that is possible.
 @[unsafe]
 pub fun exit(status: i32) { tulia_rt_process_exit(status); }
+
+/// Raises the process's soft open-file limit (`RLIMIT_NOFILE`) and returns the resulting limit.
+///
+/// Pass `to: 0` (the default) to raise to the process's hard limit. This call never lowers the
+/// current soft limit; requesting a value above the hard limit fails with `PermissionDenied`.
+///
+/// Note: child programs started afterwards inherit the raised limit, and legacy programs using
+/// POSIX `select()` may fail if they open descriptors above 1,024.
+@[unsafe]
+pub fun raise_open_file_limit(to: usize = 0) -> Result![usize, io.IoError] {
+    var limit: u64 = 0;
+    const err = tulia_rt_os_raise_open_file_limit(to as u64, limit.&mut);
+    if err != 0 {
+        return Result.Err(io.io_error_from_errno(err));
+    }
+    return Result.Ok(limit as usize);
+}
 
 /// How much is told about the coroutines that keep the program from ending.
 pub enum ExitDetail {

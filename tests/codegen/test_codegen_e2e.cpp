@@ -28,7 +28,10 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <sys/resource.h>
+#include <sys/wait.h>
 #include <thread>
+#include <unistd.h>
 #include <vector>
 
 using namespace tulia::codegen;
@@ -682,28 +685,43 @@ TEST_CASE("OS syscall shims, epoll netpoller, and sync primitives work cleanly",
   CHECK(tulia_rt_os_getrandom(rnd, 16) == 16);
   CHECK(tulia_rt_os_clock_ns() > 0);
 
-  // 2. rt_net and rt_io: loopback UDP, tried and waited for
-  const int32_t srv = tulia_rt_os_socket(1, 2, 0);
-  const int32_t cli = tulia_rt_os_socket(1, 2, 0);
-  REQUIRE(srv >= 0);
-  REQUIRE(cli >= 0);
-  const uint32_t lo_be = 0x0100007fU; // 127.0.0.1 in little-endian u32
-  REQUIRE(tulia_rt_os_bind_v4(srv, lo_be, 0) == 0);
-  const int32_t port = tulia_rt_os_getsockname_port_v4(srv);
-  REQUIRE(port > 0);
-  TuliaIo* const server = tulia_rt_io_adopt(srv);
+  // 2. rt_net and rt_io: TuliaSockAddr layout + loopback UDP, tried and waited for
+  STATIC_CHECK(sizeof(TuliaSockAddr) == 24);
+  STATIC_CHECK(offsetof(TuliaSockAddr, family) == 0);
+  STATIC_CHECK(offsetof(TuliaSockAddr, reserved) == 1);
+  STATIC_CHECK(offsetof(TuliaSockAddr, port) == 2);
+  STATIC_CHECK(offsetof(TuliaSockAddr, scope_id) == 4);
+  STATIC_CHECK(offsetof(TuliaSockAddr, addr) == 8);
+
+  TuliaSockAddr lo{};
+  lo.family = 4;
+  lo.port = 0;
+  lo.addr[0] = 127;
+  lo.addr[3] = 1;
+  TuliaIo* server = nullptr;
+  TuliaIo* client = nullptr;
+  REQUIRE(tulia_rt_net_udp_bind(&lo, &server) == 0);
+  REQUIRE(tulia_rt_net_udp_bind(&lo, &client) == 0);
+  TuliaSockAddr bound{};
+  REQUIRE(tulia_rt_net_local_addr(server, &bound) == 0);
+  REQUIRE(bound.family == 4);
+  REQUIRE(bound.port > 0);
+
   uint8_t ubuf[16] = {};
   uint32_t seen = 0;
-  CHECK(tulia_rt_io_try_read(server, ubuf, sizeof(ubuf), &seen) == TULIA_IO_NOT_NOW);
+  int32_t trunc = 0;
+  TuliaSockAddr peer{};
+  CHECK(tulia_rt_net_udp_try_recv_from(server, ubuf, sizeof(ubuf), &peer, &trunc, &seen) ==
+        TULIA_IO_NOT_NOW);
   const char* ping = "ping";
-  CHECK(tulia_rt_os_sendto_v4(cli, reinterpret_cast<const uint8_t*>(ping), 4, lo_be,
-                              static_cast<uint16_t>(port)) == 4);
+  uint32_t send_seen = 0;
+  CHECK(tulia_rt_net_udp_try_send_to(client, reinterpret_cast<const uint8_t*>(ping), 4, &bound,
+                                     &send_seen) == 4);
   tulia_rt_io_wait(server, TULIA_IO_READ, seen);
-  uint32_t peer_ip = 0;
-  uint16_t peer_port = 0;
-  CHECK(tulia_rt_os_recvfrom_v4(srv, ubuf, sizeof(ubuf), &peer_ip, &peer_port) == 4);
+  CHECK(tulia_rt_net_udp_try_recv_from(server, ubuf, sizeof(ubuf), &peer, &trunc, &seen) == 4);
+  CHECK(trunc == 0);
   CHECK(std::memcmp(ubuf, "ping", 4) == 0);
-  CHECK(tulia_rt_os_close(cli) == 0);
+  tulia_rt_io_close(client);
   tulia_rt_io_close(server);
 
   // 3. rt_sync: Mutex, Semaphore, WaitGroup across threads
@@ -735,4 +753,64 @@ TEST_CASE("OS syscall shims, epoll netpoller, and sync primitives work cleanly",
   tulia_rt_mutex_drop(mu);
 
   fs::remove_all(tmp, ec);
+}
+
+TEST_CASE("raise_open_file_limit raises up to hard limit and is inherited", "[runtime][os]") {
+  // Run inside a forked child so we never lower or alter the test runner's own RLIMIT_NOFILE.
+  const pid_t pid = ::fork();
+  REQUIRE(pid >= 0);
+  if (pid == 0) {
+    struct rlimit rl{};
+    if (::getrlimit(RLIMIT_NOFILE, &rl) != 0)
+      ::_exit(1);
+    const rlim_t cap_hard = rl.rlim_max < 256 ? rl.rlim_max : 256;
+    const rlim_t cap_soft = cap_hard > 128 ? 128 : cap_hard / 2;
+    rl.rlim_cur = cap_soft;
+    rl.rlim_max = cap_hard;
+    if (::setrlimit(RLIMIT_NOFILE, &rl) != 0)
+      ::_exit(2);
+
+    // 1. Without calling raise_open_file_limit, soft limit stays as set.
+    struct rlimit check_rl{};
+    if (::getrlimit(RLIMIT_NOFILE, &check_rl) != 0 || check_rl.rlim_cur != cap_soft)
+      ::_exit(3);
+
+    // 2. Requesting below current soft limit succeeds and never lowers it.
+    uint64_t out = 0;
+    if (tulia_rt_os_raise_open_file_limit(16, &out) != 0 || out != cap_soft)
+      ::_exit(4);
+
+    // 3. Requesting above hard limit fails with -EPERM.
+    if (tulia_rt_os_raise_open_file_limit(static_cast<uint64_t>(cap_hard) + 1, &out) != -EPERM)
+      ::_exit(5);
+
+    // 4. Raising to a specific target between soft and hard succeeds.
+    const uint64_t mid =
+        static_cast<uint64_t>(cap_soft) + (static_cast<uint64_t>(cap_hard - cap_soft) / 2U);
+    if (tulia_rt_os_raise_open_file_limit(mid, &out) != 0 || out != mid)
+      ::_exit(6);
+
+    // 5. Passing 0 raises to the hard limit.
+    if (tulia_rt_os_raise_open_file_limit(0, &out) != 0 || out != cap_hard)
+      ::_exit(7);
+
+    // 6. A grandchild inherits the raised limit.
+    const pid_t gpid = ::fork();
+    if (gpid < 0)
+      ::_exit(8);
+    if (gpid == 0) {
+      struct rlimit grl{};
+      if (::getrlimit(RLIMIT_NOFILE, &grl) != 0 || grl.rlim_cur != cap_hard)
+        ::_exit(9);
+      ::_exit(0);
+    }
+    int gstatus = 0;
+    if (::waitpid(gpid, &gstatus, 0) < 0 || !WIFEXITED(gstatus) || WEXITSTATUS(gstatus) != 0)
+      ::_exit(10);
+    ::_exit(0);
+  }
+  int status = 0;
+  REQUIRE(::waitpid(pid, &status, 0) == pid);
+  REQUIRE(WIFEXITED(status));
+  CHECK(WEXITSTATUS(status) == 0);
 }
