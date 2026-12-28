@@ -29,11 +29,11 @@ namespace {
 
 /// @brief Ignores `SIGPIPE` once so writes to a crashed child pipe return `EPIPE` cleanly.
 void ignore_sigpipe_once() noexcept {
-  static const bool ignored = [] {
+  static const bool kIgnored = [] {
     (void)::signal(SIGPIPE, SIG_IGN);
     return true;
   }();
-  (void)ignored;
+  (void)kIgnored;
 }
 
 /// @brief Sets `FD_CLOEXEC` on @p fd.
@@ -100,7 +100,7 @@ bool drain_one_nonblock(int fd, bool is_stderr, const OutputCallback& on_output,
       return true;
     if (errno == EINTR)
       continue;
-    if (errno == EAGAIN || errno == EWOULDBLOCK)
+    if (errno == EAGAIN)
       return false;
     return true;
   }

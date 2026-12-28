@@ -34,6 +34,11 @@ struct TempDir {
     std::error_code ec;
     fs::remove_all(path, ec);
   }
+
+  TempDir(const TempDir&) = delete;
+  TempDir& operator=(const TempDir&) = delete;
+  TempDir(TempDir&&) = delete;
+  TempDir& operator=(TempDir&&) = delete;
 };
 
 /// @brief Evaluates @p line and asserts exit code 0, reporting captured streams on failure.
@@ -76,8 +81,8 @@ TEST_CASE("REPL runs each line once and persists loop mutations and random const
   eval_ok(repl, "var counter = 0;", out, err);
   eval_ok(repl, "fun bump() -> i64 { return 1; }", out, err);
   eval_ok(repl,
-          "var fh = fs.File.open_append(\"" + log_file.string() +
-              "\").expect(\"open\"); _ = fh.write_str(\"x\");",
+          std::string(R"(var fh = fs.File.open_append(")") + log_file.string() +
+              R"(").expect("open"); _ = fh.write_str("x");)",
           out, err);
   eval_ok(repl, "counter += bump();", out, err);
   eval_ok(repl, "counter", out, err);
@@ -209,7 +214,9 @@ TEST_CASE("REPL supports closures, generic functions, and opaque non-formattable
   out.str("");
   err.str("");
   eval_ok(repl, "import std.fs;", out, err);
-  eval_ok(repl, "const f = fs.File.open(\"" + fpath.string() + "\").expect(\"open\");", out, err);
+  eval_ok(repl,
+          std::string(R"(const f = fs.File.open(")") + fpath.string() + R"(").expect("open");)",
+          out, err);
   eval_ok(repl, "f", out, err);
   CHECK(err.str().empty());
   CHECK(out.str().contains("File"));

@@ -133,16 +133,16 @@ std::filesystem::path resolve_session_executable(const std::filesystem::path& ex
     return explicit_path;
   if (const char* env_bin = std::getenv("TULIA_REPL_BIN"); env_bin != nullptr && *env_bin != '\0')
     return std::filesystem::path(env_bin);
-  const auto self = std::filesystem::read_symlink("/proc/self/exe", ec);
+  auto self = std::filesystem::read_symlink("/proc/self/exe", ec);
   if (!ec && !self.empty()) {
     const std::string fname = self.filename().string();
     if (!fname.starts_with("test_"))
       return self;
     // Running inside Catch2 test binary (e.g. `<build>/tests/test_driver`): locate `tulia`.
-    const auto sibling = self.parent_path().parent_path() / "tools" / "tulia" / "tulia";
+    auto sibling = self.parent_path().parent_path() / "tools" / "tulia" / "tulia";
     if (std::filesystem::exists(sibling, ec))
       return sibling;
-    const auto beside = self.parent_path() / "tulia";
+    auto beside = self.parent_path() / "tulia";
     if (std::filesystem::exists(beside, ec))
       return beside;
   }
@@ -509,7 +509,7 @@ struct ReplSession::Impl {
       }
     }
 
-    const std::string dylib_name = fn_name;
+    const std::string& dylib_name = fn_name;
     if (auto loaded = child.load_object(fn_name, *obj, dylib_name); !loaded)
       return std::unexpected(loaded.error());
 
@@ -1037,7 +1037,7 @@ struct ReplSession::Impl {
       switch (cmd.kind) {
       case repl::CommandKind::Help:
         if (!has_trailing)
-          screen.emit(repl::NoticeEvent{.text = repl::repl_help_text()});
+          screen.emit(repl::NoticeEvent{.text = std::string(repl::repl_help_text())});
         break;
       case repl::CommandKind::Quit: {
         const auto on_output = [&screen](bool is_stderr, std::string_view chunk) {

@@ -145,7 +145,7 @@ std::optional<std::string> legacy_colon_hint(std::string_view trimmed) {
 
   // `:label for ...`, `:label { ... }`, `:label if ...`, `:label match ...` are Tulia labels.
   if (!after.empty() &&
-      (after.starts_with("for") || after.starts_with("{") || after.starts_with("if") ||
+      (after.starts_with("for") || after.starts_with('{') || after.starts_with("if") ||
        after.starts_with("match") || after.starts_with("region"))) {
     return std::nullopt;
   }
@@ -246,7 +246,7 @@ std::expected<ParsedLine, std::string> parse_repl_line(std::string_view input) {
   return result;
 }
 
-std::string repl_help_text() {
+std::string_view repl_help_text() noexcept {
   return "REPL commands (start of line, optional trailing ';'):\n"
          "  @help             Show this help\n"
          "  @vars             List live session variables and their types\n"

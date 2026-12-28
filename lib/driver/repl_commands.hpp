@@ -56,7 +56,7 @@ struct ParsedLine {
 
 /// @brief Returns formatted help text listing all REPL commands.
 /// @return Multi-line help text.
-[[nodiscard]] std::string repl_help_text();
+[[nodiscard]] std::string_view repl_help_text() noexcept;
 
 } // namespace tulia::driver::repl
 
