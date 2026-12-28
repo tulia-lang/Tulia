@@ -77,7 +77,7 @@ Two words are new. `cor` starts a **coroutine**, a function that runs beside the
 The function `cook` is an ordinary one. Whether it runs now or beside the rest is decided where it is called, so there is no second kind of function to learn, and any function can wait.
 
 > [!TIP]
-> **Try it:** remove the line `wait eggs;`. The compiler warns that `eggs` is never used, and breakfast is served without eggs. A task whose handle goes out of scope without a `wait` is [cancelled](coroutines.md#cancelling-tasks-and-timeouts-cancel-and-wait_timeout).
+> **Try it:** remove the line `wait eggs;`. The compiler warns that `eggs` is never used, and breakfast is served without eggs. A task whose handle goes out of scope without a `wait` is [cancelled](12_coroutines.md#cancelling-tasks-and-timeouts-cancel-and-wait_timeout).
 
 ## Getting a result
 
@@ -103,7 +103,7 @@ fun main() {
 
 This time the tasks do not sleep, they compute. A program uses all processor cores of the machine, so two tasks that compute are done in about half the time when two cores are free.
 
-A result can be waited for once. `wait` takes the task over, so after `wait small` the name `small` is empty, as after a [`move`](ownership.md#giving-a-value-away-move), and a second `wait small` is an [`S0012`](../errors/S0012.md).
+A result can be waited for once. `wait` takes the task over, so after `wait small` the name `small` is empty, as after a [`move`](10_ownership.md#giving-a-value-away-move), and a second `wait small` is an [`S0012`](../errors/S0012.md).
 
 ## Many tasks: `Task.all` and `Task.race`
 
@@ -246,7 +246,7 @@ no more eggs
 - `Chan![str]()` makes a channel for values of type `str`.
 - `basket <- value` sends. It waits until somebody takes the value.
 - `<-basket` receives one value. It waits until there is one. The loop `for egg <- basket` receives until the channel is closed.
-- `basket.close()` says that nothing more will come. Without it, the loop would wait for a third egg that [never comes](coroutines.md#deadlocks-when-everybody-waits-rt0026). Whoever sends should be the one to close: sending on a closed channel stops the program ([`RT0007`](../errors/RT0007.md)).
+- `basket.close()` says that nothing more will come. Without it, the loop would wait for a third egg that [never comes](12_coroutines.md#deadlocks-when-everybody-waits-rt0026). Whoever sends should be the one to close: sending on a closed channel stops the program ([`RT0007`](../errors/RT0007.md)).
 - `basket.dup()` gives the task its own handle to the same channel.
 
 Here `cor` stands without a name for the task. Such a task is **detached**: nobody waits for it, nobody cancels it, and it may run until `main` returns.
@@ -346,7 +346,7 @@ fun main() {
 
 ### When nobody waits for the task: `Arc![Mutex![T]]`
 
-In the example above, both tasks borrow the basket, and `main` waits for them before the basket ends. A detached task promises nothing of that kind. It might still be running when the basket is gone, so the compiler does not let it borrow anything. Give each task a share of the ownership instead, with an [`Arc`](memory.md#between-coroutines-arc) around the `Mutex`:
+In the example above, both tasks borrow the basket, and `main` waits for them before the basket ends. A detached task promises nothing of that kind. It might still be running when the basket is gone, so the compiler does not let it borrow anything. Give each task a share of the ownership instead, with an [`Arc`](11_memory.md#between-coroutines-arc) around the `Mutex`:
 
 ```tulia run
 import std.sync;
@@ -436,7 +436,7 @@ the stove is off
 the house is safe
 ```
 
-`cancel` does not tear the task down in the middle of a line. The task ends the next time it waits or a loop starts over, and its [destructors](ownership.md#owned-values-and-destructors-drop) run as always. `cancel` returns when they are done, so nothing is left behind.
+`cancel` does not tear the task down in the middle of a line. The task ends the next time it waits or a loop starts over, and its [destructors](10_ownership.md#owned-values-and-destructors-drop) run as always. `cancel` returns when they are done, so nothing is left behind.
 
 The same happens when a task goes out of scope without `wait`, for example because the function that started it returns early after an error. A task never outlives the place that keeps it, unless you detach it.
 

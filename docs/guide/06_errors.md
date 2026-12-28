@@ -37,7 +37,7 @@ on shelf 1
 true
 ```
 
-`Option![usize]` in the first line tells every caller that there may be no answer. It is an [enum](structs_and_enums.md#one-of-several-enum) with the variants `Some` and `None`, so a `match` takes it apart and has to handle both.
+`Option![usize]` in the first line tells every caller that there may be no answer. It is an [enum](05_structs_and_enums.md#one-of-several-enum) with the variants `Some` and `None`, so a `match` takes it apart and has to handle both.
 
 An `Option![usize]` is not a `usize`. You cannot compute with it by accident, which is the whole point:
 
@@ -281,7 +281,7 @@ fun main() {
 99
 ```
 
-The language stops a program in the same way when going on would be wrong, for example at an index outside of an array ([`RT0010`](../errors/RT0010.md)), at a division by zero ([`RT0001`](../errors/RT0001.md)), or at a number that does [not fit its type](values_and_types.md#when-a-result-does-not-fit-rt0016). Each of these messages has a code that starts with `RT`, and `tulia explain RT0010` explains it.
+The language stops a program in the same way when going on would be wrong, for example at an index outside of an array ([`RT0010`](../errors/RT0010.md)), at a division by zero ([`RT0001`](../errors/RT0001.md)), or at a number that does [not fit its type](02_values_and_types.md#when-a-result-does-not-fit-rt0016). Each of these messages has a code that starts with `RT`, and `tulia explain RT0010` explains it.
 
 > [!WARNING]
 > A program that stops this way ends at once. It runs no destructors, and nothing can catch it. So never use `panic` for something that can happen in a correct program, such as a missing file or a typing mistake of the user. That is what `Result` is for.
@@ -294,9 +294,9 @@ Below the message stand the calls that led there, the most recent one first. In 
 - `--trace=names` shows only the names, so that the program does not have to contain tables of lines. This is usual for optimised builds.
 - `--trace=none` shows no calls, and leaves the names and most of the data about calls out of the program, which makes it smaller.
 
-A project can also set this for all its builds, see [profiles](modules.md#profiles-and-build-settings).
+A project can also set this for all its builds, see [profiles](08_modules.md#profiles-and-build-settings).
 
-Code written in C appears with its address and `(no name)`. In an optimised build, the compiler may merge a small function into its caller, and then it does not appear on its own. If a [coroutine](coroutines.md) stops the program, the last line shows the call that started it.
+Code written in C appears with its address and `(no name)`. In an optimised build, the compiler may merge a small function into its caller, and then it does not appear on its own. If a [coroutine](12_coroutines.md) stops the program, the last line shows the call that started it.
 
 ## What to use
 
@@ -310,6 +310,6 @@ Code written in C appears with its address and `(no name)`. In an optimised buil
 
 ## Going on
 
-- Lists and tables, which answer many questions with an `Option`: [Collections](collections.md).
-- Testing that a function fails when it should: [Tests](modules.md#tests).
+- Lists and tables, which answer many questions with an `Option`: [Collections](07_collections.md).
+- Testing that a function fails when it should: [Tests](08_modules.md#tests).
 - The exact rules: [Every exit has a value](../reference/control_flow_and_ownership.md#every-exit-has-a-value).

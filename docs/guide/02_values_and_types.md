@@ -86,7 +86,7 @@ fun main() {
 -128 to 127
 ```
 
-Dividing whole numbers gives a whole number: `7 / 2` is 3, and the fraction is gone. If you want it, use the numbers of the [next section](values_and_types.md#numbers-with-a-fraction-f64).
+Dividing whole numbers gives a whole number: `7 / 2` is 3, and the fraction is gone. If you want it, use the numbers of the [next section](02_values_and_types.md#numbers-with-a-fraction-f64).
 
 ### When a result does not fit: `RT0016`
 
@@ -120,7 +120,7 @@ fun main() {
 1267650600228229401496703205376
 ```
 
-`checked_add` gives an `Option`, the type from the [first program](first_program.md#reading-an-argument-import-and-envarg) that holds a value or nothing.
+`checked_add` gives an `Option`, the type from the [first program](01_first_program.md#reading-an-argument-import-and-envarg) that holds a value or nothing.
 
 ## Numbers with a fraction: `f64`
 
@@ -203,7 +203,7 @@ fun main() {
 43
 ```
 
-The last line turns text into a number. That can fail, since anything may stand in a text. What `from_str` gives in that case, and how to look at it, is told in the chapter on [errors](errors.md).
+The last line turns text into a number. That can fail, since anything may stand in a text. What `from_str` gives in that case, and how to look at it, is told in the chapter on [errors](06_errors.md).
 
 ## Text: `str`, `String` and `char`
 
@@ -223,7 +223,7 @@ fun main() {
 Nairobi: dry, windy!
 ```
 
-Why two? Looking at text costs nothing, while a `String` has to ask for memory. Most functions only want to look, so they take a `str`, and a `String` can be lent to them as `note[..]`. The chapter on [ownership](ownership.md) has the whole story.
+Why two? Looking at text costs nothing, while a `String` has to ask for memory. Most functions only want to look, so they take a `str`, and a `String` can be lent to them as `note[..]`. The chapter on [ownership](10_ownership.md) has the whole story.
 
 ### Showing values: `{x:.2f}`
 
@@ -267,7 +267,7 @@ fun main() {
 Zo
 ```
 
-The line with `for` is a loop, which does something with each character. The chapter on [control flow](control_flow.md) introduces it.
+The line with `for` is a loop, which does something with each character. The chapter on [control flow](04_control_flow.md) introduces it.
 
 > [!WARNING]
 > `name[..3]` would cut the `ë` in two, and the program stops with [`RT0020`](../errors/RT0020.md). Use the positions that a loop gives you, not ones that you counted by eye. Bytes from a file or from the network become text with `str.from_utf8(bytes)`, which checks them first.
@@ -290,7 +290,7 @@ Nairobi: 24.5 degrees
 rain in Nairobi: false
 ```
 
-Tuples are handy for two or three values that stay together for a moment. When you catch yourself counting parts, it is time for a [struct](structs_and_enums.md#several-values-with-names-struct), where every part has a name.
+Tuples are handy for two or three values that stay together for a moment. When you catch yourself counting parts, it is time for a [struct](05_structs_and_enums.md#several-values-with-names-struct), where every part has a name.
 
 ## Many values of one type: arrays and slices
 
@@ -331,7 +331,7 @@ fun main() {
 }
 ```
 
-An array never grows. For a list that does, there is `Vec`, which comes with the [collections](collections.md).
+An array never grows. For a list that does, there is `Vec`, which comes with the [collections](07_collections.md).
 
 ## Everyday text and number methods
 
@@ -398,5 +398,5 @@ fun main() {
 
 ## Going on
 
-- Giving a name to a piece of a program: [Functions](functions.md).
+- Giving a name to a piece of a program: [Functions](03_functions.md).
 - The exact rules: [Bindings and types](../reference/types_and_structs.md) and [how text and numbers are written](../reference/lexical.md).

@@ -145,7 +145,7 @@ Use `assert` for what the next lines rely on, such as that a list is not empty b
 
 ### Expecting a mistake: `@[traps]`
 
-Some functions should [stop the program](errors.md#stopping-the-program-assert-and-panic) when they are used wrongly. A test can say that it expects that, and with which code:
+Some functions should [stop the program](06_errors.md#stopping-the-program-assert-and-panic) when they are used wrongly. A test can say that it expects that, and with which code:
 
 ```tulia test
 fun first(prices: []i64) -> i64 { return prices[0]; }
@@ -159,7 +159,7 @@ fun an_empty_list_has_no_first_price() {
 
 ### Preparing and cleaning up
 
-Many tests need something first, such as a file. Make it in a function that the test calls. If it has to be put away again, let a [destructor](ownership.md#owned-values-and-destructors-drop) do that, the method `drop` that runs when a value ends:
+Many tests need something first, such as a file. Make it in a function that the test calls. If it has to be put away again, let a [destructor](10_ownership.md#owned-values-and-destructors-drop) do that, the method `drop` that runs when a value ends:
 
 ```tulia test
 import std.fs;
@@ -222,7 +222,7 @@ inherits = "release"
 frame-pointers = true
 ```
 
-The settings are `opt-level` (0 to 3), `target-cpu`, `trace` (`"none"`, `"names"` or `"lines"`, see [the trace](errors.md#where-it-happened-the-trace)), `overflow-checks` and `frame-pointers`. An option on the command line wins over the profile, and the profile wins over `[build]`.
+The settings are `opt-level` (0 to 3), `target-cpu`, `trace` (`"none"`, `"names"` or `"lines"`, see [the trace](06_errors.md#where-it-happened-the-trace)), `overflow-checks` and `frame-pointers`. An option on the command line wins over the profile, and the profile wins over `[build]`.
 
 ### Which computer a program is for
 
@@ -259,5 +259,5 @@ To link the program yourself, on the other system for example, write `--emit=obj
 
 ## Going on
 
-- Comparing, adding and sorting your own types: [Operators](operators.md).
+- Comparing, adding and sorting your own types: [Operators](09_operators.md).
 - The exact rules: [Modules and manifests](../reference/modules.md).

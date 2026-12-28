@@ -267,7 +267,7 @@ If a type is little more than a text or a list, `op borrow(self: *Self) -> str` 
 
 ## Types that lead to another value: `op deref`
 
-Some types are only a way to another value. The box `Owned` is one, and so are `Rc` and the guards of a `Mutex`, which the chapters on [memory](memory.md) and [coroutines](coroutines.md) introduce. `x.*` is the value that they lead to, and its fields, methods and elements can be used directly. `op deref` and `op deref_mut` give this to a type of your own:
+Some types are only a way to another value. The box `Owned` is one, and so are `Rc` and the guards of a `Mutex`, which the chapters on [memory](11_memory.md) and [coroutines](12_coroutines.md) introduce. `x.*` is the value that they lead to, and its fields, methods and elements can be used directly. `op deref` and `op deref_mut` give this to a type of your own:
 
 ```tulia run
 struct Deck { cards: i64; fun is_empty(self: *Self) -> bool { return self.cards == 0; } }
@@ -301,5 +301,5 @@ fun main() {
 
 ## Going on
 
-- Who may use a value, and for how long: [Ownership and references](ownership.md).
+- Who may use a value, and for how long: [Ownership and references](10_ownership.md).
 - The exact rules: [Generics and operators](../reference/generics_and_pointers.md).

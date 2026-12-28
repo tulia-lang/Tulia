@@ -101,7 +101,7 @@ Bobo
 3. Bobo
 ```
 
-With two names before the `<-`, the first one counts. This works for arrays and slices, for the characters of a text, and for the [collections](collections.md) of the standard library.
+With two names before the `<-`, the first one counts. This works for arrays and slices, for the characters of a text, and for the [collections](07_collections.md) of the standard library.
 
 ### As long as something is true, and without an end
 
@@ -290,7 +290,7 @@ fun main() {
 many visitors
 ```
 
-`match` shows its full strength with [enums](structs_and_enums.md#one-of-several-enum), types that you define by listing their cases.
+`match` shows its full strength with [enums](05_structs_and_enums.md#one-of-several-enum), types that you define by listing their cases.
 
 ## What to use
 
@@ -307,5 +307,5 @@ many visitors
 
 ## Going on
 
-- Types with parts and with cases: [Structs, enums, and interfaces](structs_and_enums.md).
+- Types with parts and with cases: [Structs, enums, and interfaces](05_structs_and_enums.md).
 - The exact rules: [Control flow](../reference/control_flow_and_ownership.md) and [patterns](../reference/matching_and_warnings.md).

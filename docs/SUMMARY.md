@@ -4,18 +4,18 @@
 
 # Guide
 
-- [First program](guide/first_program.md)
-- [Values and types](guide/values_and_types.md)
-- [Functions](guide/functions.md)
-- [Control flow](guide/control_flow.md)
-- [Structs, enums, and interfaces](guide/structs_and_enums.md)
-- [Missing values and errors](guide/errors.md)
-- [Collections](guide/collections.md)
-- [Modules and tests](guide/modules.md)
-- [Operators](guide/operators.md)
-- [Ownership and references](guide/ownership.md)
-- [Sharing and memory](guide/memory.md)
-- [Doing several things at once](guide/coroutines.md)
+- [First program](guide/01_first_program.md)
+- [Values and types](guide/02_values_and_types.md)
+- [Functions](guide/03_functions.md)
+- [Control flow](guide/04_control_flow.md)
+- [Structs, enums, and interfaces](guide/05_structs_and_enums.md)
+- [Missing values and errors](guide/06_errors.md)
+- [Collections](guide/07_collections.md)
+- [Modules and tests](guide/08_modules.md)
+- [Operators](guide/09_operators.md)
+- [Ownership and references](guide/10_ownership.md)
+- [Sharing and memory](guide/11_memory.md)
+- [Doing several things at once](guide/12_coroutines.md)
 
 # Reference
 

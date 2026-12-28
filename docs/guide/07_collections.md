@@ -2,7 +2,7 @@
 
 A keeper's morning begins with paper. There is a list of cages to clean, a table with the food for each animal, a line of visitors at the gate, a note of who already had breakfast, and a pile of problems with the worst one on top. All of these hold many things, but each one answers a different question.
 
-An [array](values_and_types.md#many-values-of-one-type-arrays-and-slices) has a fixed length. The types in this chapter grow and shrink while the program runs. They are in the module `std.collections`, and choosing the right one often makes a program both shorter and faster.
+An [array](02_values_and_types.md#many-values-of-one-type-arrays-and-slices) has a fixed length. The types in this chapter grow and shrink while the program runs. They are in the module `std.collections`, and choosing the right one often makes a program both shorter and faster.
 
 ## At a glance
 
@@ -87,7 +87,7 @@ fun main() {
 ["Rosie", "Sam", "Bo"]
 ```
 
-`sort` works on a slice, so it can sort an array, a `Vec`, or a part of one. It takes everything that has an order, which the chapter on [operators](operators.md#less-and-greater-deriveord) explains. `sort_by_key` sorts by something that a function computes for each element, and `sort_by` by a function that compares two of them.
+`sort` works on a slice, so it can sort an array, a `Vec`, or a part of one. It takes everything that has an order, which the chapter on [operators](09_operators.md#less-and-greater-deriveord) explains. `sort_by_key` sorts by something that a function computes for each element, and `sort_by` by a function that compares two of them.
 
 ## Looking things up: `HashMap`
 
@@ -232,7 +232,7 @@ Tuples are compared part by part, so the number in front decides. If you only ne
 
 ## Who owns the elements
 
-What is in a collection belongs to it. For numbers and for `str` this makes no difference, since they are [copied](ownership.md#values-that-are-copied-copy) anyway. A `String` has memory of its own and exactly one owner, so it has to be handed over with `move`, and the variable is empty afterwards:
+What is in a collection belongs to it. For numbers and for `str` this makes no difference, since they are [copied](10_ownership.md#values-that-are-copied-copy) anyway. A `String` has memory of its own and exactly one owner, so it has to be handed over with `move`, and the variable is empty afterwards:
 
 ```tulia run
 import std.collections;
@@ -259,7 +259,7 @@ Rosie
 ["Rosie"]
 ```
 
-`push` and `insert` take a value over, `pop` and `remove` give one back, and `get` and `[]` only lend it. An ordinary loop lends the elements too. With `for name <- move names`, each round owns its element, and `names` is gone afterwards. The chapter on [ownership](ownership.md) explains these words from the beginning.
+`push` and `insert` take a value over, `pop` and `remove` give one back, and `get` and `[]` only lend it. An ordinary loop lends the elements too. With `for name <- move names`, each round owns its element, and `names` is gone afterwards. The chapter on [ownership](10_ownership.md) explains these words from the beginning.
 
 ## Room: `cap`
 
@@ -290,7 +290,7 @@ fun main() {
 1
 ```
 
-Inside of a [`region`](memory.md#many-values-that-end-together-region) block, collections take their memory from that region. The program looks the same.
+Inside of a [`region`](11_memory.md#many-values-that-end-together-region) block, collections take their memory from that region. The program looks the same.
 
 ## A `from` for your own type: `![N: usize]`
 
@@ -333,6 +333,6 @@ The compiler makes one such function for each length that is used. When it is lo
 
 ## Going on
 
-- Dividing a program into parts: [Modules and tests](modules.md).
-- Your own types as keys, and `[]` for them: [Operators](operators.md#keys-of-a-hash-map-hash).
+- Dividing a program into parts: [Modules and tests](08_modules.md).
+- Your own types as keys, and `[]` for them: [Operators](09_operators.md#keys-of-a-hash-map-hash).
 - All methods: [`std.collections`](../library/packages.md#32-stdcollections).

@@ -70,7 +70,7 @@ Rosie gets 160 kg
 and now has 3216 kg
 ```
 
-`self` is the value before the dot, and `Self` is short for the type that the method belongs to. As with [pointers](functions.md#changing-something-of-the-caller-mut-t) in other functions, `self: *Self` only looks at the value, while `self: *mut Self` can change it. In the call you write neither `.&` nor `.&mut`, since the dot does that.
+`self` is the value before the dot, and `Self` is short for the type that the method belongs to. As with [pointers](03_functions.md#changing-something-of-the-caller-mut-t) in other functions, `self: *Self` only looks at the value, while `self: *mut Self` can change it. In the call you write neither `.&` nor `.&mut`, since the dot does that.
 
 A `const` cannot be fed, because `feed` would change it:
 
@@ -174,14 +174,14 @@ fun has_to_thaw(meal: Meal) -> bool {
 }
 ```
 
-You already know one enum. `Option`, the type of a value that may be missing, has the variants `Some` and `None`, and the [next chapter](errors.md) is about it.
+You already know one enum. `Option`, the type of a value that may be missing, has the variants `Some` and `None`, and the [next chapter](06_errors.md) is about it.
 
 > [!TIP]
 > In a pattern, the name of the enum may be left out: `Fish(count) => ...`. Mind the spelling then. An unknown name without parentheses is not a variant but a new variable, which fits everything. The compiler warns about it with [`W0001`](../errors/W0001.md) and [`W0005`](../errors/W0005.md).
 
 ## Structs and enums for any type: `![A, B]`
 
-As a [function](functions.md#one-function-for-many-types-t), a type can leave types open:
+As a [function](03_functions.md#one-function-for-many-types-t), a type can leave types open:
 
 ```tulia run
 struct Pair![A, B] {
@@ -356,7 +356,7 @@ balances a ball
 Bye!
 ```
 
-Two types in this example come from later chapters. [`Vec`](collections.md) is a list that grows, and [`Owned`](memory.md#recursive-types-owned) keeps a value somewhere else in memory. That is needed because a seal and a parrot have different sizes, while the elements of a list all have the same. For this reason, `Performer` alone is not the type of a variable ([`S0062`](../errors/S0062.md)). The parrot has a `String` now, because an `Owned![Performer]` only takes values that own all they have ([`S0041`](../errors/S0041.md)).
+Two types in this example come from later chapters. [`Vec`](07_collections.md) is a list that grows, and [`Owned`](11_memory.md#recursive-types-owned) keeps a value somewhere else in memory. That is needed because a seal and a parrot have different sizes, while the elements of a list all have the same. For this reason, `Performer` alone is not the type of a variable ([`S0062`](../errors/S0062.md)). The parrot has a `String` now, because an `Owned![Performer]` only takes values that own all they have ([`S0041`](../errors/S0041.md)).
 
 > [!TIP]
 > Prefer a type parameter, `![T: Performer]`, when every call has one type. The compiler then knows which method is called, and can make it faster. Take `*Performer` when types are mixed.
@@ -395,7 +395,7 @@ You will rarely need them. An enum is clearer whenever you know the cases, and t
 
 ## Methods outside of the body
 
-A method can also stand outside of the braces, in any file of the same [module](modules.md). There it may ask more of a type parameter than the type itself does. A `Span` can be made of anything, but only one with an order can say what lies inside:
+A method can also stand outside of the braces, in any file of the same [module](08_modules.md). There it may ask more of a type parameter than the type itself does. A `Span` can be made of anything, but only one with an order can say what lies inside:
 
 ```tulia run
 struct Span![T] { low: T; high: T; }
@@ -485,6 +485,6 @@ The fields can be integers, `bool`, floats and other packed structs. A field tha
 
 ## Going on
 
-- Two enums that every program uses: [Missing values and errors](errors.md).
-- `==`, `<` and `+` for your own types: [Operators](operators.md).
+- Two enums that every program uses: [Missing values and errors](06_errors.md).
+- `==`, `<` and `+` for your own types: [Operators](09_operators.md).
 - The exact rules: [Structs and interfaces](../reference/types_and_structs.md#structs--interfaces-no-class-hierarchy).

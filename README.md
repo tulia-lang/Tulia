@@ -47,7 +47,7 @@ Tulia is young. It is good for trying out, for learning and for small tools, and
 
 | Works | Not yet |
 | --- | --- |
-| The language as [the guide](docs/guide/first_program.md) teaches it | A promise that today's programs will compile next year |
+| The language as [the guide](docs/guide/01_first_program.md) teaches it | A promise that today's programs will compile next year |
 | Collections, text, files, processes, time, JSON, cryptography, TCP and UDP | HTTP and TLS |
 | Linux on x86-64 and 64-bit ARM | macOS, Windows, ready-made programs for download |
 | Tasks, channels and locks; [benchmarks beside Go and Rust](benchmarks/results/report.md) | A package registry |
@@ -78,7 +78,7 @@ tulia run hello.tul
 
 ## First steps
 
-1. Read [First program](docs/guide/first_program.md), the start of the guide. It needs no knowledge of other languages.
+1. Read [First program](docs/guide/01_first_program.md), the start of the guide. It needs no knowledge of other languages.
 2. When the compiler refuses something, `tulia explain S0041` shows what an error means, with a wrong and a right example.
 3. `tulia help` lists the commands, and `tulia help build` the options of one.
 
@@ -96,7 +96,7 @@ tulia run hello.tul
 
 [The table of contents](docs/SUMMARY.md) lists everything. The most useful pages:
 
-- [The guide](docs/guide/first_program.md) teaches the language from the beginning.
+- [The guide](docs/guide/01_first_program.md) teaches the language from the beginning.
 - [The reference](docs/specification.md) has the exact rules.
 - [The standard library](docs/stdlib_design.md), and [the list of errors](docs/errors/index.md).
 

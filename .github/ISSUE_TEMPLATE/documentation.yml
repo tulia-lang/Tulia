@@ -6,7 +6,7 @@ body:
     id: page
     attributes:
       label: Which page?
-      placeholder: https://github.com/tulia-lang/Tulia/blob/main/docs/guide/ownership.md
+      placeholder: https://github.com/tulia-lang/Tulia/blob/main/docs/guide/10_ownership.md
     validations:
       required: true
   - type: textarea

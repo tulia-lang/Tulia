@@ -48,7 +48,7 @@ def main() -> int:
     """Runs every case."""
     everything = (True, True, True)
     nothing = (False, False, False)
-    page = Selection(["docs/guide/errors.md"], SOURCES)
+    page = Selection(["docs/guide/06_errors.md"], SOURCES)
     program = Selection(["tests/lang/types/a.run.tul"], SOURCES)
     results = [
         expect(
@@ -69,7 +69,7 @@ def main() -> int:
         expect("data of tests", concerned("tests/data/numbers.json"), everything),
         expect("the library", concerned("std/core/core.tul"), (False, True, False)),
         expect("a script", concerned("scripts/format.sh", ".clang-format"), nothing),
-        expect("a page", concerned("docs/guide/errors.md"), nothing),
+        expect("a page", concerned("docs/guide/06_errors.md"), nothing),
         expect("a page and its examples", page.concerns_test("docs.examples.2"), True),
         expect(
             "a page that a test reads",
@@ -92,7 +92,7 @@ def main() -> int:
             True,
         ),
         expect("a program", readers("tests/lang/types/a.run.tul"), {"test_targets"}),
-        expect("another page", readers("docs/guide/errors.md"), set()),
+        expect("another page", readers("docs/guide/06_errors.md"), set()),
         expect(
             "a header that Clang reads",
             readers("include/tulia/runtime/rt_io.h"),

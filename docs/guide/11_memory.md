@@ -1,6 +1,6 @@
 # Sharing and memory
 
-One owner for each value, and references for everybody else: with these rules from the chapter on [ownership](ownership.md) you can write most programs. This chapter is about the rest. We look at values that contain others of their own kind, values with several owners, values that change although they are shared, and many small values that end together.
+One owner for each value, and references for everybody else: with these rules from the chapter on [ownership](10_ownership.md) you can write most programs. This chapter is about the rest. We look at values that contain others of their own kind, values with several owners, values that change although they are shared, and many small values that end together.
 
 You need none of this for a first program. Come back when the compiler, or a design, asks for it.
 
@@ -108,11 +108,11 @@ Atlas goes back to the shelf
 Use `Rc` when there really are several owners, and not to silence a compiler error. A program in which everything belongs to everybody is hard to follow.
 
 > [!WARNING]
-> `Rc` only counts. When two values own each other through an `Rc`, each of them keeps the other one's count at 1, even after the rest of the program has let go of both. Their destructors then never run, and their memory is not given back until the program ends. Nothing searches for such circles. Let one of the two hold something weaker, such as a name or an index, or make the values [in a region](memory.md#values-that-lead-to-each-other).
+> `Rc` only counts. When two values own each other through an `Rc`, each of them keeps the other one's count at 1, even after the rest of the program has let go of both. Their destructors then never run, and their memory is not given back until the program ends. Nothing searches for such circles. Let one of the two hold something weaker, such as a name or an index, or make the values [in a region](11_memory.md#values-that-lead-to-each-other).
 
 ### Between coroutines: `Arc`
 
-The count of an `Rc` is an ordinary number. If two [coroutines](coroutines.md) changed it at the same moment, one of the changes could be lost, so the compiler does not let an `Rc` go from one to the other:
+The count of an `Rc` is an ordinary number. If two [coroutines](12_coroutines.md) changed it at the same moment, one of the changes could be lost, so the compiler does not let an `Rc` go from one to the other:
 
 ```tulia reject=S0043
 import std.core;
@@ -126,7 +126,7 @@ fun main() {
 }
 ```
 
-`Arc`, from `std.sync`, is the same thing with an *atomic* count, which stays right however many coroutines change it. That makes `dup` a little slower, which is the only reason to have both. `cor` in this example starts a call that runs beside the rest of the program, and `wait` gets its result; the [next chapter](coroutines.md) is about them.
+`Arc`, from `std.sync`, is the same thing with an *atomic* count, which stays right however many coroutines change it. That makes `dup` a little slower, which is the only reason to have both. `cor` in this example starts a call that runs beside the rest of the program, and `wait` gets its result; the [next chapter](12_coroutines.md) is about them.
 
 ```tulia run
 import std.sync;
@@ -150,7 +150,7 @@ bread takes 45 minutes
 1 owner left
 ```
 
-An `Arc` only lends its value for reading. To change what several coroutines share, put a [`Mutex`](coroutines.md#sharing-with-a-lock-mutex) into it: `sync.Arc![sync.Mutex![T]]`.
+An `Arc` only lends its value for reading. To change what several coroutines share, put a [`Mutex`](12_coroutines.md#sharing-with-a-lock-mutex) into it: `sync.Arc![sync.Mutex![T]]`.
 
 ## Changing what is shared: `Cell` and `RefCell`
 
@@ -186,7 +186,7 @@ seen 2 times
 
 ### Lending what is inside: `RefCell`
 
-For values that are too large to copy each time there is `core.RefCell`. It lends the value, and checks the [rules for references](ownership.md#two-rules-for-references) while the program runs instead of before:
+For values that are too large to copy each time there is `core.RefCell`. It lends the value, and checks the [rules for references](10_ownership.md#two-rules-for-references) while the program runs instead of before:
 
 ```tulia run
 import std.collections;
@@ -363,7 +363,7 @@ Ann sits beside Bob
 Nobody has to count anything. Both guests belong to the region, and the references between them are only references.
 
 > [!TIP]
-> Regions make a program faster, not more correct. Start without them, and measure before you add one: `tulia build --count=alloc,region,coro` makes a program that prints at its end how often it asked for memory. The chapter on structs shows [what it prints](structs_and_enums.md#how-much-memory-a-struct-takes).
+> Regions make a program faster, not more correct. Start without them, and measure before you add one: `tulia build --count=alloc,region,coro` makes a program that prints at its end how often it asked for memory. The chapter on structs shows [what it prints](05_structs_and_enums.md#how-much-memory-a-struct-takes).
 
 How to use a region again for the next request, and what exactly happens to values that leave one, is described in [Memory and coroutines](../memory_and_coroutines.md#1-isolated-by-default-ownership--cache-local-block-arenas).
 
@@ -380,6 +380,6 @@ How to use a region again for the next request, and what exactly happens to valu
 
 ## Going on
 
-- Several coroutines at a time: [Doing several things at once](coroutines.md).
+- Several coroutines at a time: [Doing several things at once](12_coroutines.md).
 - All methods of these types: [`std.core`](../library/packages.md#31-stdcore).
 - The exact rules: [Ownership](../reference/control_flow_and_ownership.md#ownership--move).

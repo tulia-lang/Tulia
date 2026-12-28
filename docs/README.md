@@ -9,4 +9,4 @@ Tulia is a compiled language without a garbage collector. The compiler checks th
 
 Every example in these pages is compiled by the tests, and the output that is shown was printed by the program above it.
 
-[Start with a first program](guide/first_program.md).
+[Start with a first program](guide/01_first_program.md).

@@ -84,7 +84,7 @@ tulia run hello.tul -- Ada
 Now it prints `Hello, Ada!`. Three things in this program are new:
 
 - `import std.env;` makes the module `env` of the standard library known in this file. Its functions are then called with its name in front, as in `env.arg(1)`.
-- There may be no argument at all, and Tulia does not let you forget that. `env.arg(1)` does not give a text but an `Option`, which holds a text or nothing. `unwrap_or` says what to take when there is nothing. The chapter on [missing values](errors.md) is about this type.
+- There may be no argument at all, and Tulia does not let you forget that. `env.arg(1)` does not give a text but an `Option`, which holds a text or nothing. `unwrap_or` says what to take when there is nothing. The chapter on [missing values](06_errors.md) is about this type.
 - `///` starts a comment that documents what comes after it, here the function `main`.
 
 ## When something is wrong: error codes
@@ -142,7 +142,7 @@ The codes of warnings begin with `W`, and `tulia run` runs the program anyway. `
 
 ### Mistakes that only show while running
 
-The compiler finds most mistakes before the program runs: wrong types, forgotten cases, errors that nobody looked at, and memory that is used after it was given back. Some it cannot know in advance, such as which element of a list a user asks for. When a running program comes to a point where going on would be wrong, it [stops with a message](errors.md#stopping-the-program-assert-and-panic) and a code that begins with `RT`.
+The compiler finds most mistakes before the program runs: wrong types, forgotten cases, errors that nobody looked at, and memory that is used after it was given back. Some it cannot know in advance, such as which element of a list a user asks for. When a running program comes to a point where going on would be wrong, it [stops with a message](06_errors.md#stopping-the-program-assert-and-panic) and a code that begins with `RT`.
 
 ## The commands of `tulia`
 
@@ -151,16 +151,16 @@ The compiler finds most mistakes before the program runs: wrong types, forgotten
 | `tulia run hello.tul` | compiles a program and runs it |
 | `tulia check hello.tul` | only looks for mistakes, which is quicker |
 | `tulia build hello.tul -O3 -o hello` | makes a fast program, the file `hello`, that runs without `tulia` |
-| `tulia test` | runs the [tests](modules.md#tests) of a project |
+| `tulia test` | runs the [tests](08_modules.md#tests) of a project |
 | `tulia repl` | reads one line at a time and shows its result |
 | `tulia explain S0010` | explains an error |
 
-While you write a program, use `run`. It checks more while the program runs, for example that every [number fits its type](values_and_types.md#when-a-result-does-not-fit-rt0016). For the finished program there is `build`, where `-O1` to `-O3` make it faster and leave out some of these checks.
+While you write a program, use `run`. It checks more while the program runs, for example that every [number fits its type](02_values_and_types.md#when-a-result-does-not-fit-rt0016). For the finished program there is `build`, where `-O1` to `-O3` make it faster and leave out some of these checks.
 
 > [!NOTE]
-> A finished program runs on every processor of its kind. How to make one that uses all that your own processor can do, or one for another system, is described with the [build settings](modules.md#which-computer-a-program-is-for).
+> A finished program runs on every processor of its kind. How to make one that uses all that your own processor can do, or one for another system, is described with the [build settings](08_modules.md#which-computer-a-program-is-for).
 
 ## Going on
 
-- Numbers, text and lists: [Values and types](values_and_types.md).
+- Numbers, text and lists: [Values and types](02_values_and_types.md).
 - All options of a command: `tulia help run`, `tulia help build` and so on.

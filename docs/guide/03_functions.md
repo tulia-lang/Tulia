@@ -61,7 +61,7 @@ fun main() { println(f"{ticket(4)} and {ticket(40)}"); }
 0 and 12
 ```
 
-The next chapter is about [`if`](control_flow.md#choosing-if-and-else).
+The next chapter is about [`if`](04_control_flow.md#choosing-if-and-else).
 
 ## Arguments by name, and defaults
 
@@ -115,7 +115,7 @@ elephant
 
 ## Any number of values: `...T`
 
-A function that works on any number of values puts `...` before its last parameter. Inside the function, that parameter is an ordinary [slice](values_and_types.md#many-values-of-one-type-arrays-and-slices) `[]T`. A call passes values directly, or spreads an array or slice that is already there with `...`:
+A function that works on any number of values puts `...` before its last parameter. Inside the function, that parameter is an ordinary [slice](02_values_and_types.md#many-values-of-one-type-arrays-and-slices) `[]T`. A call passes values directly, or spreads an array or slice that is already there with `...`:
 
 ```tulia run
 fun total(...prices: i64) -> i64 {
@@ -169,10 +169,10 @@ fun main() {
 
 ![With an i64, the function gets a copy of the number. With a pointer it gets the place of the variable, and what it changes there changes for the caller.](../images/pointer.svg)
 
-`.&mut` stands in the call, so a reader sees there that `left` may be different afterwards, without looking up `sell`. There is also `*T`, made with `.&`, for looking at a value without changing it. Pointers are also called **references**, and the chapter on [ownership](ownership.md#lending-a-value-t-t-and-str) says how long one may be used.
+`.&mut` stands in the call, so a reader sees there that `left` may be different afterwards, without looking up `sell`. There is also `*T`, made with `.&`, for looking at a value without changing it. Pointers are also called **references**, and the chapter on [ownership](10_ownership.md#lending-a-value-t-t-and-str) says how long one may be used.
 
 > [!TIP]
-> Give a result back with `return` when you can. A function without pointers is easier to understand, because all that it does is in its result. Several results fit into a [tuple](values_and_types.md#a-few-values-together-tuples).
+> Give a result back with `return` when you can. A function without pointers is easier to understand, because all that it does is in its result. Several results fit into a [tuple](02_values_and_types.md#a-few-values-together-tuples).
 
 ## One function for many types: `![T]`
 
@@ -218,9 +218,9 @@ A function is checked once, where it is written, and may only do what its bounds
 | `Numeric` | `+`, `-`, `*` and `/` |
 | `Ord` | `<`, `<=`, `>`, `>=` and `<=>` |
 | `Eq` | `==` and `!=` |
-| `Hash` | being the key of a [hash map](collections.md#looking-things-up-hashmap) |
-| `Copy` | [being copied](ownership.md#values-that-are-copied-copy) by every use |
-| `Word` | being the value of an [`Atomic`](coroutines.md#counting-without-a-lock-atomic), which several coroutines change |
+| `Hash` | being the key of a [hash map](07_collections.md#looking-things-up-hashmap) |
+| `Copy` | [being copied](10_ownership.md#values-that-are-copied-copy) by every use |
+| `Word` | being the value of an [`Atomic`](12_coroutines.md#counting-without-a-lock-atomic), which several coroutines change |
 | `Zero` | `T()`, a value to start with, such as `0`; may be left out |
 
 `Zero` is the one bound that you need not write. `T()` can only mean that the function starts with a zero value, so the compiler notes it by itself. Whoever passes a type without one, such as a pointer, is told so at the call ([`S0020`](../errors/S0020.md)):
@@ -243,7 +243,7 @@ fun main() {
 0.75
 ```
 
-Which types have an order is told in the chapter on [operators](operators.md#less-and-greater-deriveord), and an [interface](structs_and_enums.md#interfaces) of your own can be a bound too.
+Which types have an order is told in the chapter on [operators](09_operators.md#less-and-greater-deriveord), and an [interface](05_structs_and_enums.md#interfaces) of your own can be a bound too.
 
 ## Functions as values: `fun(A) -> B`
 
@@ -287,7 +287,7 @@ fun main() {
 10
 ```
 
-A function that takes variables along is a **closure**. What the brackets can say is explained in the chapter on [ownership](ownership.md#closures-capturing-variables), since a variable can be copied, lent or given away.
+A function that takes variables along is a **closure**. What the brackets can say is explained in the chapter on [ownership](10_ownership.md#closures-capturing-variables), since a variable can be copied, lent or given away.
 
 ## What to use
 
@@ -302,6 +302,6 @@ A function that takes variables along is a **closure**. What the brackets can sa
 
 ## Going on
 
-- Choosing and repeating: [Control flow](control_flow.md).
-- Functions that belong to a type: [methods](structs_and_enums.md#methods-self).
+- Choosing and repeating: [Control flow](04_control_flow.md).
+- Functions that belong to a type: [methods](05_structs_and_enums.md#methods-self).
 - The exact rules: [Control flow and functions](../reference/control_flow_and_ownership.md).

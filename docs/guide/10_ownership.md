@@ -171,7 +171,7 @@ the longest of 2 titles has 7 letters
 | `[]T`, `[]mut T` | values in a row, to read or to change | `x[..]` |
 | `str` | text, to read | `"..."`, or `s[..]` of a `String` |
 
-You have seen `*T` and `*mut T` before: the chapter on [functions](functions.md#changing-something-of-the-caller-mut-t) calls them *pointers*. They are the same types. "Pointer" says what they hold, an address, and "reference" says what they mean for ownership: whoever has one borrows.
+You have seen `*T` and `*mut T` before: the chapter on [functions](03_functions.md#changing-something-of-the-caller-mut-t) calls them *pointers*. They are the same types. "Pointer" says what they hold, an address, and "reference" says what they mean for ownership: whoever has one borrows.
 
 A reference with `mut` may change what it leads to:
 
@@ -328,7 +328,7 @@ fun main() {
 1 and 2
 ```
 
-`dup` is the one method of the [interface](structs_and_enums.md#interfaces) `core.Dup`. Your own structs, enums and tuples fit it without a word, as long as all their parts do:
+`dup` is the one method of the [interface](05_structs_and_enums.md#interfaces) `core.Dup`. Your own structs, enums and tuples fit it without a word, as long as all their parts do:
 
 ```tulia run
 struct Book { title: String; pages: i64; }
@@ -405,7 +405,7 @@ fun main() {
 }
 ```
 
-A closure that remembers something from one call to the next keeps it in a [`Cell`](memory.md#changing-what-is-shared-cell-and-refcell).
+A closure that remembers something from one call to the next keeps it in a [`Cell`](11_memory.md#changing-what-is-shared-cell-and-refcell).
 
 ## What to use
 
@@ -421,6 +421,6 @@ When the compiler complains, ask who should own the value. Often the answer is t
 
 ## Going on
 
-- Several owners, types that contain themselves, and memory for many small values: [Sharing and memory](memory.md).
-- Two coroutines and one value: [Doing several things at once](coroutines.md#two-tasks-one-variable-s0043).
+- Several owners, types that contain themselves, and memory for many small values: [Sharing and memory](11_memory.md).
+- Two coroutines and one value: [Doing several things at once](12_coroutines.md#two-tasks-one-variable-s0043).
 - The exact rules: [Ownership](../reference/control_flow_and_ownership.md#ownership--move) and [references](../reference/control_flow_and_ownership.md#references-t-mut-t-t-str).
