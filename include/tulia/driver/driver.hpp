@@ -72,6 +72,7 @@ struct DriverOptions {
       input_files;                   ///< Source files, `-` for standard input; codes for `explain`.
   std::vector<std::string> run_args; ///< Arguments after `--`, for the program.
   std::string output_path;           ///< Value of `-o`, or empty.
+  std::string fuzz_entry;            ///< Internal `--fuzz-entry=NAME` for libFuzzer targets.
   std::string std_path;              ///< Value of `--std-path`, or empty.
   std::string cache_dir;             ///< `--cache-dir`, or empty.
   std::string cache_limit;           ///< `--cache-limit`, such as `2G`, or empty.

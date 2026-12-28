@@ -65,7 +65,8 @@ std::unique_ptr<llvm::Module> Compilation::make_ir(codegen::LlvmBackendContext& 
     return nullptr;
   }
   if (auto res = codegen::run_optimization_pipeline(**module, options_.opt_level, &logger_,
-                                                    options_.sanitizer);
+                                                    options_.sanitizer, false,
+                                                    !options_.fuzz_entry.empty());
       !res) {
     fail("opt", res.error());
     return nullptr;

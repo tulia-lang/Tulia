@@ -11,6 +11,7 @@
 
 #include "tulia/codegen/target_cpu.hpp"
 #include "tulia/hir/module.hpp"
+#include "tulia/support/format.hpp"
 
 #include <llvm/BinaryFormat/Dwarf.h>
 #include <llvm/IR/Attributes.h>
@@ -191,6 +192,55 @@ std::expected<void, std::string> IrEmitter::emit() {
     builder_.CreateUnreachable();
     builder_.SetInsertPoint(return_bb);
     builder_.CreateRet(exit_status);
+  }
+  // Step 4b: Optional libFuzzer entry (`LLVMFuzzerInitialize` + `LLVMFuzzerTestOneInput`).
+  if (!opts_.fuzz_entry.empty()) {
+    const auto target_it = fn_map_.find(opts_.fuzz_entry);
+    if (target_it == fn_map_.end())
+      return std::unexpected(
+          support::format("fuzz entry function '{}' not found", opts_.fuzz_entry));
+    llvm::Function* target = target_it->second;
+    if (target->arg_size() != 1 && target->arg_size() != 2)
+      return std::unexpected(support::format(
+          "fuzz entry function '{}' must take a single '[]u8' parameter", opts_.fuzz_entry));
+
+    // `extern "C" int LLVMFuzzerInitialize(int* argc, char*** argv)`
+    auto* init_ft = llvm::FunctionType::get(i32_ty_, {ptr_ty_, ptr_ty_}, false);
+    auto* init_fn = llvm::Function::Create(init_ft, llvm::Function::ExternalLinkage,
+                                           "LLVMFuzzerInitialize", mod_);
+    auto* init_bb = llvm::BasicBlock::Create(ctx_, "entry", init_fn);
+    builder_.SetInsertPoint(init_bb);
+    llvm::Value* argc_val = builder_.CreateLoad(i32_ty_, init_fn->getArg(0));
+    llvm::Value* argv_val = builder_.CreateLoad(ptr_ty_, init_fn->getArg(1));
+    builder_.CreateCall(rt_fn("tulia_rt_set_args"), {argc_val, argv_val});
+    builder_.CreateCall(rt_fn("tulia_rt_stack_watch"), {});
+    builder_.CreateRet(llvm::ConstantInt::get(i32_ty_, 0));
+
+    // `extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t len)`
+    auto* fuzz_ft = llvm::FunctionType::get(i32_ty_, {ptr_ty_, size_ty_}, false);
+    auto* fuzz_fn = llvm::Function::Create(fuzz_ft, llvm::Function::ExternalLinkage,
+                                           "LLVMFuzzerTestOneInput", mod_);
+    if (opts_.frame_pointers || opts_.emit_debug_info)
+      fuzz_fn->addFnAttr("frame-pointer", "all");
+    auto* fuzz_bb = llvm::BasicBlock::Create(ctx_, "entry", fuzz_fn);
+    builder_.SetInsertPoint(fuzz_bb);
+    auto* dummy = new llvm::GlobalVariable(mod_, i8_ty_, true, llvm::GlobalValue::PrivateLinkage,
+                                           llvm::ConstantInt::get(i8_ty_, 0), "__tulia_fuzz_empty");
+    llvm::Value* raw_ptr = fuzz_fn->getArg(0);
+    llvm::Value* raw_len = fuzz_fn->getArg(1);
+    llvm::Value* is_empty =
+        builder_.CreateOr(builder_.CreateIsNull(raw_ptr), builder_.CreateIsNull(raw_len));
+    llvm::Value* safe_ptr = builder_.CreateSelect(is_empty, dummy, raw_ptr);
+    llvm::Type* slice_ty = target->getArg(0)->getType();
+    llvm::Value* slice = llvm::PoisonValue::get(slice_ty);
+    slice = builder_.CreateInsertValue(slice, safe_ptr, 0);
+    slice = builder_.CreateInsertValue(slice, raw_len, 1);
+    if (target->arg_size() == 2) {
+      builder_.CreateCall(target, {slice, llvm::ConstantPointerNull::get(ptr_ty_)});
+    } else {
+      builder_.CreateCall(target, {slice});
+    }
+    builder_.CreateRet(llvm::ConstantInt::get(i32_ty_, 0));
   }
   if (dib_ != nullptr)
     dib_->finalize();
