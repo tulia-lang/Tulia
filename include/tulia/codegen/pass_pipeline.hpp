@@ -45,10 +45,13 @@ enum class Sanitizer : std::uint8_t {
 ///                  linked with the same one.
 /// @param thin_prelink Runs the first half of ThinLTO instead, for a module that is optimised again
 ///        with the others when they are linked.
+/// @param sanitizer_coverage When `true`, inserts LLVM `SanitizerCoveragePass` (inline 8-bit
+///        counters, PC table, trace-cmp) for libFuzzer targets.
 /// @return Empty expected on success, or a verifier/pipeline error description.
 [[nodiscard]] std::expected<void, std::string>
 run_optimization_pipeline(llvm::Module& module, OptLevel level, support::Logger* logger = nullptr,
-                          Sanitizer sanitizer = Sanitizer::None, bool thin_prelink = false);
+                          Sanitizer sanitizer = Sanitizer::None, bool thin_prelink = false,
+                          bool sanitizer_coverage = false);
 
 } // namespace tulia::codegen
 

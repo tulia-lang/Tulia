@@ -503,7 +503,8 @@ hir::HirModule Compilation::analyze(const ast::Program& program) {
     }
   }
 
-  const bool needs_main = options_.command == Command::Run || emits(Emit::Exe);
+  const bool needs_main =
+      options_.fuzz_entry.empty() && (options_.command == Command::Run || emits(Emit::Exe));
   if (!diags_.has_errors())
     check_entry_point(hir, needs_main, diags_);
   return hir;
@@ -514,8 +515,9 @@ int Compilation::generate(const hir::HirModule& hir) {
   auto emit_opts = emit_options();
   // An object gets the C `main` too, or a program linked by hand would not see its arguments, nor
   // report the error that its `main` returns.
-  emit_opts.emit_entry_shim = emits(Emit::Exe) || emits(Emit::Obj);
+  emit_opts.emit_entry_shim = options_.fuzz_entry.empty() && (emits(Emit::Exe) || emits(Emit::Obj));
   emit_opts.emit_run_entry = options_.command == Command::Run;
+  emit_opts.fuzz_entry = options_.fuzz_entry;
   // Executables are made from one object per module, reused from the cache. Sanitizers are not yet
   // run through ThinLTO.
   const auto directory = (options_.opt_level == codegen::OptLevel::O0 ||

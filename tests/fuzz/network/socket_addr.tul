@@ -1,0 +1,23 @@
+/// @file tests/fuzz/network/socket_addr.tul
+/// @brief libFuzzer / replay target for `std.net.SocketAddr` RFC 4291 parser and RFC 5952 formatter.
+
+import std.net;
+
+pub fun fuzz_target(data: []u8) {
+    region {
+        match str.from_utf8(data) {
+            Result.Ok(text) => {
+                match net.SocketAddr.from_str(text) {
+                    Result.Ok(addr) => {
+                        const formatted = f"{addr}";
+                        const reparsed = net.SocketAddr.from_str(formatted as str);
+                        assert(reparsed.is_ok());
+                        assert(reparsed.expect("formatted SocketAddr must re-parse") == addr);
+                    }
+                    Result.Err(_) => {}
+                }
+            }
+            Result.Err(_) => {}
+        }
+    }
+}

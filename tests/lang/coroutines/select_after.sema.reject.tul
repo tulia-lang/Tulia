@@ -1,0 +1,20 @@
+// Sema rejections for `select` `after` arm: mutually exclusive with `_`, at most one `after`,
+// and timeout must be `Duration` or `Instant`.
+import std.time;
+
+fun bad(ch: Chan![i64]) {
+    select {
+        const _ <- ch {}
+        after time.millis(1) {}
+        _ {} //~ S0010
+    }
+    select {
+        const _ <- ch {}
+        after time.millis(1) {}
+        after time.millis(2) {} //~ S0010
+    }
+    select {
+        const _ <- ch {}
+        after 123 {} //~ S0010
+    }
+}

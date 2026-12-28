@@ -463,7 +463,9 @@ selectExpr
 
 selectArm
     : 'const' ident (',' ident)? '<-' expr block ','?
-    | expr '<-' expr block ','?
+    | 'after' (('.' ident | '[' expr ']')+ ('.' ident | '[' expr ']' | '(' argList? ')')*)? '<-' expr block ','?
+    | 'after' expr block ','?
+    | { _input.LA(1) != TuliaLexer.CTX_AFTER }? expr '<-' expr block ','?
     | '_' block ','?
     ;
 
@@ -484,6 +486,7 @@ ident
     | '_'
     | 'extern'
     | 'select'
+    | 'after'
     | 'cap'
     | 'from'
     | 'by'

@@ -46,7 +46,12 @@ int32_t tulia_rt_io_share(int32_t fd, TuliaIo** io);
 /// @param write_end Set to the end to write to.
 /// @return 0, or `-errno`.
 int32_t tulia_rt_io_pipe(TuliaIo** read_end, TuliaIo** write_end);
-/// @brief Closes the descriptor and frees the handle. Nobody may wait for it.
+/// @brief Increments the reference count of @p io so two handles (e.g. reader and writer halves)
+///        can share one descriptor. No-op when @p io is null.
+/// @param io Handle.
+void tulia_rt_io_retain(TuliaIo* io);
+/// @brief Releases one reference to @p io, closing the descriptor and freeing the handle when the
+///        last reference drops. No-op when @p io is null. Nobody may wait for it when closing.
 /// @param io Handle.
 void tulia_rt_io_close(TuliaIo* io);
 /// @brief Reads what is there.
@@ -70,6 +75,15 @@ int64_t tulia_rt_io_try_write(TuliaIo* io, const uint8_t* buf, int64_t len, uint
 /// @param side TULIA_IO_READ or TULIA_IO_WRITE.
 /// @param seen What the last try set.
 TULIA_WAIT_OPERATION(void, tulia_rt_io_wait, TuliaIo* io, int32_t side, uint32_t seen);
+/// @brief Waits until @p side has changed since @p seen or @p deadline_ns (on the monotonic clock
+///        of `tulia_rt_os_clock_ns()`) has passed.
+/// @param io Handle.
+/// @param side TULIA_IO_READ or TULIA_IO_WRITE.
+/// @param seen What the last try set.
+/// @param deadline_ns Absolute monotonic deadline in nanoseconds.
+/// @return `1` if readiness changed, `0` if the deadline elapsed.
+TULIA_WAIT_OPERATION(int32_t, tulia_rt_io_wait_until, TuliaIo* io, int32_t side, uint32_t seen,
+                     int64_t deadline_ns);
 
 #ifdef __cplusplus
 } // extern "C"

@@ -89,7 +89,7 @@ std::vector<ChannelEmitter::Arm> ChannelEmitter::emit_arms(const HirSelect& sele
   llvm::IRBuilder<>& b = e_.builder_;
   std::vector<Arm> made;
   for (const HirSelectArm& arm : select.arms) {
-    if (arm.kind != HirSelectArmKind::Default)
+    if (arm.kind == HirSelectArmKind::Recv || arm.kind == HirSelectArmKind::Send)
       made.push_back({.hir = &arm, .value = value_slot(arm.elem_type)});
   }
   auto* bytes =
@@ -161,11 +161,23 @@ llvm::Value* ChannelEmitter::emit_select(const HirSelect& select, TypeId result)
   const std::vector<Arm> arms = emit_arms(select, arm_fields);
   const auto default_arm =
       std::ranges::find(select.arms, HirSelectArmKind::Default, &HirSelectArm::kind);
+  const auto after_arm =
+      std::ranges::find(select.arms, HirSelectArmKind::After, &HirSelectArm::kind);
   const bool has_default = default_arm != select.arms.end();
+  const bool has_after = after_arm != select.arms.end();
+  std::int32_t mode = 0;
+  llvm::Value* timeout_ns = b.getInt64(0);
+  if (has_after) {
+    mode = after_arm->timeout_is_instant ? 3 : 2;
+    llvm::Value* tval = e_.emit_expr(after_arm->send_val.get());
+    timeout_ns = tval->getType()->isStructTy() ? b.CreateExtractValue(tval, 0) : tval;
+  } else if (has_default) {
+    mode = 1;
+  }
   llvm::Value* chosen = CoroutineCalls(e_).emit_operation(
       "tulia_rt_select",
-      {arm_fields, b.getInt32(static_cast<std::uint32_t>(arms.size())),
-       b.getInt32(has_default ? 1 : 0)},
+      {arm_fields, b.getInt32(static_cast<std::uint32_t>(arms.size())), b.getInt32(mode),
+       timeout_ns},
       e_.i32_ty_, Cancel::Possible, [&] { drop_unsent(arms, nullptr); });
 
   auto* end_bb = llvm::BasicBlock::Create(e_.ctx_, "select.end", e_.cur_llvm_fn_);
@@ -196,10 +208,11 @@ llvm::Value* ChannelEmitter::emit_select(const HirSelect& select, TypeId result)
       b.CreateBr(end_bb);
   }
   b.SetInsertPoint(default_bb);
-  if (has_default) {
+  if (has_default || has_after) {
+    const auto fallback = has_after ? after_arm : default_arm;
     drop_unsent(arms, nullptr);
-    if (default_arm->body != nullptr)
-      e_.emit_block(*default_arm->body);
+    if (fallback->body != nullptr)
+      e_.emit_block(*fallback->body);
     if (!e_.is_terminated())
       b.CreateBr(end_bb);
   } else {

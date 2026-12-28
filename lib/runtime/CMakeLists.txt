@@ -16,7 +16,6 @@ set(sources
     rt_cpu_features.cpp
     rt_memory.cpp
     rt_text.cpp
-    rt_net.cpp
     rt_test.cpp
     rt_trace.cpp
     coro/call_places.cpp
@@ -33,9 +32,11 @@ set(sources
     coro/lock_order.cpp
     coro/monitor.cpp
     coro/mutex.cpp
+    coro/net_abi.cpp
     coro/outside_events.cpp
     coro/program.cpp
     coro/posix_io.cpp
+    coro/posix_net.cpp
     coro/posix_process.cpp
     coro/process_abi.cpp
     coro/process_threads.cpp

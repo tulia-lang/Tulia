@@ -134,7 +134,7 @@ struct SelectSource {
       arms[i].node.value = &values[i];
       arms[i].channel = (i == 0 ? channels.quiet : channels.used).get();
     }
-    return std::tuple(&arms[0], std::uint32_t{2}, std::int32_t{0});
+    return std::tuple(&arms[0], std::uint32_t{2}, std::int32_t{0}, std::int64_t{0});
   }
 
   void make_ready() {
@@ -406,6 +406,130 @@ TEST_CASE("An event for all wakes every waiter", "[coro][sim]") {
   sim::explore("channel: two receivers and the end", scheduler_search(), [] {
     run_program(simulated_workers(2), [] { return two_waiters<ClosedSource>(); });
   });
+}
+
+/// Timed select where a channel becomes ready before a long deadline.
+struct TimedSelectSource {
+  using Operation = SelectOperation;
+  using Result = std::int32_t;
+  static constexpr bool kTakesIt = true;
+
+  struct Channels {
+    OwnedChannel quiet{1};
+    OwnedChannel used{1};
+  } channels;
+
+  int values[2] = {};
+  SelectArm arms[2];
+
+  auto arguments() {
+    for (int i = 0; i < 2; ++i) {
+      arms[i].node.value = &values[i];
+      arms[i].channel = (i == 0 ? channels.quiet : channels.used).get();
+    }
+    return std::tuple(&arms[0], std::uint32_t{2}, std::int32_t{2}, std::int64_t{1'000'000'000});
+  }
+
+  void run_on_plain_thread() {
+    for (int i = 0; i < 2; ++i) {
+      arms[i].node.value = &values[i];
+      arms[i].channel = (i == 0 ? channels.quiet : channels.used).get();
+    }
+    (void)select_in_thread(&arms[0], 2, 2, 1'000'000'000);
+  }
+
+  void make_ready() {
+    SIM_CHECK(channels.used.try_send(9));
+  }
+
+  bool is_ready() {
+    int value = 0;
+    SIM_CHECK(channels.quiet.try_send(1));
+    SIM_CHECK(channels.quiet.try_receive(value));
+    return channels.used.try_receive(value);
+  }
+};
+
+/// Descriptor readiness wait with a long deadline.
+struct ReadinessWithinSource {
+  using Operation = ReadinessWithinOperation;
+  using Result = std::int32_t;
+  static constexpr bool kTakesIt = false;
+  /// Plain-thread deadline waits use `IoHandle::wait_until_in_thread` (poll with timeout), not
+  /// `ReadinessWithinOperation` (which uses the scheduler's `TimerHeap`).
+  static constexpr bool kNoPlainThread = true;
+
+  Descriptor descriptor;
+  std::uint32_t seen = descriptor.changes(Side::Read);
+
+  auto arguments() {
+    return std::tuple(&descriptor, Side::Read, seen, sync::now_ns() + std::int64_t{1'000'000'000});
+  }
+
+  void make_ready() {
+    WaitNode* ready = nullptr;
+    descriptor.claim_waiters(Side::Read, &ready);
+    wake_all(ready);
+  }
+
+  bool is_ready() {
+    return descriptor.changes(Side::Read) != seen;
+  }
+};
+
+/// Races readiness, deadline, and cancel on `ReadinessWithinOperation`.
+TestCoroutine readiness_within_race() {
+  Descriptor descriptor;
+  const std::uint32_t seen = descriptor.changes(Side::Read);
+  const std::int64_t deadline = sync::now_ns() + 1'000'000;
+  std::int32_t result = -1;
+  const auto waiter_fn = [&](std::int32_t& out) -> TestCoroutine {
+    std::int32_t r = -1;
+    if (co_await run_operation<ReadinessWithinOperation>(&r, &descriptor, Side::Read, seen,
+                                                         deadline))
+      out = r;
+  };
+  const auto notifier_fn = [&]() -> TestCoroutine {
+    WaitNode* ready = nullptr;
+    descriptor.claim_waiters(Side::Read, &ready);
+    wake_all(ready);
+    co_return;
+  };
+  Task* const w = spawn(waiter_fn(result));
+  Task* const n = spawn(notifier_fn());
+  SIM_CHECK(co_await join(w));
+  SIM_CHECK(co_await join(n));
+  SIM_CHECK((result == 0 || result == 1));
+}
+
+/// Verifies `SelectOperation` fires timeout when channel stays quiet, and unlinks cleanly.
+TestCoroutine timed_select_expires() {
+  OwnedChannel quiet{1};
+  int val = 0;
+  SelectArm arm;
+  arm.channel = quiet.get();
+  arm.node.value = &val;
+  std::int32_t chosen = 99;
+  const std::int64_t start = sync::now_ns();
+  SIM_CHECK(co_await run_operation<SelectOperation>(&chosen, &arm, std::uint32_t{1},
+                                                    std::int32_t{2}, std::int64_t{5'000'000}));
+  SIM_CHECK(chosen == -1);
+  SIM_CHECK(sync::now_ns() == start + 5'000'000);
+  // Zero duration fires immediately without advancing clock.
+  chosen = 99;
+  SIM_CHECK(co_await run_operation<SelectOperation>(&chosen, &arm, std::uint32_t{1},
+                                                    std::int32_t{2}, std::int64_t{0}));
+  SIM_CHECK(chosen == -1);
+  SIM_CHECK(sync::now_ns() == start + 5'000'000);
+}
+
+TEST_CASE("Timed select and deadline readiness are correct waits", "[coro][sim]") {
+  check_wait_source<TimedSelectSource>("timed select");
+  check_wait_source<ReadinessWithinSource>("deadline readiness");
+  sim::explore("readiness within: race with deadline", scheduler_search(),
+               [] { run_program(simulated_workers(2), readiness_within_race); });
+  sim::explore("timed select: expires", scheduler_search(),
+               [] { run_program(simulated_workers(2), timed_select_expires); });
 }
 
 } // namespace
