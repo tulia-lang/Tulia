@@ -116,9 +116,25 @@ llvm::Value* IrEmitter::emit_wide_to_float(llvm::Value* src, llvm::Type* type, b
 
 llvm::Value* IrEmitter::emit_cast(const HirCast& c, TypeId dst_ty) {
   const TypeId src_ty = c.operand->type;
-  // A function value is the same with and without the mark for coroutines.
+  // A function value is the same with and without `+ Send`.
   if (src_ty == dst_ty || std::holds_alternative<FunctionType>(hir_.types.get(dst_ty).kind))
     return emit_expr(c.operand.get());
+  // `Owned![I + Send]` -> `Owned![I]`: distinct nominal LLVM structs with identical field layout.
+  if (const auto* st_src = std::get_if<StructType>(&hir_.types.get(src_ty).kind);
+      st_src != nullptr && st_src->name.starts_with("std.core.OwnedObject!")) {
+    if (const auto* st_dst = std::get_if<StructType>(&hir_.types.get(dst_ty).kind);
+        st_dst != nullptr && st_dst->name.starts_with("std.core.OwnedObject!")) {
+      llvm::Value* owned = emit_expr(c.operand.get());
+      llvm::Type* ldst = lower_type(dst_ty);
+      if (owned->getType() == ldst)
+        return owned;
+      llvm::Value* out = llvm::UndefValue::get(ldst);
+      const unsigned n = llvm::cast<llvm::StructType>(ldst)->getNumElements();
+      for (unsigned i = 0; i < n; ++i)
+        out = builder_.CreateInsertValue(out, builder_.CreateExtractValue(owned, i), i);
+      return out;
+    }
+  }
   llvm::Value* src = emit_borrow(c.operand.get());
 
   if (is_big_type(src_ty) || is_big_type(dst_ty))
@@ -136,7 +152,7 @@ llvm::Value* IrEmitter::emit_cast(const HirCast& c, TypeId dst_ty) {
   llvm::Type* ldst = lower_type(dst_ty);
   llvm::Type* lsrc = src->getType();
   if (lsrc == ldst && lsrc->isStructTy())
-    return src; // A `*mut Shape` as a `*Shape`.
+    return src; // A `*mut Shape` as a `*Shape`, or `*(I + Send)` as `*I`.
   // A packed struct and an integer of as many bits.
   if (lsrc->isStructTy() && ldst->isIntegerTy())
     return PackedEmitter(*this).value_to_bits(src, src_ty);

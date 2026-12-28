@@ -183,6 +183,11 @@ private:
   /// @return `false` when a name follows, so that the `...` belongs to a parameter.
   bool parse_lone_dots(source::SourceSpan dots, ParamList& list, bool is_extern);
   const ast::TypeNode* parse_type(ast::BumpArena& arena);
+  /// @brief Parses a single type atom without trailing `+` combinations (`typeAtom`).
+  /// @param arena AST bump arena.
+  /// @param was_parenthesized Optional output set to `true` when wrapped in `(...)`.
+  /// @return Parsed type atom node.
+  const ast::TypeNode* parse_type_atom(ast::BumpArena& arena, bool* was_parenthesized = nullptr);
 
   const ast::BlockStmt* parse_block(ast::BumpArena& arena, std::string_view label = {});
   const ast::Stmt* parse_stmt(ast::BumpArena& arena);

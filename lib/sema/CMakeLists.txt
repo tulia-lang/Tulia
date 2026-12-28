@@ -60,6 +60,7 @@ add_library(
     raw_memory_calls.cpp
     scopes.cpp
     sema.cpp
+    send_check.cpp
     simd_methods.cpp
     statements.cpp
     static_calls.cpp

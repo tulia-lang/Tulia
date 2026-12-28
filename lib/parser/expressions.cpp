@@ -147,7 +147,7 @@ const ast::Expr* Parser::parse_expr(ast::BumpArena& arena, int min_bp) {
       if (kCastBp < min_bp)
         break;
       advance();
-      const ast::TypeNode* ty = parse_type(arena);
+      const ast::TypeNode* ty = parse_type_atom(arena);
       lhs = arena.make<ast::Expr>(ast::Expr{
           .span = merge_span(lhs->span.start, ty->span),
           .kind = ast::CastExpr{.operand = lhs, .target_type = ty},
@@ -161,7 +161,7 @@ const ast::Expr* Parser::parse_expr(ast::BumpArena& arena, int min_bp) {
       if (kFitsBp < min_bp)
         break;
       advance();
-      const ast::TypeNode* ty = parse_type(arena);
+      const ast::TypeNode* ty = parse_type_atom(arena);
       lhs = arena.make<ast::Expr>(ast::Expr{
           .span = merge_span(lhs->span.start, ty->span),
           .kind = ast::CastExpr{.operand = lhs, .target_type = ty, .is_fits = true},

@@ -102,14 +102,15 @@ struct EnumDecl {
 
 /// @brief Structural `interface` declaration containing method signatures.
 struct InterfaceDecl {
-  bool is_pub = false;               ///< `true` when marked `pub`.
-  std::string_view doc_comment;      ///< Attached doc comment, if any.
-  std::string_view name;             ///< Interface identifier.
-  source::SourceSpan name_span{};    ///< Where the name is written.
-  std::span<GenericParam> generics;  ///< Optional `![...]` generic parameters.
-  std::span<const FunDecl*> methods; ///< Required method signatures (`body == nullptr`).
-  std::span<Attribute> attrs = {};   ///< Marks, as `@[coroutines(any)]`.
-  source::SourceSpan span;           ///< Source span.
+  bool is_pub = false;                    ///< `true` when marked `pub`.
+  std::string_view doc_comment;           ///< Attached doc comment, if any.
+  std::string_view name;                  ///< Interface identifier.
+  source::SourceSpan name_span{};         ///< Where the name is written.
+  std::span<GenericParam> generics;       ///< Optional `![...]` generic parameters.
+  std::span<const TypeNode*> bounds = {}; ///< Optional `: Send` property bounds.
+  std::span<const FunDecl*> methods;      ///< Required method signatures (`body == nullptr`).
+  std::span<Attribute> attrs = {};        ///< Marks (rejected on interfaces).
+  source::SourceSpan span;                ///< Source span.
 };
 
 /// @brief Type alias declaration (`type MyMap![V] = Map![str, V];`).

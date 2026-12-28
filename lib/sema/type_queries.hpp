@@ -5,6 +5,7 @@
 #define TULIA_LIB_SEMA_TYPE_QUERIES_HPP
 
 #include "name_lookup.hpp"
+#include "send_check.hpp"
 
 #include <optional>
 #include <set>
@@ -74,6 +75,8 @@ struct TypeQueries : NameLookup {
   /// @param type Any type.
   /// @return `true` in the body of a generic function.
   [[nodiscard]] bool is_type_param(TypeId type) const;
+
+  mutable SendCheckCache send_cache_; ///< Memoized `Send` queries for this module.
 };
 
 } // namespace tulia::sema

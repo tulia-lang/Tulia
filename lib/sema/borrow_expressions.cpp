@@ -234,9 +234,9 @@ Loans BorrowPass::eval_kind(const HirExpr&, const HirBoxAny& e) {
 
 Loans BorrowPass::eval_kind(const HirExpr& expr, const HirInterfaceValue& e) {
   Loans out = eval(e.value.get());
-  const auto& iface =
-      mod_.interfaces[std::get<InterfaceType>(mod_.types.get(e.interface).kind).iface_id];
-  if (iface.is_sendable)
+  const auto& it = std::get<InterfaceType>(mod_.types.get(e.interface).kind);
+  const auto& iface = mod_.interfaces[it.iface_id];
+  if (it.is_send || iface.is_sendable)
     check_one_coroutine(e.source_type, out, expr.span);
   check_kept_arguments(expr, e, iface);
   return out;

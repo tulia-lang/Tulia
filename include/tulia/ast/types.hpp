@@ -42,7 +42,12 @@ struct ArrayType {
 struct FunType {
   std::span<const TypeNode*> params; ///< Parameter types.
   const TypeNode* ret = nullptr;     ///< Optional return type (`nullptr` means `void`).
-  std::span<Attribute> attrs = {};   ///< Marks, as `@[coroutines(any)]`.
+  std::span<Attribute> attrs = {};   ///< Deprecated marks, rejected during semantic analysis.
+};
+
+/// @brief Combined type expression (`io.Reader + Send`, `(fun(A) -> R) + Send`).
+struct PlusType {
+  std::span<const TypeNode*> parts; ///< Ordered type atoms joined by `+` (at least 2).
 };
 
 /// @brief Tuple type (`(A, B)` or unit `()`).
@@ -61,8 +66,8 @@ struct LengthArg {
 /// @brief Variant wrapper for all AST type nodes anchored to a SourceSpan.
 struct TypeNode {
   /// @brief Variant type enumerating all AST type node kinds.
-  using Kind = std::variant<NamedType, PointerType, SliceType, ArrayType, FunType, TupleType,
-                            LengthArg, ErrorType>;
+  using Kind = std::variant<NamedType, PointerType, SliceType, ArrayType, FunType, PlusType,
+                            TupleType, LengthArg, ErrorType>;
 
   source::SourceSpan span; ///< Source span covering this type annotation.
   Kind kind;               ///< Concrete type syntax variant.

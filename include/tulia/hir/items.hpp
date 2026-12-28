@@ -111,7 +111,7 @@ struct HirInterface {
   std::uint32_t id = 0;  ///< Index in `HirModule::interfaces`.
   std::string name = {}; ///< Canonical interface name.
   bool is_pub = false;   ///< Public visibility flag.
-  /// Marked `@[coroutines(any)]`: its values may go to other coroutines.
+  /// Declared with `: Send`: its values may go to other coroutines.
   bool is_sendable = false;
   std::vector<HirInterfaceMethod> methods = {}; ///< Required method signatures.
 };
@@ -150,6 +150,8 @@ struct HirFunction {
   std::string intrinsic_name; ///< Non-empty when marked `@[intrinsic("...")]`.
   std::vector<std::string>
       target_features; ///< Canonical CPU features required via `@[target_feature("...")]`.
+  /// Type parameters of this function (and its enclosing type) known to satisfy `Send`.
+  std::vector<TypeId> send_type_params = {};
   bool is_monomorphized = false; ///< `true` if instantiated from a generic template.
   bool is_instance = false;   ///< `true` for a generic function's instance or a method of a generic
                               ///< type's instance: made where a program needs it.

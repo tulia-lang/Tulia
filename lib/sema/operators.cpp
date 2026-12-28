@@ -54,6 +54,8 @@ std::unique_ptr<HirExpr> ModuleAnalyzer::lower_unary_expr(const ast::UnaryExpr& 
         core = wrap->value.get();
       else if (auto* box = std::get_if<HirBoxAny>(&core->kind))
         core = box->value.get();
+      else if (auto* cast = std::get_if<HirCast>(&core->kind))
+        core = cast->operand.get();
       else
         break;
     }

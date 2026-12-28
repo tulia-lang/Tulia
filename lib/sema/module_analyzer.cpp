@@ -289,6 +289,8 @@ void ModuleAnalyzer::lower_function(const std::string& canonical_name, const ast
   for (const auto& [name, type] : type_env) {
     if (is_type_param(type) && !has_bound(type, Bound::Copy) && !has_bound(type, Bound::Length))
       fn.owned_params.insert(type);
+    if (is_type_param(type) && has_bound(type, Bound::Send))
+      fn.send_type_params.push_back(type);
   }
   // Loops and patterns are lowered differently for owned values.
   mod_.owned_params = fn.owned_params;

@@ -15,7 +15,7 @@ pub fun all_tasks![T](tasks: Vec![Task![T]]) -> Vec![T] {
 
 /// `Task.race(tasks)`: the result of the task that ends first. The others are cancelled,
 /// and have ended when this returns. There has to be at least one task.
-pub fun first_of_tasks![T](tasks: Vec![Task![T]]) -> T {
+pub fun first_of_tasks![T: Send](tasks: Vec![Task![T]]) -> T {
     assert(not tasks.is_empty(), msg: "Task.race needs at least one task");
     // Room for all, so that nobody who ends while the first result is read has to wait.
     const results = Chan![T](cap: tasks.len());
@@ -34,4 +34,4 @@ fun request_cancel(task: *Task![()]) {
 }
 
 /// Sends the result of `task`. Cancelling this cancels `task`.
-fun pass_on![T](task: Task![T], results: Chan![T]) { results <- wait task; }
+fun pass_on![T: Send](task: Task![T], results: Chan![T]) { results <- wait task; }

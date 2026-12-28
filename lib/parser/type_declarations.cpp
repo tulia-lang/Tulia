@@ -199,6 +199,12 @@ ast::InterfaceDecl Parser::parse_interface_decl(ast::BumpArena& arena, bool is_p
   }
 
   auto generics = parse_generic_params(arena);
+  std::vector<const ast::TypeNode*> bounds;
+  if (match(lexer::TokenKind::Colon)) {
+    bounds.push_back(parse_type_atom(arena));
+    while (match(lexer::TokenKind::Plus))
+      bounds.push_back(parse_type_atom(arena));
+  }
   expect(lexer::TokenKind::LBrace, "'{' starting interface body");
 
   std::vector<const ast::FunDecl*> methods;
@@ -224,6 +230,7 @@ ast::InterfaceDecl Parser::parse_interface_decl(ast::BumpArena& arena, bool is_p
       .name = name,
       .name_span = name_span,
       .generics = generics,
+      .bounds = arena.alloc_span(bounds),
       .methods = arena.alloc_span(methods),
       .span = merge_span(start, previous().span),
   };

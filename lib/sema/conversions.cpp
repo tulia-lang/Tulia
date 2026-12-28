@@ -126,6 +126,33 @@ std::unique_ptr<HirExpr> ModuleAnalyzer::wrap_implicit_conversion(std::unique_pt
       return std::make_unique<HirExpr>(
           HirExpr{.type = expected, .span = sp, .kind = HirCast{.operand = std::move(res)}});
   }
+  // `*(I + Send)` -> `*I`, `*mut (I + Send)` -> `*mut I`, `*mut (I + Send)` -> `*I`.
+  if (const auto* gp = std::get_if<PointerType>(&mod_.types.get(res->type).kind)) {
+    if (const auto* ep = std::get_if<PointerType>(&mod_.types.get(expected).kind);
+        ep != nullptr && (gp->is_mut || !ep->is_mut)) {
+      const auto* gi = std::get_if<InterfaceType>(&mod_.types.get(gp->pointee).kind);
+      const auto* ei = std::get_if<InterfaceType>(&mod_.types.get(ep->pointee).kind);
+      if (gi != nullptr && ei != nullptr && gi->is_send && !ei->is_send &&
+          gi->entries == ei->entries) {
+        return std::make_unique<HirExpr>(
+            HirExpr{.type = expected, .span = sp, .kind = HirCast{.operand = std::move(res)}});
+      }
+    }
+  }
+  // `Owned![I + Send]` -> `Owned![I]`.
+  if (const auto go = generic_origins_.find(res->type);
+      go != generic_origins_.end() && go->second.base == "std.core.OwnedObject") {
+    if (const auto eo = generic_origins_.find(expected);
+        eo != generic_origins_.end() && eo->second.base == "std.core.OwnedObject") {
+      const auto* gi = std::get_if<InterfaceType>(&mod_.types.get(go->second.args.front()).kind);
+      const auto* ei = std::get_if<InterfaceType>(&mod_.types.get(eo->second.args.front()).kind);
+      if (gi != nullptr && ei != nullptr && gi->is_send && !ei->is_send &&
+          gi->entries == ei->entries) {
+        return std::make_unique<HirExpr>(
+            HirExpr{.type = expected, .span = sp, .kind = HirCast{.operand = std::move(res)}});
+      }
+    }
+  }
   if (expected == mod_.types.any_ty() && reject_region(*res))
     return res;
   if (const auto* ep = std::get_if<PointerType>(&mod_.types.get(expected).kind);
