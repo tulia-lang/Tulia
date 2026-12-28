@@ -12,7 +12,7 @@ interface Maker {
     fun echo![T](self: *Self, x: T) -> T;
     fun wrap_opt![T](self: *Self, x: T) -> Option![T];
     fun first![T: Copy](self: *Self, xs: []T) -> T;
-    fun spawn_echo![T](self: *Self, x: T) -> Task![T];
+    fun spawn_echo![T: Send](self: *Self, x: T) -> Task![T];
     fun make_chan![T](self: *Self) -> Chan![T];
     fun apply![T](self: *Self, f: fun(T) -> T, x: T) -> T;
     fun lift![T](self: *Self, x: T) -> Union![T, bool];
@@ -32,7 +32,7 @@ struct Impl {
     fun echo![T](self: *Self, x: T) -> T { return move x; }
     fun wrap_opt![T](self: *Self, x: T) -> Option![T] { return Option![T].Some(move x); }
     fun first![T: Copy](self: *Self, xs: []T) -> T { return xs[0]; }
-    fun spawn_echo![T](self: *Self, x: T) -> Task![T] {
+    fun spawn_echo![T: Send](self: *Self, x: T) -> Task![T] {
         return cor identity(move x);
     }
     fun make_chan![T](self: *Self) -> Chan![T] { return Chan![T](cap: 1); }
@@ -58,7 +58,7 @@ struct SelfBadge {
 fun identity![T](x: T) -> T { return move x; }
 fun inc(n: i64) -> i64 { return n + 1; }
 
-fun call_all![M: Maker](by: *M) -> i64 {
+fun call_all![M: Maker + Send](by: *M) -> i64 {
     const z: i64 = by.make![i64]();
     const e1: i64 = by.echo(10);
     const e2: u8 = by.echo![u8](5);

@@ -70,51 +70,10 @@ void BorrowPass::check_kept(const Loan& place, const Loans& value, source::Sourc
   }
 }
 
-std::string BorrowPass::single_coroutine_type(TypeId id, std::set<TypeId>& seen) const {
-  if (id == kInvalidTypeId || !seen.insert(id).second)
-    return {};
-  const auto first_of = [&](const std::vector<TypeId>& ids) {
-    for (const TypeId t : ids) {
-      if (auto n = single_coroutine_type(t, seen); !n.empty())
-        return n;
-    }
-    return std::string{};
-  };
-  return std::visit(
-      [&](const auto& k) -> std::string {
-        using T = std::decay_t<decltype(k)>;
-        if constexpr (std::is_same_v<T, StructType>) {
-          const auto& hs = mod_.structs[k.struct_id];
-          const bool has_raw =
-              std::ranges::contains(hs.fields, mod_.types.raw_ptr_ty(), &HirStructField::type);
-          if (hs.coroutines == CoroutineUse::One ||
-              (has_raw && hs.coroutines == CoroutineUse::ByFields))
-            return mod_.types.to_string(id);
-          std::vector<TypeId> parts = hs.type_args;
-          for (const auto& f : hs.fields)
-            parts.push_back(f.type);
-          return first_of(parts);
-        } else if constexpr (std::is_same_v<T, EnumType>) {
-          const auto& he = mod_.enums[k.enum_id];
-          std::vector<TypeId> parts = he.type_args;
-          for (const auto& v : he.variants)
-            parts.insert(parts.end(), v.payload.begin(), v.payload.end());
-          return first_of(parts);
-        } else if constexpr (std::is_same_v<T, InterfaceType>) {
-          return mod_.interfaces[k.iface_id].is_sendable ? std::string{} : mod_.types.to_string(id);
-        } else if constexpr (std::is_same_v<T, PointerType>) {
-          return single_coroutine_type(k.pointee, seen);
-        } else if constexpr (std::is_same_v<T, SliceType> || std::is_same_v<T, ArrayType>) {
-          return single_coroutine_type(k.elem, seen);
-        } else if constexpr (std::is_same_v<T, TupleType>) {
-          return first_of(k.elems);
-        } else if constexpr (std::is_same_v<T, UnionType>) {
-          return first_of(k.members);
-        } else {
-          return {};
-        }
-      },
-      mod_.types.get(id).kind);
+std::string BorrowPass::single_coroutine_type(TypeId id, bool allow_loan_tracked_opaque) const {
+  const std::span<const TypeId> send_params =
+      fn_ != nullptr ? std::span<const TypeId>(fn_->send_type_params) : std::span<const TypeId>{};
+  return non_send_part(mod_, id, send_params, send_cache_, allow_loan_tracked_opaque);
 }
 
 void BorrowPass::check_sendable(const Loans& loans, source::SourceSpan span,

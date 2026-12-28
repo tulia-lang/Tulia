@@ -136,8 +136,20 @@ std::unique_ptr<HirExpr> InterfaceValues::convert(std::unique_ptr<HirExpr> value
     if (source == iface)
       return std::make_unique<HirExpr>(
           HirExpr{.type = to, .span = span, .kind = HirCast{.operand = std::move(value)}});
+    if (const auto* si = std::get_if<InterfaceType>(&types.get(source).kind);
+        si != nullptr && si->is_send && !target.is_send && si->entries == target.entries) {
+      return std::make_unique<HirExpr>(
+          HirExpr{.type = to, .span = span, .kind = HirCast{.operand = std::move(value)}});
+    }
   } else {
     const auto origin = sema_.generic_origins_.find(value->type);
+    if (origin != sema_.generic_origins_.end() && origin->second.base == kOwner) {
+      const auto* si = std::get_if<InterfaceType>(&types.get(origin->second.args.front()).kind);
+      if (si != nullptr && si->is_send && !target.is_send && si->entries == target.entries) {
+        return std::make_unique<HirExpr>(
+            HirExpr{.type = to, .span = span, .kind = HirCast{.operand = std::move(value)}});
+      }
+    }
     if (origin == sema_.generic_origins_.end() || origin->second.base != "std.core.Owned")
       return reject("only an 'Owned' becomes an 'Owned' of an interface");
     source = origin->second.args.front();
@@ -152,8 +164,20 @@ std::unique_ptr<HirExpr> InterfaceValues::convert(std::unique_ptr<HirExpr> value
   const Bound bound{.kind = Bound::Interface,
                     .iface = sema_.interface_name_to_type_.at(target.name),
                     .args = target.args};
-  if (!Bounds(sema_).check_bound(source, bound, span))
+  if (is_param) {
+    if (!Bounds(sema_).check_bound(source, bound, span))
+      return sema_.error_expr(span);
+  } else if (const auto problems = Bounds(sema_).interface_problems(source, bound);
+             !problems.empty()) {
+    std::string detail;
+    for (const std::string& p : problems)
+      detail += (detail.empty() ? "" : "; ") + p;
+    sema_.report_once(Code::S0008,
+                      support::format("type '{}' does not satisfy '{}'", types.to_string(source),
+                                      types.to_string(bound.iface)),
+                      span, std::move(detail));
     return sema_.error_expr(span);
+  }
   if (!to_pointer && !Bounds(sema_).mentions_param(source) &&
       type_holds_reference(sema_.mod_, source)) {
     sema_.diag_.report(Code::S0041,

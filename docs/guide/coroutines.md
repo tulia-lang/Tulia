@@ -492,10 +492,10 @@ The usual reasons are a channel that nobody closes, and two coroutines that take
 
 ## Starting a function that you were given
 
-The kitchen's helper gets a function and starts it twice. The type `fun(i64) -> i64` alone would not allow that ([`S0043`](../errors/S0043.md)), because it does not say what the function brings along. The mark `@[coroutines(any)]` does: only a function that several coroutines may call fits.
+The kitchen's helper gets a function and starts it twice. The type `fun(i64) -> i64` alone would not allow that ([`S0043`](../errors/S0043.md)), because it does not say what the function brings along. Adding `+ Send` does: only a function that several coroutines may call fits.
 
 ```tulia run
-fun twice(job: @[coroutines(any)] fun(i64) -> i64) -> i64 {
+fun twice(job: (fun(i64) -> i64) + Send) -> i64 {
     const ann = cor job(1);
     const bob = cor job(2);
     return wait ann + wait bob;

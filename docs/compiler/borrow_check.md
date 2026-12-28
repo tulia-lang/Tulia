@@ -34,7 +34,7 @@ A new kind of expression or statement needs a row here, and a program for each c
 | `x.&mut` | The way to `x` | Every other loan on `x` |
 | A call | All arguments together | What it lends as `*mut`. Whatever that can hold may then hold every reference passed beside it |
 | A closure | The captures, together as in a call | Holds the loans of what it captures |
-| `cor f(…)` | The arguments, until `wait` | Ending one of their loans before that is `S0043` |
+| `cor f(…)` | The arguments, until `wait`; task result must satisfy `Send` | Ending one of their loans before that is `S0043` |
 | A send, also in `select` | The value | Nothing; the value may only refer to constants |
 | `a and b`, `a or b` | `a`, then perhaps `b` | Joins the paths with and without `b` |
 | A condition | The condition | Its temporaries, before the block runs |

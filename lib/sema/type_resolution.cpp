@@ -192,6 +192,7 @@ TypeId ModuleAnalyzer::resolve_type(const ast::TypeNode* node,
             }
             // The names in it are those of the alias's own module.
             const ScopedModulePrefix in_module(cur_module_prefix_, module_prefix_of(name));
+            interface_use_ = use;
             const TypeId res = resolve_type(adecl->target, sub_env, self_struct);
             resolving_aliases_.erase(name);
             return res;
@@ -250,15 +251,75 @@ TypeId ModuleAnalyzer::resolve_type(const ast::TypeNode* node,
             ft.params.push_back(part(p));
           ft.ret = t.ret != nullptr ? part(t.ret) : mod_.types.void_ty();
           for (const ast::Attribute& mark : t.attrs) {
-            if (mark.name == "coroutines" && mark.arg == "any")
-              ft.is_sendable = true;
-            else
+            if (mark.name == "coroutines") {
+              report_once(Code::S0052, "'@[coroutines(...)]' is not allowed on a function type",
+                          mark.span, "write '(fun(...)) + Send' instead");
+            } else {
               report_once(Code::S0052,
                           support::format("a function type has no mark '{}'", mark.name), mark.span,
-                          "the only one is '@[coroutines(any)]', for functions that several "
-                          "coroutines may call");
+                          "write '(fun(...)) + Send' for functions that several coroutines may "
+                          "call");
+            }
           }
           return whole(mod_.types.intern_function(std::move(ft)));
+        } else if constexpr (std::is_same_v<T, ast::PlusType>) {
+          const auto is_send_atom = [&](const ast::TypeNode* atom) {
+            const auto* named = std::get_if<ast::NamedType>(&atom->kind);
+            if (named == nullptr || !named->generic_args.empty())
+              return false;
+            if (named->path.size() == 1 && named->path[0] == "Send" &&
+                !interface_decls_.contains(resolve_local_or_qualified("Send")))
+              return true;
+            return named->path.size() == 2 && named->path[0] == "core" && named->path[1] == "Send";
+          };
+          bool has_send = false;
+          std::vector<const ast::TypeNode*> base_parts;
+          for (const ast::TypeNode* p : t.parts) {
+            if (is_send_atom(p))
+              has_send = true;
+            else
+              base_parts.push_back(p);
+          }
+          if (base_parts.empty()) {
+            report_once(Code::S0008, "'Send' is a property, not a type by itself", node->span,
+                        "combine it with an interface or function type, such as '*(I + Send)' or "
+                        "'(fun()) + Send'");
+            return mod_.types.error_ty();
+          }
+          if (base_parts.size() > 1) {
+            report_once(Code::S0008, "combining multiple types with '+' is not supported here",
+                        base_parts[1]->span,
+                        "only '+ Send' is supported on an interface or function type");
+            return mod_.types.error_ty();
+          }
+          interface_use_ = use;
+          const TypeId base = part(base_parts[0]);
+          if (has_error || base == mod_.types.error_ty())
+            return mod_.types.error_ty();
+          if (!has_send)
+            return base;
+          if (const auto* iface = std::get_if<InterfaceType>(&mod_.types.get(base).kind)) {
+            if (mod_.interfaces[iface->iface_id].is_sendable)
+              return base;
+            return mod_.types.intern_interface(iface->iface_id, iface->name, iface->args,
+                                               iface->is_self, true);
+          }
+          if (const auto* fn = std::get_if<FunctionType>(&mod_.types.get(base).kind)) {
+            FunctionType copy = *fn;
+            copy.is_sendable = true;
+            return mod_.types.intern_function(std::move(copy));
+          }
+          if (base == mod_.types.any_ty()) {
+            report_once(Code::S0008, "'Any + Send' is not supported yet", node->span);
+            return mod_.types.error_ty();
+          }
+          report_once(
+              Code::S0008,
+              support::format("'{}' cannot be combined with 'Send'", mod_.types.to_string(base)),
+              node->span,
+              "a concrete type is 'Send' or not by itself; '+ Send' applies to an "
+              "interface or function type");
+          return mod_.types.error_ty();
         } else if constexpr (std::is_same_v<T, ast::TupleType>) {
           std::vector<TypeId> elems;
           elems.reserve(t.elems.size());

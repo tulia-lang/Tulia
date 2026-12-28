@@ -642,10 +642,15 @@ void OwnershipPass::visit_kind(std::unique_ptr<HirExpr>&, HirBinary& b, Use) {
 
 void OwnershipPass::visit_kind(std::unique_ptr<HirExpr>& expr, HirCast& c, Use) {
   // A cast to the same type yields its operand unchanged, and so does one that only adds or removes
-  // a function type's mark.
+  // `+ Send` on a function type or `Owned![I + Send] -> Owned![I]`.
+  const auto is_owned_iface = [this](TypeId ty) {
+    const auto* st = std::get_if<StructType>(&mod_.types.get(ty).kind);
+    return st != nullptr && st->name.starts_with("std.core.OwnedObject!");
+  };
   const bool is_noop = c.operand != nullptr &&
                        (c.operand->type == expr->type ||
-                        std::holds_alternative<FunctionType>(mod_.types.get(expr->type).kind));
+                        std::holds_alternative<FunctionType>(mod_.types.get(expr->type).kind) ||
+                        (is_owned_iface(c.operand->type) && is_owned_iface(expr->type)));
   visit(c.operand, is_noop ? Use::Consume : Use::Borrow);
 }
 

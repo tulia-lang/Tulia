@@ -10,6 +10,7 @@
 #include "outside_methods.hpp"
 #include "syntax_queries.hpp"
 
+#include "tulia/ast/types.hpp"
 #include "tulia/diag/codes.hpp"
 #include "tulia/hir/items.hpp"
 #include "tulia/support/format.hpp"
@@ -284,14 +285,34 @@ void ModuleAnalyzer::register_interface_decl(const ast::InterfaceDecl* decl,
   });
   interface_name_to_id_[name] = iid;
   interface_name_to_type_[name] = mod_.types.intern_interface(iid, name, {}, true);
-  for (const ast::Attribute& mark : decl->attrs) {
-    if (mark.name == "coroutines" && mark.arg == "any")
+  for (const ast::TypeNode* bound : decl->bounds) {
+    const auto* named = std::get_if<ast::NamedType>(&bound->kind);
+    const std::optional<Bound::Kind> built_in =
+        named != nullptr && named->path.size() == 1 && named->generic_args.empty()
+            ? builtin_bound(named->path[0])
+            : std::nullopt;
+    if (built_in == Bound::Send) {
       mod_.interfaces[iid].is_sendable = true;
-    else
-      diag_.report(Code::S0052, support::format("an interface has no mark '{}'", mark.name),
-                   mark.span,
-                   "the only one is '@[coroutines(any)]', whose values can "
-                   "go to other coroutines");
+    } else if (built_in.has_value()) {
+      diag_.report(
+          Code::S0008,
+          support::format("'{}' cannot be required on an interface declaration", named->path[0]),
+          bound->span, "only 'Send' may appear after ':' on an interface");
+    } else {
+      diag_.report(Code::S0008, "an interface cannot inherit from another interface", bound->span,
+                   "Tulia uses use-site 'A + B' instead of interface inheritance; only 'Send' may "
+                   "appear after ':'");
+    }
+  }
+  for (const ast::Attribute& mark : decl->attrs) {
+    if (mark.name == "coroutines") {
+      diag_.report(Code::S0052, "'@[coroutines(...)]' is not allowed on an interface", mark.span,
+                   support::format("write 'interface {}: Send {{ ... }}' instead", decl->name));
+    } else {
+      diag_.report(
+          Code::S0052, support::format("an interface has no mark '{}'", mark.name), mark.span,
+          support::format("to require 'Send', write 'interface {}: Send {{ ... }}'", decl->name));
+    }
   }
 }
 

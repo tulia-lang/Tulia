@@ -8,6 +8,7 @@
 #include "module_analyzer.hpp"
 #include "operator_methods.hpp"
 #include "outside_methods.hpp"
+#include "send_check.hpp"
 #include "syntax_queries.hpp"
 #include "zero_needs.hpp"
 #include "zero_values.hpp"
@@ -149,7 +150,8 @@ TypeId Bounds::substitute(TypeId type, TypeId self, TypeId iface,
     args.reserve(i->args.size());
     for (const TypeId arg : i->args)
       args.push_back(sub(arg));
-    return a_.mod_.types.intern_interface(i->iface_id, i->name, std::move(args));
+    return a_.mod_.types.intern_interface(i->iface_id, i->name, std::move(args), i->is_self,
+                                          i->is_send);
   }
   if (const auto* t = std::get_if<TupleType>(&kind)) {
     std::vector<TypeId> elems;
@@ -219,6 +221,22 @@ bool Bounds::check_bound(TypeId type, const Bound& bound, std::optional<source::
     detail = "a value with a destructor, a '*mut', a 'RawPtr', or a "
              "'@[cell]' cannot be copied implicitly";
     break;
+  case Bound::Send: {
+    name = "Send";
+    std::vector<TypeId> send_params;
+    for (const auto& [param_id, _] : a_.param_bounds_) {
+      if (a_.has_bound(param_id, Bound::Send))
+        send_params.push_back(param_id);
+    }
+    const std::string bad = non_send_part(a_.mod_, type, send_params, a_.send_cache_);
+    ok = bad.empty();
+    if (!ok) {
+      detail = bad == types.to_string(type)
+                   ? support::format("'{}' belongs to one coroutine and cannot cross tasks", bad)
+                   : support::format("contains '{}', which belongs to one coroutine", bad);
+    }
+    break;
+  }
   case Bound::Word: {
     name = "Word";
     std::uint32_t bits = 0;
@@ -250,6 +268,23 @@ bool Bounds::check_bound(TypeId type, const Bound& bound, std::optional<source::
       ok = problems.empty();
       for (const std::string& p : problems)
         detail += (detail.empty() ? "" : "; ") + p;
+      const auto& iface = std::get<InterfaceType>(types.get(bound.iface).kind);
+      if (iface.is_send || a_.mod_.interfaces[iface.iface_id].is_sendable) {
+        std::vector<TypeId> send_params;
+        for (const auto& [param_id, _] : a_.param_bounds_) {
+          if (a_.has_bound(param_id, Bound::Send))
+            send_params.push_back(param_id);
+        }
+        if (const std::string bad = non_send_part(a_.mod_, type, send_params, a_.send_cache_);
+            !bad.empty()) {
+          ok = false;
+          const std::string send_msg =
+              bad == types.to_string(type)
+                  ? support::format("'{}' is not 'Send'", bad)
+                  : support::format("contains '{}', which is not 'Send'", bad);
+          detail += (detail.empty() ? "" : "; ") + send_msg;
+        }
+      }
     }
     break;
   }

@@ -658,3 +658,53 @@ TEST_CASE("A build works with a cache that has no room", "[driver][build]") {
   CHECK(files == std::set<std::string>{"cache", "main.tul", "program"});
   fs::remove_all(dir, ec);
 }
+
+TEST_CASE("Changing an exported signature from *I to *(I + Send) recompiles dependents",
+          "[driver][build]") {
+  const fs::path dir = tulia::test_support::unique_temp_dir("tulia_build_cache_send_sig");
+  std::error_code ec;
+  fs::remove_all(dir, ec);
+  fs::create_directories(dir / "api", ec);
+  ::setenv("TULIA_CACHE_DIR", (dir / "cache").c_str(), 1);
+  write(dir / "tulia.toml", "[package]\nname = \"demo\"\n");
+  write(dir / "api/api.tul", "pub interface Job {\n"
+                             "    fun val(self: *Self) -> i64;\n"
+                             "}\n"
+                             "pub fun run_job(j: *Job) -> i64 { return j.val(); }\n");
+  write(dir / "main.tul",
+        "import api;\n"
+        "struct Item { n: i64; pub fun val(self: *Self) -> i64 { return self.n; } }\n"
+        "fun main() -> i64 {\n"
+        "    const item = Item.{ n: 7 };\n"
+        "    return api.run_job(item.& as *api.Job);\n"
+        "}\n");
+
+  const Built first = build(dir);
+  REQUIRE(first.status == 0);
+  CHECK(run(dir) == 7);
+
+  // Change exported signature from `*Job` to `*(Job + Send)`: dependent `main` must recompile
+  // (and now fails because `item.& as *api.Job` is not `*(api.Job + Send)`).
+  write(dir / "api/api.tul", "pub interface Job {\n"
+                             "    fun val(self: *Self) -> i64;\n"
+                             "}\n"
+                             "pub fun run_job(j: *(Job + Send)) -> i64 { return j.val(); }\n");
+
+  const Built second = build(dir);
+  CHECK(second.status != 0);
+
+  // Update `main.tul` to pass `*(api.Job + Send)` and verify clean rebuild.
+  write(dir / "main.tul",
+        "import api;\n"
+        "struct Item { n: i64; pub fun val(self: *Self) -> i64 { return self.n; } }\n"
+        "fun main() -> i64 {\n"
+        "    const item = Item.{ n: 9 };\n"
+        "    return api.run_job(item.& as *(api.Job + Send));\n"
+        "}\n");
+  const Built third = build(dir);
+  REQUIRE(third.status == 0);
+  CHECK(run(dir) == 9);
+
+  ::unsetenv("TULIA_CACHE_DIR");
+  fs::remove_all(dir, ec);
+}

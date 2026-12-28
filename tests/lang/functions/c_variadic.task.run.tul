@@ -3,8 +3,13 @@
 extern "C" fun snprintf(buffer: RawPtr, size: usize, format: RawPtr, ...) -> i32;
 
 @[unsafe]
+fun format_len(small: u8, value: f64) -> i32 {
+    return snprintf(0 as RawPtr, 0, str_ptr("%d and %.1f\0"), small, value);
+}
+
+@[unsafe]
 fun main() {
     const small: u8 = 200;
-    const length = wait cor snprintf(0 as RawPtr, 0, str_ptr("%d and %.1f\0"), small, 2.5);
+    const length = wait cor format_len(small, 2.5);
     println(length);
 }
