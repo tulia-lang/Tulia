@@ -1,0 +1,591 @@
+/// @file std/net/net_test.tul
+/// @brief Comprehensive tests for `std.net`: SocketAddr, TcpListener, TcpStream, and UdpSocket.
+
+import std.collections;
+import std.core;
+import std.io;
+import std.process;
+import std.time;
+
+/// Helper to check `FromStr` interface satisfaction generically.
+fun parse_via_interface![T: core.FromStr](text: str) -> Result![T, core.ParseError] {
+    return T.from_str(text);
+}
+
+/// Helper to check `io.IoError` variant equality by name.
+fun err_name(e: *io.IoError) -> str {
+    return match e.* {
+        io.IoError.NotFound => "NotFound",
+        io.IoError.PermissionDenied => "PermissionDenied",
+        io.IoError.AlreadyExists => "AlreadyExists",
+        io.IoError.WouldBlock => "WouldBlock",
+        io.IoError.BrokenPipe => "BrokenPipe",
+        io.IoError.UnexpectedEof => "UnexpectedEof",
+        io.IoError.InvalidInput => "InvalidInput",
+        io.IoError.ConnectionRefused => "ConnectionRefused",
+        io.IoError.ConnectionReset => "ConnectionReset",
+        io.IoError.NotConnected => "NotConnected",
+        io.IoError.AddressInUse => "AddressInUse",
+        io.IoError.AddressNotAvailable => "AddressNotAvailable",
+        io.IoError.Unreachable => "Unreachable",
+        io.IoError.TimedOut => "TimedOut",
+        io.IoError.TooManyOpenFiles => "TooManyOpenFiles",
+        io.IoError.OsError(_) => "OsError",
+    };
+}
+
+/// Helper to check `ParseError` variant name.
+fun parse_err_name(e: *core.ParseError) -> str {
+    return match e.* {
+        core.ParseError.Empty => "Empty",
+        core.ParseError.InvalidDigit => "InvalidDigit",
+        core.ParseError.OutOfRange => "OutOfRange",
+        core.ParseError.ZeroDenominator => "ZeroDenominator",
+        core.ParseError.InvalidFormat => "InvalidFormat",
+    };
+}
+
+@[test]
+fun raw_sock_addr_abi_parity() {
+    check(size_of![RawSockAddr]() == 24);
+    check(align_of![RawSockAddr]() == 4);
+}
+
+@[test]
+fun socket_addr_parse_and_format() {
+    // IPv4 valid cases
+    const a4 = SocketAddr.from_str("127.0.0.1:8080").expect("valid v4");
+    check(a4.is_v4());
+    check(not a4.is_v6());
+    check(a4.port() == 8080);
+    check(f"{a4}" as str == "127.0.0.1:8080");
+    check(a4 == SocketAddr.loopback_v4(8080));
+
+    const z4 = parse_via_interface![SocketAddr]("0.0.0.0:0").expect("zero v4");
+    check(f"{z4}" as str == "0.0.0.0:0");
+
+    // IPv6 RFC 4291 §2.2 parsing & RFC 5952 formatting
+    const lo6 = SocketAddr.from_str("[::1]:443").expect("loopback v6");
+    check(lo6.is_v6());
+    check(lo6.port() == 443);
+    check(f"{lo6}" as str == "[::1]:443");
+    check(lo6 == SocketAddr.loopback_v6(443));
+
+    const any6 = SocketAddr.from_str("[::]:0").expect("unspecified v6");
+    check(f"{any6}" as str == "[::]:0");
+
+    // Single zero group MUST NOT be compressed (RFC 5952 §4.2.2)
+    const single0 = SocketAddr.from_str("[2001:0db8:0000:0001:0001:0001:0001:0001]:80").expect("single0");
+    check(f"{single0}" as str == "[2001:db8:0:1:1:1:1:1]:80");
+
+    // Longest run wins (RFC 5952 §4.2.1); leftmost wins ties (§4.2.3)
+    const longest = SocketAddr.from_str("[2001:0:0:1:0:0:0:1]:80").expect("longest");
+    check(f"{longest}" as str == "[2001:0:0:1::1]:80");
+    const tie = SocketAddr.from_str("[2001:db8:0:0:1:0:0:1]:80").expect("tie");
+    check(f"{tie}" as str == "[2001:db8::1:0:0:1]:80");
+
+    // Embedded IPv4 / IPv4-mapped (RFC 5952 §5)
+    const mapped = SocketAddr.from_str("[::FFFF:192.0.2.128]:8080").expect("mapped");
+    check(f"{mapped}" as str == "[::ffff:192.0.2.128]:8080");
+
+    // Numeric %scope
+    const scoped = SocketAddr.from_str("[fe80::1%12]:5353").expect("scoped");
+    check(f"{scoped}" as str == "[fe80::1%12]:5353");
+
+    // Copy, Eq, Hash (usable as HashMap key)
+    var m = collections.HashMap![SocketAddr, i64]();
+    _ = m.insert(a4, 1);
+    _ = m.insert(lo6, 2);
+    _ = m.insert(scoped, 3);
+    check(m.get(a4).expect("a4").* == 1);
+    check(m.get(lo6).expect("lo6").* == 2);
+    check(m.get(scoped).expect("scoped").* == 3);
+}
+
+@[test]
+fun socket_addr_rejects_malformed() {
+    match SocketAddr.from_str("") {
+        Result.Err(e) => check(parse_err_name(e.&) == "Empty"),
+        Result.Ok(_) => check(false),
+    }
+    const invalid_cases: [12]str = [
+        "1.2.3",
+        "1.2.3.4",
+        "01.2.3.4:80",
+        "1.02.3.4:80",
+        "[::1",
+        "::1:80",
+        "[::1]",
+        "[1:2:3:4:5:6:7:8::]:80",
+        "[::1::2]:80",
+        "[::1%]:80",
+        "[:::]:80",
+        "1.2.3.4:",
+    ];
+    for c <- invalid_cases {
+        match SocketAddr.from_str(c) {
+            Result.Err(e) => check(parse_err_name(e.&) == "InvalidFormat"),
+            Result.Ok(_) => check(false),
+        }
+    }
+    const oor_cases: [3]str = [
+        "1.2.3.4:70000",
+        "256.0.0.1:80",
+        "[::1]:65536",
+    ];
+    for c <- oor_cases {
+        match SocketAddr.from_str(c) {
+            Result.Err(e) => check(parse_err_name(e.&) == "OutOfRange"),
+            Result.Ok(_) => check(false),
+        }
+    }
+}
+
+fun echo_once(stream: TcpStream) {
+    var s = move stream;
+    var buf: [256]u8 = [0; 256];
+    for {
+        match s.read(buf[..]) {
+            Result.Ok(n) => {
+                if n == 0 {
+                    return;
+                }
+                _ = io.write_fully(s.&mut, buf[0..n]);
+            }
+            Result.Err(_) => { return; }
+        }
+    }
+}
+
+@[test]
+fun tcp_loopback_v4_echo_and_close() -> Result![(), io.IoError] {
+    var listener = TcpListener.bind(SocketAddr.loopback_v4(0))?;
+    const addr = listener.local_addr()?;
+    check(addr.is_v4());
+    check(addr.port() > 0);
+
+    const srv = cor fun(l: *mut TcpListener) -> Result![(), io.IoError] {
+        const (s, _peer) = l.accept()?;
+        echo_once(move s);
+        return Result.Ok(());
+    }(listener.&mut);
+
+    var client = TcpStream.connect(addr)?;
+    client.set_no_delay(true)?;
+    check(client.peer_addr()? == addr);
+    check(client.local_addr()?.port() > 0);
+
+    const msg = "hello tulia net" as []u8;
+    io.write_fully(client.&mut, msg)?;
+    client.flush()?;
+    client.shutdown_write()?;
+
+    var got: [64]u8 = [0; 64];
+    var total: usize = 0;
+    for {
+        const n = client.read(got[total..])?;
+        if n == 0 {
+            break;
+        }
+        total += n;
+    }
+    check(total == msg.len());
+    check(str.from_utf8(got[0..total]).expect("utf8") == "hello tulia net");
+
+    // Idempotent close and operations after close return Err(NotConnected).
+    client.close()?;
+    client.close()?;
+    var tiny: [4]u8 = [0; 4];
+    const read_after_close = client.read(tiny[..]);
+    match read_after_close {
+        Result.Err(e) => check(err_name(e.&) == "NotConnected"),
+        Result.Ok(_) => check(false),
+    }
+
+    const srv_res = wait srv;
+    srv_res?;
+    listener.close()?;
+    listener.close()?;
+    return Result.Ok(());
+}
+
+@[test]
+fun tcp_loopback_v6_echo() -> Result![(), io.IoError] {
+    var listener = match TcpListener.bind(SocketAddr.loopback_v6(0)) {
+        Result.Ok(l) => move l,
+        Result.Err(e) => {
+            println(f"SKIPPED tcp_loopback_v6_echo: host lacks IPv6 ({err_name(e.&)})");
+            return Result.Ok(());
+        }
+    };
+    const addr = listener.local_addr()?;
+    check(addr.is_v6());
+    check(addr.port() > 0);
+
+    const srv = cor fun(l: *mut TcpListener) -> Result![(), io.IoError] {
+        const (s, _peer) = l.accept()?;
+        echo_once(move s);
+        return Result.Ok(());
+    }(listener.&mut);
+
+    var client = TcpStream.connect(addr)?;
+    const msg = "ipv6 ok" as []u8;
+    io.write_fully(client.&mut, msg)?;
+    client.shutdown_write()?;
+
+    var got: [32]u8 = [0; 32];
+    var total: usize = 0;
+    for {
+        const n = client.read(got[total..])?;
+        if n == 0 {
+            break;
+        }
+        total += n;
+    }
+    check(str.from_utf8(got[0..total]).expect("utf8") == "ipv6 ok");
+    const srv_res = wait srv;
+    srv_res?;
+    return Result.Ok(());
+}
+
+@[test]
+fun tcp_partial_io_one_mib() -> Result![(), io.IoError] {
+    var listener = TcpListener.bind(SocketAddr.loopback_v4(0))?;
+    const addr = listener.local_addr()?;
+    const total_bytes: usize = 1048576; // 1 MiB
+
+    const srv = cor fun(l: *mut TcpListener) -> Result![usize, io.IoError] {
+        var (s, _peer) = l.accept()?;
+        var buf: [1024]u8 = [0; 1024];
+        var sum: usize = 0;
+        for {
+            const n = s.read(buf[..])?;
+            if n == 0 {
+                break;
+            }
+            sum += n;
+        }
+        return Result.Ok(sum);
+    }(listener.&mut);
+
+    var client = TcpStream.connect(addr)?;
+    var chunk: [4096]u8 = [65; 4096];
+    var sent: usize = 0;
+    for sent < total_bytes {
+        io.write_fully(client.&mut, chunk[..])?;
+        sent += chunk.len();
+    }
+    client.shutdown_write()?;
+
+    const srv_res = wait srv;
+    const received = srv_res?;
+    check(received == total_bytes);
+    return Result.Ok(());
+}
+
+@[test]
+fun tcp_split_full_duplex_and_half_close() -> Result![(), io.IoError] {
+    var listener = TcpListener.bind(SocketAddr.loopback_v4(0))?;
+    const addr = listener.local_addr()?;
+    const each_way: usize = 4194304; // 4 MiB each way concurrently
+
+    const srv = cor fun(l: *mut TcpListener, total: usize) -> Result![usize, io.IoError] {
+        const (s, _peer) = l.accept()?;
+        var (reader, writer) = (move s).split();
+
+        const w_task = cor fun(w: TcpWriter, nbytes: usize) -> Result![(), io.IoError] {
+            var wr = move w;
+            var block: [8192]u8 = [83; 8192];
+            var n: usize = 0;
+            for n < nbytes {
+                io.write_fully(wr.&mut, block[..])?;
+                n += block.len();
+            }
+            // Dropping `wr` sends shutdown_write (half-close).
+            return Result.Ok(());
+        }(move writer, total);
+
+        var buf: [8192]u8 = [0; 8192];
+        var got: usize = 0;
+        for {
+            const n = reader.read(buf[..])?;
+            if n == 0 {
+                break;
+            }
+            got += n;
+        }
+        const w_res = wait w_task;
+        w_res?;
+        return Result.Ok(got);
+    }(listener.&mut, each_way);
+
+    const client = TcpStream.connect(addr)?;
+    var (reader, writer) = (move client).split();
+
+    const cw_task = cor fun(w: TcpWriter, nbytes: usize) -> Result![(), io.IoError] {
+        var wr = move w;
+        var block: [8192]u8 = [67; 8192];
+        var n: usize = 0;
+        for n < nbytes {
+            io.write_fully(wr.&mut, block[..])?;
+            n += block.len();
+        }
+        return Result.Ok(());
+    }(move writer, each_way);
+
+    var buf: [8192]u8 = [0; 8192];
+    var got: usize = 0;
+    for {
+        const n = reader.read(buf[..])?;
+        if n == 0 {
+            break;
+        }
+        got += n;
+    }
+    const cw_res = wait cw_task;
+    cw_res?;
+    const srv_res = wait srv;
+    const srv_got = srv_res?;
+    check(got == each_way);
+    check(srv_got == each_way);
+    return Result.Ok(());
+}
+
+@[test]
+fun tcp_deadlines_and_preserved_data() -> Result![(), io.IoError] {
+    var listener = TcpListener.bind(SocketAddr.loopback_v4(0))?;
+    const addr = listener.local_addr()?;
+
+    const srv = cor fun(l: *mut TcpListener) -> Result![(), io.IoError] {
+        var (s, _peer) = l.accept()?;
+        time.sleep(time.millis(30));
+        io.write_fully(s.&mut, "after-timeout" as []u8)?;
+        return Result.Ok(());
+    }(listener.&mut);
+
+    var client = TcpStream.connect(addr)?;
+    var buf: [32]u8 = [0; 32];
+
+    // Past deadline times out immediately.
+    client.set_read_deadline(Option.Some(time.Instant.now()));
+    match client.read(buf[..]) {
+        Result.Err(e) => check(err_name(e.&) == "TimedOut"),
+        Result.Ok(_) => check(false),
+    }
+
+    // Short future deadline times out before server writes.
+    client.set_read_deadline(Option.Some(time.Instant.now().add(time.millis(5))));
+    match client.read(buf[..]) {
+        Result.Err(e) => check(err_name(e.&) == "TimedOut"),
+        Result.Ok(_) => check(false),
+    }
+
+    // Clear deadline: data arriving afterwards is preserved intact.
+    client.set_read_deadline(Option.None);
+    var total: usize = 0;
+    for total < 13 {
+        const n = client.read(buf[total..])?;
+        if n == 0 {
+            break;
+        }
+        total += n;
+    }
+    check(str.from_utf8(buf[0..total]).expect("utf8") == "after-timeout");
+    const srv_res = wait srv;
+    srv_res?;
+    return Result.Ok(());
+}
+
+@[test]
+fun tcp_cancelled_read_keeps_stream_usable() -> Result![(), io.IoError] {
+    var listener = TcpListener.bind(SocketAddr.loopback_v4(0))?;
+    const addr = listener.local_addr()?;
+
+    const srv = cor fun(l: *mut TcpListener) -> Result![TcpStream, io.IoError] {
+        const (s, _peer) = l.accept()?;
+        return Result.Ok(move s);
+    }(listener.&mut);
+
+    var client = TcpStream.connect(addr)?;
+    const srv_res = wait srv;
+    var server_side = (move srv_res)?;
+
+    // Cancel a coroutine blocked inside `read` (buffer lives on coroutine frame).
+    const reader = cor fun(c: *mut TcpStream) {
+        var frame_buf: [64]u8 = [0; 64];
+        _ = c.read(frame_buf[..]);
+    }(client.&mut);
+    time.sleep(time.millis(5));
+    reader.cancel();
+
+    // Now server writes; stream must remain readable with no corruption.
+    io.write_fully(server_side.&mut, "survived" as []u8)?;
+    var out: [32]u8 = [0; 32];
+    var got: usize = 0;
+    for got < 8 {
+        const n = client.read(out[got..])?;
+        if n == 0 {
+            break;
+        }
+        got += n;
+    }
+    check(str.from_utf8(out[0..got]).expect("utf8") == "survived");
+    return Result.Ok(());
+}
+
+@[test]
+fun tcp_errors_refused_and_addr_in_use() -> Result![(), io.IoError] {
+    var listener = TcpListener.bind(SocketAddr.loopback_v4(0))?;
+    const addr = listener.local_addr()?;
+
+    // Binding the same port again fails with AddressInUse.
+    match TcpListener.bind(addr) {
+        Result.Err(e) => check(err_name(e.&) == "AddressInUse"),
+        Result.Ok(_) => check(false),
+    }
+
+    // Closing listener and connecting fails with ConnectionRefused.
+    listener.close()?;
+    match TcpStream.connect(addr, timeout: time.seconds(2)) {
+        Result.Err(e) => check(err_name(e.&) == "ConnectionRefused"),
+        Result.Ok(_) => check(false),
+    }
+    return Result.Ok(());
+}
+
+@[test]
+fun tcp_thousand_concurrent_connections() -> Result![(), io.IoError] {
+    _ = process.raise_open_file_limit(to: 4096);
+    var listener = TcpListener.bind(SocketAddr.loopback_v4(0), backlog: 1024)?;
+    const addr = listener.local_addr()?;
+    const count: usize = 1000;
+
+    const srv = cor fun(l: *mut TcpListener, total: usize) -> Result![usize, io.IoError] {
+        const srv_done = Chan![bool](cap: total);
+        var accepted: usize = 0;
+        for accepted < total {
+            const (s, _peer) = l.accept()?;
+            cor fun(st_in: TcpStream, done: Chan![bool]) {
+                var st = move st_in;
+                var b: [1]u8 = [0];
+                match st.read(b[..]) {
+                    Result.Ok(n) => {
+                        if n == 1 {
+                            b[0] = b[0].wrapping_add(1);
+                            _ = io.write_fully(st.&mut, b[..]);
+                        }
+                    }
+                    Result.Err(_) => {}
+                }
+                done <- true;
+            }(move s, srv_done.dup());
+            accepted += 1;
+        }
+        var j: usize = 0;
+        for j < total {
+            _ = <-srv_done;
+            j += 1;
+        }
+        return Result.Ok(accepted);
+    }(listener.&mut, count);
+
+    const done_ch = Chan![bool](cap: count);
+    var i: usize = 0;
+    for i < count {
+        const byte_val = (i & 255) as u8;
+        cor fun(a: SocketAddr, v: u8, ch: Chan![bool]) {
+            var ok = false;
+            match TcpStream.connect(a, timeout: time.seconds(10)) {
+                Result.Ok(s) => {
+                    var st = move s;
+                    const out: [1]u8 = [v];
+                    var inp: [1]u8 = [0];
+                    if io.write_fully(st.&mut, out[..]).is_ok() {
+                        match st.read(inp[..]) {
+                            Result.Ok(n) => {
+                                if n == 1 {
+                                    ok = inp[0] == v.wrapping_add(1);
+                                }
+                            }
+                            Result.Err(_) => {}
+                        }
+                    }
+                }
+                Result.Err(_) => {}
+            }
+            ch <- ok;
+        }(addr, byte_val, done_ch.dup());
+        i += 1;
+    }
+
+    var ok_count: usize = 0;
+    i = 0;
+    for i < count {
+        if <-done_ch {
+            ok_count += 1;
+        }
+        i += 1;
+    }
+    const srv_res = wait srv;
+    const accepted = srv_res?;
+    check(accepted == count);
+    check(ok_count == count);
+    return Result.Ok(());
+}
+
+@[test]
+fun udp_roundtrip_connected_empty_truncation_and_share() -> Result![(), io.IoError] {
+    var s1 = UdpSocket.bind(SocketAddr.loopback_v4(0))?;
+    var s2 = UdpSocket.bind(SocketAddr.loopback_v4(0))?;
+    const a1 = s1.local_addr()?;
+    const a2 = s2.local_addr()?;
+
+    // 1. Unconnected send_to / recv_from
+    check(s1.send_to("ping" as []u8, a2)? == 4);
+    var buf: [16]u8 = [0; 16];
+    const r1 = s2.recv_from(buf[..])?;
+    check(r1.0 == 4);
+    check(r1.1 == a1);
+    check(not r1.2);
+    check(str.from_utf8(buf[0..4]).expect("utf8") == "ping");
+
+    // 2. Empty 0-byte datagram
+    const empty: [0]u8 = [];
+    check(s1.send_to(empty[..], a2)? == 0);
+    const r_empty = s2.recv_from(buf[..])?;
+    check(r_empty.0 == 0);
+    check(not r_empty.2);
+
+    // 3. Oversized datagram sets truncation flag
+    check(s1.send_to("0123456789abcdef" as []u8, a2)? == 16);
+    var small: [4]u8 = [0; 4];
+    const r_trunc = s2.recv_from(small[..])?;
+    check(r_trunc.0 == 4);
+    check(r_trunc.2);
+    check(str.from_utf8(small[..]).expect("utf8") == "0123");
+
+    // 4. Timeout on recv_from_until
+    match s2.recv_from_until(buf[..], time.Instant.now().add(time.millis(5))) {
+        Result.Err(e) => check(err_name(e.&) == "TimedOut"),
+        Result.Ok(_) => check(false),
+    }
+
+    // 5. Connected UDP + share()
+    s1.connect(a2)?;
+    check(s1.peer_addr()? == a2);
+    s2.connect(a1)?;
+    const s1_copy = s1.share()?;
+
+    const sender = cor fun(u: UdpSocket) -> Result![usize, io.IoError] {
+        var sock = move u;
+        return sock.send("connected!" as []u8);
+    }(move s1_copy);
+
+    const r_conn = s2.recv_until(buf[..], time.Instant.now().add(time.seconds(2)))?;
+    check(r_conn.0 == 10);
+    check(not r_conn.1);
+    check(str.from_utf8(buf[0..10]).expect("utf8") == "connected!");
+    const send_res = wait sender;
+    check(send_res? == 10);
+    return Result.Ok(());
+}
