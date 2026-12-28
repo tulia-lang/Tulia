@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 916 798" width="916" height="798" role="img">
+<title>The parts of the compiler in layers. The program tulia uses the driver, which uses parser, sema, module and codegen. Below them are lexer, hir and the runtime, then diag and ast, and at the bottom source and bigint. Every part uses only parts below it.</title>
+<style>text{font-family:Helvetica, Arial, 'Liberation Sans', sans-serif}.mono{font-family:Menlo, Consolas, 'DejaVu Sans Mono', monospace}rect{stroke-width:2}.arrow{fill:none!important;stroke-width:2.5}.canvas{fill:#ffffff}.group{fill:#f1f5f9}.card{fill:#ffffff}.rule{fill:#cbd5e1}.strong{fill:#0f172a}.text{fill:#334155}.fill-blue{fill:#1d4ed8}.line-blue{stroke:#1d4ed8}.fill-cyan{fill:#0e7490}.line-cyan{stroke:#0e7490}.fill-emerald{fill:#047857}.line-emerald{stroke:#047857}.fill-amber{fill:#b45309}.line-amber{stroke:#b45309}.fill-violet{fill:#6d28d9}.line-violet{stroke:#6d28d9}.fill-rose{fill:#be123c}.line-rose{stroke:#be123c}.fill-slate{fill:#475569}.line-slate{stroke:#475569}.rule{stroke:#cbd5e1}@media(prefers-color-scheme:dark){.canvas{fill:#0b1120}.group{fill:#0f172a}.card{fill:#172236}.rule{fill:#334155}.strong{fill:#ffffff}.text{fill:#e2e8f0}.fill-blue{fill:#60a5fa}.line-blue{stroke:#60a5fa}.fill-cyan{fill:#22d3ee}.line-cyan{stroke:#22d3ee}.fill-emerald{fill:#34d399}.line-emerald{stroke:#34d399}.fill-amber{fill:#fbbf24}.line-amber{stroke:#fbbf24}.fill-violet{fill:#c084fc}.line-violet{stroke:#c084fc}.fill-rose{fill:#fb7185}.line-rose{stroke:#fb7185}.fill-slate{fill:#94a3b8}.line-slate{stroke:#94a3b8}.rule{stroke:#334155}}</style>
+<defs><marker id="head-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-slate"/></marker></defs>
+<rect width="916" height="798" rx="12" class="canvas"/>
+<rect x="20" y="20" width="876" height="758" rx="8" class="group"/>
+<text x="36.0" y="47" font-size="14" font-weight="700" textLength="220.2" lengthAdjust="spacingAndGlyphs" class="fill-slate">each part uses only parts below it</text>
+<rect x="36" y="64" width="844" height="73" rx="8" class="card line-slate"/>
+<text x="52.0" y="90" font-size="15" font-weight="700" textLength="99.3" lengthAdjust="spacingAndGlyphs" class="mono strong">tools/tulia</text>
+<path d="M36 104l844 0" class="rule"/>
+<text x="52.0" y="126" font-size="14" textLength="75.5" lengthAdjust="spacingAndGlyphs" class="text">the program</text>
+<rect x="36" y="189" width="844" height="73" rx="8" class="card line-violet"/>
+<text x="52.0" y="215" font-size="15" font-weight="700" textLength="54.2" lengthAdjust="spacingAndGlyphs" class="mono strong">driver</text>
+<path d="M36 229l844 0" class="rule"/>
+<text x="52.0" y="251" font-size="14" textLength="275.4" lengthAdjust="spacingAndGlyphs" class="text">commands, modules to compile, build cache</text>
+<rect x="36" y="314" width="199" height="73" rx="8" class="card line-blue"/>
+<text x="52.0" y="340" font-size="15" font-weight="700" textLength="54.2" lengthAdjust="spacingAndGlyphs" class="mono strong">parser</text>
+<path d="M36 354l199 0" class="rule"/>
+<text x="52.0" y="376" font-size="14" textLength="110.5" lengthAdjust="spacingAndGlyphs" class="text">text to syntax tree</text>
+<rect x="251" y="314" width="199" height="73" rx="8" class="card line-slate"/>
+<text x="267.0" y="340" font-size="15" font-weight="700" textLength="54.2" lengthAdjust="spacingAndGlyphs" class="mono strong">module</text>
+<path d="M251 354l199 0" class="rule"/>
+<text x="267.0" y="376" font-size="14" textLength="84.3" lengthAdjust="spacingAndGlyphs" class="mono text">tulia.toml</text>
+<text x="351.3" y="376" font-size="14" textLength="82.5" lengthAdjust="spacingAndGlyphs" class="text">, module files</text>
+<rect x="466" y="314" width="199" height="73" rx="8" class="card line-blue"/>
+<text x="482.0" y="340" font-size="15" font-weight="700" textLength="36.1" lengthAdjust="spacingAndGlyphs" class="mono strong">sema</text>
+<path d="M466 354l199 0" class="rule"/>
+<text x="482.0" y="376" font-size="14" textLength="105.0" lengthAdjust="spacingAndGlyphs" class="text">types, ownership</text>
+<rect x="681" y="314" width="199" height="73" rx="8" class="card line-blue"/>
+<text x="697.0" y="340" font-size="15" font-weight="700" textLength="63.2" lengthAdjust="spacingAndGlyphs" class="mono strong">codegen</text>
+<path d="M681 354l199 0" class="rule"/>
+<text x="697.0" y="376" font-size="14" textLength="160.3" lengthAdjust="spacingAndGlyphs" class="text">machine code, with LLVM</text>
+<rect x="36" y="439" width="270.667" height="73" rx="8" class="card line-cyan"/>
+<text x="52.0" y="465" font-size="15" font-weight="700" textLength="45.1" lengthAdjust="spacingAndGlyphs" class="mono strong">lexer</text>
+<path d="M36 479l270.667 0" class="rule"/>
+<text x="52.0" y="501" font-size="14" textLength="79.4" lengthAdjust="spacingAndGlyphs" class="text">text to words</text>
+<rect x="322.667" y="439" width="270.667" height="73" rx="8" class="card line-cyan"/>
+<text x="338.7" y="465" font-size="15" font-weight="700" textLength="27.1" lengthAdjust="spacingAndGlyphs" class="mono strong">hir</text>
+<path d="M322.667 479l270.667 0" class="rule"/>
+<text x="338.7" y="501" font-size="14" textLength="131.5" lengthAdjust="spacingAndGlyphs" class="text">the checked program</text>
+<rect x="609.333" y="439" width="270.667" height="73" rx="8" class="card line-emerald"/>
+<text x="625.3" y="465" font-size="15" font-weight="700" textLength="63.2" lengthAdjust="spacingAndGlyphs" class="mono strong">runtime</text>
+<path d="M609.333 479l270.667 0" class="rule"/>
+<text x="625.3" y="501" font-size="14" textLength="127.6" lengthAdjust="spacingAndGlyphs" class="text">what programs need</text>
+<rect x="36" y="564" width="414" height="73" rx="8" class="card line-slate"/>
+<text x="52.0" y="590" font-size="15" font-weight="700" textLength="36.1" lengthAdjust="spacingAndGlyphs" class="mono strong">diag</text>
+<path d="M36 604l414 0" class="rule"/>
+<text x="52.0" y="626" font-size="14" textLength="136.2" lengthAdjust="spacingAndGlyphs" class="text">errors and their codes</text>
+<rect x="466" y="564" width="414" height="73" rx="8" class="card line-slate"/>
+<text x="482.0" y="590" font-size="15" font-weight="700" textLength="27.1" lengthAdjust="spacingAndGlyphs" class="mono strong">ast</text>
+<path d="M466 604l414 0" class="rule"/>
+<text x="482.0" y="626" font-size="14" textLength="91.8" lengthAdjust="spacingAndGlyphs" class="text">the syntax tree</text>
+<rect x="36" y="689" width="414" height="73" rx="8" class="card line-slate"/>
+<text x="52.0" y="715" font-size="15" font-weight="700" textLength="54.2" lengthAdjust="spacingAndGlyphs" class="mono strong">source</text>
+<path d="M36 729l414 0" class="rule"/>
+<text x="52.0" y="751" font-size="14" textLength="146.3" lengthAdjust="spacingAndGlyphs" class="text">files and places in them</text>
+<rect x="466" y="689" width="414" height="73" rx="8" class="card line-slate"/>
+<text x="482.0" y="715" font-size="15" font-weight="700" textLength="54.2" lengthAdjust="spacingAndGlyphs" class="mono strong">bigint</text>
+<path d="M466 729l414 0" class="rule"/>
+<text x="482.0" y="751" font-size="14" textLength="125.3" lengthAdjust="spacingAndGlyphs" class="text">numbers of any size</text>
+<path d="M458 137L458 189" class="arrow line-slate" marker-end="url(#head-slate)"/>
+<path d="M458 262L458 280Q458 288 450 288L143.5 288Q135.5 288 135.5 296L135.5 314" class="arrow line-slate" marker-end="url(#head-slate)"/>
+<path d="M458 262L458 280Q458 288 450 288L358.5 288Q350.5 288 350.5 296L350.5 314" class="arrow line-slate" marker-end="url(#head-slate)"/>
+<path d="M458 262L458 280Q458 288 466 288L557.5 288Q565.5 288 565.5 296L565.5 314" class="arrow line-slate" marker-end="url(#head-slate)"/>
+<path d="M458 262L458 280Q458 288 466 288L772.5 288Q780.5 288 780.5 296L780.5 314" class="arrow line-slate" marker-end="url(#head-slate)"/>
+<path d="M135.5 387L135.5 439" class="arrow line-slate" marker-end="url(#head-slate)"/>
+<path d="M350.5 387L350.5 405Q350.5 413 358.5 413L410 413Q418 413 418 421L418 439" class="arrow line-slate" marker-end="url(#head-slate)"/>
+<path d="M565.5 387L565.5 405Q565.5 413 557.5 413L506 413Q498 413 498 421L498 439" class="arrow line-slate" marker-end="url(#head-slate)"/>
+<path d="M780.5 387L780.5 439" class="arrow line-slate" marker-end="url(#head-slate)"/>
+<path d="M171.333 512L171.333 564" class="arrow line-slate" marker-end="url(#head-slate)"/>
+<path d="M458 512L458 530Q458 538 466 538L665 538Q673 538 673 546L673 564" class="arrow line-slate" marker-end="url(#head-slate)"/>
+<path d="M243 637L243 689" class="arrow line-slate" marker-end="url(#head-slate)"/>
+<path d="M673 637L673 689" class="arrow line-slate" marker-end="url(#head-slate)"/>
+</svg>
