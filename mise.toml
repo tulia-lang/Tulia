@@ -72,7 +72,7 @@ run = "cmake --build --preset debug"
 [tasks.test]
 description = "Run the tests (Debug preset)"
 depends = ["build"]
-run = "ctest --preset debug"
+run = "ctest --preset debug -j \"$(nproc)\""
 
 [tasks."test:lang"]
 description = "Run the language tests, or the ones named: mise run test:lang tests/lang/types"

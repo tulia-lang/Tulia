@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 569" width="880" height="569" role="img">
+<title>Compiled code calls the runtime through runtime_abi. That starts one of the things to wait for, which all use the wait record. A task that becomes ready goes to the scheduler, and only the sync layer below it knows real threads and clocks.</title>
+<style>text{font-family:Helvetica, Arial, 'Liberation Sans', sans-serif}.mono{font-family:Menlo, Consolas, 'DejaVu Sans Mono', monospace}rect{stroke-width:2}.arrow{fill:none!important;stroke-width:2.5}.canvas{fill:#ffffff}.group{fill:#f1f5f9}.card{fill:#ffffff}.rule{fill:#cbd5e1}.strong{fill:#0f172a}.text{fill:#334155}.fill-blue{fill:#1d4ed8}.line-blue{stroke:#1d4ed8}.fill-cyan{fill:#0e7490}.line-cyan{stroke:#0e7490}.fill-emerald{fill:#047857}.line-emerald{stroke:#047857}.fill-amber{fill:#b45309}.line-amber{stroke:#b45309}.fill-violet{fill:#6d28d9}.line-violet{stroke:#6d28d9}.fill-rose{fill:#be123c}.line-rose{stroke:#be123c}.fill-slate{fill:#475569}.line-slate{stroke:#475569}.rule{stroke:#cbd5e1}@media(prefers-color-scheme:dark){.canvas{fill:#0b1120}.group{fill:#0f172a}.card{fill:#172236}.rule{fill:#334155}.strong{fill:#ffffff}.text{fill:#e2e8f0}.fill-blue{fill:#60a5fa}.line-blue{stroke:#60a5fa}.fill-cyan{fill:#22d3ee}.line-cyan{stroke:#22d3ee}.fill-emerald{fill:#34d399}.line-emerald{stroke:#34d399}.fill-amber{fill:#fbbf24}.line-amber{stroke:#fbbf24}.fill-violet{fill:#c084fc}.line-violet{stroke:#c084fc}.fill-rose{fill:#fb7185}.line-rose{stroke:#fb7185}.fill-slate{fill:#94a3b8}.line-slate{stroke:#94a3b8}.rule{stroke:#334155}}</style>
+<defs><marker id="head-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-blue"/></marker><marker id="head-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-emerald"/></marker><marker id="head-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-slate"/></marker></defs>
+<rect width="880" height="569" rx="12" class="canvas"/>
+<rect x="20" y="20" width="418.374" height="529" rx="8" class="group"/>
+<text x="36.0" y="47" font-size="14" font-weight="700" textLength="46.2" lengthAdjust="spacingAndGlyphs" class="fill-blue">waiting</text>
+<rect x="462.374" y="20" width="397.626" height="529" rx="8" class="group"/>
+<text x="478.4" y="47" font-size="14" font-weight="700" textLength="49.5" lengthAdjust="spacingAndGlyphs" class="fill-emerald">running</text>
+<rect x="36" y="64" width="386.374" height="73" rx="8" class="card line-slate"/>
+<text x="52.0" y="90" font-size="15" font-weight="700" textLength="102.5" lengthAdjust="spacingAndGlyphs" class="strong">compiled code</text>
+<path d="M36 104l386.374 0" class="rule"/>
+<text x="52.0" y="126" font-size="14" textLength="25.3" lengthAdjust="spacingAndGlyphs" class="mono text">cor</text>
+<text x="77.3" y="126" font-size="14" textLength="3.9" lengthAdjust="spacingAndGlyphs" class="text">,</text>
+<text x="85.1" y="126" font-size="14" textLength="33.7" lengthAdjust="spacingAndGlyphs" class="mono text">wait</text>
+<text x="118.8" y="126" font-size="14" textLength="3.9" lengthAdjust="spacingAndGlyphs" class="text">,</text>
+<text x="126.6" y="126" font-size="14" textLength="16.9" lengthAdjust="spacingAndGlyphs" class="mono text">&lt;-</text>
+<rect x="36" y="189" width="386.374" height="73" rx="8" class="card line-slate"/>
+<text x="52.0" y="215" font-size="15" font-weight="700" textLength="99.3" lengthAdjust="spacingAndGlyphs" class="mono strong">runtime_abi</text>
+<path d="M36 229l386.374 0" class="rule"/>
+<text x="52.0" y="251" font-size="14" textLength="149.4" lengthAdjust="spacingAndGlyphs" class="text">the functions that it calls</text>
+<rect x="36" y="314" width="386.374" height="94" rx="8" class="card line-blue"/>
+<text x="52.0" y="340" font-size="15" font-weight="700" textLength="115.8" lengthAdjust="spacingAndGlyphs" class="strong">things to wait for</text>
+<path d="M36 354l386.374 0" class="rule"/>
+<text x="52.0" y="376" font-size="14" textLength="75.9" lengthAdjust="spacingAndGlyphs" class="mono text">task_join</text>
+<text x="127.9" y="376" font-size="14" textLength="3.9" lengthAdjust="spacingAndGlyphs" class="text">,</text>
+<text x="135.6" y="376" font-size="14" textLength="59.0" lengthAdjust="spacingAndGlyphs" class="mono text">channel</text>
+<text x="194.6" y="376" font-size="14" textLength="3.9" lengthAdjust="spacingAndGlyphs" class="text">,</text>
+<text x="202.4" y="376" font-size="14" textLength="50.6" lengthAdjust="spacingAndGlyphs" class="mono text">select</text>
+<text x="253.0" y="376" font-size="14" textLength="3.9" lengthAdjust="spacingAndGlyphs" class="text">,</text>
+<text x="52.0" y="397" font-size="14" textLength="42.1" lengthAdjust="spacingAndGlyphs" class="mono text">mutex</text>
+<text x="94.1" y="397" font-size="14" textLength="3.9" lengthAdjust="spacingAndGlyphs" class="text">,</text>
+<text x="101.9" y="397" font-size="14" textLength="75.9" lengthAdjust="spacingAndGlyphs" class="mono text">semaphore</text>
+<text x="177.8" y="397" font-size="14" textLength="3.9" lengthAdjust="spacingAndGlyphs" class="text">,</text>
+<text x="185.6" y="397" font-size="14" textLength="84.3" lengthAdjust="spacingAndGlyphs" class="mono text">wait_group</text>
+<rect x="36" y="460" width="386.374" height="73" rx="8" class="card line-blue"/>
+<text x="52.0" y="486" font-size="15" font-weight="700" textLength="126.4" lengthAdjust="spacingAndGlyphs" class="mono strong">wait_operation</text>
+<path d="M36 500l386.374 0" class="rule"/>
+<text x="52.0" y="522" font-size="14" textLength="42.8" lengthAdjust="spacingAndGlyphs" class="text">with its</text>
+<text x="98.7" y="522" font-size="14" textLength="92.7" lengthAdjust="spacingAndGlyphs" class="mono text">wait_record</text>
+<rect x="478.374" y="64" width="365.626" height="94" rx="8" class="card line-slate"/>
+<text x="494.4" y="90" font-size="15" font-weight="700" textLength="90.3" lengthAdjust="spacingAndGlyphs" class="mono strong">sync_layer</text>
+<path d="M478.374 104l365.626 0" class="rule"/>
+<text x="494.4" y="126" font-size="14" textLength="120.6" lengthAdjust="spacingAndGlyphs" class="text">threads and clocks,</text>
+<text x="494.4" y="147" font-size="14" textLength="103.5" lengthAdjust="spacingAndGlyphs" class="text">real or simulated</text>
+<rect x="478.374" y="210" width="365.626" height="94" rx="8" class="card line-emerald"/>
+<text x="494.4" y="236" font-size="15" font-weight="700" textLength="68.9" lengthAdjust="spacingAndGlyphs" class="strong">scheduler</text>
+<path d="M478.374 250l365.626 0" class="rule"/>
+<text x="494.4" y="272" font-size="14" textLength="92.7" lengthAdjust="spacingAndGlyphs" class="mono text">ready_queue</text>
+<text x="587.1" y="272" font-size="14" textLength="3.9" lengthAdjust="spacingAndGlyphs" class="text">,</text>
+<text x="594.9" y="272" font-size="14" textLength="92.7" lengthAdjust="spacingAndGlyphs" class="mono text">worker_pool</text>
+<text x="687.6" y="272" font-size="14" textLength="3.9" lengthAdjust="spacingAndGlyphs" class="text">,</text>
+<text x="494.4" y="293" font-size="14" textLength="50.6" lengthAdjust="spacingAndGlyphs" class="mono text">worker</text>
+<text x="544.9" y="293" font-size="14" textLength="3.9" lengthAdjust="spacingAndGlyphs" class="text">,</text>
+<text x="552.7" y="293" font-size="14" textLength="59.0" lengthAdjust="spacingAndGlyphs" class="mono text">monitor</text>
+<rect x="478.374" y="356" width="365.626" height="73" rx="8" class="card line-emerald"/>
+<text x="494.4" y="382" font-size="15" font-weight="700" textLength="36.1" lengthAdjust="spacingAndGlyphs" class="mono strong">task</text>
+<path d="M478.374 396l365.626 0" class="rule"/>
+<text x="494.4" y="418" font-size="14" textLength="131.5" lengthAdjust="spacingAndGlyphs" class="text">one started coroutine</text>
+<path d="M229.187 137L229.187 189" class="arrow line-slate" marker-end="url(#head-slate)"/>
+<path d="M229.187 262L229.187 314" class="arrow line-slate" marker-end="url(#head-slate)"/>
+<path d="M229.187 408L229.187 460" class="arrow line-slate" marker-end="url(#head-slate)"/>
+<path d="M422.374 496.5L442.374 496.5Q450.374 496.5 450.374 488.5L450.374 400.5Q450.374 392.5 458.374 392.5L478.374 392.5" class="arrow line-blue" marker-end="url(#head-blue)"/>
+<path d="M661.187 356L661.187 304" class="arrow line-emerald" marker-end="url(#head-emerald)"/>
+<path d="M661.187 210L661.187 158" class="arrow line-slate" marker-end="url(#head-slate)"/>
+<rect x="423.953" y="432.5" width="52.842" height="24" rx="6" class="canvas line-blue"/>
+<text x="432.0" y="449.5" font-size="13" textLength="36.8" lengthAdjust="spacingAndGlyphs" class="fill-blue">wakes</text>
+<rect x="621.883" y="318" width="78.608" height="24" rx="6" class="canvas line-emerald"/>
+<text x="629.9" y="335" font-size="13" textLength="62.6" lengthAdjust="spacingAndGlyphs" class="mono fill-emerald">submit()</text>
+</svg>

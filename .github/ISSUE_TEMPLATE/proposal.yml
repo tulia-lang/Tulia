@@ -1,0 +1,31 @@
+name: An idea
+description: A change of the language, the standard library or the tools
+type: Feature
+labels: ["proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        An idea begins with a problem. Tulia should stay small and easy to learn, so the question is always: is this worth one more thing to know?
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What did you want to do, and what got in the way? A real program helps most.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How it is done today
+      description: The code that you write now, and what is bad about it.
+      render: rust
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: How the code would look. What speaks against it? How do other languages solve it?
+    validations:
+      required: true

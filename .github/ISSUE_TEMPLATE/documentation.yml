@@ -1,0 +1,22 @@
+name: The documentation
+description: Something is wrong, missing or hard to understand
+labels: ["documentation"]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Which page?
+      placeholder: https://github.com/tulia-lang/Tulia/blob/main/docs/guide/ownership.md
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong, or where did you get stuck?
+      description: "\"I read this twice and still do not know what it means\" is a good report."
+    validations:
+      required: true
+  - type: textarea
+    id: better
+    attributes:
+      label: What would have helped?

@@ -6,15 +6,7 @@ How coroutines, channels and locks work inside, what always holds, and how to ad
 
 A coroutine is a function that can stop and give its thread back. **Tasks** are started coroutines. **Workers** are threads that take ready tasks from queues and run them. Everything a task can wait for, from another task to a channel, uses the same small mechanism, the **wait record**. The scheduler does not know what tasks wait for, and channels and locks do not know the scheduler.
 
-```mermaid
-flowchart LR
-    CODE["compiled code"] --> ABI["runtime_abi"]
-    ABI --> OPS["things to wait for:<br/>task_join, channel, select,<br/>mutex, semaphore, wait_group"]
-    OPS --> WAIT["wait_operation,<br/>wait_record"]
-    WAIT --> TASK["task"]
-    TASK -- "submit()" --> SCHED["scheduler:<br/>ready_queue, worker_pool,<br/>worker, monitor"]
-    SCHED --> SYNC["sync_layer:<br/>real or simulated"]
-```
+![Compiled code calls the runtime through runtime_abi. That starts one of the things to wait for, which all use the wait record. A task that becomes ready goes to the scheduler, and only the sync layer below it knows real threads and clocks.](../images/runtime_parts.svg)
 
 ## Rules that always hold
 
