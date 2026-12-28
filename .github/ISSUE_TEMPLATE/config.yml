@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A question
+    url: https://github.com/tulia-lang/Tulia/discussions
+    about: How something works, or whether something is a bug
+  - name: A security problem
+    url: https://github.com/tulia-lang/Tulia/security/advisories/new
+    about: Please report it in private, never in an issue
+  - name: The guide
+    url: https://github.com/tulia-lang/Tulia/blob/main/docs/guide/first_program.md
+    about: Teaches the language from the beginning

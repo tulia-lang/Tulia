@@ -22,4 +22,8 @@ A compiler that stops with an error or crashes on odd source text is an ordinary
 
 ## Versions
 
-There are no releases yet. Fixes go to `main`.
+There are no releases yet. Fixes go to `main`. When there are, the newest one gets fixes.
+
+## What happens then
+
+A maintainer answers in the private report, usually within a week. We work on the fix there together, publish it, and then publish the report, with your name if you like.

@@ -1,0 +1,42 @@
+name: Something does not work
+description: The compiler, the standard library or a tool does not do what it should
+type: Bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting this. Could the problem be used to attack somebody? Then please [report it in private](https://github.com/tulia-lang/Tulia/security/advisories/new) instead.
+  - type: textarea
+    id: program
+    attributes:
+      label: The smallest program that shows it
+      description: Leave out what is not needed. If it is not about a program, say what you did.
+      render: rust
+    validations:
+      required: true
+  - type: textarea
+    id: happens
+    attributes:
+      label: What happens
+      description: The command you ran, and everything it printed.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: version
+    attributes:
+      label: Version and system
+      description: The output of `tulia --version`, the commit if you built it yourself, and your system, such as "Ubuntu 26.04 on x86-64".
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Did it work before? Do you have an idea about the cause?
