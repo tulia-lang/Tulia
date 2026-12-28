@@ -64,4 +64,19 @@ void IoHandle::wait_in_thread(Side side) const {
   wait_until_ready(fd_, side);
 }
 
+bool IoHandle::wait_until_in_thread(Side side, std::int64_t deadline_ns) const {
+  const BlockingScope makes_up_for_this_worker;
+  for (;;) {
+    const std::int64_t now = sync::now_ns();
+    if (deadline_ns <= now)
+      return is_ready(fd_, side);
+    const std::int64_t remaining_ns = deadline_ns - now;
+    const std::int64_t timeout_ms = (remaining_ns + 999'999) / 1'000'000;
+    if (wait_until_ready_for(fd_, side, timeout_ms))
+      return true;
+    if (sync::now_ns() >= deadline_ns)
+      return is_ready(fd_, side);
+  }
+}
+
 } // namespace tulia::rt

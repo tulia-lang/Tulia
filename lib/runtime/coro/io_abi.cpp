@@ -49,8 +49,14 @@ int32_t tulia_rt_io_pipe(TuliaIo** read_end, TuliaIo** write_end) {
   return 0;
 }
 
+void tulia_rt_io_retain(TuliaIo* io) {
+  if (io != nullptr)
+    unwrap(io)->retain();
+}
+
 void tulia_rt_io_close(TuliaIo* io) {
-  delete unwrap(io);
+  if (io != nullptr)
+    unwrap(io)->release();
 }
 
 int64_t tulia_rt_io_try_read(TuliaIo* io, uint8_t* buf, int64_t len, uint32_t* seen) {
@@ -73,6 +79,13 @@ void tulia_rt_io_wait(TuliaIo* io, int32_t side, uint32_t /*seen*/) {
 TULIA_DEFINE_IN_COROUTINE(tulia_rt_io_wait, ReadinessOperation, Nothing,
                           (TuliaIo * io, int32_t side, uint32_t seen), &unwrap(io)->watched(),
                           static_cast<Side>(side), seen)
+
+int32_t tulia_rt_io_wait_until(TuliaIo* io, int32_t side, uint32_t /*seen*/, int64_t deadline_ns) {
+  return unwrap(io)->wait_until_in_thread(static_cast<Side>(side), deadline_ns) ? 1 : 0;
+}
+TULIA_DEFINE_IN_COROUTINE(tulia_rt_io_wait_until, ReadinessWithinOperation, int32_t,
+                          (TuliaIo * io, int32_t side, uint32_t seen, int64_t deadline_ns),
+                          &unwrap(io)->watched(), static_cast<Side>(side), seen, deadline_ns)
 
 } // extern "C"
 /// @endcond

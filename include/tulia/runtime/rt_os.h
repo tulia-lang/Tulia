@@ -26,9 +26,17 @@ int32_t tulia_rt_os_close(int32_t fd);
 
 /// @brief What an error of the system means, numbered the same on every system.
 /// @param error The system's number, not negated.
-/// @return 1 not found, 2 not permitted, 3 exists already, 4 would block, 5 broken pipe, 6 invalid
-///         argument, or 0 for all others.
+/// @return `1` not found, `2` not permitted, `3` exists already, `4` would block, `5` broken pipe,
+///         `6` invalid argument, `7` connection refused, `8` connection reset/aborted, `9` not
+///         connected, `10` address in use, `11` address not available, `12` unreachable, `13` timed
+///         out, `14` too many open files, or `0` for all others.
 int32_t tulia_rt_os_error_kind(int32_t error);
+
+/// @brief Raises the process's soft open-file limit (`RLIMIT_NOFILE`) without ever lowering it.
+/// @param to Requested limit; `0` raises to the hard limit.
+/// @param out_limit Receives the resulting soft limit on success.
+/// @return `0` on success, or `-errno` (e.g. `-EPERM` when @p to exceeds the hard limit).
+int32_t tulia_rt_os_raise_open_file_limit(uint64_t to, uint64_t* out_limit);
 
 /// @brief Reads up to @p len bytes from @p fd into @p buf.
 /// @param fd File descriptor.

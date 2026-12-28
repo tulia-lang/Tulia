@@ -1,0 +1,446 @@
+/// @file std/net/tcp.tul
+/// @brief Non-blocking TCP listeners and streams integrating with the coroutine runtime.
+
+import std.io;
+import std.time;
+
+extern "C" fun tulia_rt_io_retain(io: RawPtr);
+extern "C" fun tulia_rt_io_close(io: RawPtr);
+extern "C" fun tulia_rt_io_try_read(io: RawPtr, buf: RawPtr, len: i64, seen: *mut u32) -> i64;
+extern "C" fun tulia_rt_io_try_write(io: RawPtr, buf: RawPtr, len: i64, seen: *mut u32) -> i64;
+@[suspends]
+extern "C" fun tulia_rt_io_wait(io: RawPtr, side: i32, seen: u32);
+@[suspends]
+extern "C" fun tulia_rt_io_wait_until(io: RawPtr, side: i32, seen: u32, deadline_ns: i64) -> i32;
+
+extern "C" fun tulia_rt_net_tcp_listen(addr: *RawSockAddr, backlog: i32, out_io: *mut RawPtr) -> i32;
+extern "C" fun tulia_rt_net_tcp_try_accept(listener: RawPtr, out_client: *mut RawPtr, out_peer: *mut RawSockAddr, seen: *mut u32) -> i32;
+extern "C" fun tulia_rt_net_tcp_connect_start(addr: *RawSockAddr, out_io: *mut RawPtr, out_connected: *mut i32) -> i32;
+extern "C" fun tulia_rt_net_tcp_connect_result(io: RawPtr, seen: *mut u32) -> i32;
+extern "C" fun tulia_rt_net_shutdown(io: RawPtr, how: i32) -> i32;
+extern "C" fun tulia_rt_net_local_addr(io: RawPtr, out_addr: *mut RawSockAddr) -> i32;
+extern "C" fun tulia_rt_net_peer_addr(io: RawPtr, out_addr: *mut RawSockAddr) -> i32;
+extern "C" fun tulia_rt_net_set_option(io: RawPtr, option: i32, value: i32) -> i32;
+
+const NOT_NOW: i64 = -9223372036854775807 - 1;
+const READ_SIDE: i32 = 0;
+const WRITE_SIDE: i32 = 1;
+const OPT_NODELAY: i32 = 2;
+const SHUT_WR: i32 = 1;
+
+/// Helper that waits for readiness, respecting an optional deadline.
+/// Returns `true` if readiness changed, `false` if the deadline elapsed.
+@[unsafe]
+fun wait_side(handle: RawPtr, side: i32, seen: u32, deadline: Option![time.Instant]) -> bool {
+    return match deadline {
+        Option.Some(dl) => tulia_rt_io_wait_until(handle, side, seen, dl.raw_ns()) != 0,
+        Option.None => {
+            tulia_rt_io_wait(handle, side, seen);
+            yield true;
+        }
+    };
+}
+
+/// Shared non-blocking read loop for `TcpStream` and `TcpReader`.
+@[unsafe]
+fun tcp_read(handle: RawPtr, buf: []mut u8, deadline: Option![time.Instant]) -> Result![usize, io.IoError] {
+    if handle == 0 as RawPtr {
+        return Result.Err(io.IoError.NotConnected);
+    }
+    if buf.len() == 0 {
+        return Result.Ok(0);
+    }
+    var seen: u32 = 0;
+    for {
+        const n = tulia_rt_io_try_read(handle, slice_ptr(buf), buf.len() as i64, seen.&mut);
+        if n >= 0 {
+            return Result.Ok(n as usize);
+        }
+        if n != NOT_NOW {
+            return Result.Err(io.io_error_from_errno(n as i32));
+        }
+        if not wait_side(handle, READ_SIDE, seen, deadline) {
+            return Result.Err(io.IoError.TimedOut);
+        }
+    }
+}
+
+/// Shared non-blocking write loop for `TcpStream` and `TcpWriter`.
+@[unsafe]
+fun tcp_write(handle: RawPtr, buf: []u8, deadline: Option![time.Instant]) -> Result![usize, io.IoError] {
+    if handle == 0 as RawPtr {
+        return Result.Err(io.IoError.NotConnected);
+    }
+    if buf.len() == 0 {
+        return Result.Ok(0);
+    }
+    var seen: u32 = 0;
+    for {
+        const n = tulia_rt_io_try_write(handle, slice_ptr(buf), buf.len() as i64, seen.&mut);
+        if n >= 0 {
+            return Result.Ok(n as usize);
+        }
+        if n != NOT_NOW {
+            return Result.Err(io.io_error_from_errno(n as i32));
+        }
+        if not wait_side(handle, WRITE_SIDE, seen, deadline) {
+            return Result.Err(io.IoError.TimedOut);
+        }
+    }
+}
+
+/// Queries the local address of an open socket handle.
+@[unsafe]
+fun socket_local_addr(handle: RawPtr) -> Result![SocketAddr, io.IoError] {
+    if handle == 0 as RawPtr {
+        return Result.Err(io.IoError.NotConnected);
+    }
+    var raw = RawSockAddr.{ family: 0, reserved: 0, port: 0, scope_id: 0, addr: [0; 16] };
+    const err = tulia_rt_net_local_addr(handle, raw.&mut);
+    if err != 0 {
+        return Result.Err(io.io_error_from_errno(err));
+    }
+    return Result.Ok(SocketAddr.from_raw(raw.&));
+}
+
+/// Queries the remote peer address of a connected socket handle.
+@[unsafe]
+fun socket_peer_addr(handle: RawPtr) -> Result![SocketAddr, io.IoError] {
+    if handle == 0 as RawPtr {
+        return Result.Err(io.IoError.NotConnected);
+    }
+    var raw = RawSockAddr.{ family: 0, reserved: 0, port: 0, scope_id: 0, addr: [0; 16] };
+    const err = tulia_rt_net_peer_addr(handle, raw.&mut);
+    if err != 0 {
+        return Result.Err(io.io_error_from_errno(err));
+    }
+    return Result.Ok(SocketAddr.from_raw(raw.&));
+}
+
+/// A TCP socket server listening for incoming connections.
+@[coroutines(any)]
+pub struct TcpListener {
+    handle: RawPtr;
+
+    /// Binds to `addr` and begins listening with `backlog` (sets `SO_REUSEADDR` and, for IPv6,
+    /// `IPV6_V6ONLY`).
+    @[unsafe]
+    pub fun bind(addr: SocketAddr, backlog: i32 = 1024) -> Result![TcpListener, io.IoError] {
+        const raw = addr.to_raw();
+        var handle = 0 as RawPtr;
+        const err = tulia_rt_net_tcp_listen(raw.&, backlog, handle.&mut);
+        if err != 0 {
+            return Result.Err(io.io_error_from_errno(err));
+        }
+        return Result.Ok(TcpListener.{ handle: handle });
+    }
+
+    /// Accepts the next incoming TCP connection and returns `(stream, peer_addr)`.
+    @[unsafe]
+    pub fun accept(self: *mut Self) -> Result![(TcpStream, SocketAddr), io.IoError] {
+        if self.handle == 0 as RawPtr {
+            return Result.Err(io.IoError.NotConnected);
+        }
+        var seen: u32 = 0;
+        var client = 0 as RawPtr;
+        var peer = RawSockAddr.{ family: 0, reserved: 0, port: 0, scope_id: 0, addr: [0; 16] };
+        for {
+            const rc = tulia_rt_net_tcp_try_accept(self.handle, client.&mut, peer.&mut, seen.&mut);
+            if rc == 0 {
+                const stream = TcpStream.{
+                    handle: client,
+                    read_deadline: Option.None,
+                    write_deadline: Option.None,
+                };
+                return Result.Ok((move stream, SocketAddr.from_raw(peer.&)));
+            }
+            if rc < 0 {
+                return Result.Err(io.io_error_from_errno(rc));
+            }
+            tulia_rt_io_wait(self.handle, READ_SIDE, seen);
+        }
+    }
+
+    /// Returns the local address this listener is bound to.
+    @[unsafe]
+    pub fun local_addr(self: *Self) -> Result![SocketAddr, io.IoError] {
+        return socket_local_addr(self.handle);
+    }
+
+    /// Closes the listener. Safe to call more than once.
+    @[unsafe]
+    pub fun close(self: *mut Self) -> Result![(), io.IoError] {
+        if self.handle != 0 as RawPtr {
+            tulia_rt_io_close(self.handle);
+            self.handle = 0 as RawPtr;
+        }
+        return Result.Ok(());
+    }
+
+    @[unsafe]
+    pub fun drop(self: *mut Self) {
+        if self.handle != 0 as RawPtr {
+            tulia_rt_io_close(self.handle);
+            self.handle = 0 as RawPtr;
+        }
+    }
+}
+
+/// A connected TCP stream fitting `io.Reader`, `io.Writer`, and `io.Closer`.
+@[coroutines(any)]
+pub struct TcpStream {
+    handle: RawPtr;
+    read_deadline: Option![time.Instant];
+    write_deadline: Option![time.Instant];
+
+    /// Connects to `addr`, failing with `IoError.TimedOut` if the connection does not complete
+    /// within `timeout`. Sets `TCP_NODELAY` by default.
+    @[unsafe]
+    pub fun connect(addr: SocketAddr, timeout: time.Duration = time.seconds(30)) -> Result![TcpStream, io.IoError] {
+        const deadline = time.Instant.now().add(timeout);
+        const raw = addr.to_raw();
+        var handle = 0 as RawPtr;
+        var connected: i32 = 0;
+        const start_err = tulia_rt_net_tcp_connect_start(raw.&, handle.&mut, connected.&mut);
+        if start_err != 0 {
+            return Result.Err(io.io_error_from_errno(start_err));
+        }
+        var stream = TcpStream.{
+            handle: handle,
+            read_deadline: Option.None,
+            write_deadline: Option.None,
+        };
+        if connected != 0 {
+            return Result.Ok(move stream);
+        }
+        var seen: u32 = 0;
+        for {
+            const rc = tulia_rt_net_tcp_connect_result(stream.handle, seen.&mut);
+            if rc == 0 {
+                return Result.Ok(move stream);
+            }
+            if rc < 0 {
+                return Result.Err(io.io_error_from_errno(rc));
+            }
+            if tulia_rt_io_wait_until(stream.handle, WRITE_SIDE, seen, deadline.raw_ns()) == 0 {
+                return Result.Err(io.IoError.TimedOut);
+            }
+        }
+    }
+
+    /// Reads up to `buf.len()` bytes. Returns `0` on EOF.
+    /// After `Err(IoError.TimedOut)`, the stream remains usable.
+    @[unsafe]
+    pub fun read(self: *mut Self, buf: []mut u8) -> Result![usize, io.IoError] {
+        return tcp_read(self.handle, buf, self.read_deadline);
+    }
+
+    /// Writes up to `buf.len()` bytes. Use `io.write_fully` to write an entire slice.
+    @[unsafe]
+    pub fun write(self: *mut Self, buf: []u8) -> Result![usize, io.IoError] {
+        return tcp_write(self.handle, buf, self.write_deadline);
+    }
+
+    /// No-op flush to satisfy `io.Writer`.
+    @[unsafe]
+    pub fun flush(self: *mut Self) -> Result![(), io.IoError] {
+        if self.handle == 0 as RawPtr {
+            return Result.Err(io.IoError.NotConnected);
+        }
+        return Result.Ok(());
+    }
+
+    /// Sends TCP FIN on the write half while keeping the read half open.
+    @[unsafe]
+    pub fun shutdown_write(self: *mut Self) -> Result![(), io.IoError] {
+        if self.handle == 0 as RawPtr {
+            return Result.Err(io.IoError.NotConnected);
+        }
+        const err = tulia_rt_net_shutdown(self.handle, SHUT_WR);
+        if err != 0 {
+            return Result.Err(io.io_error_from_errno(err));
+        }
+        return Result.Ok(());
+    }
+
+    /// Sets or clears the monotonic deadline for subsequent `read` calls.
+    pub fun set_read_deadline(self: *mut Self, deadline: Option![time.Instant]) {
+        self.read_deadline = deadline;
+    }
+
+    /// Sets or clears the monotonic deadline for subsequent `write` calls.
+    pub fun set_write_deadline(self: *mut Self, deadline: Option![time.Instant]) {
+        self.write_deadline = deadline;
+    }
+
+    /// Enables or disables Nagle's algorithm (`TCP_NODELAY`). Enabled (`true`) by default.
+    @[unsafe]
+    pub fun set_no_delay(self: *mut Self, enable: bool) -> Result![(), io.IoError] {
+        if self.handle == 0 as RawPtr {
+            return Result.Err(io.IoError.NotConnected);
+        }
+        const err = tulia_rt_net_set_option(self.handle, OPT_NODELAY, if enable { yield 1; } else { yield 0; });
+        if err != 0 {
+            return Result.Err(io.io_error_from_errno(err));
+        }
+        return Result.Ok(());
+    }
+
+    /// Returns the local socket address.
+    @[unsafe]
+    pub fun local_addr(self: *Self) -> Result![SocketAddr, io.IoError] {
+        return socket_local_addr(self.handle);
+    }
+
+    /// Returns the remote peer's socket address.
+    @[unsafe]
+    pub fun peer_addr(self: *Self) -> Result![SocketAddr, io.IoError] {
+        return socket_peer_addr(self.handle);
+    }
+
+    /// Splits the stream into independent read and write halves that can be used concurrently
+    /// from separate coroutines. Dropping the `TcpWriter` shuts down the write half; dropping the
+    /// last remaining half closes the underlying descriptor.
+    @[unsafe]
+    pub fun split(self: Self) -> (TcpReader, TcpWriter) {
+        var s = move self;
+        const h = s.handle;
+        const rdl = s.read_deadline;
+        const wdl = s.write_deadline;
+        s.handle = 0 as RawPtr;
+        if h != 0 as RawPtr {
+            tulia_rt_io_retain(h);
+        }
+        return (
+            TcpReader.{ handle: h, read_deadline: rdl },
+            TcpWriter.{ handle: h, write_deadline: wdl },
+        );
+    }
+
+    /// Closes the stream. Safe to call more than once.
+    @[unsafe]
+    pub fun close(self: *mut Self) -> Result![(), io.IoError] {
+        if self.handle != 0 as RawPtr {
+            tulia_rt_io_close(self.handle);
+            self.handle = 0 as RawPtr;
+        }
+        return Result.Ok(());
+    }
+
+    @[unsafe]
+    pub fun drop(self: *mut Self) {
+        if self.handle != 0 as RawPtr {
+            tulia_rt_io_close(self.handle);
+            self.handle = 0 as RawPtr;
+        }
+    }
+}
+
+/// Owned read half of a split `TcpStream`, fitting `io.Reader` and `io.Closer`.
+@[coroutines(any)]
+pub struct TcpReader {
+    handle: RawPtr;
+    read_deadline: Option![time.Instant];
+
+    @[unsafe]
+    pub fun read(self: *mut Self, buf: []mut u8) -> Result![usize, io.IoError] {
+        return tcp_read(self.handle, buf, self.read_deadline);
+    }
+
+    pub fun set_read_deadline(self: *mut Self, deadline: Option![time.Instant]) {
+        self.read_deadline = deadline;
+    }
+
+    @[unsafe]
+    pub fun local_addr(self: *Self) -> Result![SocketAddr, io.IoError] {
+        return socket_local_addr(self.handle);
+    }
+
+    @[unsafe]
+    pub fun peer_addr(self: *Self) -> Result![SocketAddr, io.IoError] {
+        return socket_peer_addr(self.handle);
+    }
+
+    @[unsafe]
+    pub fun close(self: *mut Self) -> Result![(), io.IoError] {
+        if self.handle != 0 as RawPtr {
+            tulia_rt_io_close(self.handle);
+            self.handle = 0 as RawPtr;
+        }
+        return Result.Ok(());
+    }
+
+    @[unsafe]
+    pub fun drop(self: *mut Self) {
+        if self.handle != 0 as RawPtr {
+            tulia_rt_io_close(self.handle);
+            self.handle = 0 as RawPtr;
+        }
+    }
+}
+
+/// Owned write half of a split `TcpStream`, fitting `io.Writer` and `io.Closer`.
+/// Dropping sends a half-close (`shutdown_write`) before releasing the shared handle.
+@[coroutines(any)]
+pub struct TcpWriter {
+    handle: RawPtr;
+    write_deadline: Option![time.Instant];
+
+    @[unsafe]
+    pub fun write(self: *mut Self, buf: []u8) -> Result![usize, io.IoError] {
+        return tcp_write(self.handle, buf, self.write_deadline);
+    }
+
+    @[unsafe]
+    pub fun flush(self: *mut Self) -> Result![(), io.IoError] {
+        if self.handle == 0 as RawPtr {
+            return Result.Err(io.IoError.NotConnected);
+        }
+        return Result.Ok(());
+    }
+
+    @[unsafe]
+    pub fun shutdown_write(self: *mut Self) -> Result![(), io.IoError] {
+        if self.handle == 0 as RawPtr {
+            return Result.Err(io.IoError.NotConnected);
+        }
+        const err = tulia_rt_net_shutdown(self.handle, SHUT_WR);
+        if err != 0 {
+            return Result.Err(io.io_error_from_errno(err));
+        }
+        return Result.Ok(());
+    }
+
+    pub fun set_write_deadline(self: *mut Self, deadline: Option![time.Instant]) {
+        self.write_deadline = deadline;
+    }
+
+    @[unsafe]
+    pub fun local_addr(self: *Self) -> Result![SocketAddr, io.IoError] {
+        return socket_local_addr(self.handle);
+    }
+
+    @[unsafe]
+    pub fun peer_addr(self: *Self) -> Result![SocketAddr, io.IoError] {
+        return socket_peer_addr(self.handle);
+    }
+
+    @[unsafe]
+    pub fun close(self: *mut Self) -> Result![(), io.IoError] {
+        if self.handle != 0 as RawPtr {
+            _ = tulia_rt_net_shutdown(self.handle, SHUT_WR);
+            tulia_rt_io_close(self.handle);
+            self.handle = 0 as RawPtr;
+        }
+        return Result.Ok(());
+    }
+
+    @[unsafe]
+    pub fun drop(self: *mut Self) {
+        if self.handle != 0 as RawPtr {
+            _ = tulia_rt_net_shutdown(self.handle, SHUT_WR);
+            tulia_rt_io_close(self.handle);
+            self.handle = 0 as RawPtr;
+        }
+    }
+}

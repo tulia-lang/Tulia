@@ -143,6 +143,32 @@ private:
   Side side_ = Side::Read;
 };
 
+/// @brief Waits until a descriptor changes or an absolute monotonic deadline passes.
+class ReadinessWithinOperation : public WaitOperation {
+public:
+  using WaitOperation::WaitOperation;
+  static constexpr WaitKind kKind = WaitKind::Descriptor; ///< for reports
+  /// @brief Starts waiting for @p descriptor or @p deadline_ns.
+  /// @param descriptor Descriptor that stays open meanwhile.
+  /// @param side Reading or writing.
+  /// @param seen What Descriptor::changes() gave before the try.
+  /// @param deadline_ns Absolute monotonic deadline (`sync::now_ns()`).
+  /// @return Whether the caller has to stop.
+  [[nodiscard]] bool start(Descriptor* descriptor, Side side, std::uint32_t seen,
+                           std::int64_t deadline_ns);
+  /// @brief Ends waiting and unlinks whichever node(s) remain.
+  /// @param ready Set to `1` if readiness changed, `0` if the deadline elapsed.
+  /// @return False when cancelled.
+  [[nodiscard]] bool finish(std::int32_t& ready);
+
+private:
+  Descriptor* descriptor_ = nullptr;
+  WaitNode io_node_;
+  WaitNode timer_;
+  Side side_ = Side::Read;
+  std::uint32_t seen_ = 0;
+};
+
 } // namespace tulia::rt
 
 #endif // TULIA_RUNTIME_CORO_DESCRIPTOR_HPP

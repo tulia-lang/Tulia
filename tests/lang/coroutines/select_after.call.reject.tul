@@ -1,0 +1,11 @@
+// Unparenthesized `after(ch) <- 1` in `select` is rejected with a hint to parenthesize `(after(ch)) <- 1`.
+
+fun after(ch: Chan![i64]) -> Chan![i64] {
+    return ch;
+}
+
+fun bad(ch: Chan![i64]) {
+    select {
+        after(ch) <- 1 {} //~ P0001
+    }
+}

@@ -24,16 +24,18 @@ fun decimal_bigint(b: []u8) -> bigint {
     return tulia_rt_bigint_from_decimal(slice_ptr(b), b.len() as i64);
 }
 
-/// Why text is not a number of the type asked for.
+/// Why text could not be parsed as the requested type.
 pub enum ParseError {
     /// The text is empty, or only a sign.
     Empty,
-    /// A character that does not belong in a number of the type.
+    /// A character that does not belong in a value of the type.
     InvalidDigit,
-    /// The number does not fit the type.
+    /// The value does not fit the type.
     OutOfRange,
     /// A ratio with zero below the line, such as `"1/0"`.
     ZeroDenominator,
+    /// The text does not match the expected syntax or structure (e.g. a malformed socket address).
+    InvalidFormat,
 }
 
 /// What `T.from_str(text)` promises: the value that `text` writes, or why

@@ -1,0 +1,193 @@
+/// @file std/net/udp.tul
+/// @brief Non-blocking UDP sockets integrating with the coroutine runtime.
+
+import std.io;
+import std.time;
+
+extern "C" fun tulia_rt_net_udp_bind(addr: *RawSockAddr, out_io: *mut RawPtr) -> i32;
+extern "C" fun tulia_rt_net_udp_connect(io: RawPtr, addr: *RawSockAddr) -> i32;
+extern "C" fun tulia_rt_net_udp_try_send(io: RawPtr, buf: RawPtr, len: i64, seen: *mut u32) -> i64;
+extern "C" fun tulia_rt_net_udp_try_recv(io: RawPtr, buf: RawPtr, len: i64, out_truncated: *mut i32, seen: *mut u32) -> i64;
+extern "C" fun tulia_rt_net_udp_try_send_to(io: RawPtr, buf: RawPtr, len: i64, addr: *RawSockAddr, seen: *mut u32) -> i64;
+extern "C" fun tulia_rt_net_udp_try_recv_from(io: RawPtr, buf: RawPtr, len: i64, out_peer: *mut RawSockAddr, out_truncated: *mut i32, seen: *mut u32) -> i64;
+
+/// A UDP datagram socket (IPv4 or IPv6), usable in coroutines and shareable via `share()`.
+@[coroutines(any)]
+pub struct UdpSocket {
+    handle: RawPtr;
+
+    /// Binds a new UDP socket to `addr` (sets `IPV6_V6ONLY` for IPv6).
+    @[unsafe]
+    pub fun bind(addr: SocketAddr) -> Result![UdpSocket, io.IoError] {
+        const raw = addr.to_raw();
+        var handle = 0 as RawPtr;
+        const err = tulia_rt_net_udp_bind(raw.&, handle.&mut);
+        if err != 0 {
+            return Result.Err(io.io_error_from_errno(err));
+        }
+        return Result.Ok(UdpSocket.{ handle: handle });
+    }
+
+    /// Associates this UDP socket with a default remote peer so `send`/`recv` can be used.
+    @[unsafe]
+    pub fun connect(self: *mut Self, addr: SocketAddr) -> Result![(), io.IoError] {
+        if self.handle == 0 as RawPtr {
+            return Result.Err(io.IoError.NotConnected);
+        }
+        const raw = addr.to_raw();
+        const err = tulia_rt_net_udp_connect(self.handle, raw.&);
+        if err != 0 {
+            return Result.Err(io.io_error_from_errno(err));
+        }
+        return Result.Ok(());
+    }
+
+    /// Sends a datagram to the connected remote peer.
+    @[unsafe]
+    pub fun send(self: *mut Self, buf: []u8) -> Result![usize, io.IoError] {
+        if self.handle == 0 as RawPtr {
+            return Result.Err(io.IoError.NotConnected);
+        }
+        var seen: u32 = 0;
+        for {
+            const n = tulia_rt_net_udp_try_send(self.handle, slice_ptr(buf), buf.len() as i64, seen.&mut);
+            if n >= 0 {
+                return Result.Ok(n as usize);
+            }
+            if n != NOT_NOW {
+                return Result.Err(io.io_error_from_errno(n as i32));
+            }
+            tulia_rt_io_wait(self.handle, WRITE_SIDE, seen);
+        }
+    }
+
+    /// Receives a datagram on a connected UDP socket.
+    /// Returns `(bytes_copied, truncated)` where `truncated` is `true` if the datagram exceeded `buf.len()`.
+    @[unsafe]
+    pub fun recv(self: *mut Self, buf: []mut u8) -> Result![(usize, bool), io.IoError] {
+        return self.recv_inner(buf, Option.None);
+    }
+
+    /// Like `recv`, failing with `IoError.TimedOut` if `deadline` elapses before a datagram arrives.
+    @[unsafe]
+    pub fun recv_until(self: *mut Self, buf: []mut u8, deadline: time.Instant) -> Result![(usize, bool), io.IoError] {
+        return self.recv_inner(buf, Option.Some(deadline));
+    }
+
+    @[unsafe]
+    fun recv_inner(self: *mut Self, buf: []mut u8, deadline: Option![time.Instant]) -> Result![(usize, bool), io.IoError] {
+        if self.handle == 0 as RawPtr {
+            return Result.Err(io.IoError.NotConnected);
+        }
+        var seen: u32 = 0;
+        var trunc: i32 = 0;
+        for {
+            const n = tulia_rt_net_udp_try_recv(self.handle, slice_ptr(buf), buf.len() as i64, trunc.&mut, seen.&mut);
+            if n >= 0 {
+                return Result.Ok((n as usize, trunc != 0));
+            }
+            if n != NOT_NOW {
+                return Result.Err(io.io_error_from_errno(n as i32));
+            }
+            if not wait_side(self.handle, READ_SIDE, seen, deadline) {
+                return Result.Err(io.IoError.TimedOut);
+            }
+        }
+    }
+
+    /// Sends a datagram to `addr`.
+    @[unsafe]
+    pub fun send_to(self: *mut Self, buf: []u8, addr: SocketAddr) -> Result![usize, io.IoError] {
+        if self.handle == 0 as RawPtr {
+            return Result.Err(io.IoError.NotConnected);
+        }
+        const raw = addr.to_raw();
+        var seen: u32 = 0;
+        for {
+            const n = tulia_rt_net_udp_try_send_to(self.handle, slice_ptr(buf), buf.len() as i64, raw.&, seen.&mut);
+            if n >= 0 {
+                return Result.Ok(n as usize);
+            }
+            if n != NOT_NOW {
+                return Result.Err(io.io_error_from_errno(n as i32));
+            }
+            tulia_rt_io_wait(self.handle, WRITE_SIDE, seen);
+        }
+    }
+
+    /// Receives a datagram and its sender address.
+    /// Returns `(bytes_copied, peer_addr, truncated)`.
+    @[unsafe]
+    pub fun recv_from(self: *mut Self, buf: []mut u8) -> Result![(usize, SocketAddr, bool), io.IoError] {
+        return self.recv_from_inner(buf, Option.None);
+    }
+
+    /// Like `recv_from`, failing with `IoError.TimedOut` if `deadline` elapses first.
+    @[unsafe]
+    pub fun recv_from_until(self: *mut Self, buf: []mut u8, deadline: time.Instant) -> Result![(usize, SocketAddr, bool), io.IoError] {
+        return self.recv_from_inner(buf, Option.Some(deadline));
+    }
+
+    @[unsafe]
+    fun recv_from_inner(self: *mut Self, buf: []mut u8, deadline: Option![time.Instant]) -> Result![(usize, SocketAddr, bool), io.IoError] {
+        if self.handle == 0 as RawPtr {
+            return Result.Err(io.IoError.NotConnected);
+        }
+        var seen: u32 = 0;
+        var trunc: i32 = 0;
+        var peer = RawSockAddr.{ family: 0, reserved: 0, port: 0, scope_id: 0, addr: [0; 16] };
+        for {
+            const n = tulia_rt_net_udp_try_recv_from(self.handle, slice_ptr(buf), buf.len() as i64, peer.&mut, trunc.&mut, seen.&mut);
+            if n >= 0 {
+                return Result.Ok((n as usize, SocketAddr.from_raw(peer.&), trunc != 0));
+            }
+            if n != NOT_NOW {
+                return Result.Err(io.io_error_from_errno(n as i32));
+            }
+            if not wait_side(self.handle, READ_SIDE, seen, deadline) {
+                return Result.Err(io.IoError.TimedOut);
+            }
+        }
+    }
+
+    /// Returns a second handle referencing the same underlying socket descriptor so a sender and
+    /// receiver coroutine can operate concurrently.
+    @[unsafe]
+    pub fun share(self: *Self) -> Result![UdpSocket, io.IoError] {
+        if self.handle == 0 as RawPtr {
+            return Result.Err(io.IoError.NotConnected);
+        }
+        tulia_rt_io_retain(self.handle);
+        return Result.Ok(UdpSocket.{ handle: self.handle });
+    }
+
+    /// Returns the local bound address.
+    @[unsafe]
+    pub fun local_addr(self: *Self) -> Result![SocketAddr, io.IoError] {
+        return socket_local_addr(self.handle);
+    }
+
+    /// Returns the connected remote peer address.
+    @[unsafe]
+    pub fun peer_addr(self: *Self) -> Result![SocketAddr, io.IoError] {
+        return socket_peer_addr(self.handle);
+    }
+
+    /// Closes this handle (closing the descriptor when the last shared handle drops).
+    @[unsafe]
+    pub fun close(self: *mut Self) -> Result![(), io.IoError] {
+        if self.handle != 0 as RawPtr {
+            tulia_rt_io_close(self.handle);
+            self.handle = 0 as RawPtr;
+        }
+        return Result.Ok(());
+    }
+
+    @[unsafe]
+    pub fun drop(self: *mut Self) {
+        if self.handle != 0 as RawPtr {
+            tulia_rt_io_close(self.handle);
+            self.handle = 0 as RawPtr;
+        }
+    }
+}

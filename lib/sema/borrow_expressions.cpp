@@ -210,7 +210,8 @@ Loans BorrowPass::eval_kind(const HirExpr& expr, const HirSelect& e) {
   for (const auto& arm : e.arms) {
     (void)eval(arm.chan.get());
     const Loans sent = eval(arm.send_val.get());
-    check_sent(arm.send_val.get(), sent);
+    if (arm.kind == HirSelectArmKind::Send)
+      check_sent(arm.send_val.get(), sent);
   }
   push_frame({});
   const Flow entry = flow_;

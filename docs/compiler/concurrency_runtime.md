@@ -110,6 +110,8 @@ A function that may wait exists twice: as a plain function that blocks its threa
 4. A source in `tests/runtime/coro/test_wait_sources.cpp`. It says how the thing gets ready; `check_wait_source()` then tries the races between waiting, waking and cancelling.
 5. A `.tul` program under `tests/lang/coroutines/`.
 
+Timed waits (`ReadinessWithinOperation` for `tulia_rt_io_wait_until`, `SelectOperation` with its optional `WaitNode timer_` for `select` `after`, and `DoneWithinOperation`) share one `WaitRecord` between the event wait node(s) and the `TimerHeap` `WaitNode` (fitting within `TULIA_WAIT_OPERATION_BYTES = 128`), and unlink the timer deterministically in `finish()` so cancelled or completed waits never leak timers or mask `RT0026` deadlock detection. Plain-thread callers use dedicated timeout paths (`IoHandle::wait_until_in_thread`, `select_in_thread`) that do not touch `Scheduler::current()`. Shared I/O handles (`TcpStream.split()`, `UdpSocket.share()`) use atomic ref-counting on `IoHandle` via `tulia_rt_io_retain` / `tulia_rt_io_close`. Platform socket calls are isolated in `posix_net.cpp` behind `system_net.hpp` and `net_abi.cpp`.
+
 If this takes a change in `task`, `worker` or `worker_pool`, the design is wrong somewhere: stop and find out where.
 
 ## Changing the scheduler

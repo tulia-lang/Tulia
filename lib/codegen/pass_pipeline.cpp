@@ -28,6 +28,7 @@
 #include <llvm/Transforms/Coroutines/CoroElide.h>
 #include <llvm/Transforms/Coroutines/CoroSplit.h>
 #include <llvm/Transforms/Instrumentation/AddressSanitizer.h>
+#include <llvm/Transforms/Instrumentation/SanitizerCoverage.h>
 #include <llvm/Transforms/Instrumentation/ThreadSanitizer.h>
 #include <llvm/Transforms/Utils/LoopSimplify.h>
 #include <llvm/Transforms/Utils/Mem2Reg.h>
@@ -127,7 +128,8 @@ llvm::ModulePassManager coroutine_passes(OptLevel level) {
 
 std::expected<void, std::string> run_optimization_pipeline(llvm::Module& module, OptLevel level,
                                                            support::Logger* logger,
-                                                           Sanitizer sanitizer, bool thin_prelink) {
+                                                           Sanitizer sanitizer, bool thin_prelink,
+                                                           bool sanitizer_coverage) {
   support::ScopedPhaseTimer timer(logger, support::LogCategory::Codegen, "pass_pipeline");
 
   probe_stack(module);
@@ -197,6 +199,14 @@ std::expected<void, std::string> run_optimization_pipeline(llvm::Module& module,
                                     : pb.buildPerModuleDefaultPipeline(opt);
   if (sanitizer != Sanitizer::None)
     add_sanitizer_passes(mpm, sanitizer);
+  if (sanitizer_coverage) {
+    llvm::SanitizerCoverageOptions cov;
+    cov.CoverageType = llvm::SanitizerCoverageOptions::SCK_Edge;
+    cov.Inline8bitCounters = true;
+    cov.PCTable = true;
+    cov.TraceCmp = true;
+    mpm.addPass(llvm::SanitizerCoveragePass(cov));
+  }
   mpm.run(module, mam);
 
   std::string err_buf;

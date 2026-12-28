@@ -8,6 +8,7 @@
 #define TULIA_RUNTIME_CORO_SELECT_HPP
 
 #include "channel.hpp"
+#include "timer_heap.hpp"
 #include "wait_operation.hpp"
 #include "wait_record.hpp"
 
@@ -35,13 +36,15 @@ public:
   /// @brief Starts waiting for the first arm.
   /// @param arms Array that lives as long as the operation.
   /// @param count Its length.
-  /// @param has_default 1 when it must not wait.
+  /// @param mode `0` = block, `1` = default (`_`), `2` = duration_ns, `3` = deadline_ns.
+  /// @param timeout_ns Nanoseconds for `mode == 2` or `3`; ignored otherwise.
   /// @return Whether the caller has to stop.
-  [[nodiscard]] bool start(SelectArm* arms, std::uint32_t count, std::int32_t has_default);
+  [[nodiscard]] bool start(SelectArm* arms, std::uint32_t count, std::int32_t mode,
+                           std::int64_t timeout_ns);
 
   /// @brief Ends the wait of the other arms. Stops the program when the chosen one sent on a closed
   ///        channel.
-  /// @param chosen Number of the arm, or -1 for the default.
+  /// @param chosen Number of the arm, or -1 for the default or timeout.
   /// @return False when cancelled.
   [[nodiscard]] bool finish(std::int32_t& chosen);
 
@@ -54,7 +57,17 @@ private:
   std::uint32_t count_ = 0;
   bool has_stopped_ = false;
   std::int32_t chosen_ = -1;
+  WaitNode timer_;
 };
+
+/// @brief Plain-thread implementation of `select`, supporting both blocking and timed modes.
+/// @param arms Array of channel arms.
+/// @param count Number of channel arms.
+/// @param mode `0` = block, `1` = default (`_`), `2` = duration_ns, `3` = deadline_ns.
+/// @param timeout_ns Nanoseconds for `mode == 2` or `3`.
+/// @return Chosen arm index, or `-1` for default/timeout.
+[[nodiscard]] std::int32_t select_in_thread(SelectArm* arms, std::uint32_t count, std::int32_t mode,
+                                            std::int64_t timeout_ns);
 
 } // namespace tulia::rt
 

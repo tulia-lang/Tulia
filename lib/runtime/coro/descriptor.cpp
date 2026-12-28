@@ -3,6 +3,10 @@
 
 #include "descriptor.hpp"
 
+#include "timer_heap.hpp"
+
+#include "tulia/runtime/coroutine_layout.h"
+
 #include <algorithm>
 
 namespace tulia::rt {
@@ -79,6 +83,44 @@ bool ReadinessOperation::start(Descriptor* descriptor, Side side, std::uint32_t 
 bool ReadinessOperation::finish(Nothing& /*out*/) {
   if (was_cancelled() && descriptor_ != nullptr)
     descriptor_->unlink(side_, node_);
+  return end();
+}
+
+#if !defined(TULIA_RT_SIMULATED)
+static_assert(sizeof(ReadinessWithinOperation) <= TULIA_WAIT_OPERATION_BYTES);
+#endif
+
+bool ReadinessWithinOperation::start(Descriptor* descriptor, Side side, std::uint32_t seen,
+                                     std::int64_t deadline_ns) {
+  if (was_cancelled_before())
+    return false;
+  descriptor_ = descriptor;
+  side_ = side;
+  seen_ = seen;
+  if (descriptor->changes(side) != seen)
+    return false;
+  if (deadline_ns <= sync::now_ns())
+    return false;
+  io_node_.record = &record_;
+  io_node_.index = 0;
+  if (descriptor->has_changed_or_link(side, seen, io_node_)) {
+    io_node_.record = nullptr;
+    return false;
+  }
+  timer_.record = &record_;
+  timer_.index = 1;
+  timer_.deadline_ns = deadline_ns;
+  start_timer(timer_);
+  return stop_until_woken();
+}
+
+bool ReadinessWithinOperation::finish(std::int32_t& ready) {
+  if (io_node_.record != nullptr)
+    descriptor_->unlink(side_, io_node_);
+  if (timer_.record != nullptr)
+    stop_timer(timer_);
+  // Readiness beats deadline on ties.
+  ready = descriptor_ != nullptr && descriptor_->changes(side_) != seen_ ? 1 : 0;
   return end();
 }
 

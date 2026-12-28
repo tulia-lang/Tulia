@@ -535,7 +535,7 @@ void Verifier::check(const HirSelect& e, const HirExpr& expr) {
   const std::size_t mark = declared_.size();
   std::vector<const HirBlock*> blocks;
   for (const auto& arm : e.arms) {
-    if (arm.kind != HirSelectArmKind::Default) {
+    if (arm.kind == HirSelectArmKind::Recv || arm.kind == HirSelectArmKind::Send) {
       visit(arm.chan.get(), "a channel", expr.span);
       const auto* chan = arm.chan != nullptr ? as<ChanType>(arm.chan->type) : nullptr;
       if (chan == nullptr || chan->elem != arm.elem_type)
@@ -544,6 +544,8 @@ void Verifier::check(const HirSelect& e, const HirExpr& expr) {
     if (arm.kind == HirSelectArmKind::Send) {
       visit(arm.send_val.get(), "a sent value", expr.span);
       check_sent(arm.chan.get(), arm.send_val.get(), expr.span);
+    } else if (arm.kind == HirSelectArmKind::After) {
+      visit(arm.send_val.get(), "a timeout", expr.span);
     }
     if (arm.recv_local != kInvalidLocalId)
       define(arm.recv_local, expr.span);

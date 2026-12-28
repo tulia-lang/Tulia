@@ -109,3 +109,46 @@ if(TULIA_ENABLE_TESTING)
     )
     set_tests_properties(fuzz.rejected_coverage PROPERTIES TIMEOUT 60 LABELS random)
 endif()
+
+# tulia_add_network_fuzz_target(<name> <source_tul> <corpus_dir>)
+#
+# Compiles a `.tul` parser fuzz target with `--fuzz-entry=fuzz_target` into an object file and
+# links both a libFuzzer binary (when TULIA_ENABLE_FUZZING is ON) and a deterministic CTest replay
+# binary (when TULIA_ENABLE_TESTING is ON and `tulia_rt_asan` is available).
+function(tulia_add_network_fuzz_target name source_tul corpus_dir)
+    if(NOT TARGET tulia_rt_asan)
+        return()
+    endif()
+    set(obj_file "${CMAKE_CURRENT_BINARY_DIR}/net_fuzz_${name}.o")
+    add_custom_command(
+        OUTPUT "${obj_file}"
+        COMMAND
+            $<TARGET_FILE:tulia> build --emit=obj --asan -O1 --fuzz-entry=fuzz_target --std-path
+            "${PROJECT_SOURCE_DIR}/std" "${source_tul}" -o "${obj_file}"
+        DEPENDS tulia "${source_tul}"
+        COMMENT "Building .tul fuzz target ${name}"
+        VERBATIM
+    )
+    if(TULIA_ENABLE_FUZZING)
+        add_executable(fuzz_net_${name} "${obj_file}")
+        set_target_properties(fuzz_net_${name} PROPERTIES LINKER_LANGUAGE CXX)
+        target_link_libraries(fuzz_net_${name} PRIVATE tulia_rt_asan pthread dl m)
+        target_link_options(fuzz_net_${name} PRIVATE -fsanitize=fuzzer,address)
+    endif()
+    if(TULIA_ENABLE_TESTING)
+        add_executable(replay_net_${name} network/replay_main.cpp "${obj_file}")
+        target_link_libraries(
+            replay_net_${name}
+            PRIVATE tulia_rt_asan tulia_compiler_options pthread dl m
+        )
+        target_link_options(replay_net_${name} PRIVATE -fsanitize=address)
+        add_test(NAME fuzz.net.${name} COMMAND replay_net_${name} "${corpus_dir}")
+        set_tests_properties(fuzz.net.${name} PROPERTIES TIMEOUT 120)
+    endif()
+endfunction()
+
+tulia_add_network_fuzz_target(
+    socket_addr
+    "${CMAKE_CURRENT_SOURCE_DIR}/network/socket_addr.tul"
+    "${CMAKE_CURRENT_SOURCE_DIR}/corpus/network/socket_addr"
+)

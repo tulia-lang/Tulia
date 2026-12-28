@@ -8,6 +8,7 @@
 #include "tulia/runtime/rt_io.h"
 
 #include <cerrno>
+#include <climits>
 #include <csignal>
 #include <fcntl.h>
 #include <poll.h>
@@ -107,6 +108,13 @@ bool is_ready(int fd, Side side) noexcept {
 
 void wait_until_ready(int fd, Side side) noexcept {
   (void)poll_one(fd, side, -1);
+}
+
+bool wait_until_ready_for(int fd, Side side, std::int64_t timeout_ms) noexcept {
+  if (timeout_ms <= 0)
+    return poll_one(fd, side, 0) != 0;
+  const int clamped = timeout_ms > INT_MAX ? INT_MAX : static_cast<int>(timeout_ms);
+  return poll_one(fd, side, clamped) != 0;
 }
 
 } // namespace tulia::rt

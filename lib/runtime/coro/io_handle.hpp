@@ -58,13 +58,31 @@ public:
   /// @return It stays valid until this handle is destroyed.
   [[nodiscard]] Descriptor& watched() TULIA_EXCLUDES(opening_);
 
+  /// @brief Increments the ownership count so two halves can share one descriptor.
+  void retain() noexcept {
+    refs_.fetch_add(1);
+  }
+
+  /// @brief Releases one owner, destroying this handle when the last owner drops.
+  void release() noexcept {
+    if (refs_.fetch_sub(1) == 1)
+      delete this;
+  }
+
   /// @brief Waits on a thread that cannot stop its function.
   /// @param side Reading or writing.
   void wait_in_thread(Side side) const;
 
+  /// @brief Waits on a plain thread until ready or @p deadline_ns elapses.
+  /// @param side Reading or writing.
+  /// @param deadline_ns Absolute monotonic deadline in nanoseconds.
+  /// @return `true` if ready, `false` if the deadline elapsed.
+  [[nodiscard]] bool wait_until_in_thread(Side side, std::int64_t deadline_ns) const;
+
 private:
   const int fd_;
   const Use use_;
+  sync::Atomic<std::uint32_t> refs_{1};
   sync::Lock opening_;
   sync::Atomic<Descriptor*> watched_{nullptr}; // set once, under the lock
 };
