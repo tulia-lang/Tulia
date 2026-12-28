@@ -101,6 +101,7 @@ if(TULIA_ENABLE_TESTING)
             driver/test_command_line.cpp
             driver/test_driver.cpp
             driver/test_driver_build.cpp
+            driver/test_repl.cpp
             driver/test_extreme_inputs.cpp
             driver/test_program_files.cpp
             driver/test_json.cpp
@@ -117,6 +118,7 @@ if(TULIA_ENABLE_TESTING)
             driver/test_program_end.cpp
         LIBRARIES tulia_driver
     )
+    add_dependencies(test_driver tulia)
     # The cache's settings are internal to the driver.
     target_include_directories(test_driver PRIVATE ${PROJECT_SOURCE_DIR}/lib/driver)
     tulia_add_test(

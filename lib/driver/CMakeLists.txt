@@ -13,7 +13,10 @@ add_library(
     parsed_files.cpp
     program_files.cpp
     repl.cpp
+    repl_commands.cpp
     repl_input.cpp
+    repl_protocol.cpp
+    repl_session.cpp
     runtime_archives.cpp
     test_command.cpp
     unit_compiler.cpp

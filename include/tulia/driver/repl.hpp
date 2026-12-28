@@ -1,15 +1,19 @@
 /// @file
-/// @brief Persistent interactive REPL session backed by LLVM 21 ORC `LLJIT`.
+/// @brief Persistent interactive REPL session backed by an isolated session child process.
 
 #ifndef TULIA_DRIVER_REPL_HPP
 #define TULIA_DRIVER_REPL_HPP
 
+#include "tulia/support/file_read.hpp"
+
 #include <cstddef>
+#include <filesystem>
 #include <istream>
+#include <memory>
 #include <ostream>
 #include <string>
 #include <string_view>
-#include <vector>
+#include <sys/types.h>
 
 namespace tulia::support {
 class Logger;
@@ -17,13 +21,25 @@ class Logger;
 
 namespace tulia::driver {
 
-/// @brief Stateful interactive read-eval-print session accumulating imports, type/function
-///        declarations, and variable bindings across evaluations.
+/// @brief Stateful interactive read-eval-print session compiling each line once and running it
+///        inside a persistent child session process with fixed-address variable storage.
 class ReplSession {
 public:
   /// @brief Constructs a new empty REPL session.
   /// @param logger Optional compiler logger for diagnostic tracing.
-  explicit ReplSession(support::Logger* logger = nullptr);
+  /// @param session_executable Optional path to the `tulia` binary used to spawn the session child
+  ///        (defaults to `/proc/self/exe` or `TULIA_REPL_BIN`).
+  /// @param std_path Optional override for the standard library directory.
+  /// @param file_size_limit Maximum file size for `@load` (`0` = unlimited).
+  explicit ReplSession(support::Logger* logger = nullptr,
+                       std::filesystem::path session_executable = {}, std::string std_path = {},
+                       std::uintmax_t file_size_limit = support::kDefaultFileSizeLimit);
+
+  /// @brief Shuts down the session child process cleanly (running reverse-order destructors).
+  ~ReplSession();
+
+  ReplSession(const ReplSession&) = delete;
+  ReplSession& operator=(const ReplSession&) = delete;
 
   /// @brief Checks whether accumulated source @p src has balanced delimiters, strings, and nested
   ///        block comments.
@@ -31,32 +47,34 @@ public:
   /// @return `true` when ready to evaluate, `false` when more lines are needed.
   [[nodiscard]] static bool is_input_complete(std::string_view src) noexcept;
 
-  /// @brief Evaluates a single complete REPL snippet or `:command`.
-  /// @param input Complete input snippet or meta-command.
-  /// @param out Output stream for expression values, types, and `:help` text.
-  /// @param err Error stream for caret diagnostics and runtime errors.
-  /// @return `0` on success, `1` on error, or `-1` when `:quit` / `exit` is requested.
+  /// @brief Evaluates a single complete REPL snippet or `@command`.
+  /// @param input Complete input snippet or command.
+  /// @param out Output stream for expression values, types, program stdout, and notices.
+  /// @param err Error stream for caret diagnostics, program stderr, and runtime notices.
+  /// @return `0` on success, `1` on error, or `-1` when `@quit` / bare `exit` is requested.
   [[nodiscard]] int eval_line(std::string_view input, std::ostream& out, std::ostream& err);
 
-  /// @brief Runs the interactive prompt loop (`> ` / `... `) until EOF or quit.
+  /// @brief Runs the interactive prompt loop until EOF or quit.
   /// @param in Input stream.
   /// @param out Output stream.
   /// @param err Error stream.
+  /// @param interactive Whether to show `> ` / `... ` prompts (defaults to `isatty(STDIN_FILENO)`
+  ///        when @p in is `std::cin`, `false` otherwise).
   /// @return `0` on clean exit, `1` on EOF with unclosed input.
-  [[nodiscard]] int run(std::istream& in, std::ostream& out, std::ostream& err);
+  [[nodiscard]] int run(std::istream& in, std::ostream& out, std::ostream& err,
+                        bool interactive = false);
 
-  /// @brief Clears all accumulated imports, declarations, and variable bindings.
+  /// @brief Shuts down the session child, drops all variables in reverse order, and clears all
+  ///        accumulated imports, declarations, and bindings.
   void reset();
 
-private:
-  std::vector<std::string> imports_;
-  std::vector<std::string> decls_;
-  std::vector<std::string> bindings_;
-  std::size_t eval_counter_ = 1;
-  support::Logger* logger_ = nullptr;
+  /// @brief Returns the OS process ID of the active session child process, or `0` if not started.
+  /// @return Child PID.
+  [[nodiscard]] pid_t session_pid() const noexcept;
 
-  [[nodiscard]] std::string build_preamble() const;
-  [[nodiscard]] int handle_meta_command(std::string_view cmd, std::ostream& out, std::ostream& err);
+private:
+  struct Impl;
+  std::unique_ptr<Impl> impl_;
 };
 
 } // namespace tulia::driver

@@ -25,16 +25,17 @@ namespace tulia::driver {
 
 /// @brief What one run of `tulia` does.
 enum class Command : std::uint8_t {
-  Help,    ///< `help`, `--help`, or no command: print the usage.
-  Version, ///< `--version`: print the version.
-  Run,     ///< `run`: compile in memory and execute `main()`.
-  Build,   ///< `build`: make an executable, or what `--emit` names.
-  Check,   ///< `check`: report errors only.
-  Test,    ///< `test`: build and run the functions marked `@[test]`.
-  Explain, ///< `explain`: print what codes mean.
-  Repl,    ///< `repl`: read, evaluate, print.
-  Cache,   ///< `cache`: show, empty, or trim the cache of compiled modules.
-  Batch,   ///< Internal persistent worker mode (`tulia --batch`).
+  Help,        ///< `help`, `--help`, or no command: print the usage.
+  Version,     ///< `--version`: print the version.
+  Run,         ///< `run`: compile in memory and execute `main()`.
+  Build,       ///< `build`: make an executable, or what `--emit` names.
+  Check,       ///< `check`: report errors only.
+  Test,        ///< `test`: build and run the functions marked `@[test]`.
+  Explain,     ///< `explain`: print what codes mean.
+  Repl,        ///< `repl`: read, evaluate, print.
+  Cache,       ///< `cache`: show, empty, or trim the cache of compiled modules.
+  Batch,       ///< Internal persistent worker mode (`tulia --batch`).
+  ReplSession, ///< Internal persistent REPL session child (`tulia --repl-session <rfd> <wfd>`).
 };
 
 /// @brief What `tulia build` makes (`--emit`).
@@ -73,6 +74,8 @@ struct DriverOptions {
   std::vector<std::string> run_args; ///< Arguments after `--`, for the program.
   std::string output_path;           ///< Value of `-o`, or empty.
   std::string fuzz_entry;            ///< Internal `--fuzz-entry=NAME` for libFuzzer targets.
+  int repl_read_fd = -1;             ///< Internal `--repl-session` protocol read descriptor.
+  int repl_write_fd = -1;            ///< Internal `--repl-session` protocol write descriptor.
   std::string std_path;              ///< Value of `--std-path`, or empty.
   std::string cache_dir;             ///< `--cache-dir`, or empty.
   std::string cache_limit;           ///< `--cache-limit`, such as `2G`, or empty.

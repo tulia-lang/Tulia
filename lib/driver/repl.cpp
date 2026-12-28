@@ -1,17 +1,21 @@
 /// @file
-/// @brief Implementation of tulia::driver::ReplSession.
+/// @brief Implementation of tulia::driver::ReplSession backed by a persistent session child.
 
 #include "tulia/driver/repl.hpp"
 
 #include "module_loader.hpp"
+#include "repl_commands.hpp"
+#include "repl_screen.hpp"
+#include "repl_session.hpp"
 
 #include "tulia/ast/ast_printer.hpp"
 #include "tulia/codegen/ir_emitter.hpp"
-#include "tulia/codegen/jit_engine.hpp"
 #include "tulia/codegen/llvm_context.hpp"
+#include "tulia/codegen/object_emitter.hpp"
 #include "tulia/codegen/pass_pipeline.hpp"
 #include "tulia/diag/codes.hpp"
 #include "tulia/diag/diagnostic.hpp"
+#include "tulia/hir/drop_info.hpp"
 #include "tulia/hir/hir_printer.hpp"
 #include "tulia/hir/module.hpp"
 #include "tulia/parser/parser.hpp"
@@ -24,12 +28,24 @@
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/Module.h>
 
+#include <algorithm>
 #include <array>
 #include <cctype>
+#include <csignal>
+#include <cstddef>
 #include <cstdint>
-#include <fstream>
-#include <iterator>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <memory>
 #include <optional>
+#include <set>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+#include <vector>
 
 namespace tulia::driver {
 
@@ -39,12 +55,10 @@ namespace {
 /// @param sv Input view.
 /// @return Trimmed view.
 std::string_view trim_ws(std::string_view sv) noexcept {
-  while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.front())) != 0) {
+  while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.front())) != 0)
     sv.remove_prefix(1);
-  }
-  while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.back())) != 0) {
+  while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.back())) != 0)
     sv.remove_suffix(1);
-  }
   return sv;
 }
 
@@ -62,163 +76,559 @@ bool starts_with_kw(std::string_view sv, std::string_view kw) noexcept {
 }
 
 /// @brief Checks if a source snippet is a top-level declaration (`pub`, `struct`, `enum`,
-/// `interface`, `type`, `fun`).
+///        `interface`, `type`, `fun`, or `@[...]`).
 /// @param sv Trimmed input snippet.
 /// @return `true` for top-level declarations.
 bool is_top_decl(std::string_view sv) noexcept {
   return starts_with_kw(sv, "pub") || starts_with_kw(sv, "struct") || starts_with_kw(sv, "enum") ||
-         starts_with_kw(sv, "interface") || starts_with_kw(sv, "type") || starts_with_kw(sv, "fun");
+         starts_with_kw(sv, "interface") || starts_with_kw(sv, "type") ||
+         starts_with_kw(sv, "fun") || sv.starts_with("@[");
 }
 
 /// @brief Checks if a source snippet should be executed as a statement rather than a bare
-/// expression.
+///        expression.
 /// @param sv Trimmed input snippet.
 /// @return `true` if statement-like.
 bool is_stmt_like(std::string_view sv) noexcept {
-  return starts_with_kw(sv, "var") || starts_with_kw(sv, "const") || starts_with_kw(sv, "for") ||
-         starts_with_kw(sv, "region") || starts_with_kw(sv, "return") ||
-         (!sv.empty() && sv.back() == ';');
-}
-
-/// @brief Checks if @p sv is a persistent binding/assignment suitable for re-evaluating in
-/// subsequent lines.
-/// @param sv Trimmed statement snippet.
-/// @return `true` if `var`/`const` or assignment without `print` side effects.
-bool is_persistent_binding(std::string_view sv) noexcept {
-  // Also those that begin with `e`
-  if (sv.contains("print(") || sv.contains("println("))
-    return false;
-  if (starts_with_kw(sv, "var") || starts_with_kw(sv, "const"))
+  if (starts_with_kw(sv, "var") || starts_with_kw(sv, "const") || starts_with_kw(sv, "for") ||
+      starts_with_kw(sv, "region") || starts_with_kw(sv, "return") ||
+      (!sv.empty() && sv.back() == ';')) {
     return true;
-  // Also persist simple/compound assignments (`x = 5;`, `x += 1;`, `p.x = 2;`)
-  if (!starts_with_kw(sv, "for") && !starts_with_kw(sv, "region") &&
-      !starts_with_kw(sv, "return") && !starts_with_kw(sv, "if") && !starts_with_kw(sv, "match")) {
-    for (std::size_t i = 0; i < sv.size(); ++i) {
-      if (sv[i] == '=') {
-        const char prev = i > 0 ? sv[i - 1] : '\0';
-        const char next = i + 1 < sv.size() ? sv[i + 1] : '\0';
-        if (prev != '!' && prev != '<' && prev != '>' && prev != '=' && next != '=' &&
-            next != '>') {
-          return true;
-        }
-      }
-    }
+  }
+  // Labeled loop or block (`:outer for ...`).
+  if (sv.starts_with(':')) {
+    std::size_t i = 1;
+    while (i < sv.size() && (std::isalnum(static_cast<unsigned char>(sv[i])) != 0 || sv[i] == '_'))
+      ++i;
+    const std::string_view rest = trim_ws(sv.substr(i));
+    if (starts_with_kw(rest, "for") || rest.starts_with('{'))
+      return true;
   }
   return false;
 }
 
-/// @brief What to do with the errors of a snippet.
-enum class Errors : std::uint8_t {
-  Show,       ///< Write them all.
-  Hide,       ///< Write none: the snippet is compiled only to look at it.
-  ShowUnused, ///< Accept values that nothing uses, and write the others.
-};
+/// @brief Checks if @p sv is a simple identifier (`[A-Za-z_][A-Za-z0-9_]*`).
+/// @param sv Trimmed input view.
+/// @return `true` if @p sv is a single identifier.
+bool is_simple_ident(std::string_view sv) noexcept {
+  if (sv.empty())
+    return false;
+  const auto first = static_cast<unsigned char>(sv.front());
+  if (std::isalpha(first) == 0 && first != '_')
+    return false;
+  for (std::size_t i = 1; i < sv.size(); ++i) {
+    const auto c = static_cast<unsigned char>(sv[i]);
+    if (std::isalnum(c) == 0 && c != '_')
+      return false;
+  }
+  return true;
+}
 
-/// @brief Compiles @p src, with the modules that it imports.
-/// @param name Virtual buffer name.
-/// @param src Full source text.
-/// @param err Error stream.
-/// @param logger Optional logger.
-/// @param errors What to do with errors.
-/// @return Lowered HirModule on success, or `std::nullopt` on error.
-std::optional<hir::HirModule> compile_to_hir(std::string_view name, std::string_view src,
-                                             std::ostream& err, support::Logger* logger,
-                                             Errors errors = Errors::Show) {
-  const source::SourceBuffer buf{std::string(name), std::string(src)};
-  diag::DiagnosticEngine diags;
-  LoadedModules modules;
-  const auto failed = [&] {
-    bool any = false;
-    for (const auto& d : diags.diagnostics()) {
-      // Each line is wrapped in code of the REPL's own, whose variables would always look unused.
-      if ((errors == Errors::ShowUnused && d.code == diag::Code::S0037) ||
-          d.severity == diag::DiagnosticSeverity::Warning)
-        continue;
-      any = any || d.severity == diag::DiagnosticSeverity::Error;
-      const std::uint32_t file = d.span.start.file;
-      if (errors != Errors::Hide)
-        diag::render_diagnostic(d, file == 0 ? buf : *modules.buffers.at(file - 1), err, 1);
+/// @brief Resolves the path to the `tulia` binary used to launch `--repl-session`.
+/// @param explicit_path Caller-provided executable override, or empty.
+/// @return Resolved executable path.
+std::filesystem::path resolve_session_executable(const std::filesystem::path& explicit_path) {
+  std::error_code ec;
+  if (!explicit_path.empty())
+    return explicit_path;
+  if (const char* env_bin = std::getenv("TULIA_REPL_BIN"); env_bin != nullptr && *env_bin != '\0')
+    return std::filesystem::path(env_bin);
+  const auto self = std::filesystem::read_symlink("/proc/self/exe", ec);
+  if (!ec && !self.empty()) {
+    const std::string fname = self.filename().string();
+    if (!fname.starts_with("test_"))
+      return self;
+    // Running inside Catch2 test binary (e.g. `<build>/tests/test_driver`): locate `tulia`.
+    const auto sibling = self.parent_path().parent_path() / "tools" / "tulia" / "tulia";
+    if (std::filesystem::exists(sibling, ec))
+      return sibling;
+    const auto beside = self.parent_path() / "tulia";
+    if (std::filesystem::exists(beside, ec))
+      return beside;
+  }
+  return "tulia";
+}
+
+/// @brief Computes 1-based `(line, column)` for byte offset @p off within @p text.
+/// @param text Source text.
+/// @param off Byte offset clamped to `text.size()`.
+/// @return Pair of 1-based line and column numbers.
+std::pair<std::uint32_t, std::uint32_t> offset_to_line_col(std::string_view text,
+                                                           std::size_t off) noexcept {
+  off = std::min(off, text.size());
+  std::uint32_t line = 1;
+  std::uint32_t col = 1;
+  for (std::size_t i = 0; i < off; ++i) {
+    if (text[i] == '\n') {
+      ++line;
+      col = 1;
+    } else {
+      ++col;
     }
-    return any;
-  };
-  parser::Parser p(buf, diags, logger);
-  const auto parsed = p.parse_program();
-  if (!diags.has_errors())
-    load_imported_modules(parsed.program, {}, {}, {}, logger, diags, modules);
-  if (diags.has_errors()) {
-    (void)failed();
-    return std::nullopt;
   }
-  sema::SemanticAnalyzer sa(diags, logger);
-  const std::array programs{&parsed.program};
-  auto hir_mod = sa.analyze_with_imports("repl", programs, modules.imports);
-  if (diags.has_errors() && failed())
-    return std::nullopt;
-  return hir_mod;
+  return {line, col};
 }
 
-} // namespace
-
-ReplSession::ReplSession(support::Logger* logger) : logger_(logger) {}
-
-void ReplSession::reset() {
-  imports_.clear();
-  decls_.clear();
-  bindings_.clear();
-  eval_counter_ = 1;
-}
-
-std::string ReplSession::build_preamble() const {
-  std::string out;
-  for (const auto& imp : imports_) {
-    out += imp;
-    out.push_back('\n');
+/// @brief Remaps a diagnostic emitted on synthetic wrapper source back to the user's input buffer.
+/// @param d Original diagnostic.
+/// @param user_buf Buffer holding only what the user typed (named `input N`).
+/// @param user_offset Byte offset where the user's text begins in the wrapper buffer.
+/// @return Remapped diagnostic suitable for rendering against @p user_buf.
+diag::Diagnostic remap_to_user(const diag::Diagnostic& d, const source::SourceBuffer& user_buf,
+                               std::size_t user_offset) {
+  diag::Diagnostic out = d;
+  const std::string_view utext = user_buf.content();
+  std::size_t rel = utext.size();
+  if (d.span.start.offset >= user_offset && d.span.start.offset <= user_offset + utext.size()) {
+    rel = d.span.start.offset - user_offset;
+  } else if (d.span.start.offset < user_offset) {
+    rel = 0;
   }
-  for (const auto& d : decls_) {
-    out += d;
-    out.push_back('\n');
+  const auto [line, col] = offset_to_line_col(utext, rel);
+  out.span.start.file = 0;
+  out.span.start.line = line;
+  out.span.start.column = col;
+  out.span.start.offset = rel;
+  if (rel < utext.size()) {
+    const std::size_t max_len = utext.size() - rel;
+    out.span.length = std::min<std::size_t>(std::max<std::size_t>(d.span.length, 1), max_len);
+  } else {
+    out.span.length = 0;
   }
   return out;
 }
 
-int ReplSession::handle_meta_command(std::string_view cmd, std::ostream& out, std::ostream& err) {
-  const std::string_view trimmed = trim_ws(cmd);
-  if (trimmed == ":quit" || trimmed == ":q")
-    return -1;
-  if (trimmed == ":help" || trimmed == ":h") {
-    out << "REPL commands:\n"
-        << "  :help             Show this help\n"
-        << "  :type <expr>      Print inferred type of <expr>\n"
-        << "  :ast <code>       Print parsed AST\n"
-        << "  :hir <code>       Print typed HIR\n"
-        << "  :ir <code>        Print LLVM 21 IR\n"
-        << "  :load <file.tul>  Load declarations from file\n"
-        << "  :reset            Clear session declarations & bindings\n"
-        << "  :quit | exit      Exit the REPL\n";
-    return 0;
-  }
-  if (trimmed == ":reset") {
-    reset();
-    out << "session reset.\n";
-    return 0;
-  }
-  if (trimmed.starts_with(":type ")) {
-    const std::string_view expr = trim_ws(trimmed.substr(6));
-    std::string src = build_preamble();
-    src += "fun __repl_type() -> i64 {\n";
-    for (const auto& b : bindings_) {
-      src += b;
-      src.push_back('\n');
+/// @brief Splits top-level `import ...;` lines from other declarations in a loaded `.tul` file.
+/// @param content File contents.
+/// @param imports Output vector receiving `import` lines.
+/// @param rest Output string receiving non-import declarations.
+void split_imports_and_decls(std::string_view content, std::vector<std::string>& imports,
+                             std::string& rest) {
+  std::size_t pos = 0;
+  while (pos < content.size()) {
+    const std::size_t nl = content.find('\n', pos);
+    const std::string_view line =
+        nl == std::string_view::npos ? content.substr(pos) : content.substr(pos, nl - pos);
+    const std::string_view trimmed = trim_ws(line);
+    if (starts_with_kw(trimmed, "import") && trimmed.ends_with(';')) {
+      imports.emplace_back(trimmed);
+    } else {
+      rest.append(line);
+      if (nl != std::string_view::npos)
+        rest.push_back('\n');
     }
-    src += support::format("const __repl_t = ({});\nreturn 0;\n}}\n", expr);
-    auto hir_mod = compile_to_hir("<repl:type>", src, err, logger_);
+    if (nl == std::string_view::npos)
+      break;
+    pos = nl + 1;
+  }
+}
+
+/// @brief What to do with diagnostics during compilation.
+enum class Errors : std::uint8_t {
+  Show,       ///< Render errors and warnings to the screen.
+  Hide,       ///< Suppress all output (used for probing).
+  ShowUnused, ///< Ignore `S0037` unused-value errors (used for `@ast`/`@hir`/`@ir`).
+};
+
+/// @brief Metadata for one persistent REPL session variable.
+struct ReplVar {
+  std::size_t slot_id = 0;           ///< Monotonic slot ID.
+  std::string name;                  ///< User variable name.
+  std::string type_str;              ///< Canonical type spelling.
+  std::string external_symbol;       ///< Storage symbol (`__repl_var_<id>`).
+  std::string external_alive_symbol; ///< 1-byte alive flag symbol (`__repl_alive_<id>`).
+  bool is_const = false;             ///< `true` for `const`, `false` for `var`.
+  bool moved = false;                ///< `true` if moved out on an earlier line.
+  bool shadowed = false;             ///< `true` if shadowed by a newer binding of the same name.
+  bool needs_drop = false;           ///< `true` if the session must run its destructor.
+  /// Reserved for Phase 67 (live references across lines): slot IDs borrowed by this variable.
+  std::vector<std::size_t> loaned_from = {};
+};
+
+} // namespace
+
+/// @brief Private state and implementation of ReplSession.
+struct ReplSession::Impl {
+  support::Logger* logger = nullptr;        ///< Optional compiler logger.
+  std::filesystem::path session_executable; ///< Optional override path to the `tulia` binary.
+  std::string std_path;                     ///< Optional override for the standard library dir.
+  std::uintmax_t file_size_limit = support::kDefaultFileSizeLimit; ///< Max bytes for loaded files.
+
+  std::vector<std::string> imports;       ///< Accumulated `import` lines.
+  std::vector<std::string> decls;         ///< Accumulated declarations and compile-time consts.
+  std::set<std::string> const_names;      ///< Names of accumulated compile-time constants.
+  std::vector<ReplVar> vars;              ///< Session variables (live, moved, and shadowed).
+  std::size_t eval_counter = 1;           ///< 1-based input counter for diagnostics and line names.
+  std::size_t next_slot_id = 0;           ///< Monotonic slot ID for fixed-address session vars.
+  repl::ReplChildProcess child;           ///< Active persistent session child process.
+  std::set<std::string> loaded_std_units; ///< `std.*` units already loaded into `child`.
+
+  /// @brief Returns `true` if an active variable or compile-time constant named @p name exists.
+  /// @param name Identifier to check.
+  /// @return `true` when @p name refers to an active session variable or constant.
+  [[nodiscard]] bool has_live_var(std::string_view name) const noexcept {
+    if (const_names.contains(std::string(name)))
+      return true;
+    for (const ReplVar& v : vars) {
+      if (!v.shadowed && v.name == name)
+        return true;
+    }
+    return false;
+  }
+
+  /// @brief Builds the preamble containing imports, declarations, and synthetic type aliases for
+  ///        active session variables.
+  /// @param sema_ctx Output context populated with active session variables.
+  /// @return Preamble source text.
+  [[nodiscard]] std::string build_preamble(sema::ReplSemaContext* sema_ctx) const {
+    std::string out;
+    for (const auto& imp : imports) {
+      out += imp;
+      out.push_back('\n');
+    }
+    for (const auto& d : decls) {
+      out += d;
+      out.push_back('\n');
+    }
+    if (sema_ctx != nullptr) {
+      sema_ctx->existing_vars.clear();
+      sema_ctx->next_slot_id = next_slot_id;
+      for (const ReplVar& v : vars) {
+        if (v.shadowed)
+          continue;
+        const std::string alias = support::format("__ReplTy{}", v.slot_id);
+        out += support::format("type {} = {};\n", alias, v.type_str);
+        sema_ctx->existing_vars.push_back(sema::ReplExternalVar{
+            .name = v.name,
+            .type_alias = alias,
+            .external_symbol = v.external_symbol,
+            .external_alive_symbol = v.external_alive_symbol,
+            .is_const = v.is_const,
+            .moved = v.moved,
+        });
+      }
+    }
+    return out;
+  }
+
+  /// @brief Ensures the session child process is running, starting it if needed.
+  /// @return Empty expected on success, or an OS error message.
+  [[nodiscard]] std::expected<void, std::string> ensure_child() {
+    if (child.is_running())
+      return {};
+    loaded_std_units.clear();
+    return child.start(resolve_session_executable(session_executable));
+  }
+
+  /// @brief Reports a session child termination and restarts a fresh session preserving
+  ///        imports, declarations, and compile-time constants.
+  /// @param info Details of how the child exited.
+  /// @param screen Screen receiving restart notices.
+  void handle_child_exit(const repl::ChildExitInfo& info, repl::ReplScreen& screen) {
+    std::string notice;
+    switch (info.kind) {
+    case repl::ChildExitKind::CleanExit:
+      notice = support::format("session exited with status {}\n", info.exit_code);
+      break;
+    case repl::ChildExitKind::Trap:
+      notice = "session trapped; restarting\n";
+      break;
+    case repl::ChildExitKind::Signal: {
+      const char* sig_name = ::strsignal(info.signal_num);
+      notice = support::format("session terminated by signal {} ({}); restarting\n",
+                               info.signal_num, sig_name != nullptr ? sig_name : "unknown");
+      break;
+    }
+    case repl::ChildExitKind::None:
+      return;
+    }
+
+    std::vector<std::string> cleared;
+    for (const ReplVar& v : vars) {
+      if (!v.shadowed && !v.moved)
+        cleared.push_back(v.name);
+    }
+    if (!cleared.empty()) {
+      notice += "cleared variables: ";
+      for (std::size_t i = 0; i < cleared.size(); ++i) {
+        if (i > 0)
+          notice += ", ";
+        notice += cleared[i];
+      }
+      notice.push_back('\n');
+    }
+
+    vars.clear();
+    loaded_std_units.clear();
+    screen.emit(repl::DiagnosticEvent{.is_error = true, .rendered = notice});
+    if (auto restarted = ensure_child(); !restarted) {
+      screen.emit(repl::DiagnosticEvent{
+          .is_error = true,
+          .rendered =
+              support::format("error[repl]: failed to restart session: {}\n", restarted.error()),
+      });
+    }
+  }
+
+  /// @brief Compiles @p wrapper_src with clean diagnostic remapping back to @p user_buf.
+  /// @param user_buf Buffer holding only the user's input.
+  /// @param wrapper_src Full wrapper source text to parse and analyze.
+  /// @param user_offset Byte offset of user text inside @p wrapper_src.
+  /// @param screen Screen receiving remapped diagnostics.
+  /// @param repl_ctx Optional REPL semantic context.
+  /// @param errors Diagnostic visibility policy.
+  /// @return Lowered HIR module on success, or `std::nullopt` on error.
+  [[nodiscard]] std::optional<hir::HirModule>
+  compile_to_hir(const source::SourceBuffer& user_buf, std::string_view wrapper_src,
+                 std::size_t user_offset, repl::ReplScreen& screen, sema::ReplSemaContext* repl_ctx,
+                 Errors errors = Errors::Show) {
+    const source::SourceBuffer buf{std::string(user_buf.name()), std::string(wrapper_src)};
+    diag::DiagnosticEngine diags;
+    LoadedModules modules;
+    const auto emit_diags = [&] {
+      bool any_err = false;
+      for (const auto& d : diags.diagnostics()) {
+        if (errors == Errors::ShowUnused && d.code == diag::Code::S0037)
+          continue;
+        if (d.severity == diag::DiagnosticSeverity::Error)
+          any_err = true;
+        if (errors == Errors::Hide)
+          continue;
+        std::ostringstream rendered;
+        const std::uint32_t file = d.span.start.file;
+        if (file == 0) {
+          const diag::Diagnostic mapped = remap_to_user(d, user_buf, user_offset);
+          diag::render_diagnostic(mapped, user_buf, rendered, 1);
+        } else {
+          diag::render_diagnostic(d, *modules.buffers.at(file - 1), rendered, 1);
+        }
+        screen.emit(repl::DiagnosticEvent{
+            .is_error = d.severity == diag::DiagnosticSeverity::Error,
+            .rendered = rendered.str(),
+        });
+      }
+      return any_err;
+    };
+
+    parser::Parser p(buf, diags, logger);
+    const auto parsed = p.parse_program();
+    if (!diags.has_errors())
+      load_imported_modules(parsed.program, {}, std_path, {}, logger, diags, modules);
+    if (diags.has_errors()) {
+      (void)emit_diags();
+      return std::nullopt;
+    }
+
+    sema::SemanticAnalyzer sa(diags, logger);
+    const std::array programs{&parsed.program};
+    auto hir_mod = sa.analyze_with_imports("repl", programs, modules.imports, {}, repl_ctx);
+    if (emit_diags())
+      return std::nullopt;
+    return hir_mod;
+  }
+
+  /// @brief Emits and loads any uncached `std.*` modules into the child's `MainJITDylib`, then
+  ///        emits, loads, and runs the REPL line object in a per-line `JITDylib`.
+  /// @param hir_mod Lowered HIR module.
+  /// @param fn_name Line wrapper function name.
+  /// @param capture_str When `true`, captures `{:r}` output string.
+  /// @param screen Screen receiving asynchronous program output.
+  /// @return Execution outcome or an error message.
+  [[nodiscard]] std::expected<repl::RunLineOutcome, std::string>
+  execute_hir(const hir::HirModule& hir_mod, const std::string& fn_name, bool capture_str,
+              repl::ReplScreen& screen) {
+    if (auto ok = ensure_child(); !ok)
+      return std::unexpected(ok.error());
+
+    const auto on_output = [&screen](bool is_stderr, std::string_view chunk) {
+      screen.emit(repl::ProgramOutputEvent{.is_stderr = is_stderr, .text = std::string(chunk)});
+    };
+
+    // Detect external child death (e.g. SIGKILL) before sending new work.
+    if (const auto died = child.poll_exit(on_output); died.kind != repl::ChildExitKind::None) {
+      handle_child_exit(died, screen);
+      if (!child.is_running())
+        return std::unexpected("session process is not running");
+    }
+
+    // Cache `std.*` module objects once per session (with `$coro` copies enabled so any REPL line
+    // can call suspending stdlib functions directly from its coroutine).
+    std::set<std::string> std_mods;
+    for (const auto& fn : hir_mod.functions) {
+      if (fn.module.starts_with("std."))
+        std_mods.insert(fn.module);
+    }
+    for (const std::string& mod_name : std_mods) {
+      if (loaded_std_units.contains(mod_name))
+        continue;
+      codegen::LlvmBackendContext std_backend(logger);
+      codegen::EmitOptions std_opts;
+      std_opts.unit = mod_name;
+      std_opts.force_coro = true;
+      auto std_ir = codegen::emit_llvm_ir(std_backend, hir_mod, std_opts, logger);
+      if (!std_ir)
+        return std::unexpected(support::format("codegen({}): {}", mod_name, std_ir.error()));
+      if (auto opt = codegen::run_optimization_pipeline(**std_ir, codegen::OptLevel::O0, logger);
+          !opt) {
+        return std::unexpected(support::format("opt({}): {}", mod_name, opt.error()));
+      }
+      auto obj = codegen::emit_object_buffer(**std_ir, codegen::OptLevel::O0, logger);
+      if (!obj)
+        return std::unexpected(support::format("obj({}): {}", mod_name, obj.error()));
+      if (auto loaded = child.load_object(mod_name, *obj, ""); !loaded)
+        return std::unexpected(loaded.error());
+      loaded_std_units.insert(mod_name);
+    }
+
+    // Emit the REPL line unit itself.
+    std::vector<codegen::ReplSlotLayout> new_slots;
+    codegen::LlvmBackendContext backend(logger);
+    codegen::EmitOptions emit_opts;
+    emit_opts.repl_entry = fn_name;
+    emit_opts.repl_slots_out = &new_slots;
+    emit_opts.overflow_checks = true;
+    emit_opts.unit = std::string("");
+
+    auto llvm_mod = codegen::emit_llvm_ir(backend, hir_mod, emit_opts, logger);
+    if (!llvm_mod)
+      return std::unexpected(support::format("codegen: {}", llvm_mod.error()));
+    if (auto opt = codegen::run_optimization_pipeline(**llvm_mod, codegen::OptLevel::O0, logger);
+        !opt) {
+      return std::unexpected(support::format("opt: {}", opt.error()));
+    }
+    auto obj = codegen::emit_object_buffer(**llvm_mod, codegen::OptLevel::O0, logger);
+    if (!obj)
+      return std::unexpected(support::format("obj: {}", obj.error()));
+
+    // Allocate fixed heap slots in the session before loading the line object.
+    for (const auto& slot : new_slots) {
+      if (auto r = child.alloc_slot(slot.external_symbol, slot.external_alive_symbol, slot.size,
+                                    slot.align);
+          !r) {
+        return std::unexpected(r.error());
+      }
+    }
+
+    const std::string dylib_name = fn_name;
+    if (auto loaded = child.load_object(fn_name, *obj, dylib_name); !loaded)
+      return std::unexpected(loaded.error());
+
+    for (const auto& slot : new_slots) {
+      if (!slot.dtor_symbol.empty()) {
+        if (auto r = child.bind_slot_dtor(slot.external_symbol, slot.dtor_symbol, dylib_name); !r)
+          return std::unexpected(r.error());
+      }
+    }
+
+    const std::string entry_sym = capture_str ? (fn_name + "$run_str") : (fn_name + "$run");
+    return child.run_line(entry_sym, capture_str, on_output, dylib_name);
+  }
+
+  /// @brief Commits newly exported variables and moved-out states from a successfully executed
+  ///        HIR function into the session table.
+  /// @param hir_mod Lowered HIR module.
+  /// @param fn_name Line wrapper function name.
+  /// @param new_next_slot_id Updated monotonic slot counter from semantic analysis.
+  void commit_line_vars(const hir::HirModule& hir_mod, std::string_view fn_name,
+                        std::size_t new_next_slot_id) {
+    const hir::HirFunction* line_fn = nullptr;
+    for (const auto& fn : hir_mod.functions) {
+      if (fn.name == fn_name) {
+        line_fn = &fn;
+        break;
+      }
+    }
+    if (line_fn == nullptr)
+      return;
+
+    // Update moved state on existing imported variables.
+    for (const hir::HirLocal& loc : line_fn->locals) {
+      if (!loc.is_repl_import)
+        continue;
+      for (ReplVar& v : vars) {
+        if (v.external_symbol == loc.external_symbol) {
+          v.moved = loc.repl_moved_out;
+          break;
+        }
+      }
+    }
+
+    // Append newly exported variables (marking any earlier same-named binding as shadowed).
+    for (const hir::HirLocal& loc : line_fn->locals) {
+      if (!loc.is_repl_export)
+        continue;
+      for (ReplVar& v : vars) {
+        if (!v.shadowed && v.name == loc.name)
+          v.shadowed = true;
+      }
+      // Parse slot_id from `__repl_var_<id>`.
+      std::size_t slot_id = next_slot_id;
+      constexpr std::string_view kPrefix = "__repl_var_";
+      if (loc.external_symbol.starts_with(kPrefix))
+        slot_id = std::stoull(loc.external_symbol.substr(kPrefix.size()));
+      vars.push_back(ReplVar{
+          .slot_id = slot_id,
+          .name = loc.name,
+          .type_str = hir_mod.types.to_string(loc.type),
+          .external_symbol = loc.external_symbol,
+          .external_alive_symbol = loc.external_alive_symbol,
+          .is_const = loc.is_const,
+          .moved = loc.repl_moved_out,
+          .shadowed = false,
+          .needs_drop = hir::type_needs_drop(hir_mod, loc.type),
+      });
+    }
+    next_slot_id = new_next_slot_id;
+  }
+
+  /// @brief Evaluates the type query command on @p expr without executing code (sema only).
+  /// @param expr Expression to type-check.
+  /// @param screen Screen receiving the inferred type or diagnostics.
+  /// @return `0` on success, `1` on error.
+  [[nodiscard]] int eval_type_command(std::string_view expr, repl::ReplScreen& screen) {
+    const source::SourceBuffer user_buf(support::format("input {}", eval_counter),
+                                        std::string(expr));
+    sema::ReplSemaContext ctx;
+    ctx.line_fn_name = "__repl_type";
+    const std::string preamble = build_preamble(&ctx);
+
+    // Probe via `(expr).&` first so bare `String`/`Vec` variables borrow instead of moving.
+    std::string ref_src = preamble;
+    ref_src += "fun __repl_type() -> i64 {\nconst __repl_t = (";
+    const std::size_t ref_off = ref_src.size();
+    ref_src += expr;
+    ref_src += ").&;\nreturn 0;\n}\n";
+
+    if (auto hir_mod = compile_to_hir(user_buf, ref_src, ref_off, screen, &ctx, Errors::Hide)) {
+      for (const auto& fn : hir_mod->functions) {
+        if (fn.name == "__repl_type") {
+          for (const auto& loc : fn.locals) {
+            if (loc.name == "__repl_t") {
+              hir::TypeId ty = loc.type;
+              if (const auto* pt = std::get_if<hir::PointerType>(&hir_mod->types.get(ty).kind))
+                ty = pt->pointee;
+              screen.emit(repl::NoticeEvent{.text = hir_mod->types.to_string(ty) + "\n"});
+              return 0;
+            }
+          }
+        }
+      }
+    }
+
+    // Fallback: direct `const __repl_t = (expr);` (shows real diagnostics on error).
+    std::string src = preamble;
+    src += "fun __repl_type() -> i64 {\nconst __repl_t = (";
+    const std::size_t off = src.size();
+    src += expr;
+    src += ");\nreturn 0;\n}\n";
+    auto hir_mod = compile_to_hir(user_buf, src, off, screen, &ctx, Errors::Show);
     if (!hir_mod)
       return 1;
     for (const auto& fn : hir_mod->functions) {
       if (fn.name == "__repl_type") {
         for (const auto& loc : fn.locals) {
           if (loc.name == "__repl_t") {
-            out << hir_mod->types.to_string(loc.type) << '\n';
+            screen.emit(repl::NoticeEvent{.text = hir_mod->types.to_string(loc.type) + "\n"});
             return 0;
           }
         }
@@ -226,276 +636,590 @@ int ReplSession::handle_meta_command(std::string_view cmd, std::ostream& out, st
     }
     return 1;
   }
-  if (trimmed.starts_with(":ast ") || trimmed.starts_with(":hir ") || trimmed.starts_with(":ir ")) {
-    const bool want_ast = trimmed.starts_with(":ast ");
-    const bool want_hir = trimmed.starts_with(":hir ");
-    const std::string_view code = trim_ws(trimmed.substr(want_ast ? 5 : (want_hir ? 5 : 4)));
-    std::string src = build_preamble();
+
+  /// @brief Evaluates AST, HIR, or IR inspection on @p code without executing it.
+  /// @param kind Inspection command kind.
+  /// @param code Code snippet to inspect.
+  /// @param screen Screen receiving dumped representation or diagnostics.
+  /// @return `0` on success, `1` on error.
+  [[nodiscard]] int eval_inspect_command(repl::CommandKind kind, std::string_view code,
+                                         repl::ReplScreen& screen) {
+    const source::SourceBuffer user_buf(support::format("input {}", eval_counter),
+                                        std::string(code));
+    sema::ReplSemaContext ctx;
+    ctx.line_fn_name = "__repl_inspect";
+    std::string src = build_preamble(&ctx);
+    std::size_t off = 0;
     if (is_top_decl(code)) {
-      src += std::string(code);
+      off = src.size();
+      src += code;
+      src.push_back('\n');
     } else {
       src += "fun __repl_inspect() -> i64 {\n";
-      for (const auto& b : bindings_) {
-        src += b;
-        src.push_back('\n');
-      }
-      src += std::string(code);
+      off = src.size();
+      src += code;
       if (!code.ends_with(';') && !code.ends_with('}'))
         src.push_back(';');
       src += "\nreturn 0;\n}\n";
     }
 
-    if (want_ast) {
-      const source::SourceBuffer buf("<repl:inspect>", src);
+    if (kind == repl::CommandKind::Ast) {
+      const source::SourceBuffer buf(std::string(user_buf.name()), src);
       diag::DiagnosticEngine diags;
-      parser::Parser p(buf, diags, logger_);
+      parser::Parser p(buf, diags, logger);
       const auto parsed = p.parse_program();
-      for (const auto& d : diags.diagnostics())
-        diag::render_diagnostic(d, buf, err, 1);
-      if (diags.has_errors())
+      if (diags.has_errors()) {
+        for (const auto& d : diags.diagnostics()) {
+          std::ostringstream rendered;
+          diag::render_diagnostic(remap_to_user(d, user_buf, off), user_buf, rendered, 1);
+          screen.emit(repl::DiagnosticEvent{.is_error = true, .rendered = rendered.str()});
+        }
         return 1;
-      ast::print_ast(parsed.program, out);
+      }
+      std::ostringstream ast_out;
+      ast::print_ast(parsed.program, ast_out);
+      screen.emit(repl::NoticeEvent{.text = ast_out.str()});
       return 0;
     }
-    // The value is looked at here, not used.
-    const auto hir_mod = compile_to_hir("<repl:inspect>", src, err, logger_, Errors::ShowUnused);
+
+    const auto hir_mod = compile_to_hir(user_buf, src, off, screen, &ctx, Errors::ShowUnused);
     if (!hir_mod)
       return 1;
-    if (want_hir) {
-      hir::print_hir(*hir_mod, out);
+    if (kind == repl::CommandKind::Hir) {
+      std::ostringstream hir_out;
+      hir::print_hir(*hir_mod, hir_out);
+      screen.emit(repl::NoticeEvent{.text = hir_out.str()});
       return 0;
     }
-    codegen::LlvmBackendContext backend(logger_);
-    auto llvm_mod = codegen::emit_llvm_ir(backend, *hir_mod, logger_);
+    codegen::LlvmBackendContext backend(logger);
+    auto llvm_mod = codegen::emit_llvm_ir(backend, *hir_mod, logger);
     if (!llvm_mod) {
-      err << "error[codegen]: " << llvm_mod.error() << '\n';
+      screen.emit(repl::DiagnosticEvent{
+          .is_error = true,
+          .rendered = support::format("error[codegen]: {}\n", llvm_mod.error()),
+      });
       return 1;
     }
-    out << backend.emit_ir_string(**llvm_mod);
-    return 0;
-  }
-  if (trimmed.starts_with(":load ")) {
-    const std::string path(trim_ws(trimmed.substr(6)));
-    auto content = support::read_file_bounded(path);
-    if (!content) {
-      err << support::format("error: {}\n", content.error());
-      return 1;
-    }
-    std::string test_src = build_preamble() + *content + "\n";
-    if (!compile_to_hir(path, test_src, err, logger_))
-      return 1;
-    decls_.push_back(*std::move(content));
-    out << support::format("loaded '{}'\n", path);
+    screen.emit(repl::NoticeEvent{.text = backend.emit_ir_string(**llvm_mod)});
     return 0;
   }
 
-  err << support::format("unknown REPL command '{}' (try :help)\n", trimmed);
-  return 1;
-}
+  /// @brief Evaluates a Tulia snippet (import, top-level decl, compile-time const, statement, or
+  ///        bare expression).
+  /// @param trimmed Trimmed snippet text.
+  /// @param screen Screen receiving output, results, and diagnostics.
+  /// @param dry_run_only When `true`, only compiles and validates without executing or committing.
+  /// @return `0` on success, `1` on error.
+  [[nodiscard]] int eval_tulia_code(std::string_view trimmed, repl::ReplScreen& screen,
+                                    bool dry_run_only = false) {
+    const source::SourceBuffer user_buf(support::format("input {}", eval_counter),
+                                        std::string(trimmed));
 
-int ReplSession::eval_line(std::string_view input, std::ostream& out, std::ostream& err) {
-  const std::string_view trimmed = trim_ws(input);
-  if (trimmed.empty())
-    return 0;
-  if (trimmed == "exit")
-    return -1;
-  if (trimmed.front() == ':')
-    return handle_meta_command(trimmed, out, err);
-
-  const std::string unit_name = support::format("<repl:{}>", eval_counter_);
-
-  // 1. `import ...;`
-  if (starts_with_kw(trimmed, "import")) {
-    std::string line(trimmed);
-    if (!line.ends_with(';'))
-      line.push_back(';');
-    std::string src = build_preamble() + line + "\nfun __repl_imp_check() -> i64 { return 0; }\n";
-    if (!compile_to_hir(unit_name, src, err, logger_))
-      return 1;
-    imports_.push_back(std::move(line));
-    ++eval_counter_;
-    return 0;
-  }
-
-  // 2. Top-level declaration (`struct`, `enum`, `interface`, `type`, `fun`, `pub`)
-  if (is_top_decl(trimmed)) {
-    std::string src = build_preamble() + std::string(trimmed) +
-                      "\nfun __repl_decl_check() -> i64 { return 0; }\n";
-    if (!compile_to_hir(unit_name, src, err, logger_))
-      return 1;
-    decls_.emplace_back(trimmed);
-    ++eval_counter_;
-    return 0;
-  }
-
-  const std::string fn_name = "main";
-
-  // 3. Statement-like input (`var`, `const`, `for`, `region`, `return`, or ending with `;`)
-  if (is_stmt_like(trimmed)) {
-    std::string stmt(trimmed);
-    if (!stmt.ends_with(';') && !stmt.ends_with('}'))
-      stmt.push_back(';');
-    std::string src = build_preamble();
-    src += support::format("fun {}() -> i64 {{\n", fn_name);
-    for (const auto& b : bindings_) {
-      src += b;
+    // 1. `import ...;`
+    if (starts_with_kw(trimmed, "import")) {
+      std::string line(trimmed);
+      if (!line.ends_with(';'))
+        line.push_back(';');
+      sema::ReplSemaContext ctx;
+      ctx.line_fn_name = "__repl_imp_check";
+      std::string src;
+      for (const auto& imp : imports) {
+        src += imp;
+        src.push_back('\n');
+      }
+      const std::size_t off = src.size();
+      src += line;
       src.push_back('\n');
+      for (const auto& d : decls) {
+        src += d;
+        src.push_back('\n');
+      }
+      src += "fun __repl_imp_check() -> i64 { return 0; }\n";
+      if (!compile_to_hir(user_buf, src, off, screen, &ctx, Errors::Show))
+        return 1;
+      if (!dry_run_only) {
+        imports.push_back(std::move(line));
+        ++eval_counter;
+      }
+      return 0;
     }
-    src += stmt;
-    src += "\nreturn 0;\n}\n";
 
-    auto hir_mod = compile_to_hir(unit_name, src, err, logger_);
-    if (!hir_mod)
-      return 1;
+    // 2. Top-level declaration (`struct`, `enum`, `interface`, `type`, `fun`, `pub`, `@[...]`)
+    if (is_top_decl(trimmed)) {
+      sema::ReplSemaContext ctx;
+      ctx.line_fn_name = "__repl_decl_check";
+      std::string src = build_preamble(&ctx);
+      const std::size_t off = src.size();
+      src += trimmed;
+      src += "\nfun __repl_decl_check() -> i64 { return 0; }\n";
+      if (!compile_to_hir(user_buf, src, off, screen, &ctx, Errors::Show))
+        return 1;
+      if (!dry_run_only) {
+        decls.emplace_back(trimmed);
+        ++eval_counter;
+      }
+      return 0;
+    }
 
-    codegen::LlvmBackendContext backend(logger_);
-    auto llvm_mod = codegen::emit_llvm_ir(backend, *hir_mod, logger_);
-    if (!llvm_mod) {
-      err << "error[codegen]: " << llvm_mod.error() << '\n';
-      return 1;
-    }
-    if (auto opt_res =
-            codegen::run_optimization_pipeline(**llvm_mod, codegen::OptLevel::O0, logger_);
-        !opt_res) {
-      err << "error[opt]: " << opt_res.error() << '\n';
-      return 1;
-    }
-    auto jit = codegen::JitEngine::create(logger_);
-    if (!jit) {
-      err << "error[jit]: " << jit.error() << '\n';
-      return 1;
-    }
-    if (auto add_res = (*jit)->add_module(std::move(*llvm_mod), backend.take_context()); !add_res) {
-      err << "error[jit]: " << add_res.error() << '\n';
-      return 1;
-    }
-    auto res = (*jit)->run_i64(fn_name);
-    if (!res) {
-      err << "error[jit]: " << res.error() << '\n';
-      return 1;
-    }
-    if (is_persistent_binding(stmt))
-      bindings_.push_back(std::move(stmt));
-    ++eval_counter_;
-    return 0;
-  }
-
-  // 4. Bare expression: inspect type first; if non-void, format via `f"{__repl_res:r}"`.
-  std::string probe_src = build_preamble();
-  probe_src += support::format("fun {}() -> i64 {{\n", fn_name);
-  for (const auto& b : bindings_) {
-    probe_src += b;
-    probe_src.push_back('\n');
-  }
-  probe_src += support::format("const __repl_res = ({});\nreturn 0;\n}}\n", trimmed);
-
-  auto probe_hir = compile_to_hir(unit_name, probe_src, err, logger_, Errors::Hide);
-  hir::TypeId res_ty = hir::kInvalidTypeId;
-  std::string type_str;
-  if (probe_hir) {
-    for (const auto& fn : probe_hir->functions) {
-      if (fn.name == fn_name) {
-        for (const auto& loc : fn.locals) {
-          if (loc.name == "__repl_res") {
-            res_ty = loc.type;
-            type_str = probe_hir->types.to_string(res_ty);
-            break;
+    // 2b. Compile-time `const NAME = ...;` (preserved across session restarts if constant-folded).
+    if (starts_with_kw(trimmed, "const")) {
+      const std::string_view after_const = trim_ws(trimmed.substr(5));
+      if (!after_const.starts_with('(')) {
+        std::string stmt(trimmed);
+        if (!stmt.ends_with(';'))
+          stmt.push_back(';');
+        sema::ReplSemaContext ctx;
+        ctx.line_fn_name = "__repl_const_check";
+        std::string src = build_preamble(&ctx);
+        const std::size_t off = src.size();
+        src += stmt;
+        src += "\nfun __repl_const_check() -> i64 { return 0; }\n";
+        if (compile_to_hir(user_buf, src, off, screen, &ctx, Errors::Hide).has_value()) {
+          if (!dry_run_only) {
+            std::size_t id_end = 0;
+            while (id_end < after_const.size() &&
+                   (std::isalnum(static_cast<unsigned char>(after_const[id_end])) != 0 ||
+                    after_const[id_end] == '_')) {
+              ++id_end;
+            }
+            if (id_end > 0) {
+              const std::string cname(after_const.substr(0, id_end));
+              const_names.insert(cname);
+              for (ReplVar& v : vars) {
+                if (!v.shadowed && v.name == cname)
+                  v.shadowed = true;
+              }
+            }
+            decls.push_back(std::move(stmt));
+            ++eval_counter;
           }
+          return 0;
         }
       }
     }
-  }
 
-  const bool is_void =
-      !probe_hir || res_ty == hir::kInvalidTypeId || res_ty == probe_hir->types.void_ty();
-  std::string exec_src = build_preamble();
-  if (is_void) {
-    exec_src += support::format("fun {}() -> i64 {{\n", fn_name);
-    for (const auto& b : bindings_) {
-      exec_src += b;
-      exec_src.push_back('\n');
+    const std::string fn_name = support::format("__repl_line_{}", eval_counter);
+
+    // 3. Statement-like input (`var`, runtime `const`, `for`, `region`, `return`, `:label`, or `;`)
+    if (is_stmt_like(trimmed)) {
+      std::string stmt(trimmed);
+      if (!stmt.ends_with(';') && !stmt.ends_with('}'))
+        stmt.push_back(';');
+      sema::ReplSemaContext ctx;
+      ctx.line_fn_name = fn_name;
+      std::string src = build_preamble(&ctx);
+      src += support::format("fun {}() -> i64 {{\n", fn_name);
+      const std::size_t off = src.size();
+      src += stmt;
+      src += "\nreturn 0;\n}\n";
+
+      auto hir_mod = compile_to_hir(user_buf, src, off, screen, &ctx, Errors::Show);
+      if (!hir_mod)
+        return 1;
+      if (dry_run_only)
+        return 0;
+
+      auto outcome = execute_hir(*hir_mod, fn_name, /*capture_str=*/false, screen);
+      if (!outcome) {
+        screen.emit(repl::DiagnosticEvent{
+            .is_error = true,
+            .rendered = support::format("error[repl]: {}\n", outcome.error()),
+        });
+        return 1;
+      }
+      if (outcome->child_died) {
+        handle_child_exit(outcome->exit_info, screen);
+        ++eval_counter;
+        return 1;
+      }
+      commit_line_vars(*hir_mod, fn_name, ctx.next_slot_id);
+      ++eval_counter;
+      return 0;
     }
-    exec_src += support::format("{};\nreturn 0;\n}}\n", trimmed);
-  } else {
-    exec_src += "fun __repl_show(out: *mut String) "
-                "{ out.extend(__repl_text() as str); }\n"
-                "fun __repl_text() -> String {\n";
-    for (const auto& b : bindings_) {
-      exec_src += b;
-      exec_src.push_back('\n');
+
+    // 4. Bare expression: probe its type by borrowing `(expr).&` so owned variables are not moved.
+    sema::ReplSemaContext probe_ctx;
+    probe_ctx.line_fn_name = "__repl_probe";
+    const std::string preamble = build_preamble(&probe_ctx);
+
+    std::string probe_src = preamble;
+    probe_src += "fun __repl_probe() -> i64 {\nconst __repl_p = (";
+    const std::size_t probe_off = probe_src.size();
+    probe_src += trimmed;
+    probe_src += ").&;\nreturn 0;\n}\n";
+
+    std::string type_str;
+    bool is_void = false;
+    if (auto probe_hir =
+            compile_to_hir(user_buf, probe_src, probe_off, screen, &probe_ctx, Errors::Hide)) {
+      for (const auto& fn : probe_hir->functions) {
+        if (fn.name == "__repl_probe") {
+          for (const auto& loc : fn.locals) {
+            if (loc.name == "__repl_p") {
+              hir::TypeId ty = loc.type;
+              if (const auto* pt = std::get_if<hir::PointerType>(&probe_hir->types.get(ty).kind))
+                ty = pt->pointee;
+              is_void = (ty == probe_hir->types.void_ty());
+              type_str = probe_hir->types.to_string(ty);
+              break;
+            }
+          }
+        }
+      }
+    } else {
+      is_void = true;
     }
-    exec_src +=
-        support::format("const __repl_res = ({});\nreturn f\"{{__repl_res:r}}\";\n}}\n", trimmed);
-  }
 
-  auto hir_mod = compile_to_hir(unit_name, exec_src, err, logger_);
-  if (!hir_mod)
-    return 1;
+    // Try `{:r}` formatting when non-void.
+    if (!is_void && !type_str.empty()) {
+      sema::ReplSemaContext fmt_ctx;
+      fmt_ctx.line_fn_name = fn_name;
+      std::string fmt_src = build_preamble(&fmt_ctx);
+      fmt_src += support::format("fun {}() -> String {{\nreturn f\"{{(", fn_name);
+      const std::size_t fmt_off = fmt_src.size();
+      fmt_src += trimmed;
+      fmt_src += "):r}\";\n}\n";
 
-  codegen::LlvmBackendContext backend(logger_);
-  auto llvm_mod = codegen::emit_llvm_ir(backend, *hir_mod, logger_);
-  if (!llvm_mod) {
-    err << "error[codegen]: " << llvm_mod.error() << '\n';
-    return 1;
-  }
-  if (auto opt_res = codegen::run_optimization_pipeline(**llvm_mod, codegen::OptLevel::O0, logger_);
-      !opt_res) {
-    err << "error[opt]: " << opt_res.error() << '\n';
-    return 1;
-  }
-  auto jit = codegen::JitEngine::create(logger_);
-  if (!jit) {
-    err << "error[jit]: " << jit.error() << '\n';
-    return 1;
-  }
-  if (auto add_res = (*jit)->add_module(std::move(*llvm_mod), backend.take_context()); !add_res) {
-    err << "error[jit]: " << add_res.error() << '\n';
-    return 1;
-  }
+      if (auto hir_mod =
+              compile_to_hir(user_buf, fmt_src, fmt_off, screen, &fmt_ctx, Errors::Hide)) {
+        if (dry_run_only)
+          return 0;
+        auto outcome = execute_hir(*hir_mod, fn_name, /*capture_str=*/true, screen);
+        if (!outcome) {
+          screen.emit(repl::DiagnosticEvent{
+              .is_error = true,
+              .rendered = support::format("error[repl]: {}\n", outcome.error()),
+          });
+          return 1;
+        }
+        if (outcome->child_died) {
+          handle_child_exit(outcome->exit_info, screen);
+          ++eval_counter;
+          return 1;
+        }
+        commit_line_vars(*hir_mod, fn_name, fmt_ctx.next_slot_id);
+        screen.emit(repl::ResultEvent{.value = std::move(outcome->display_text), .type = type_str});
+        ++eval_counter;
+        return 0;
+      }
 
-  if (is_void) {
-    auto res = (*jit)->run_i64(fn_name);
-    if (!res) {
-      err << "error[jit]: " << res.error() << '\n';
+      // Non-formattable / opaque type (e.g. `File`, `TcpStream`): if it's a bare existing variable,
+      // print `<Type>` without moving it; otherwise evaluate it for side effects & drop.
+      if (is_simple_ident(trimmed) && has_live_var(trimmed)) {
+        if (!dry_run_only) {
+          screen.emit(
+              repl::ResultEvent{.value = support::format("<{}>", type_str), .type = type_str});
+          ++eval_counter;
+        }
+        return 0;
+      }
+      sema::ReplSemaContext opaque_ctx;
+      opaque_ctx.line_fn_name = fn_name;
+      std::string opaque_src = build_preamble(&opaque_ctx);
+      opaque_src += support::format("fun {}() -> i64 {{\n_ = (", fn_name);
+      const std::size_t opaque_off = opaque_src.size();
+      opaque_src += trimmed;
+      opaque_src += ");\nreturn 0;\n}\n";
+      auto hir_mod =
+          compile_to_hir(user_buf, opaque_src, opaque_off, screen, &opaque_ctx, Errors::Show);
+      if (!hir_mod)
+        return 1;
+      if (dry_run_only)
+        return 0;
+      auto outcome = execute_hir(*hir_mod, fn_name, /*capture_str=*/false, screen);
+      if (!outcome) {
+        screen.emit(repl::DiagnosticEvent{
+            .is_error = true,
+            .rendered = support::format("error[repl]: {}\n", outcome.error()),
+        });
+        return 1;
+      }
+      if (outcome->child_died) {
+        handle_child_exit(outcome->exit_info, screen);
+        ++eval_counter;
+        return 1;
+      }
+      commit_line_vars(*hir_mod, fn_name, opaque_ctx.next_slot_id);
+      screen.emit(repl::ResultEvent{.value = support::format("<{}>", type_str), .type = type_str});
+      ++eval_counter;
+      return 0;
+    }
+
+    // Void expression or real compile error.
+    sema::ReplSemaContext void_ctx;
+    void_ctx.line_fn_name = fn_name;
+    std::string void_src = build_preamble(&void_ctx);
+    void_src += support::format("fun {}() -> i64 {{\n", fn_name);
+    const std::size_t void_off = void_src.size();
+    void_src += trimmed;
+    void_src += ";\nreturn 0;\n}\n";
+    auto hir_mod = compile_to_hir(user_buf, void_src, void_off, screen, &void_ctx, Errors::Show);
+    if (!hir_mod)
+      return 1;
+    if (dry_run_only)
+      return 0;
+    auto outcome = execute_hir(*hir_mod, fn_name, /*capture_str=*/false, screen);
+    if (!outcome) {
+      screen.emit(repl::DiagnosticEvent{
+          .is_error = true,
+          .rendered = support::format("error[repl]: {}\n", outcome.error()),
+      });
       return 1;
     }
-  } else {
-    auto res = (*jit)->run_str("_.__repl_show");
-    if (!res) {
-      err << "error[jit]: " << res.error() << '\n';
+    if (outcome->child_died) {
+      handle_child_exit(outcome->exit_info, screen);
+      ++eval_counter;
       return 1;
     }
-    out << *res << " : " << type_str << '\n';
+    commit_line_vars(*hir_mod, fn_name, void_ctx.next_slot_id);
+    ++eval_counter;
+    return 0;
   }
 
-  ++eval_counter_;
-  return 0;
+  /// @brief Evaluates one complete input line (commands, chained Tulia code, or plain Tulia code).
+  /// @param input Complete input line.
+  /// @param screen Screen receiving events.
+  /// @return `0` on success, `1` on error, or `-1` on quit.
+  [[nodiscard]] int eval_with_screen(std::string_view input, repl::ReplScreen& screen) {
+    const std::string_view trimmed = trim_ws(input);
+    if (trimmed.empty())
+      return 0;
+
+    // Bare `exit` quits only when no live variable named `exit` exists.
+    if (trimmed == "exit" && !has_live_var("exit")) {
+      const auto on_output = [&screen](bool is_stderr, std::string_view chunk) {
+        screen.emit(repl::ProgramOutputEvent{.is_stderr = is_stderr, .text = std::string(chunk)});
+      };
+      child.shutdown(on_output);
+      return -1;
+    }
+
+    // Legacy `:` command migration hints (leaves `:label for ...` untouched).
+    if (auto hint = repl::legacy_colon_hint(trimmed)) {
+      screen.emit(repl::DiagnosticEvent{.is_error = true,
+                                        .rendered = support::format("error: {}\n", *hint)});
+      return 1;
+    }
+
+    // Parse leading `@` commands and optional chained Tulia code.
+    auto parsed = repl::parse_repl_line(trimmed);
+    if (!parsed) {
+      screen.emit(repl::DiagnosticEvent{
+          .is_error = true, .rendered = support::format("error: {}\n", parsed.error())});
+      return 1;
+    }
+
+    if (parsed->commands.empty())
+      return eval_tulia_code(parsed->trailing_code, screen);
+
+    // If a chained Tulia statement follows commands, validate it against staged state so that a
+    // compile error rolls back the preceding commands cleanly.
+    const bool has_trailing = !parsed->trailing_code.empty();
+    const auto saved_imports = imports;
+    const auto saved_decls = decls;
+    const auto saved_consts = const_names;
+    const auto saved_vars = vars;
+    const std::size_t saved_eval_counter = eval_counter;
+    const std::size_t saved_slot_id = next_slot_id;
+    bool staged_reset = false;
+    std::vector<std::string> load_notices;
+
+    const auto rollback = [&] {
+      imports = saved_imports;
+      decls = saved_decls;
+      const_names = saved_consts;
+      vars = saved_vars;
+      eval_counter = saved_eval_counter;
+      next_slot_id = saved_slot_id;
+    };
+
+    for (const repl::ParsedCommand& cmd : parsed->commands) {
+      switch (cmd.kind) {
+      case repl::CommandKind::Help:
+        if (!has_trailing)
+          screen.emit(repl::NoticeEvent{.text = repl::repl_help_text()});
+        break;
+      case repl::CommandKind::Quit: {
+        const auto on_output = [&screen](bool is_stderr, std::string_view chunk) {
+          screen.emit(repl::ProgramOutputEvent{.is_stderr = is_stderr, .text = std::string(chunk)});
+        };
+        child.shutdown(on_output);
+        return -1;
+      }
+      case repl::CommandKind::Vars: {
+        std::string out_text;
+        for (const ReplVar& v : vars) {
+          if (v.shadowed || v.moved)
+            continue;
+          out_text +=
+              support::format("{} {}: {}\n", v.is_const ? "const" : "var", v.name, v.type_str);
+        }
+        if (out_text.empty())
+          out_text = "no live variables\n";
+        screen.emit(repl::NoticeEvent{.text = std::move(out_text)});
+        break;
+      }
+      case repl::CommandKind::Type:
+        if (eval_type_command(cmd.arg, screen) != 0) {
+          rollback();
+          return 1;
+        }
+        break;
+      case repl::CommandKind::Ast:
+      case repl::CommandKind::Hir:
+      case repl::CommandKind::Ir:
+        if (eval_inspect_command(cmd.kind, cmd.arg, screen) != 0) {
+          rollback();
+          return 1;
+        }
+        break;
+      case repl::CommandKind::Load: {
+        auto content = support::read_file_bounded(cmd.arg, file_size_limit);
+        if (!content) {
+          rollback();
+          screen.emit(repl::DiagnosticEvent{
+              .is_error = true,
+              .rendered = support::format("error: {}\n", content.error()),
+          });
+          return 1;
+        }
+        std::vector<std::string> file_imports;
+        std::string file_decls;
+        split_imports_and_decls(*content, file_imports, file_decls);
+
+        const std::size_t prev_imp_size = imports.size();
+        for (const auto& imp : file_imports) {
+          if (!std::ranges::contains(imports, imp))
+            imports.push_back(imp);
+        }
+        const source::SourceBuffer file_buf(cmd.arg, *content);
+        sema::ReplSemaContext ctx;
+        ctx.line_fn_name = "__repl_load_check";
+        std::string test_src = build_preamble(&ctx);
+        const std::size_t off = test_src.size();
+        test_src += file_decls;
+        test_src += "\nfun __repl_load_check() -> i64 { return 0; }\n";
+        if (!compile_to_hir(file_buf, test_src, off, screen, &ctx, Errors::Show)) {
+          imports.resize(prev_imp_size);
+          rollback();
+          return 1;
+        }
+        decls.push_back(std::move(file_decls));
+        load_notices.push_back(support::format("loaded '{}'\n", cmd.arg));
+        break;
+      }
+      case repl::CommandKind::Reset:
+        if (has_trailing) {
+          staged_reset = true;
+          imports.clear();
+          decls.clear();
+          const_names.clear();
+          vars.clear();
+          eval_counter = 1;
+          next_slot_id = 0;
+        } else {
+          const auto on_output = [&screen](bool is_stderr, std::string_view chunk) {
+            screen.emit(
+                repl::ProgramOutputEvent{.is_stderr = is_stderr, .text = std::string(chunk)});
+          };
+          child.shutdown(on_output);
+          imports.clear();
+          decls.clear();
+          const_names.clear();
+          vars.clear();
+          loaded_std_units.clear();
+          eval_counter = 1;
+          next_slot_id = 0;
+          screen.emit(repl::NoticeEvent{.text = "session reset.\n"});
+        }
+        break;
+      }
+    }
+
+    if (has_trailing) {
+      // Dry-run compile trailing Tulia code first so a compile error rolls back `@load`/`@reset`.
+      if (eval_tulia_code(parsed->trailing_code, screen, /*dry_run_only=*/true) != 0) {
+        rollback();
+        return 1;
+      }
+      if (staged_reset) {
+        const auto on_output = [&screen](bool is_stderr, std::string_view chunk) {
+          screen.emit(repl::ProgramOutputEvent{.is_stderr = is_stderr, .text = std::string(chunk)});
+        };
+        child.shutdown(on_output);
+        loaded_std_units.clear();
+        screen.emit(repl::NoticeEvent{.text = "session reset.\n"});
+      }
+      for (const auto& msg : load_notices)
+        screen.emit(repl::NoticeEvent{.text = msg});
+      return eval_tulia_code(parsed->trailing_code, screen, /*dry_run_only=*/false);
+    }
+
+    for (const auto& msg : load_notices)
+      screen.emit(repl::NoticeEvent{.text = msg});
+    return 0;
+  }
+};
+
+ReplSession::ReplSession(support::Logger* logger, std::filesystem::path session_executable,
+                         std::string std_path, std::uintmax_t file_size_limit)
+    : impl_(std::make_unique<Impl>()) {
+  impl_->logger = logger;
+  impl_->session_executable = std::move(session_executable);
+  impl_->std_path = std::move(std_path);
+  impl_->file_size_limit = file_size_limit;
 }
 
-int ReplSession::run(std::istream& in, std::ostream& out, std::ostream& err) {
+ReplSession::~ReplSession() = default;
+
+void ReplSession::reset() {
+  impl_->child.shutdown();
+  impl_->imports.clear();
+  impl_->decls.clear();
+  impl_->const_names.clear();
+  impl_->vars.clear();
+  impl_->loaded_std_units.clear();
+  impl_->eval_counter = 1;
+  impl_->next_slot_id = 0;
+}
+
+pid_t ReplSession::session_pid() const noexcept {
+  return impl_->child.pid();
+}
+
+int ReplSession::eval_line(std::string_view input, std::ostream& out, std::ostream& err) {
+  std::istringstream unused_in;
+  repl::PlainReplScreen screen(unused_in, out, err, /*interactive=*/false);
+  return impl_->eval_with_screen(input, screen);
+}
+
+int ReplSession::run(std::istream& in, std::ostream& out, std::ostream& err, bool interactive) {
+  repl::PlainReplScreen screen(in, out, err, interactive);
   std::string pending;
   while (true) {
-    out << (pending.empty() ? "> " : "... ") << std::flush;
-    std::string line;
-    if (!std::getline(in, line)) {
+    auto line = screen.read_line(/*continuation=*/!pending.empty());
+    if (!line) {
+      int rc = 0;
       if (!pending.empty()) {
-        const int rc = eval_line(pending, out, err);
-        return rc < 0 ? 0 : rc;
+        rc = impl_->eval_with_screen(pending, screen);
+        if (rc < 0)
+          rc = 0;
       }
-      break;
+      const auto on_output = [&screen](bool is_stderr, std::string_view chunk) {
+        screen.emit(repl::ProgramOutputEvent{.is_stderr = is_stderr, .text = std::string(chunk)});
+      };
+      impl_->child.shutdown(on_output);
+      return rc;
     }
-
-    if (pending.empty() && trim_ws(line) == "exit")
-      break;
 
     if (!pending.empty())
       pending.push_back('\n');
-    pending += line;
+    pending += line->text;
 
     if (!is_input_complete(pending))
       continue;
 
-    const int rc = eval_line(pending, out, err);
+    const int rc = impl_->eval_with_screen(pending, screen);
     pending.clear();
     if (rc < 0)
       break;
