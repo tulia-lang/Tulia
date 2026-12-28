@@ -147,3 +147,9 @@ function(tulia_add_network_fuzz_target name source_tul corpus_dir)
         set_tests_properties(fuzz.net.${name} PROPERTIES TIMEOUT 120)
     endif()
 endfunction()
+
+tulia_add_network_fuzz_target(
+    socket_addr
+    "${CMAKE_CURRENT_SOURCE_DIR}/network/socket_addr.tul"
+    "${CMAKE_CURRENT_SOURCE_DIR}/corpus/network/socket_addr"
+)
