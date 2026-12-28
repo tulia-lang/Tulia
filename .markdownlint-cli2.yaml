@@ -5,3 +5,5 @@ config:
 ignores:
   # The contents of the book, in the form that mdBook reads
   - docs/SUMMARY.md
+  # GitHub puts it below the title of the pull request, so it has no title of its own
+  - .github/pull_request_template.md
