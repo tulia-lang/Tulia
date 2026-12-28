@@ -91,6 +91,7 @@ KW_YIELD     : 'yield' ;
 CTX_UNDERSCORE : '_' ;
 CTX_EXTERN     : 'extern' ;
 CTX_SELECT     : 'select' ;
+CTX_AFTER      : 'after' ;
 CTX_CAP        : 'cap' ;
 CTX_FROM       : 'from' ;
 CTX_BY         : 'by' ;
