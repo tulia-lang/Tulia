@@ -177,11 +177,6 @@ TULIA_WAIT_OPERATION(void, tulia_rt_chan_send, TuliaChan* ch, void* value);
 /// @param value Where it goes.
 /// @return 1 with a value; 0 when the channel is closed and empty.
 TULIA_WAIT_OPERATION(int32_t, tulia_rt_chan_recv, TuliaChan* ch, void* value);
-/// @brief Waits for the first of several arms.
-/// @param arms The arms; `coroutine_layout.h` describes one.
-/// @param count How many.
-/// @param has_default 1 to wait for none when no arm can go on now.
-/// @return Number of the arm, or -1 for the default.
 /// @brief Waits for the first of @p count channel operations in @p arms.
 /// @param arms Array of `SelectArm` structs (see `coroutine_layout.h`).
 /// @param count Number of channel arms.
