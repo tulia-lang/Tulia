@@ -463,6 +463,7 @@ selectExpr
 
 selectArm
     : 'const' ident (',' ident)? '<-' expr block ','?
+    | 'after' expr block ','?
     | expr '<-' expr block ','?
     | '_' block ','?
     ;

@@ -188,6 +188,26 @@ const ast::Expr* Parser::parse_select_expr(ast::BumpArena& arena) {
       });
     } else if (match(lexer::TokenKind::KwConst)) {
       arms.push_back(parse_receive_arm(arena, astart));
+    } else if (check(lexer::TokenKind::Identifier) && peek().lexeme == "after" &&
+               !check(lexer::TokenKind::LeftArrow, 1) && !check(lexer::TokenKind::Dot, 1) &&
+               !check(lexer::TokenKind::LBracket, 1)) {
+      advance(); // 'after'
+      const ast::Expr* timeout = parse_expr(arena);
+      if (check(lexer::TokenKind::LeftArrow)) {
+        diag_.report(diag::Code::P0001,
+                     "expected '{' after 'select' timeout expression, found '<-'", peek().span,
+                     "to send on a channel returned by a call named 'after', parenthesize the "
+                     "channel: '(after(...)) <- value { ... }'");
+        advance();
+        (void)parse_expr(arena);
+      }
+      const ast::BlockStmt* body = parse_block(arena);
+      arms.push_back(ast::SelectArm{
+          .kind = ast::SelectArmKind::After,
+          .send_val = timeout,
+          .body = body,
+          .span = merge_span(astart, body->span),
+      });
     } else {
       const ast::Expr* channel = parse_expr(arena);
       expect(lexer::TokenKind::LeftArrow, "'<-' in select arm");

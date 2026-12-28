@@ -187,6 +187,11 @@ pub struct Instant {
     pub fun add(self: *Self, d: Duration) -> Instant {
         return Instant.{ ns: limited_add(self.ns, d.ns) };
     }
+
+    /// Raw monotonic timestamp in nanoseconds, for runtime deadline APIs.
+    pub fun raw_ns(self: *Self) -> i64 {
+        return self.ns;
+    }
 }
 
 /// The first and the last second of a `Timestamp`: -9999-01-01 00:00:00 and

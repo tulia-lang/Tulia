@@ -139,25 +139,39 @@ template <class Source> void check_wait_source(const std::string& name) {
   sim::explore(name + ": cancelled forever", scheduler_search(), [] {
     run_program(simulated_workers(2), [] { return cancelled_forever<Source>(); });
   });
-  sim::explore(name + ": on a plain thread", {}, [] {
-    Source source;
-    g_process_threads = 2;
-    sim::run_together(
-        [&] {
-          std::apply(
-              [](auto... arguments) {
-                (void)run_in_thread<typename Source::Operation, typename Source::Result>(
-                    arguments...);
-              },
-              source.arguments());
-        },
-        [&] {
-          source.make_ready();
-          g_process_threads = 1; // it ends, and the other one is no deadlock
-        });
-    g_process_threads = 0;
-    SIM_CHECK(source.is_ready() != Source::kTakesIt);
-  });
+  if constexpr (requires(Source& s) { s.run_on_plain_thread(); }) {
+    sim::explore(name + ": on a plain thread", {}, [] {
+      Source source;
+      g_process_threads = 2;
+      sim::run_together([&] { source.run_on_plain_thread(); },
+                        [&] {
+                          source.make_ready();
+                          g_process_threads = 1; // it ends, and the other one is no deadlock
+                        });
+      g_process_threads = 0;
+      SIM_CHECK(source.is_ready() != Source::kTakesIt);
+    });
+  } else if constexpr (!requires { Source::kNoPlainThread; }) {
+    sim::explore(name + ": on a plain thread", {}, [] {
+      Source source;
+      g_process_threads = 2;
+      sim::run_together(
+          [&] {
+            std::apply(
+                [](auto... arguments) {
+                  (void)run_in_thread<typename Source::Operation, typename Source::Result>(
+                      arguments...);
+                },
+                source.arguments());
+          },
+          [&] {
+            source.make_ready();
+            g_process_threads = 1; // it ends, and the other one is no deadlock
+          });
+      g_process_threads = 0;
+      SIM_CHECK(source.is_ready() != Source::kTakesIt);
+    });
+  }
 }
 
 } // namespace tulia::rt::test

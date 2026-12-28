@@ -102,6 +102,8 @@ std::unique_ptr<HirExpr> Channels::lower_select(const ast::SelectExpr& select, T
   a_.cur_fn_->waits = true;
   HirSelect lowered;
   YieldInfo yields{.type = expected};
+  bool saw_default = false;
+  bool saw_after = false;
   for (const ast::SelectArm& written : select.arms) {
     HirSelectArm arm;
     switch (written.kind) {
@@ -126,9 +128,47 @@ std::unique_ptr<HirExpr> Channels::lower_select(const ast::SelectExpr& select, T
       arm.body = a_.lower_block(written.body, {}, false, false, std::nullopt, &yields);
       break;
     case ast::SelectArmKind::Default:
+      if (saw_default) {
+        a_.report_once(diag::Code::S0010, "a 'select' can have at most one '_' arm", written.span);
+      } else if (saw_after) {
+        a_.report_once(diag::Code::S0010,
+                       "a 'select' cannot have both an '_' arm and an 'after' arm", written.span,
+                       "remove '_' to wait until the timeout, or remove 'after' to poll");
+      }
+      saw_default = true;
       arm.kind = HirSelectArmKind::Default;
       arm.body = a_.lower_block(written.body, {}, false, false, std::nullopt, &yields);
       break;
+    case ast::SelectArmKind::After: {
+      if (saw_after) {
+        a_.report_once(diag::Code::S0010, "a 'select' can have at most one 'after' arm",
+                       written.span);
+      } else if (saw_default) {
+        a_.report_once(diag::Code::S0010,
+                       "a 'select' cannot have both an '_' arm and an 'after' arm", written.span,
+                       "remove '_' to wait until the timeout, or remove 'after' to poll");
+      }
+      saw_after = true;
+      arm.kind = HirSelectArmKind::After;
+      arm.send_val = a_.lower_expr(written.send_val, kInvalidTypeId);
+      const TypeId tty = arm.send_val->type;
+      if (tty != a_.mod_.types.error_ty()) {
+        const auto* st = std::get_if<StructType>(&a_.mod_.types.get(tty).kind);
+        if (st != nullptr && st->name == "std.time.Duration") {
+          arm.timeout_is_instant = false;
+        } else if (st != nullptr && st->name == "std.time.Instant") {
+          arm.timeout_is_instant = true;
+        } else {
+          a_.report_once(diag::Code::S0010,
+                         support::format("a 'select' timeout must be 'std.time.Duration' or "
+                                         "'std.time.Instant', not '{}'",
+                                         a_.mod_.types.to_string(tty)),
+                         arm.send_val->span, "use e.g. 'time.millis(100)' or 'deadline'");
+        }
+      }
+      arm.body = a_.lower_block(written.body, {}, false, false, std::nullopt, &yields);
+      break;
+    }
     }
     lowered.arms.push_back(std::move(arm));
   }

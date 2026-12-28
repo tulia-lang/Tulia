@@ -4,6 +4,7 @@
 #include "tulia/runtime/rt_os.h"
 
 #include "coro/descriptor.hpp"
+#include "coro/sync_layer.hpp"
 #include "coro/system_io.hpp"
 #include "coro/worker.hpp"
 #include "fault_inject.hpp"
@@ -435,9 +436,7 @@ int64_t tulia_rt_os_getrandom(uint8_t* buf, int64_t len) {
 }
 
 int64_t tulia_rt_os_clock_ns(void) {
-  struct timespec ts{};
-  ::clock_gettime(CLOCK_MONOTONIC, &ts);
-  return static_cast<int64_t>(ts.tv_sec) * 1000000000LL + static_cast<int64_t>(ts.tv_nsec);
+  return tulia::rt::sync::now_ns();
 }
 
 int64_t tulia_rt_os_wall_ns(void) {

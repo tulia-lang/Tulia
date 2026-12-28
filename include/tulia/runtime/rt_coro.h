@@ -182,7 +182,15 @@ TULIA_WAIT_OPERATION(int32_t, tulia_rt_chan_recv, TuliaChan* ch, void* value);
 /// @param count How many.
 /// @param has_default 1 to wait for none when no arm can go on now.
 /// @return Number of the arm, or -1 for the default.
-TULIA_WAIT_OPERATION(int32_t, tulia_rt_select, void* arms, uint32_t count, int32_t has_default);
+/// @brief Waits for the first of @p count channel operations in @p arms.
+/// @param arms Array of `SelectArm` structs (see `coroutine_layout.h`).
+/// @param count Number of channel arms.
+/// @param mode `0` = wait indefinitely, `1` = non-blocking default (`_`), `2` = relative duration
+///        (`timeout_ns`), `3` = absolute monotonic deadline (`timeout_ns`).
+/// @param timeout_ns Nanoseconds for `mode == 2` or `3`; ignored otherwise.
+/// @return Chosen arm index (`0..count-1`), or `-1` when default/timeout fired.
+TULIA_WAIT_OPERATION(int32_t, tulia_rt_select, void* arms, uint32_t count, int32_t mode,
+                     int64_t timeout_ns);
 
 /// @}
 /// @name Time
