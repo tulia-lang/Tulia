@@ -9,8 +9,7 @@ fun all(v: *Numbers, n: i64) -> bool {
     for x <- v.* { if x != n { return false; } }
     return v.len() == COUNT as usize;
 }
-@[coroutines(any)]
-interface Growing { fun grow_by(self: *mut Self, n: i64); }
+interface Growing: Send { fun grow_by(self: *mut Self, n: i64); }
 struct Pair {
     left: Numbers;
     right: collections.HashMap![i64, String];

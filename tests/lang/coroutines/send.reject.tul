@@ -1,0 +1,52 @@
+//@ rule: generic.bounds
+//@ rule: interface.coroutines
+import std.core;
+import std.sync;
+
+@[coroutines(one)]
+struct LocalOnly {
+    n: i64;
+    fun ping(self: *Self) -> i64 { return self.n; }
+}
+
+interface Ping {
+    fun ping(self: *Self) -> i64;
+}
+
+interface BadInherit: Ping { //~ S0008
+    fun pong(self: *Self);
+}
+
+interface BadProp: Copy { //~ S0008
+    fun pong(self: *Self);
+}
+
+@[coroutines(any)] //~ S0052
+interface OldMark {
+    fun ping(self: *Self);
+}
+
+fun need_send![T: Send](_x: T) {}
+
+fun bad_concrete(_x: i64 + Send) {} //~ S0008
+fun bad_any(_x: Any + Send) {} //~ S0008
+fun bad_old_fn(_f: @[coroutines(any)] fun(i64) -> i64) {} //~ S0052
+
+fun bad_type_param![T](_x: T + Send) {} //~ S0008
+
+fun main() {
+    need_send(core.Rc(1)); //~ S0008
+    need_send(core.Cell(1)); //~ S0008
+    need_send(core.RefCell(1)); //~ S0008
+    const m = sync.Mutex(1);
+    const g = m.lock();
+    need_send(move g); //~ S0008
+    const local = LocalOnly.{ n: 1 };
+    need_send(local); //~ S0008
+    const _bad_iface = local.& as *(Ping + Send); //~ S0043
+    region r {
+        need_send(r); //~ S0008
+    }
+    const r2 = Region();
+    need_send(r2.&); //~ S0008
+}
