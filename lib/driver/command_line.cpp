@@ -296,6 +296,16 @@ std::expected<void, std::string> apply(std::string_view name, int argc, const ch
 std::expected<void, std::string> parse_option(int argc, const char* const* argv, int& i,
                                               DriverOptions& opts) {
   const std::string_view arg = argv[i];
+  if (arg.starts_with("--fuzz-entry=")) {
+    if (opts.command != Command::Build)
+      return std::unexpected("'--fuzz-entry' is for build");
+    const std::string_view entry = arg.substr(std::string_view("--fuzz-entry=").size());
+    if (entry.empty())
+      return std::unexpected("'--fuzz-entry' requires a function name");
+    opts.fuzz_entry = std::string(entry);
+    opts.given.insert("--fuzz-entry");
+    return {};
+  }
   const std::string_view name = arg == "-h" ? "--help" : option_name(arg);
   const auto it = std::ranges::find(kOptions, name, &OptionInfo::name);
   // Only options with a value take `=value`; `-o` takes it apart.
