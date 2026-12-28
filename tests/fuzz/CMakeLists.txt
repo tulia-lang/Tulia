@@ -123,9 +123,8 @@ function(tulia_add_network_fuzz_target name source_tul corpus_dir)
     add_custom_command(
         OUTPUT "${obj_file}"
         COMMAND
-            $<TARGET_FILE:tulia> build --emit=obj --asan -O1 --fuzz-entry=fuzz_target
-            --std-path "${PROJECT_SOURCE_DIR}/std"
-            "${source_tul}" -o "${obj_file}"
+            $<TARGET_FILE:tulia> build --emit=obj --asan -O1 --fuzz-entry=fuzz_target --std-path
+            "${PROJECT_SOURCE_DIR}/std" "${source_tul}" -o "${obj_file}"
         DEPENDS tulia "${source_tul}"
         COMMENT "Building .tul fuzz target ${name}"
         VERBATIM
