@@ -1,0 +1,118 @@
+//@ rule: generic.bounds
+//@ rule: interface.coroutines
+//@ rule: type.function_coroutines
+import std.core;
+
+interface ReaderLike {
+    fun read_val(self: *Self) -> i64;
+}
+
+interface MutLike {
+    fun bump(self: *mut Self, delta: i64) -> i64;
+}
+
+interface Handler: Send {
+    fun handle(self: *Self) -> i64;
+}
+
+type SendReader = core.Owned![ReaderLike + Send];
+type SendFn = (fun(i64) -> i64) + Send;
+type SendVoidFn = (fun()) + Send;
+
+struct Counter {
+    value: i64;
+
+    fun read_val(self: *Self) -> i64 { return self.value; }
+    fun bump(self: *mut Self, delta: i64) -> i64 {
+        self.value += delta;
+        return self.value;
+    }
+    fun handle(self: *Self) -> i64 { return self.value * 10; }
+}
+
+fun require_send![T: Send](v: T) -> T { return move v; }
+
+fun run_bound![R: ReaderLike + Send](r: R) -> i64 {
+    const t = cor r.read_val();
+    return wait t;
+}
+
+fun run_handler![H: Handler](h: H) -> i64 {
+    const t = cor h.handle();
+    return wait t;
+}
+
+fun use_plain_ref(r: *ReaderLike) -> i64 { return r.read_val(); }
+fun use_plain_mut(m: *mut MutLike) -> i64 { return m.bump(1); }
+fun use_plain_owned(o: core.Owned![ReaderLike]) -> i64 { return o.read_val(); }
+fun use_plain_fn(f: fun(i64) -> i64) -> i64 { return f(3); }
+
+fun call_send_ref(r: *(ReaderLike + Send)) -> i64 {
+    const t = cor r.read_val();
+    return wait t + use_plain_ref(r);
+}
+
+fun call_send_mut(m: *mut (MutLike + Send)) -> i64 {
+    const t = cor m.bump(2);
+    const a = wait t;
+    const b = use_plain_mut(m);
+    return a + b;
+}
+
+fun make_send_fn() -> SendFn {
+    return fun(x: i64) -> i64 { return x + 5; };
+}
+
+fun make_send_owned() -> SendReader {
+    return core.Owned(Counter.{ value: 9 }) as core.Owned![ReaderLike + Send];
+}
+
+fun run_void(f: SendVoidFn) {
+    const t = cor f();
+    wait t;
+}
+
+fun main() {
+    // Generic bounds: T: I + Send and T: Handler (implies Send).
+    println(run_bound(Counter.{ value: 4 }));
+    println(run_handler(Counter.{ value: 3 }));
+
+    // *(I + Send), *mut (I + Send), Owned![I + Send], and implicit conversions to plain I.
+    var c = Counter.{ value: 5 };
+    println(call_send_ref(c.& as *(ReaderLike + Send)));
+    println(call_send_mut(c.&mut as *mut (MutLike + Send)));
+
+    const ch = Chan![SendReader](cap: 1);
+    const owned = core.Owned(Counter.{ value: 11 }) as core.Owned![ReaderLike + Send];
+    ch <- move owned;
+    const recv = <-ch;
+    println(use_plain_owned(move recv));
+
+    // Task results returning Send function and Owned![I + Send].
+    const tf = cor make_send_fn();
+    const sf = wait tf;
+    println(use_plain_fn(sf));
+
+    const to = cor make_send_owned();
+    const so = wait to;
+    println(so.read_val());
+
+    // (fun()) + Send and Send closure capturing *T.
+    const x = 42;
+    const p = x.&;
+    const check_cap: (fun() -> i64) + Send = fun[p]() -> i64 { return p.*; };
+    println(wait cor check_cap());
+    run_void(fun() {});
+
+    // Owned Region is Send.
+    const reg = Region();
+    const _reg2 = require_send(move reg);
+    println(Region fits Send);
+    println(Counter fits (ReaderLike + Send));
+
+    // Precedence: `as` keeps arithmetic `+`.
+    const n: i32 = 10;
+    const u: i64 = 20;
+    println(n as i64 + 1);
+    println(u as usize + 2);
+}

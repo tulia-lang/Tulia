@@ -229,15 +229,21 @@ TypeId TypeTable::intern_enum(std::uint32_t enum_id, std::string name, Origin or
 }
 
 TypeId TypeTable::intern_interface(std::uint32_t iface_id, std::string name,
-                                   std::vector<TypeId> args, bool is_self) {
+                                   std::vector<TypeId> args, bool is_self, bool is_send) {
+  std::vector<InterfaceEntry> entries{
+      InterfaceEntry{.iface_id = iface_id, .name = name, .args = args}};
   for (TypeId id = 0; id < types_.size(); ++id) {
     if (const auto* i = std::get_if<InterfaceType>(&types_[id].kind)) {
-      if (i->iface_id == iface_id && i->args == args && i->is_self == is_self)
+      if (i->entries == entries && i->is_self == is_self && i->is_send == is_send)
         return id;
     }
   }
-  return push(InterfaceType{
-      .iface_id = iface_id, .name = std::move(name), .args = std::move(args), .is_self = is_self});
+  return push(InterfaceType{.iface_id = iface_id,
+                            .name = std::move(name),
+                            .args = std::move(args),
+                            .entries = std::move(entries),
+                            .is_self = is_self,
+                            .is_send = is_send});
 }
 
 TypeId TypeTable::intern_type_param(std::string name) {
@@ -353,7 +359,11 @@ std::string TypeTable::to_string(TypeId id) const {
           std::string p = t.is_mut ? "*mut " : "*";
           if (t.is_region_fat)
             p += "region ";
-          return p + to_string(t.pointee);
+          const auto* iface = std::get_if<InterfaceType>(&get(t.pointee).kind);
+          const bool needs_parens =
+              iface != nullptr && (iface->is_send || iface->entries.size() > 1);
+          return needs_parens ? support::format("{}({})", p, to_string(t.pointee))
+                              : p + to_string(t.pointee);
         } else if constexpr (std::is_same_v<T, RawPtrType>) {
           return "RawPtr";
         } else if constexpr (std::is_same_v<T, SliceType>) {
@@ -379,7 +389,7 @@ std::string TypeTable::to_string(TypeId id) const {
           out += ')';
           return out;
         } else if constexpr (std::is_same_v<T, FunctionType>) {
-          std::string out = t.is_sendable ? "@[coroutines(any)] fun(" : "fun(";
+          std::string out = t.is_sendable ? "(fun(" : "fun(";
           for (std::size_t i = 0; i < t.params.size(); ++i) {
             if (i > 0)
               out += ", ";
@@ -388,11 +398,16 @@ std::string TypeTable::to_string(TypeId id) const {
           out += ')';
           if (t.ret != void_id_)
             out += " -> " + to_string(t.ret);
+          if (t.is_sendable)
+            out += ") + Send";
           return out;
         } else if constexpr (std::is_same_v<T, StructType> || std::is_same_v<T, EnumType>) {
           return nominal_name(t.name, t.origin);
         } else if constexpr (std::is_same_v<T, InterfaceType>) {
-          return t.args.empty() ? t.name : nominal_name(t.name, {t.name, t.args});
+          std::string out = t.args.empty() ? t.name : nominal_name(t.name, {t.name, t.args});
+          if (t.is_send)
+            out += " + Send";
+          return out;
         } else if constexpr (std::is_same_v<T, TypeParamType>) {
           return t.name;
         } else if constexpr (std::is_same_v<T, RegionType>) {

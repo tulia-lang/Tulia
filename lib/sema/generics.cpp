@@ -342,6 +342,9 @@ void Generics::unify_generic(const ast::TypeNode* pat, TypeId actual,
         unify_generic(ft->params[i], af->params[i], names, out);
       unify_generic(ft->ret, af->ret, names, out);
     }
+  } else if (const auto* pl = std::get_if<ast::PlusType>(&pat->kind)) {
+    for (const ast::TypeNode* part : pl->parts)
+      unify_generic(part, actual, names, out);
   } else if (const auto* tt = std::get_if<ast::TupleType>(&pat->kind)) {
     if (const auto* ta = std::get_if<TupleType>(&kind)) {
       for (std::size_t i = 0; i < tt->elems.size() && i < ta->elems.size(); ++i)

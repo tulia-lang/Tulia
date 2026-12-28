@@ -166,15 +166,27 @@ bool TypeQueries::has_bound(TypeId type, Bound::Kind kind) const {
   const auto it = param_bounds_.find(type);
   if (it == param_bounds_.end())
     return false;
-  return std::ranges::any_of(it->second, [kind](const Bound& b) {
+  return std::ranges::any_of(it->second, [this, kind](const Bound& b) {
+    if (b.kind == kind)
+      return true;
+    if (kind == Bound::Send) {
+      if (b.kind == Bound::Numeric || b.kind == Bound::Word)
+        return true;
+      if (b.kind == Bound::Interface && b.iface != kInvalidTypeId) {
+        if (const auto* iface = std::get_if<InterfaceType>(&mod_.types.get(b.iface).kind);
+            iface != nullptr && iface->iface_id < mod_.interfaces.size()) {
+          return iface->is_send || mod_.interfaces[iface->iface_id].is_sendable;
+        }
+      }
+      return false;
+    }
     // Numbers can be ordered, and what can be ordered can be compared.
-    return b.kind == kind ||
-           // Not every number is Copy: a `bigint` has a destructor.
-           (kind == Bound::Ord && b.kind == Bound::Numeric) ||
-           (kind == Bound::Copy && b.kind == Bound::Word) ||
-           (kind == Bound::Zero && (b.kind == Bound::Numeric || b.kind == Bound::Word)) ||
-           (kind == Bound::Eq &&
-            (b.kind == Bound::Numeric || b.kind == Bound::Ord || b.kind == Bound::Word));
+    return // Not every number is Copy: a `bigint` has a destructor.
+        (kind == Bound::Ord && b.kind == Bound::Numeric) ||
+        (kind == Bound::Copy && b.kind == Bound::Word) ||
+        (kind == Bound::Zero && (b.kind == Bound::Numeric || b.kind == Bound::Word)) ||
+        (kind == Bound::Eq &&
+         (b.kind == Bound::Numeric || b.kind == Bound::Ord || b.kind == Bound::Word));
   });
 }
 

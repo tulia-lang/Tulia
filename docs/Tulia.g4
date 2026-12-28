@@ -53,7 +53,7 @@ genericParam
     ;
 
 typeBound
-    : typeRef
+    : typeAtom
     ;
 
 funDecl
@@ -144,7 +144,7 @@ enumVariant
     ;
 
 interfaceDecl
-    : 'interface' ident genericParams? '{' interfaceMethod* '}'
+    : 'interface' ident genericParams? (':' typeBound ('+' typeBound)*)? '{' interfaceMethod* '}'
     ;
 
 interfaceMethod
@@ -169,11 +169,21 @@ constDecl
 // ============================================================================
 
 typeRef
-    : ('*' | '**') 'mut'? typeRef
-    | '[' ']' 'mut'? typeRef
-    | '[' expr ']' typeRef
+    : noArrowTypeAtom ('+' typeAtom)*
+    | directive* 'fun' '(' (typeRef (',' typeRef)* ','?)? ')' '->' typeAtom
+    ;
+
+typeAtom
+    : noArrowTypeAtom
+    | directive* 'fun' '(' (typeRef (',' typeRef)* ','?)? ')' '->' typeAtom
+    ;
+
+noArrowTypeAtom
+    : ('*' | '**') 'mut'? typeAtom
+    | '[' ']' 'mut'? typeAtom
+    | '[' expr ']' typeAtom
     | '(' (typeRef (',' typeRef)* ','?)? ')'
-    | directive* 'fun' '(' (typeRef (',' typeRef)* ','?)? ')' ('->' typeRef)?
+    | directive* 'fun' '(' (typeRef (',' typeRef)* ','?)? ')'
     | qualifiedType
     ;
 
@@ -285,7 +295,7 @@ andExpr
     ;
 
 cmpExpr
-    : bitOrExpr (('==' | '!=' | '<' | '<=' | '>' | '>=' | '<=>') bitOrExpr | 'fits' typeRef)*
+    : bitOrExpr (('==' | '!=' | '<' | '<=' | '>' | '>=' | '<=>') bitOrExpr | 'fits' typeAtom)*
     ;
 
 bitOrExpr
@@ -315,11 +325,11 @@ mulExpr
 // Right-associative exponentiation; a leading sign (`-a ** b`) requires parentheses (P0020).
 powExpr
     : noSignCastExpr ('**' powExpr)?
-    | signUnaryExpr ('as' typeRef)*
+    | signUnaryExpr ('as' typeAtom)*
     ;
 
 noSignCastExpr
-    : noSignUnaryExpr ('as' typeRef)*
+    : noSignUnaryExpr ('as' typeAtom)*
     ;
 
 signUnaryExpr

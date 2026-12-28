@@ -277,6 +277,8 @@ TEST_CASE("build --race tells coroutines apart that take turns on one thread",
     return R"(
 import std.collections;
 struct Count { at: i64; }
+@[coroutines(any)]
+struct Slot { raw: RawPtr; }
 @[unsafe]
 fun add(at: RawPtr) { ptr_write![i64](at, ptr_read![i64](at) + 1); }
 fun deep(n: i64) -> i64 {
@@ -285,9 +287,9 @@ fun deep(n: i64) -> i64 {
     return room[0] + room[7];
 }
 @[unsafe]
-fun work(at: RawPtr, begin: Chan![i64]) {
+fun work(at: Slot, begin: Chan![i64]) {
     _ = <-begin;
-    add(at);
+    add(at.raw);
     _ = deep(20);
     yield;
 }
@@ -298,8 +300,8 @@ fun main() {
     for _ <- 0..3 {
         const begin = Chan![i64](cap: 1500);
         var tasks = collections.Vec![Task![()]]();
-        for i <- 0..1500 { tasks.push(cor work()" +
-           body + R"(, begin.dup())); }
+        for i <- 0..1500 { tasks.push(cor work(Slot.{ raw: )" +
+           body + R"( }, begin.dup())); }
         for i <- 0..1500 { begin <- i; }
         _ = Task.all(move tasks);
     }

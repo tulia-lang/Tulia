@@ -1,0 +1,12 @@
+//@ rule: type.function_coroutines
+interface Tag {
+    fun tag(self: *Self) -> i64;
+}
+
+fun accept_send_fn(_f: (fun(i64) -> i64) + Send) {}
+fun accept_ret_send(_f: fun(i64) -> *(Tag + Send)) {}
+fun main() {
+    const x: i32 = 1;
+    const _y: i64 = x as i64 + 1;
+    accept_send_fn(fun(n: i64) -> i64 { return n + 1; });
+}

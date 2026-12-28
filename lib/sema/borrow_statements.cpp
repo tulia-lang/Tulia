@@ -143,14 +143,14 @@ void BorrowPass::check_sent(const HirExpr* value, const Loans& loans) {
   check_one_coroutine(value->type, loans, value->span);
 }
 
-void BorrowPass::check_one_coroutine(TypeId type, const Loans& loans, source::SourceSpan span) {
-  std::set<TypeId> seen;
-  std::string name = single_coroutine_type(type, seen);
+void BorrowPass::check_one_coroutine(TypeId type, const Loans& loans, source::SourceSpan span,
+                                     bool strict) {
+  std::string name = single_coroutine_type(type, !strict);
   RefTypes refs;
   collect_ref_types(type, refs);
   // What a task itself has was checked where it was started; its result counts.
   add_results_of_tasks(refs);
-  const bool may_hide_values = refs.has_untyped || refs.has_param || hides_captures(refs);
+  const bool may_hide_values = refs.has_untyped || hides_captures(refs);
   for (const Loan& l : loans) {
     if (!name.empty())
       break;
@@ -163,7 +163,7 @@ void BorrowPass::check_one_coroutine(TypeId type, const Loans& loans, source::So
                              target_name(l)),
              span,
              hides_captures(refs)
-                 ? "mark the type of the function '@[coroutines(any)] fun(...)'; what it captured "
+                 ? "write '(fun(...)) + Send' for the function type; what it captured "
                    "is then checked where it is passed in"
                  : "the type does not tell what the value holds; make it where the coroutine "
                    "starts");
@@ -174,14 +174,15 @@ void BorrowPass::check_one_coroutine(TypeId type, const Loans& loans, source::So
     const bool is_interface = std::ranges::any_of(mod_.interfaces, [&](const HirInterface& i) {
       return i.name == name.substr(0, name.find('!'));
     });
+    const bool is_fn = name.starts_with("fun(");
     report(Code::S0043,
            support::format("'{}' belongs to one coroutine and cannot reach "
                            "another",
                            name),
            span,
-           is_interface ? "the interface says nothing about coroutines; mark it "
-                          "'@[coroutines(any)]' if every type that becomes one may "
-                          "go to another"
+           is_interface ? "the interface says nothing about coroutines; write '*(I + Send)' or "
+                          "'Owned![I + Send]', or declare 'interface I: Send'"
+           : is_fn      ? "write '(fun(...)) + Send' for a function type that can cross tasks"
                         : "share a Mutex or atomics through a sync.Arc instead");
   }
 }
@@ -190,9 +191,8 @@ void BorrowPass::check_captures(const HirExpr& function, const Loans& loans) {
   const auto why_not = [&]() -> std::string {
     if (const auto* closure = std::get_if<HirClosure>(&function.kind)) {
       for (const auto& captured : closure->captures) {
-        std::set<TypeId> seen;
         const auto* local = std::get_if<HirLocalRef>(&captured->kind);
-        const std::string name = single_coroutine_type(captured->type, seen);
+        const std::string name = single_coroutine_type(captured->type);
         if (local != nullptr && !name.empty())
           return support::format("captures '{}', and '{}' belongs to one coroutine", local->name,
                                  name);
@@ -292,8 +292,7 @@ bool BorrowPass::value_hides_parts(TypeId type) const {
 }
 
 void BorrowPass::remember_hidden(TypeId type, Loans& loans) {
-  std::set<TypeId> seen;
-  if (!single_coroutine_type(type, seen).empty())
+  if (!single_coroutine_type(type).empty())
     add_loan(loans, new_loan(OriginKind::OneCoroutine, type, false));
   if (drop_uses_references(type, loans))
     add_loan(loans, new_loan(OriginKind::Destructor, type, false));

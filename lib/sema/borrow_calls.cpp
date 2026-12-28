@@ -138,9 +138,9 @@ Loans BorrowPass::eval_kind(const HirExpr& expr, const HirCall& call) {
       check_one_coroutine(v.expr->type, v.loans, v.expr->span);
       check_region_stays(v);
     }
-    // The result leaves the task as well. A lock's guard, for one, belongs to the task that locked.
+    // The result leaves the task as well, so it must be strictly `Send`.
     if (const auto* task = std::get_if<TaskType>(&mod_.types.get(expr.type).kind))
-      check_one_coroutine(task->result, {}, expr.span);
+      check_one_coroutine(task->result, {}, expr.span, /*strict=*/true);
   }
   Loans out;
   if (!holds_reference(expr.type))

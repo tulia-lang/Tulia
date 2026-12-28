@@ -57,7 +57,7 @@ void InterfaceValues::check_fits(const ast::FitsDecl& fits, const std::string& p
   if (bound->kind != Bound::Interface) {
     s.report_once(Code::S0008, "only an interface is fitted with a 'fits' block", fits.iface->span,
                   "the compiler decides by itself which types are "
-                  "'Numeric', 'Ord', 'Eq', 'Hash', 'Copy', 'Word' or 'Zero'");
+                  "'Numeric', 'Ord', 'Eq', 'Hash', 'Copy', 'Send', 'Word' or 'Zero'");
     done();
     return;
   }
@@ -136,7 +136,8 @@ bool InterfaceValues::match_arm(TypeId target, TypeId scrutinee, HirMatchArm& ar
       const TypeId m = ut->members[i];
       const auto& kind = types.get(m).kind;
       if ((std::holds_alternative<StructType>(kind) || std::holds_alternative<EnumType>(kind)) &&
-          Bounds(s).check_bound(m, bound, std::nullopt))
+          Bounds(s).check_bound(m, bound, std::nullopt) &&
+          (!it.is_send || Bounds(s).check_bound(m, Bound{.kind = Bound::Send}, std::nullopt)))
         arm.fitting.emplace_back(static_cast<std::int64_t>(i), m);
     }
     return true;
@@ -167,6 +168,8 @@ bool InterfaceValues::close_any_fits() {
       if (!std::holds_alternative<StructType>(kind) && !std::holds_alternative<EnumType>(kind))
         continue;
       if (!Bounds(s).check_bound(type, bound, std::nullopt))
+        continue;
+      if (it.is_send && !Bounds(s).check_bound(type, Bound{.kind = Bound::Send}, std::nullopt))
         continue;
       if (Bounds(s).is_dup_interface(bound.iface)) {
         const std::string& owner = std::holds_alternative<StructType>(kind)
@@ -224,6 +227,26 @@ std::unique_ptr<HirExpr> InterfaceValues::fits(const ast::CastExpr& e, source::S
   if (Calls(s).names_type(e.operand)) {
     // A type fits or not whatever the program does, so the answer is a constant; in an instance of
     // a generic function, for its arguments.
+    if (const auto* plus = std::get_if<ast::PlusType>(&e.target_type->kind)) {
+      const ast::TypeNode* written = type_written(e.operand);
+      bool ok = false;
+      if (written != nullptr) {
+        const auto& env = *s.cur_type_env_;
+        const TypeId type = s.resolve_type(written, env, s.cur_owner_struct_);
+        if (type != types.error_ty()) {
+          ok = true;
+          for (const ast::TypeNode* p : plus->parts) {
+            const auto b = Bounds(s).resolve_bound(p, env);
+            if (!b || !Bounds(s).check_bound(type, *b, std::nullopt)) {
+              ok = false;
+              break;
+            }
+          }
+        }
+      }
+      return std::make_unique<HirExpr>(
+          HirExpr{.type = types.bool_ty(), .span = span, .kind = HirBoolLit{.value = ok}});
+    }
     const auto test = type_test(e);
     const bool ok = test && Bounds(s).check_bound(test->first, test->second, std::nullopt);
     return std::make_unique<HirExpr>(

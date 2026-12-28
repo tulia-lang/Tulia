@@ -48,6 +48,8 @@ std::optional<Bound::Kind> builtin_bound(std::string_view name) {
     return Bound::Hash;
   if (name == "Copy")
     return Bound::Copy;
+  if (name == "Send")
+    return Bound::Send;
   if (name == "Word")
     return Bound::Word;
   if (name == "Zero")
@@ -121,6 +123,8 @@ bool mentions_generic(const ast::TypeNode* node, const std::set<std::string_view
   }
   if (const auto* ft = std::get_if<ast::FunType>(&node->kind))
     return any(ft->params) || mentions_generic(ft->ret, names);
+  if (const auto* pt = std::get_if<ast::PlusType>(&node->kind))
+    return any(pt->parts);
   if (const auto* tt = std::get_if<ast::TupleType>(&node->kind))
     return any(tt->elems);
   return false;

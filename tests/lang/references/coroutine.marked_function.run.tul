@@ -2,9 +2,9 @@
 // A function that several coroutines may call can be started by whoever gets it.
 import std.collections;
 import std.sync;
-type Handler = @[coroutines(any)] fun(i64) -> i64;
+type Handler = (fun(i64) -> i64) + Send;
 struct Server { handle: Handler; name: String; }
-fun both(f: @[coroutines(any)] fun(i64) -> i64) -> i64 {
+fun both(f: (fun(i64) -> i64) + Send) -> i64 {
     const a = cor f(1);
     const b = cor f(2);
     return wait a + wait b;

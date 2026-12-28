@@ -36,9 +36,9 @@ std::span<ast::GenericParam> Parser::parse_generic_params(ast::BumpArena& arena)
 
     std::vector<const ast::TypeNode*> bounds;
     if (match(lexer::TokenKind::Colon)) {
-      bounds.push_back(parse_type(arena));
+      bounds.push_back(parse_type_atom(arena));
       while (match(lexer::TokenKind::Plus))
-        bounds.push_back(parse_type(arena));
+        bounds.push_back(parse_type_atom(arena));
     }
 
     params.push_back(ast::GenericParam{
@@ -76,6 +76,29 @@ std::span<const ast::TypeNode*> Parser::parse_generic_args(ast::BumpArena& arena
 }
 
 const ast::TypeNode* Parser::parse_type(ast::BumpArena& arena) {
+  bool parenthesized = false;
+  const ast::TypeNode* first = parse_type_atom(arena, &parenthesized);
+  if (!check(lexer::TokenKind::Plus))
+    return first;
+  if (!parenthesized) {
+    if (const auto* ft = std::get_if<ast::FunType>(&first->kind);
+        ft != nullptr && ft->ret != nullptr) {
+      fail(Code::P0020, "'fun(...) -> R + ...' is ambiguous",
+           merge_span(first->span.start, peek().span),
+           "write '(fun(...) -> R) + Send' for a Send function, or 'fun(...) -> (R + Send)' for "
+           "its return type");
+    }
+  }
+  std::vector<const ast::TypeNode*> parts{first};
+  while (match(lexer::TokenKind::Plus))
+    parts.push_back(parse_type_atom(arena));
+  return arena.make<ast::TypeNode>(ast::TypeNode{
+      .span = merge_span(first->span.start, parts.back()->span),
+      .kind = ast::PlusType{.parts = arena.alloc_span(parts)},
+  });
+}
+
+const ast::TypeNode* Parser::parse_type_atom(ast::BumpArena& arena, bool* was_parenthesized) {
   const Nesting level(*this);
   const auto start = peek().span.start;
 
@@ -83,7 +106,7 @@ const ast::TypeNode* Parser::parse_type(ast::BumpArena& arena) {
   const bool is_double = match(lexer::TokenKind::StarStar);
   if (is_double || match(lexer::TokenKind::Star)) {
     const bool is_mut = match(lexer::TokenKind::KwMut);
-    const ast::TypeNode* pointee = parse_type(arena);
+    const ast::TypeNode* pointee = parse_type_atom(arena);
     const auto span = merge_span(start, pointee->span);
     const auto* pointer = arena.make<ast::TypeNode>(ast::TypeNode{
         .span = span,
@@ -100,7 +123,7 @@ const ast::TypeNode* Parser::parse_type(ast::BumpArena& arena) {
   if (match(lexer::TokenKind::LBracket)) {
     if (match(lexer::TokenKind::RBracket)) {
       const bool is_mut = match(lexer::TokenKind::KwMut);
-      const ast::TypeNode* elem = parse_type(arena);
+      const ast::TypeNode* elem = parse_type_atom(arena);
       return arena.make<ast::TypeNode>(ast::TypeNode{
           .span = merge_span(start, elem->span),
           .kind = ast::SliceType{.elem = elem, .is_mut = is_mut},
@@ -108,7 +131,7 @@ const ast::TypeNode* Parser::parse_type(ast::BumpArena& arena) {
     }
     const ast::Expr* length = parse_expr(arena);
     expect(lexer::TokenKind::RBracket, "']' after array length");
-    const ast::TypeNode* elem = parse_type(arena);
+    const ast::TypeNode* elem = parse_type_atom(arena);
     return arena.make<ast::TypeNode>(ast::TypeNode{
         .span = merge_span(start, elem->span),
         .kind = ast::ArrayType{.length = length, .elem = elem},
@@ -125,8 +148,11 @@ const ast::TypeNode* Parser::parse_type(ast::BumpArena& arena) {
       had_comma = true;
     }
     expect(lexer::TokenKind::RParen, "')' closing tuple type");
-    if (elems.size() == 1 && !had_comma)
+    if (elems.size() == 1 && !had_comma) {
+      if (was_parenthesized != nullptr)
+        *was_parenthesized = true;
       return elems[0];
+    }
     return arena.make<ast::TypeNode>(ast::TypeNode{
         .span = merge_span(start, previous().span),
         .kind = ast::TupleType{.elems = arena.alloc_span(elems)},
@@ -151,7 +177,7 @@ const ast::TypeNode* Parser::parse_type(ast::BumpArena& arena) {
     expect(lexer::TokenKind::RParen, "')' closing function type parameters");
     const ast::TypeNode* ret = nullptr;
     if (match(lexer::TokenKind::Arrow))
-      ret = parse_type(arena);
+      ret = parse_type_atom(arena);
     return arena.make<ast::TypeNode>(ast::TypeNode{
         .span = merge_span(start, previous().span),
         .kind = ast::FunType{.params = arena.alloc_span(params), .ret = ret, .attrs = marks},

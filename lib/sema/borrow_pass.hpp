@@ -5,6 +5,7 @@
 #define TULIA_LIB_SEMA_BORROW_PASS_HPP
 
 #include "borrow_state.hpp"
+#include "send_check.hpp"
 
 #include "tulia/diag/diagnostic.hpp"
 #include "tulia/hir/expressions.hpp"
@@ -228,9 +229,12 @@ private:
   /// @param span Where it is stored.
   void check_kept(const Loan& place, const Loans& value, source::SourceSpan span);
 
-  /// @brief Finds a cell or `Rc` reachable from a value of type @p id, through pointers too;
+  /// @brief Finds a non-`Send` part reachable from a value of type @p id, through pointers too;
   ///        returns its name, or an empty string.
-  [[nodiscard]] std::string single_coroutine_type(TypeId id, std::set<TypeId>& seen) const;
+  /// @param id Type to inspect.
+  /// @param allow_loan_tracked_opaque Whether plain `fun`/`Any` are deferred to loan tracking.
+  [[nodiscard]] std::string single_coroutine_type(TypeId id,
+                                                  bool allow_loan_tracked_opaque = true) const;
 
   /// @brief Rejects references in a value that another coroutine receives.
   void check_sendable(const Loans& loans, source::SourceSpan span, std::string_view what);
@@ -249,17 +253,19 @@ private:
   /// @param type Type of the value.
   /// @param loans Its loans.
   /// @param span Where it is passed on.
-  void check_one_coroutine(TypeId type, const Loans& loans, source::SourceSpan span);
+  /// @param strict When `true`, require strict `Send` (e.g. for task results).
+  void check_one_coroutine(TypeId type, const Loans& loans, source::SourceSpan span,
+                           bool strict = false);
 
   /// @brief Reports what keeps a function from being called by several coroutines (`S0043`), where
-  ///        it becomes an `@[coroutines(any)] fun(...)`.
-  /// @param function The function value without the mark.
+  ///        it becomes a `(fun(...)) + Send`.
+  /// @param function The function value without `+ Send`.
   /// @param loans What it refers to.
   void check_captures(const HirExpr& function, const Loans& loans);
 
   /// @brief Tests whether a function type among @p refs does not tell what its values captured.
   /// @param refs Types that a value holds.
-  /// @return `false` if each is marked `@[coroutines(any)]`.
+  /// @return `false` if each is `Send`.
   [[nodiscard]] bool hides_captures(const RefTypes& refs) const;
 
   /// @brief Rejects a task's argument through which the task could allocate in a region of this
@@ -645,6 +651,7 @@ private:
   std::vector<Loans*> pending_;   ///< Loans not yet stored in a variable.
   std::uint32_t next_temp_ = 0;
   mutable std::map<TypeId, std::vector<TypeId>> cells_in_; ///< Answers of cells_in().
+  mutable SendCheckCache send_cache_;                      ///< Memoized `Send` checks.
   /// The value that a variable is made to point at, before it is evaluated.
   const HirExpr* block_lived_ = nullptr;
   LocalId kept_for_ = 0; ///< The variable.

@@ -128,7 +128,7 @@ struct FunctionType {
   TypeId ret = kInvalidTypeId; ///< Return type.
   bool allocates = false;      ///< `true` when receiving an implicit active `Region*`.
   bool is_suspending = false;  ///< `true` when dual `$sync`/`$coro` lowering applies.
-  /// Marked `@[coroutines(any)]`: several coroutines may call it at the same time.
+  /// Marked `+ Send`: several coroutines may call it at the same time.
   bool is_sendable = false;
 };
 
@@ -152,16 +152,30 @@ struct EnumType {
   Origin origin = {};        ///< What it is an instance of.
 };
 
-/// @brief A value of any type that has the methods of an interface.
+/// @brief One interface (with its generic arguments) inside an `InterfaceType`.
+struct InterfaceEntry {
+  std::uint32_t iface_id = 0;    ///< Index into `HirModule::interfaces`.
+  std::string name;              ///< Canonical interface name.
+  std::vector<TypeId> args = {}; ///< Generic arguments, as in `Sink![i64]`.
+
+  /// @brief Structural equality for canonical deduplication.
+  /// @return `true` when both entries name the same interface and type arguments.
+  bool operator==(const InterfaceEntry&) const = default;
+};
+
+/// @brief A value of any type that has the methods of one or more interfaces.
 ///
 /// Nothing has this type itself, only what leads to such a value: a `*Shape`, which is an address
 /// and a table of methods, or an `Owned![Shape]`.
 struct InterfaceType {
-  std::uint32_t iface_id = 0;    ///< Index into `HirModule::interfaces`.
-  std::string name;              ///< Canonical interface name.
-  std::vector<TypeId> args = {}; ///< Generic arguments, as in `Sink![i64]`.
+  std::uint32_t iface_id = 0;            ///< Primary index into `HirModule::interfaces`.
+  std::string name;                      ///< Primary canonical interface name.
+  std::vector<TypeId> args = {};         ///< Primary generic arguments, as in `Sink![i64]`.
+  std::vector<InterfaceEntry> entries{}; ///< Canonical sorted set of interfaces.
   /// What `Self` is in the interface itself: the type that has the methods.
   bool is_self = false;
+  /// `true` when `+ Send` is required on this interface value.
+  bool is_send = false;
 };
 
 /// @brief Uninstantiated generic type parameter placeholder.
@@ -428,9 +442,11 @@ public:
   /// @param name Canonical interface name.
   /// @param args Generic arguments.
   /// @param is_self Whether it is `Self` in the interface.
+  /// @param is_send Whether `+ Send` is required on this interface value.
   /// @return Interned TypeId.
   [[nodiscard]] TypeId intern_interface(std::uint32_t iface_id, std::string name,
-                                        std::vector<TypeId> args = {}, bool is_self = false);
+                                        std::vector<TypeId> args = {}, bool is_self = false,
+                                        bool is_send = false);
 
   /// @brief Interns a generic type parameter placeholder.
   /// @param name Parameter identifier.

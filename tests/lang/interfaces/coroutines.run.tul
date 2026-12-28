@@ -1,7 +1,6 @@
 //@ rule: interface.coroutines
 import std.core;
-@[coroutines(any)]
-interface Job { fun run(self: *Self) -> i64; }
+interface Job: Send { fun run(self: *Self) -> i64; }
 interface Local { fun run(self: *Self) -> i64; }
 struct Add { a: i64; name: String; fun run(self: *Self) -> i64 { return self.a + self.name.len() as i64; } }
 struct Count { n: core.Rc![i64]; fun run(self: *Self) -> i64 { return self.n.*; } }

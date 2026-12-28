@@ -1,0 +1,36 @@
+//@ rule: ref.coroutine
+import std.collections;
+import std.core;
+
+interface Work {
+    fun run(self: *Self) -> i64;
+}
+
+struct Item {
+    n: i64;
+    fun run(self: *Self) -> i64 { return self.n; }
+}
+
+struct BoxAny { a: Any; }
+
+fun ret_any() -> Any { return 1; }
+fun ret_fun() -> fun() -> () { return fun() {}; }
+fun ret_iface() -> core.Owned![Work] { return core.Owned(Item.{ n: 1 }) as core.Owned![Work]; }
+fun ret_struct_any() -> BoxAny { return BoxAny.{ a: 1 }; }
+fun ret_vec_any() -> collections.Vec![Any] { return collections.Vec![Any](); }
+fun ret_opt_fun() -> Option![fun() -> ()] { return Option.None; }
+
+fun main() {
+    const t1 = cor ret_any(); //~ S0043
+    const t2 = cor ret_fun(); //~ S0043
+    const t3 = cor ret_iface(); //~ S0043
+    const t4 = cor ret_struct_any(); //~ S0043
+    const t5 = cor ret_vec_any(); //~ S0043
+    const t6 = cor ret_opt_fun(); //~ S0043
+    _ = wait t1;
+    _ = wait t2;
+    _ = wait t3;
+    _ = wait t4;
+    _ = wait t5;
+    _ = wait t6;
+}

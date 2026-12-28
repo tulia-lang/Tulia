@@ -1,0 +1,22 @@
+//@ rule: ref.coroutine
+import std.core;
+
+interface Work {
+    fun run(self: *Self) -> i64;
+}
+
+struct Item {
+    n: i64;
+    fun run(self: *Self) -> i64 { return self.n; }
+}
+
+fun ret_send_fn() -> (fun() -> i64) + Send { return fun() -> i64 { return 7; }; }
+fun ret_send_iface() -> core.Owned![Work + Send] {
+    return core.Owned(Item.{ n: 8 }) as core.Owned![Work + Send];
+}
+
+fun main() {
+    const f = wait cor ret_send_fn();
+    const w = wait cor ret_send_iface();
+    println(f() + w.run());
+}
