@@ -8,6 +8,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <ostream>
 #include <string>
 #include <string_view>
@@ -25,13 +27,23 @@ enum class DiagnosticSeverity : std::uint8_t {
   Error,   ///< Compilation-halting error.
 };
 
+/// @brief Secondary source location or informational note attached to a Diagnostic.
+struct RelatedSpan {
+  std::optional<source::SourceSpan> span; ///< Optional source span; omit for spanless notes.
+  std::string message;                    ///< Concise lowercase label or explanation.
+};
+
+/// @brief Resolves a `SourceLocation::file` id to its SourceBuffer, or returns `nullptr`.
+using SourceLookup = std::function<const source::SourceBuffer*(std::uint32_t)>;
+
 /// @brief Structured compiler diagnostic anchored to a source span.
 struct Diagnostic {
   DiagnosticSeverity severity = DiagnosticSeverity::Error; ///< Severity level.
   Code code;                                               ///< What was found, e.g. `Code::L0001`.
-  std::string message;     ///< Primary human-readable error message.
-  source::SourceSpan span; ///< Offending source span to highlight.
-  std::string hint;        ///< Optional actionable remediation hint.
+  std::string message;              ///< Primary human-readable error message.
+  source::SourceSpan span;          ///< Offending source span to highlight.
+  std::string hint;                 ///< Optional actionable remediation hint.
+  std::vector<RelatedSpan> related; ///< Optional secondary spans and notes.
 };
 
 /// @brief Accumulates compiler diagnostics without writing directly to I/O streams.
@@ -102,14 +114,18 @@ private:
 /// @param source SourceBuffer containing the offending lines.
 /// @param out Destination output stream.
 /// @param context_lines Number of surrounding lines printed before and after the error line.
+/// @param lookup_source Optional resolver for secondary spans that belong to another file.
 void render_diagnostic(const Diagnostic& diag, const source::SourceBuffer& source,
-                       std::ostream& out, std::size_t context_lines = 1);
+                       std::ostream& out, std::size_t context_lines = 1,
+                       const SourceLookup& lookup_source = {});
 
 /// @brief Writes a diagnostic on one line: `file:line:col: error[S0041]: text`.
 /// @param diag Diagnostic to format.
 /// @param source File it belongs to.
 /// @param out Destination output stream.
-void render_short(const Diagnostic& diag, const source::SourceBuffer& source, std::ostream& out);
+/// @param lookup_source Optional resolver for secondary spans that belong to another file.
+void render_short(const Diagnostic& diag, const source::SourceBuffer& source, std::ostream& out,
+                  const SourceLookup& lookup_source = {});
 
 /// @brief How diagnostics are printed.
 enum class ErrorFormat : std::uint8_t {
