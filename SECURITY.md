@@ -22,7 +22,7 @@ A compiler that stops with an error or crashes on odd source text is an ordinary
 
 ## Versions
 
-There are no releases yet. Fixes go to `main`. When there are, the newest one gets fixes.
+Tulia is pre-1.0 (`0.1.x`). Security fixes land on `main` and are included in the newest `0.x` release.
 
 ## What happens then
 

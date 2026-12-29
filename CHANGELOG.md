@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to Tulia are listed in this file.
+
+The compiler, language, and standard library share a single version number. Before `1.0.0`, any `0.x` release may change the language or standard library; each entry explains what changed and how to adapt. Compiled `.tulia.mod` files and build caches are valid only for the exact `tulia` version and commit that produced them.
+
+## Unreleased
+
+### New
+
+- Nothing yet.
+
+### Changed
+
+- Nothing yet.
+
+### Fixed
+
+- Nothing yet.
+
+## 0.1.0
+
+First versioned release of Tulia.
+
+### New
+
+- **Language**: static types with local inference, ownership and borrow checks without a garbage collector, `region` arenas, structs, enums, interfaces, multi-interface values (`Owned![A + B]`, `*(A + B)`), `Send` checking, owned values in `Any` (`Any + Send` included), generics, operators, `...` variadic parameters, `1..512`-bit integers, arbitrary-precision math (`bigint`, `bigrat`, `bigfloat`), and pattern matching.
+- **Concurrency runtime**: lightweight coroutines (`cor` / `wait`), channels, `select ... after`, locks, timers, child processes, deadlock detection, and a simulated scheduler for deterministic testing.
+- **Standard library (`std`)**: core types (`Option`, `Result`, `Ordering`, `FmtBuf`), collections, text and UTF-8 handling, paths, filesystem, processes, time, JSON, cryptography, and TCP/UDP networking (`std.net`).
+- **Compiler and CLI (`tulia`)**: `run`, `build`, `check`, `test`, `explain`, `cache`, `help`, incremental module caching with ThinLTO for optimized builds, `--asan` and `--race` sanitizers, cross-compilation via `--target`, and `tulia.toml` profiles (`dev`, `release`, custom).
+- **Live REPL (`tulia repl`)**: persistent session process keeping variables across lines, clean trap recovery, live function and type replacement, `@forget`, background tasks with Ctrl-C cancellation, `@tasks`, and `@cancel`.
+- **Versions and manifests**: `tulia = "0.1"` (or `"0.1.2"`) under `[package]` in `tulia.toml` to declare the release a project or dependency was written for; `--version` and `--version --verbose` (`-vV`) printing version, git commit, commit date, dirty state, and host triple.
+- **Release archives**: Linux x86-64 and ARM64 archive workflow (`.github/workflows/release.yml`) and packaging script (`scripts/package_release.sh`) producing relocatable archives with bundled `libLLVM`, licence texts, and SHA-256 checksums.
+- **Documentation and contributor guides**: guide chapters, language reference, error reference (`tulia explain`), compiler architecture notes, `README.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, and `docs/compiler/releasing.md`.
+
+### Changed
+
+- Version numbering starts at `0.1.0` (replacing the untagged `0.2.0` placeholder in `CMakeLists.txt`).
+- `.tulia.mod` binary format restarts at version `1` with a new file magic. Legacy pre-0.1 `.tulia.mod` files are recognized and rebuilt transparently from source. `tulia.lock` remains at version `1`.
+- Removed the unused `edition` key from `[package]` in `tulia.toml`; unknown keys under `[package]` are now errors (matching `[cache]`).
+- Build cache compiler identity now includes the embedded git commit and dirty state so development builds do not reuse stale cached modules across commits.
+
+### Fixed
+
+- Projects and dependencies that declare a newer `tulia` version in `tulia.toml` now fail clearly before compilation begins instead of reporting confusing downstream errors.
