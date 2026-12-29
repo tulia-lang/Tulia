@@ -18,6 +18,7 @@
 #include "tulia/support/format.hpp"
 #include "tulia/support/target_features.hpp"
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <optional>
