@@ -6,14 +6,14 @@
 #   should be installed via your OS package manager for ABI compatibility.
 
 [tools]
-cmake = "4.2"
-ninja = "1.12"
+cmake = "4.5"
+ninja = "1.13"
 ruff = "0.17.8" # formats Python; above python, whose own programs would hide it
 python = "3"
 
 # Format the code and look for mistakes; pinned because another version decides differently
 uv = "0.14"                        # installs those named pipx:, which are programs from PyPI
-"pipx:clang-format" = "21.1.8"
+"pipx:clang-format" = "23.1.8"
 "pipx:clang-tidy" = "23.1.8"
 "pipx:gersemi" = "0.30.0"          # CMake
 actionlint = "1.7.12"              # GitHub workflows

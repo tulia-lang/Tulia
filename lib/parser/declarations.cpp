@@ -409,10 +409,10 @@ std::string_view Parser::parse_operator() {
                            symbol.kind == Greater || symbol.kind == GreaterEqual;
   fail(Code::P0018, "a type cannot define this operator", symbol.span,
        symbol.kind == BangEqual ? "define '==', and '!=' is its opposite"
-       : is_compared            ? "define '<=>', which says how two values are ordered"
-                                : "a type can define '== <=> + - * / % & | ^ << >> ~', the "
-                                  "forms with '=' such as '+=', '[]', '[]mut', '[..]', '[..]mut', "
-                                  "'deref', 'deref_mut', 'iter', 'iter_move', 'hash', and 'borrow'");
+       : is_compared ? "define '<=>', which says how two values are ordered"
+                     : "a type can define '== <=> + - * / % & | ^ << >> ~', the "
+                       "forms with '=' such as '+=', '[]', '[]mut', '[..]', '[..]mut', "
+                       "'deref', 'deref_mut', 'iter', 'iter_move', 'hash', and 'borrow'");
   return "op ?";
 }
 
