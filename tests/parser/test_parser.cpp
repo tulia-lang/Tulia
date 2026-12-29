@@ -173,7 +173,7 @@ TEST_CASE("Module manifest parser and acyclic import DAG detector work accuratel
 # Project manifest
 [package]
 name = "demo_app"
-edition = "2026"
+tulia = "0.1"
 entry = "src"
 
 [paths]
@@ -185,7 +185,8 @@ math = "0.1.0"
   auto m = parse_manifest(toml);
   REQUIRE(m.has_value());
   CHECK(m->package_name == "demo_app");
-  CHECK(m->edition == "2026");
+  REQUIRE(m->tulia_version.has_value());
+  CHECK(m->tulia_version->to_string() == "0.1");
   REQUIRE(m->search_paths.size() == 2);
   CHECK(m->deps["math"] == "0.1.0");
 
@@ -270,6 +271,111 @@ deps = ["acme_crypto"]
   auto r_pkg = resolve_import_directory("acme_crypto", cfg);
   REQUIRE(r_pkg.has_value());
   CHECK(fs::equivalent(*r_pkg, tmp / "proj/.tulia/vendor/acme_crypto-0.4.1/src"));
+
+  fs::remove_all(tmp, ec);
+}
+
+TEST_CASE("Tulia version parsing, manifest keys, and dependency version checks",
+          "[module][version]") {
+  const auto v01 = parse_tulia_version("0.1");
+  REQUIRE(v01.has_value());
+  CHECK(v01->to_string() == "0.1");
+  const auto v012 = parse_tulia_version("0.1.2");
+  REQUIRE(v012.has_value());
+  CHECK(v012->to_string() == "0.1.2");
+  const auto v09 = parse_tulia_version("0.9");
+  const auto v010 = parse_tulia_version("0.10");
+  const auto v10 = parse_tulia_version("1.0");
+  REQUIRE(v09.has_value());
+  REQUIRE(v010.has_value());
+  REQUIRE(v10.has_value());
+  CHECK(*v010 > *v09);
+  CHECK(*v012 > *v01);
+  CHECK(*v10 > *v010);
+  CHECK(is_compiler_older(*v01, *v012));
+  CHECK_FALSE(is_compiler_older(*v012, *v01));
+  CHECK(is_newer_breaking_release(*v010, *v09));
+  CHECK_FALSE(is_newer_breaking_release(*v012, *v01));
+  CHECK_FALSE(is_newer_breaking_release(*parse_tulia_version("1.2"), *v10));
+
+  for (const std::string_view bad :
+       {"", "0", "one", "0.1.2.3", "01.2", "0.1a", ".1", "0.1.", "0..1"}) {
+    INFO(bad);
+    CHECK_FALSE(parse_tulia_version(bad).has_value());
+  }
+
+  // `edition` is refused with a hint to use `tulia`.
+  const auto ed = parse_manifest("[package]\nname = \"p\"\nedition = \"2026\"\n");
+  REQUIRE_FALSE(ed.has_value());
+  CHECK(ed.error().contains("tulia.toml:3:"));
+  CHECK(ed.error().contains("edition"));
+  CHECK(ed.error().contains("tulia"));
+
+  // Unknown keys under `[package]` are refused with line number and suggestion.
+  const auto unk = parse_manifest("[package]\nname = \"p\"\ntulai = \"0.1\"\n");
+  REQUIRE_FALSE(unk.has_value());
+  CHECK(unk.error().contains("tulia.toml:3:"));
+  CHECK(unk.error().contains("did you mean 'tulia'"));
+
+  // Malformed `tulia` version reports line number.
+  const auto mal = parse_manifest("[package]\nname = \"p\"\ntulia = \"one\"\n");
+  REQUIRE_FALSE(mal.has_value());
+  CHECK(mal.error().contains("tulia.toml:3:"));
+
+  namespace fs = std::filesystem;
+  const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_version_check_test");
+  std::error_code ec;
+  fs::remove_all(tmp, ec);
+  fs::create_directories(tmp / "deps/newdep/src", ec);
+  fs::create_directories(tmp / "deps/olddep", ec);
+  {
+    std::ofstream(tmp / "deps/newdep/tulia.toml") << "[package]\nname = \"newdep\"\n"
+                                                  << "tulia = \"0.2\"\n";
+    std::ofstream(tmp / "deps/olddep/tulia.toml") << "[package]\nname = \"olddep\"\n"
+                                                  << "tulia = \"0.1\"\n";
+  }
+
+  ModuleSearchConfig cfg;
+  cfg.project_root = tmp;
+  cfg.manifest = *parse_manifest("[package]\nname = \"app\"\ntulia = \"0.1\"\n");
+
+  // Equal compiler version succeeds with no older-manifest notice.
+  const auto eq = check_manifest_versions(cfg, *parse_tulia_version("0.1.0"));
+  REQUIRE(eq.has_value());
+  CHECK(eq->empty());
+
+  // Older compiler refuses root project with both versions.
+  cfg.manifest = *parse_manifest("[package]\nname = \"app\"\ntulia = \"0.2\"\n");
+  const auto older_root = check_manifest_versions(cfg, *parse_tulia_version("0.1.0"));
+  REQUIRE_FALSE(older_root.has_value());
+  CHECK(older_root.error().contains("0.2"));
+  CHECK(older_root.error().contains("0.1"));
+
+  // Newer pre-1.0 compiler records a notice for the root project.
+  cfg.manifest = *parse_manifest("[package]\nname = \"app\"\ntulia = \"0.1\"\n");
+  const auto newer_root = check_manifest_versions(cfg, *parse_tulia_version("0.2.0"));
+  REQUIRE(newer_root.has_value());
+  REQUIRE(newer_root->size() == 1);
+  CHECK(newer_root->front().package_name.empty());
+  CHECK(newer_root->front().required.to_string() == "0.1");
+
+  // Dependency manifest discovered above `src/` refuses an older compiler and names the dep.
+  cfg.lockfile.packages.push_back(
+      LockPackage{.name = "newdep", .version = "1.0.0", .root = "deps/newdep/src", .deps = {}});
+  const auto older_dep = check_manifest_versions(cfg, *parse_tulia_version("0.1.0"));
+  REQUIRE_FALSE(older_dep.has_value());
+  CHECK(older_dep.error().contains("newdep"));
+  CHECK(older_dep.error().contains("0.2"));
+  CHECK(older_dep.error().contains("0.1"));
+
+  // Dependency manifest discovered directly in package root yields a notice on newer 0.x.
+  cfg.lockfile.packages.clear();
+  cfg.lockfile.packages.push_back(
+      LockPackage{.name = "olddep", .version = "1.0.0", .root = "deps/olddep", .deps = {}});
+  const auto newer_dep = check_manifest_versions(cfg, *parse_tulia_version("0.2.0"));
+  REQUIRE(newer_dep.has_value());
+  REQUIRE(newer_dep->size() == 2);
+  CHECK(newer_dep->at(1).package_name == "olddep");
 
   fs::remove_all(tmp, ec);
 }

@@ -165,12 +165,29 @@ std::expected<Manifest, std::string> parse_manifest(std::string_view content) {
           if (!str) {
             return std::unexpected(support::format("tulia.toml:{}: {}", line_no, str.error()));
           }
-          if (key == "name")
+          if (key == "name") {
             manifest.package_name = *str;
-          else if (key == "edition")
-            manifest.edition = *str;
-          else if (key == "entry")
+          } else if (key == "tulia") {
+            auto ver = parse_tulia_version(*str);
+            if (!ver) {
+              return std::unexpected(support::format(
+                  "tulia.toml:{}: invalid 'tulia' version '{}': {}", line_no, *str, ver.error()));
+            }
+            manifest.tulia_version = *ver;
+          } else if (key == "entry") {
             manifest.entry = *str;
+          } else if (key == "edition") {
+            return std::unexpected(support::format(
+                "tulia.toml:{}: [package] 'edition' was removed; use 'tulia = \"0.1\"' instead",
+                line_no));
+          } else {
+            support::Closest near(key);
+            for (const std::string_view known : {"name", "tulia", "entry"})
+              near.offer(known);
+            const std::string hint = near.hint();
+            return std::unexpected(support::format("tulia.toml:{}: [package] has no key '{}'{}{}",
+                                                   line_no, key, hint.empty() ? "" : "; ", hint));
+          }
         } else if (section == "paths" && key == "roots") {
           auto arr = parse_string_array(val);
           if (!arr) {

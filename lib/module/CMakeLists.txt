@@ -1,4 +1,12 @@
-add_library(tulia_module STATIC lockfile.cpp manifest.cpp module_graph.cpp tulia_mod_io.cpp)
+add_library(
+    tulia_module
+    STATIC
+    lockfile.cpp
+    manifest.cpp
+    module_graph.cpp
+    tulia_mod_io.cpp
+    version.cpp
+)
 
 target_include_directories(tulia_module PUBLIC "${PROJECT_SOURCE_DIR}/include")
 

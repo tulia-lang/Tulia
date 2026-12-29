@@ -4,6 +4,8 @@
 #ifndef TULIA_MODULE_MANIFEST_HPP
 #define TULIA_MODULE_MANIFEST_HPP
 
+#include "tulia/module/version.hpp"
+
 #include <expected>
 #include <filesystem>
 #include <map>
@@ -27,8 +29,9 @@ struct BuildSettings {
 
 /// @brief Parsed contents of a `tulia.toml` workspace/package manifest.
 struct Manifest {
-  std::string package_name;     ///< `[package] name` identifier.
-  std::string edition = "2026"; ///< Toolchain language edition.
+  std::string package_name; ///< `[package] name` identifier.
+  /// Optional `[package] tulia` version the project was written for (e.g. `"0.1"` or `"0.1.2"`).
+  std::optional<TuliaVersion> tulia_version;
   /// `[package] entry`: the program or its directory, relative to the manifest; empty for none.
   std::string entry;
   std::vector<std::string> search_paths;   ///< `[paths] roots = [...]` module search roots.
