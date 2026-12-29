@@ -47,6 +47,8 @@ std::string source_name(std::string_view symbol) {
     symbol.remove_prefix(2);
   if (symbol == "__tulia_main") // The program's `main`, beside the C entry.
     return "main";
+  if (symbol.starts_with("__repl_line_"))
+    return "input " + std::string(symbol.substr(12));
   std::string out;
   std::size_t start = 0;
   while (start <= symbol.size()) {

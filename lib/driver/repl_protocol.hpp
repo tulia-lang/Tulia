@@ -14,17 +14,18 @@
 
 namespace tulia::driver::repl {
 
-/// @brief Wire message tag for compiler ↔ session IPC frames.
+/// @brief Wire message tag for compiler <-> session IPC frames.
 enum class MsgKind : std::uint8_t {
-  AllocSlot = 1,     ///< Parent → Child: allocate fixed heap storage & bind symbols.
-  LoadObject = 2,    ///< Parent → Child: load an in-memory `.o` buffer into `LLJIT`.
-  BindSlotDtor = 3,  ///< Parent → Child: attach a JIT destructor symbol to an allocated slot.
-  RunLine = 4,       ///< Parent → Child: execute a compiled line entry on the `Scheduler`.
-  Shutdown = 5,      ///< Parent → Child: run reverse-order destructors and exit cleanly.
-  Ok = 100,          ///< Child → Parent: request succeeded with no payload.
-  Err = 101,         ///< Child → Parent: request failed with an error string.
-  LineResult = 102,  ///< Child → Parent: line completed with status and optional display text.
-  ShutdownAck = 103, ///< Child → Parent: all destructors finished and session is exiting.
+  AllocSlot = 1,     ///< Parent -> Child: allocate fixed heap storage & bind symbols.
+  LoadObject = 2,    ///< Parent -> Child: load an in-memory `.o` buffer into `LLJIT`.
+  BindSlotDtor = 3,  ///< Parent -> Child: attach a JIT destructor symbol to an allocated slot.
+  RunLine = 4,       ///< Parent -> Child: execute a compiled line entry on the `Scheduler`.
+  Shutdown = 5,      ///< Parent -> Child: run reverse-order destructors and exit cleanly.
+  DropSlot = 6,      ///< Parent -> Child: immediately run a single slot's destructor and mark dead.
+  Ok = 100,          ///< Child -> Parent: request succeeded with no payload.
+  Err = 101,         ///< Child -> Parent: request failed with an error string.
+  LineResult = 102,  ///< Child -> Parent: line completed with status and optional display text.
+  ShutdownAck = 103, ///< Child -> Parent: all destructors finished and session is exiting.
 };
 
 /// @brief One decoded IPC frame.

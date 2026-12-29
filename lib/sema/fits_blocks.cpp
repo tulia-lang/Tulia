@@ -11,6 +11,7 @@
 #include "tulia/ast/types.hpp"
 #include "tulia/diag/codes.hpp"
 #include "tulia/hir/expressions.hpp"
+#include "tulia/hir/interface_set.hpp"
 #include "tulia/support/format.hpp"
 
 #include <algorithm>
@@ -122,8 +123,6 @@ bool InterfaceValues::match_arm(TypeId target, TypeId scrutinee, HirMatchArm& ar
   }
   const TypeId iface = pointer->pointee;
   const auto& it = std::get<InterfaceType>(types.get(iface).kind);
-  const Bound bound{
-      .kind = Bound::Interface, .iface = s.interface_name_to_type_.at(it.name), .args = it.args};
   arm.is_type_match = true;
   arm.match_type = target;
   arm.by_interface = iface;
@@ -132,12 +131,23 @@ bool InterfaceValues::match_arm(TypeId target, TypeId scrutinee, HirMatchArm& ar
     return true;
   }
   if (const auto* ut = std::get_if<UnionType>(&types.get(scrutinee).kind)) {
+    const bool needs_send = interface_type_is_send(s.mod_, it);
     for (std::size_t i = 0; i < ut->members.size(); ++i) {
       const TypeId m = ut->members[i];
       const auto& kind = types.get(m).kind;
-      if ((std::holds_alternative<StructType>(kind) || std::holds_alternative<EnumType>(kind)) &&
-          Bounds(s).check_bound(m, bound, std::nullopt) &&
-          (!it.is_send || Bounds(s).check_bound(m, Bound{.kind = Bound::Send}, std::nullopt)))
+      if (!std::holds_alternative<StructType>(kind) && !std::holds_alternative<EnumType>(kind))
+        continue;
+      bool fits_all =
+          !needs_send || Bounds(s).check_bound(m, Bound{.kind = Bound::Send}, std::nullopt);
+      for (const InterfaceEntry& entry : it.entries) {
+        if (!fits_all)
+          break;
+        const Bound bound{.kind = Bound::Interface,
+                          .iface = s.interface_name_to_type_.at(entry.name),
+                          .args = entry.args};
+        fits_all = Bounds(s).check_bound(m, bound, std::nullopt);
+      }
+      if (fits_all)
         arm.fitting.emplace_back(static_cast<std::int64_t>(i), m);
     }
     return true;
@@ -158,25 +168,37 @@ bool InterfaceValues::close_any_fits() {
   const auto ifaces = s.matched_ifaces_;
   const auto sources = s.any_sources_;
   for (const TypeId iface : ifaces) {
-    const auto& it = std::get<InterfaceType>(types.get(iface).kind);
-    const Bound bound{
-        .kind = Bound::Interface, .iface = s.interface_name_to_type_.at(it.name), .args = it.args};
+    const auto it = std::get<InterfaceType>(types.get(iface).kind);
+    const bool needs_send = interface_type_is_send(s.mod_, it);
     for (const TypeId type : sources) {
       if (!s.any_fits_decided_.emplace(iface, type).second)
         continue;
       const auto& kind = types.get(type).kind;
       if (!std::holds_alternative<StructType>(kind) && !std::holds_alternative<EnumType>(kind))
         continue;
-      if (!Bounds(s).check_bound(type, bound, std::nullopt))
+      if (needs_send && !Bounds(s).check_bound(type, Bound{.kind = Bound::Send}, std::nullopt))
         continue;
-      if (it.is_send && !Bounds(s).check_bound(type, Bound{.kind = Bound::Send}, std::nullopt))
+      bool fits_all = true;
+      for (const InterfaceEntry& entry : it.entries) {
+        const Bound bound{.kind = Bound::Interface,
+                          .iface = s.interface_name_to_type_.at(entry.name),
+                          .args = entry.args};
+        if (!Bounds(s).check_bound(type, bound, std::nullopt)) {
+          fits_all = false;
+          break;
+        }
+      }
+      if (!fits_all)
         continue;
-      if (Bounds(s).is_dup_interface(bound.iface)) {
-        const std::string& owner = std::holds_alternative<StructType>(kind)
-                                       ? s.mod_.structs[std::get<StructType>(kind).struct_id].name
-                                       : s.mod_.enums[std::get<EnumType>(kind).enum_id].name;
-        if (!s.fn_sigs_.contains(owner + ".dup"))
-          (void)Calls(s).ensure_derived_dup(type, {});
+      for (const InterfaceEntry& entry : it.entries) {
+        const TypeId iface_self = s.interface_name_to_type_.at(entry.name);
+        if (Bounds(s).is_dup_interface(iface_self)) {
+          const std::string& owner = std::holds_alternative<StructType>(kind)
+                                         ? s.mod_.structs[std::get<StructType>(kind).struct_id].name
+                                         : s.mod_.enums[std::get<EnumType>(kind).enum_id].name;
+          if (!s.fn_sigs_.contains(owner + ".dup"))
+            (void)Calls(s).ensure_derived_dup(type, {});
+        }
       }
       s.mod_.any_fits[iface].push_back(type);
       found = true;
@@ -185,7 +207,8 @@ bool InterfaceValues::close_any_fits() {
   return found;
 }
 
-std::optional<std::pair<TypeId, Bound>> InterfaceValues::type_test(const ast::CastExpr& e) {
+std::optional<std::pair<TypeId, std::vector<Bound>>>
+InterfaceValues::type_test(const ast::CastExpr& e) {
   ModuleAnalyzer& s = sema_;
   if (!e.is_fits || !Calls(s).names_type(e.operand))
     return std::nullopt;
@@ -194,10 +217,23 @@ std::optional<std::pair<TypeId, Bound>> InterfaceValues::type_test(const ast::Ca
     return std::nullopt;
   const auto& env = *s.cur_type_env_;
   const TypeId type = s.resolve_type(written, env, s.cur_owner_struct_);
-  const auto bound = Bounds(s).resolve_bound(e.target_type, env);
-  if (!bound || type == s.mod_.types.error_ty())
+  if (type == s.mod_.types.error_ty())
     return std::nullopt;
-  return std::pair{type, *bound};
+  std::vector<Bound> bounds;
+  if (const auto* plus = std::get_if<ast::PlusType>(&e.target_type->kind)) {
+    for (const ast::TypeNode* p : plus->parts) {
+      const auto b = Bounds(s).resolve_bound(p, env);
+      if (!b)
+        return std::nullopt;
+      bounds.push_back(*b);
+    }
+  } else {
+    const auto bound = Bounds(s).resolve_bound(e.target_type, env);
+    if (!bound)
+      return std::nullopt;
+    bounds.push_back(*bound);
+  }
+  return std::pair{type, std::move(bounds)};
 }
 
 const ast::TypeNode* InterfaceValues::type_written(const ast::Expr* expr) {
@@ -227,28 +263,10 @@ std::unique_ptr<HirExpr> InterfaceValues::fits(const ast::CastExpr& e, source::S
   if (Calls(s).names_type(e.operand)) {
     // A type fits or not whatever the program does, so the answer is a constant; in an instance of
     // a generic function, for its arguments.
-    if (const auto* plus = std::get_if<ast::PlusType>(&e.target_type->kind)) {
-      const ast::TypeNode* written = type_written(e.operand);
-      bool ok = false;
-      if (written != nullptr) {
-        const auto& env = *s.cur_type_env_;
-        const TypeId type = s.resolve_type(written, env, s.cur_owner_struct_);
-        if (type != types.error_ty()) {
-          ok = true;
-          for (const ast::TypeNode* p : plus->parts) {
-            const auto b = Bounds(s).resolve_bound(p, env);
-            if (!b || !Bounds(s).check_bound(type, *b, std::nullopt)) {
-              ok = false;
-              break;
-            }
-          }
-        }
-      }
-      return std::make_unique<HirExpr>(
-          HirExpr{.type = types.bool_ty(), .span = span, .kind = HirBoolLit{.value = ok}});
-    }
     const auto test = type_test(e);
-    const bool ok = test && Bounds(s).check_bound(test->first, test->second, std::nullopt);
+    const bool ok = test && std::ranges::all_of(test->second, [&](const Bound& b) {
+                      return Bounds(s).check_bound(test->first, b, std::nullopt);
+                    });
     return std::make_unique<HirExpr>(
         HirExpr{.type = types.bool_ty(), .span = span, .kind = HirBoolLit{.value = ok}});
   }

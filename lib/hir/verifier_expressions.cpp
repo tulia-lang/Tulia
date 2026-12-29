@@ -6,6 +6,7 @@
 #include "tulia/ast/operators.hpp"
 #include "tulia/ast/types.hpp"
 #include "tulia/hir/expressions.hpp"
+#include "tulia/hir/interface_set.hpp"
 #include "tulia/hir/items.hpp"
 #include "tulia/hir/packed.hpp"
 #include "tulia/support/format.hpp"
@@ -214,7 +215,7 @@ void Verifier::check(const HirCall& e, const HirExpr& expr) {
     const auto* self =
         type == nullptr || type->params.empty() ? nullptr : as<PointerType>(type->params[0]);
     const auto* iface = self == nullptr ? nullptr : as<InterfaceType>(self->pointee);
-    if (iface == nullptr || e.interface_method >= mod_.interfaces[iface->iface_id].methods.size()) {
+    if (iface == nullptr || e.interface_method >= merged_interface_methods(mod_, *iface).size()) {
       broken("F2", "an interface has no such method", expr.span);
       return;
     }

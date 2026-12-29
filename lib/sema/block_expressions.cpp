@@ -18,6 +18,7 @@
 #include "tulia/support/format.hpp"
 #include "tulia/support/target_features.hpp"
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -104,7 +105,10 @@ std::unique_ptr<HirExpr> ModuleAnalyzer::lower_if_expr(const ast::IfExpr& e, Typ
     const auto* test = std::get_if<ast::CastExpr>(&br.condition->kind);
     const auto type_test = test != nullptr ? InterfaceValues(*this).type_test(*test) : std::nullopt;
     if (type_test && !is_type_param(type_test->first)) {
-      if (!Bounds(*this).check_bound(type_test->first, type_test->second, std::nullopt)) {
+      const bool fits_all = std::ranges::all_of(type_test->second, [&](const Bound& b) {
+        return Bounds(*this).check_bound(type_test->first, b, std::nullopt);
+      });
+      if (!fits_all) {
         left_out_branch_ = true;
         continue;
       }
@@ -113,8 +117,10 @@ std::unique_ptr<HirExpr> ModuleAnalyzer::lower_if_expr(const ast::IfExpr& e, Typ
       break;
     }
     const auto outer_bounds = param_bounds_;
-    if (type_test)
-      param_bounds_[type_test->first].push_back(type_test->second);
+    if (type_test) {
+      for (const Bound& b : type_test->second)
+        param_bounds_[type_test->first].push_back(b);
+    }
     auto cond = lower_expr(br.condition, mod_.types.bool_ty());
     auto body = lower_block(br.body, e.label, false, false, std::nullopt, &yields);
     param_bounds_ = outer_bounds;

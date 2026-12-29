@@ -23,6 +23,7 @@ enum class CommandKind {
   Ir,
   Load,
   Reset,
+  Forget,
 };
 
 /// @brief One parsed `@name arguments;` command.
