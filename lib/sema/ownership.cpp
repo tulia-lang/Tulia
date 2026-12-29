@@ -650,6 +650,7 @@ void OwnershipPass::visit_kind(std::unique_ptr<HirExpr>& expr, HirCast& c, Use) 
   const bool is_noop = c.operand != nullptr &&
                        (c.operand->type == expr->type ||
                         std::holds_alternative<FunctionType>(mod_.types.get(expr->type).kind) ||
+                        std::holds_alternative<AnyType>(mod_.types.get(expr->type).kind) ||
                         (is_owned_iface(c.operand->type) && is_owned_iface(expr->type)));
   visit(c.operand, is_noop ? Use::Consume : Use::Borrow);
 }
@@ -775,14 +776,29 @@ void OwnershipPass::visit_kind(std::unique_ptr<HirExpr>& expr, HirIf& e, Use) {
 
 void OwnershipPass::visit_kind(std::unique_ptr<HirExpr>& expr, HirMatch& e, Use) {
   visit(e.scrutinee, Use::Borrow);
+  const bool is_any = e.scrutinee != nullptr && mod_.types.is_any(e.scrutinee->type);
   const bool owns_payload = e.scrutinee != nullptr && !is_borrowed_value(*e.scrutinee);
   push_frame(e.label);
   const Flow entry = flow_;
   Flow done;
   for (auto& arm : e.arms) {
     flow_ = entry;
+    if (is_any && arm.is_type_match && arm.by_interface == kInvalidTypeId &&
+        type_needs_drop(mod_, arm.match_type) && !is_clonable(arm.match_type)) {
+      const bool by_value = std::ranges::any_of(arm.bound_locals, [this](LocalId id) {
+        return id < fn_->locals.size() && !fn_->locals[id].names_place;
+      });
+      if (by_value) {
+        report(Code::S0025,
+               support::format("cannot unpack '{}' from Any by value: copies of an Any share "
+                               "its content",
+                               mod_.types.to_string(arm.match_type)),
+               arm.pattern_span, "match 'a.&' to borrow it: 'match a.& { x: T => ... }'");
+      }
+    }
+    const bool arm_owns = owns_payload && !(is_any && arm.is_type_match);
     for (const LocalId id : arm.bound_locals)
-      bind_local(id, owns_payload);
+      bind_local(id, arm_owns);
     visit_block(arm.body.get());
     done.merge(flow_);
   }
@@ -812,16 +828,7 @@ void OwnershipPass::visit_kind(std::unique_ptr<HirExpr>& expr, HirSelect& e, Use
   pop_frame();
 }
 
-void OwnershipPass::visit_kind(std::unique_ptr<HirExpr>& expr, HirBoxAny& e, Use) {
-  if (type_needs_drop(mod_, e.source_type) && !is_clonable(e.source_type)) {
-    visit(e.value, Use::Borrow);
-    report(Code::S0025,
-           support::format("cannot store '{}' in Any: copies of an Any "
-                           "share its content",
-                           mod_.types.to_string(e.source_type)),
-           expr->span, "use a Union![...] or store a pointer");
-    return;
-  }
+void OwnershipPass::visit_kind(std::unique_ptr<HirExpr>&, HirBoxAny& e, Use) {
   visit(e.value, Use::Consume);
 }
 

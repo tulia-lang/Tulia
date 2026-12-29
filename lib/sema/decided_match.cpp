@@ -88,8 +88,8 @@ std::unique_ptr<HirExpr> InterfaceValues::decided_match(const ast::MatchExpr& me
     return nullptr;
   const bool generic = s.is_type_param(param->base);
   // An instance for `Any` or a `Union` matches while the program runs.
-  if (!generic && (param->base == types.any_ty() ||
-                   std::holds_alternative<UnionType>(types.get(param->base).kind)))
+  if (!generic &&
+      (types.is_any(param->base) || std::holds_alternative<UnionType>(types.get(param->base).kind)))
     return nullptr;
 
   auto& arena = s.derived_code_;

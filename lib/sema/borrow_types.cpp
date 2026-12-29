@@ -289,7 +289,13 @@ void BorrowPass::collect_ref_types(TypeId id, RefTypes& out) const {
           out.any = true;
           out.is_open = true;
           out.tasks.insert(id);
-        } else if constexpr (std::is_same_v<T, AnyType> || std::is_same_v<T, InterfaceType>) {
+        } else if constexpr (std::is_same_v<T, AnyType>) {
+          if (!k.is_send) {
+            out.any = true;
+            out.is_open = true;
+            out.has_untyped = true;
+          }
+        } else if constexpr (std::is_same_v<T, InterfaceType>) {
           out.any = true;
           out.is_open = true;
           out.has_untyped = true;

@@ -81,14 +81,7 @@ llvm::Constant* IrEmitter::interface_table(TypeId type, TypeId iface) {
     const std::string& owner = st != nullptr ? st->name : std::get<EnumType>(kind).name;
 
     llvm::Constant* none = llvm::ConstantPointerNull::get(ptr_ty_);
-    llvm::Constant* destroy = none;
-    if (type_needs_drop(hir_, type)) {
-      destroy = emit_helper_fn(support::format("__tulia_object_drop_{}", name), void_ty_, {ptr_ty_},
-                               [&](llvm::Function* fn) {
-                                 CleanupEmitter(*this).emit_drop_at(fn->getArg(0), type, none);
-                                 builder_.CreateRetVoid();
-                               });
-    }
+    llvm::Constant* destroy = CleanupEmitter(*this).drop_descriptor(type);
     const auto number = [&](std::uint64_t value) {
       return llvm::ConstantExpr::getIntToPtr(llvm::ConstantInt::get(size_ty_, value), ptr_ty_);
     };

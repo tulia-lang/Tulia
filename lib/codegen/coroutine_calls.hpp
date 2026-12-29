@@ -118,9 +118,13 @@ public:
   /// @param check Result of begin_loop_check(); `cleanups_` must be the same as there.
   void finish_loop_check(const LoopCheck& check);
 
+  /// @brief Runs a child coroutine frame to completion from inside the current coroutine.
+  /// @param child Child coroutine frame pointer.
+  /// @param cancel Whether cancellation may interrupt waiting for @p child.
+  void emit_run_child(llvm::Value* child, Cancel cancel);
+
 private:
   void emit_stop();
-  void emit_run_child(llvm::Value* child, Cancel cancel);
   void leave_if(llvm::Value* is_cancelled, llvm::function_ref<void()> on_cancel);
 
   IrEmitter& e_;

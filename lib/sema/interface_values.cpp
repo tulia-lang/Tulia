@@ -292,7 +292,7 @@ std::unique_ptr<HirExpr> InterfaceValues::convert(std::unique_ptr<HirExpr> value
     }
   }
   if (!to_pointer && !Bounds(sema_).mentions_param(source) &&
-      type_holds_reference(sema_.mod_, source)) {
+      type_holds_reference(sema_.mod_, source, /*include_tasks=*/false)) {
     sema_.diag_.report(Code::S0041,
                        support::format("a '{}' does not show that its '{}' may hold a "
                                        "reference",

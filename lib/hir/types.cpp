@@ -43,7 +43,8 @@ TypeTable::TypeTable(std::uint32_t pointer_bits) {
   untyped_int_id_ = push(UntypedIntType{});
   untyped_float_id_ = push(UntypedFloatType{});
   region_id_ = push(RegionType{});
-  any_id_ = push(AnyType{});
+  any_id_ = push(AnyType{.is_send = false});
+  any_send_id_ = push(AnyType{.is_send = true});
   raw_ptr_id_ = push(RawPtrType{});
 }
 
@@ -388,8 +389,10 @@ std::string TypeTable::to_string(TypeId id) const {
           if (t.is_region_fat)
             p += "region ";
           const auto* iface = std::get_if<InterfaceType>(&get(t.pointee).kind);
+          const auto* any = std::get_if<AnyType>(&get(t.pointee).kind);
           const bool needs_parens =
-              iface != nullptr && (iface->is_send || iface->entries.size() > 1);
+              (iface != nullptr && (iface->is_send || iface->entries.size() > 1)) ||
+              (any != nullptr && any->is_send);
           return needs_parens ? support::format("{}({})", p, to_string(t.pointee))
                               : p + to_string(t.pointee);
         } else if constexpr (std::is_same_v<T, RawPtrType>) {
@@ -455,7 +458,7 @@ std::string TypeTable::to_string(TypeId id) const {
         } else if constexpr (std::is_same_v<T, ChanType>) {
           return support::format("Chan![{}]", to_string(t.elem));
         } else if constexpr (std::is_same_v<T, AnyType>) {
-          return "Any";
+          return t.is_send ? "Any + Send" : "Any";
         } else if constexpr (std::is_same_v<T, UnionType>) {
           std::string out = "Union![";
           for (std::size_t i = 0; i < t.members.size(); ++i) {

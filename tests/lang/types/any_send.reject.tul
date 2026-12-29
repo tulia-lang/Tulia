@@ -1,0 +1,30 @@
+import std.core;
+import std.sync;
+
+fun put![T: Send](v: T) -> Any + Send {
+    return move v; //~ S0041
+}
+
+fun bad_ptr() -> Any + Send {
+    const x: i64 = 1;
+    return x.&; //~ S0041
+}
+
+fun bad_generic_ptr() -> Any + Send {
+    const x: i64 = 1;
+    return put![*i64](x.&);
+}
+
+fun bad_rc() -> Any + Send {
+    const r = core.Rc![i64](1);
+    return move r; //~ S0043
+}
+
+fun bad_guard(m: *sync.Mutex![i64]) -> Any + Send {
+    const g = m.lock();
+    return move g; //~ S0043
+}
+
+fun bad_plain_any(a: Any) -> Any + Send {
+    return a; //~ S0043
+}

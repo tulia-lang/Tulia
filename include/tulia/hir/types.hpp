@@ -196,8 +196,10 @@ struct ChanType {
   TypeId elem = kInvalidTypeId; ///< Transferred element type `T`.
 };
 
-/// @brief Dynamically typed value `Any` (`{ *TuliaTypeDesc, *void }`).
-struct AnyType {};
+/// @brief Dynamically typed value `Any` or `Any + Send` (`{ *TuliaTypeDesc, *void }`).
+struct AnyType {
+  bool is_send = false; ///< `true` for `Any + Send` (no references, strictly `Send`).
+};
 
 /// @brief Tagged union `Union![T1, T2, ...]` (`{ i32 tag, [max_size x i8] payload }`).
 struct UnionType {
@@ -349,6 +351,19 @@ public:
   /// @return Interned `Any` TypeId.
   [[nodiscard]] TypeId any_ty() const noexcept {
     return any_id_;
+  }
+
+  /// @brief Returns the built-in `Any + Send` TypeId.
+  /// @return Interned `Any + Send` TypeId.
+  [[nodiscard]] TypeId any_send_ty() const noexcept {
+    return any_send_id_;
+  }
+
+  /// @brief Tests whether @p id is either `Any` or `Any + Send`.
+  /// @param id TypeId to test.
+  /// @return `true` for `Any` or `Any + Send`.
+  [[nodiscard]] bool is_any(TypeId id) const noexcept {
+    return id == any_id_ || id == any_send_id_;
   }
 
   /// @brief Interns a signed integer type `iN` (`1 <= bits <= 65535`).
@@ -553,6 +568,7 @@ private:
   TypeId untyped_float_id_ = 0;
   TypeId region_id_ = 0;
   TypeId any_id_ = 0;
+  TypeId any_send_id_ = 0;
   TypeId raw_ptr_id_ = 0;
 };
 

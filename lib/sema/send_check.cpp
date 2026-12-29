@@ -79,7 +79,7 @@ std::string check_send_impl(const HirModule& mod, TypeId id, bool behind_ref,
             return {};
           return mod.types.to_string(id);
         } else if constexpr (std::is_same_v<T, AnyType>) {
-          if (allow_loan_tracked_opaque)
+          if (k.is_send || allow_loan_tracked_opaque)
             return {};
           return "Any";
         } else if constexpr (std::is_same_v<T, TypeParamType>) {

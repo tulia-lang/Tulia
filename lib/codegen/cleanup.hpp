@@ -95,6 +95,33 @@ public:
   /// @return Emitted value or status.
   llvm::Function* region_dtor(TypeId type);
 
+  /// @brief Returns a constant `TuliaDropDescriptor` (`{ plain, coro }`) for @p type, or null
+  ///        pointer constant if @p type needs no destructor.
+  /// @param type Concrete type whose destructor is erased behind `Any` or `Owned![I]`.
+  /// @return Global pointer to `TuliaDropDescriptor`, or null pointer constant.
+  llvm::Constant* drop_descriptor(TypeId type);
+
+  /// @brief Emits or reuses a constant `TuliaDropDescriptor` global `{ plain, coro }`.
+  /// @param name Unique descriptor symbol suffix.
+  /// @param plain Synchronous `void(ptr)` destructor.
+  /// @param coro Optional coroutine `ptr(ptr, ptr)` destructor, or nullptr.
+  /// @return Global pointer to `TuliaDropDescriptor`.
+  llvm::Constant* make_drop_descriptor(const std::string& name, llvm::Constant* plain,
+                                       llvm::Constant* coro);
+
+  /// @brief Emits a coroutine destructor helper `ptr(ptr result, ptr value)` running @p body in
+  ///        coroutine mode (`in_coro_ == true`).
+  /// @param name Unique LLVM function name.
+  /// @param body Callback emitting the drop statements given the loaded `value` pointer.
+  /// @return The emitted coroutine function.
+  llvm::Function* emit_coro_drop_helper(const std::string& name,
+                                        llvm::function_ref<void(llvm::Value*)> body);
+
+  /// @brief Returns whether destroying @p type may suspend (including erased types).
+  /// @param type Type to inspect.
+  /// @return `true` when coroutine drop dispatch is needed.
+  [[nodiscard]] bool type_drop_may_suspend(TypeId type) const;
+
   /// @brief Returns `void(ptr value, ptr region)` destroying an aggregate.
   ///
   /// A struct's own `drop` runs first, then its members in declaration order.

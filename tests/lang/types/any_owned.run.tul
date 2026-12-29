@@ -1,0 +1,158 @@
+import std.collections;
+import std.core;
+import std.process;
+import std.sync;
+
+struct Counter {
+    drops: sync.Arc![sync.Atomic![i64]];
+    label: String;
+    fun drop(self: *mut Self) {
+        _ = self.drops.fetch_add(1);
+    }
+}
+
+struct Outer {
+    inner: Counter;
+    items: collections.Vec![String];
+}
+
+struct WithClosure {
+    id: i64;
+    cb: fun() -> i64;
+
+    op ==(self: *Self, other: *Self) -> bool {
+        return self.id == other.id;
+    }
+
+    op hash(self: *Self, h: *mut core.Hasher) {
+        h.add(self.id.&);
+    }
+}
+
+fun drop_in_plain(drops: sync.Arc![sync.Atomic![i64]]) {
+    const a: Any = Counter.{ drops: drops.dup(), label: String("plain") };
+    const b = a;
+    {
+        const c = b;
+        _ = c;
+    }
+    assert(drops.load() == 0);
+    _ = b;
+}
+
+fun drop_in_coro(drops: sync.Arc![sync.Atomic![i64]]) -> i64 {
+    const a: Any + Send = Counter.{ drops: drops.dup(), label: String("coro") };
+    const b = a;
+    _ = b;
+    return 1;
+}
+
+fun cancelled_holder(ready: Chan![i64], ch: Chan![i64], drops: sync.Arc![sync.Atomic![i64]]) -> i64 {
+    const a: Any + Send = Counter.{ drops: drops.dup(), label: String("cancel") };
+    _ = a;
+    ready <- 1;
+    _ = <-ch;
+    return 0;
+}
+
+fun box_in_region() -> Any + Send {
+    region {
+        var v = collections.Vec![String]();
+        v.push(String("alpha"));
+        v.push(String("beta"));
+        const boxed: Any + Send = move v;
+        return boxed;
+    }
+}
+
+fun box_string_in_region() -> Any {
+    region {
+        const s = String("from-region");
+        const boxed: Any = move s;
+        return boxed;
+    }
+}
+
+fun main() {
+    // 1. Plain function: shared handles drop payload once on last handle.
+    const d1 = sync.Arc![sync.Atomic![i64]](sync.Atomic![i64]());
+    drop_in_plain(d1.dup());
+    assert(d1.load() == 1);
+
+    // 2. Coroutine: Any + Send drops once.
+    const d2 = sync.Arc![sync.Atomic![i64]](sync.Atomic![i64]());
+    const t2 = cor drop_in_coro(d2.dup());
+    assert((wait t2) == 1);
+    assert(d2.load() == 1);
+
+    // 3. Cancellation: task holding Any + Send drops payload once.
+    const d3 = sync.Arc![sync.Atomic![i64]](sync.Atomic![i64]());
+    const ready3 = Chan![i64](cap: 1);
+    const ch = Chan![i64]();
+    const t3 = cor cancelled_holder(ready3, ch, d3.dup());
+    _ = <-ready3;
+    t3.cancel();
+    assert(d3.load() == 1);
+
+    // 4. Nested structs with String, Vec![String], Arc in Any + Send.
+    const d4 = sync.Arc![sync.Atomic![i64]](sync.Atomic![i64]());
+    {
+        var items = collections.Vec![String]();
+        items.push(String("one"));
+        items.push(String("two"));
+        const o: Any + Send = Outer.{
+            inner: Counter.{ drops: d4.dup(), label: String("nested") },
+            items: move items,
+        };
+        if const p: Outer = o.& {
+            assert(p.items.len() == 2);
+            assert(p.inner.label == "nested");
+        } else {
+            assert(false);
+        }
+    }
+    assert(d4.load() == 1);
+
+    // 5. Task boxed in Any + Send.
+    const t5 = cor fun() -> i64 { return 42; }();
+    {
+        const a5: Any + Send = move t5;
+        _ = a5;
+    }
+
+    // 6. process.Child boxed in Any + Send.
+    {
+        if const Ok(child) = process.start(["/bin/true"]) {
+            const a6: Any + Send = move child;
+            _ = a6;
+        }
+    }
+
+    // 7. Region relocation on boxing into Any / Any + Send.
+    const reg_vec = box_in_region();
+    if const vp: collections.Vec![String] = reg_vec.& {
+        assert(vp.len() == 2);
+        assert(vp[0] == "alpha");
+        assert(vp[1] == "beta");
+    } else {
+        assert(false);
+    }
+    const reg_str = box_string_in_region();
+    if const sp: String = reg_str.& {
+        assert(sp.* == "from-region");
+    } else {
+        assert(false);
+    }
+
+    // 8. Struct holding a closure still allows op == and op hash.
+    const w1 = WithClosure.{ id: 7, cb: fun() -> i64 { return 1; } };
+    const w2 = WithClosure.{ id: 7, cb: fun() -> i64 { return 2; } };
+    assert(w1 == w2);
+    var h1 = core.Hasher();
+    h1.add(w1.&);
+    var h2 = core.Hasher();
+    h2.add(w2.&);
+    assert(h1.finish() == h2.finish());
+
+    println("ok");
+}

@@ -58,8 +58,18 @@ std::unique_ptr<HirExpr> Patterns::lower_matched(const ast::Expr* value) {
   if (pointer == nullptr)
     return matched;
   const auto& target = a_.mod_.types.get(pointer->pointee).kind;
-  if (!std::holds_alternative<EnumType>(target) && !std::holds_alternative<UnionType>(target))
+  if (std::holds_alternative<AnyType>(target)) {
+    if (pointer->is_mut) {
+      a_.diag_.report(Code::S0027,
+                      support::format("cannot match a '{}': copies of an Any share its content",
+                                      a_.mod_.types.to_string(matched->type)),
+                      matched->span, "borrow it as read-only instead: 'a.&'");
+      return a_.error_expr(matched->span);
+    }
+  } else if (!std::holds_alternative<EnumType>(target) &&
+             !std::holds_alternative<UnionType>(target)) {
     return matched;
+  }
   lent_as_mut_ = pointer->is_mut;
   return std::make_unique<HirExpr>(HirExpr{
       .type = pointer->pointee,
@@ -235,7 +245,7 @@ void Patterns::bind_match_pattern(const ast::Pattern* pat, bool is_const, TypeId
             }
             if (!ha.tag_value)
               reject_type(support::format("type '{}'", a_.mod_.types.to_string(target_ty)));
-          } else if (scrut_ty != a_.mod_.types.any_ty()) {
+          } else if (!a_.mod_.types.is_any(scrut_ty)) {
             reject_type("a type pattern");
           }
           bind_part(ha, p.binding, target_ty, is_const, name_span(p.binding));

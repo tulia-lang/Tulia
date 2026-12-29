@@ -46,9 +46,12 @@ using FunctionMayWait = std::function<bool(const std::string& name)>;
 /// @param mod Module that owns the type table and nominal declarations.
 /// @param id Type to query.
 /// @param may_wait Asked for `drop` methods.
+/// @param include_erased When `true`, also treat erased types (`Any`, closures, `Owned![I]`) as
+///        potentially suspending during drop (for `is_suspending` and coroutine drop dispatch,
+///        never for `HirFunction::waits`).
 /// @return `true` when the function that destroys it may stop.
 [[nodiscard]] bool dropping_may_wait(const HirModule& mod, TypeId id,
-                                     const FunctionMayWait& may_wait);
+                                     const FunctionMayWait& may_wait, bool include_erased = false);
 
 /// @brief Reports whether a value of type @p id may own memory in a region, which has to be copied
 ///        out when the value outlives that region.
@@ -93,9 +96,12 @@ using FunctionMayWait = std::function<bool(const std::string& name)>;
 /// is described by its type arguments.
 /// @param mod Module that owns the type table and nominal declarations.
 /// @param id Type to query.
-/// @return `true` for pointers, slices, `str`, function values, tasks, `Any`, interfaces, and
-///         aggregates or instances holding one.
-[[nodiscard]] bool type_holds_reference(const HirModule& mod, TypeId id);
+/// @param include_tasks When `false`, excludes `TaskType` (whose actual loans are checked by
+///        `BorrowPass::check_sendable` at the boxing site).
+/// @return `true` for pointers, slices, `str`, non-`Send` function values, tasks (when
+///         @p include_tasks is `true`), plain `Any`, interfaces, and aggregates or instances
+///         holding one.
+[[nodiscard]] bool type_holds_reference(const HirModule& mod, TypeId id, bool include_tasks = true);
 
 /// @brief Lists what a value of a type consists of: the type itself, and that of each part it holds
 ///        by value, however deep.

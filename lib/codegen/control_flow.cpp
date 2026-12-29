@@ -292,8 +292,9 @@ void IrEmitter::own_unbound_payload(const HirMatch& hm, const HirMatchArm& arm,
   const TypeId type = hm.scrutinee->type;
   const auto* et = std::get_if<EnumType>(&hir_.types.get(type).kind);
   if (et == nullptr || !arm.tag_value.has_value()) {
-    // An interface arm only lends the value, which ends with the arm.
-    if (arm.bound_locals.empty() || arm.by_interface != kInvalidTypeId)
+    // An interface arm or an `Any` type-match arm only lends the value, which ends with the arm.
+    if (arm.bound_locals.empty() || arm.by_interface != kInvalidTypeId ||
+        (hir_.types.is_any(type) && arm.is_type_match))
       CleanupEmitter(*this).push_drop(type, place, nullptr);
     return;
   }
@@ -396,13 +397,13 @@ llvm::Value* IrEmitter::emit_match(const HirMatch& hm, TypeId res_ty) {
                     case_bb);
         builder_.SetInsertPoint(case_bb);
 
-        // The value stays where it is: in the box, or in the word of the `Any` itself, or in the
+        // The value stays where it is: in the box, or in the inline word of the `Any` itself
+        // (addressed directly via `place` so borrowed `*Any` pointers never dangle), or in the
         // union's payload.
-        llvm::Value* at =
-            !is_any ? builder_.CreateStructGEP(scrut->getType(), place, 1)
-            : is_boxed_in_any(type)
-                ? any_data_ptr
-                : spill(builder_.CreatePtrToInt(any_data_ptr, size_ty_), "any.inline");
+        llvm::Value* at = !is_any ? builder_.CreateStructGEP(scrut->getType(), place, 1)
+                          : is_boxed_in_any(type)
+                              ? any_data_ptr
+                              : builder_.CreateStructGEP(any_ty_, place, 1, "any.inline");
         llvm::Value* value_of = llvm::PoisonValue::get(fat);
         value_of = builder_.CreateInsertValue(value_of, at, 0);
         value_of = builder_.CreateInsertValue(value_of, interface_table(type, arm.by_interface), 1);
@@ -451,11 +452,11 @@ llvm::Value* IrEmitter::emit_match(const HirMatch& hm, TypeId res_ty) {
                                       arm.bound_payload_indices[i]),
                      owned);
       } else if (is_any && arm.is_type_match) {
-        // Other copies of the Any may share the box.
-        llvm::Value* payload =
-            is_boxed_in_any(cur_hir_fn_->locals[lid].type)
-                ? any_data_ptr
-                : spill(builder_.CreatePtrToInt(any_data_ptr, size_ty_), "any.inline");
+        // Other copies of the Any may share the box; for inline small values, address the word
+        // inside `place` directly so `*Any` borrows remain valid after this frame returns.
+        llvm::Value* payload = is_boxed_in_any(cur_hir_fn_->locals[lid].type)
+                                   ? any_data_ptr
+                                   : builder_.CreateStructGEP(any_ty_, place, 1, "any.inline");
         bind_matched(lid, payload, false);
       } else if (is_union && arm.is_type_match) {
         bind_matched(lid, builder_.CreateStructGEP(scrut->getType(), place, 1, "union.pay"), owned);

@@ -1,0 +1,13 @@
+fun bad_mut_any(a: *mut Any) {
+    match a { //~ S0027
+        _: i64 => {},
+        _ => {},
+    }
+}
+
+fun bad_mut_any_send(a: *mut (Any + Send)) {
+    match a { //~ S0027
+        _: i64 => {},
+        _ => {},
+    }
+}

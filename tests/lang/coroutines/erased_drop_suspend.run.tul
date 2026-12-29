@@ -1,0 +1,97 @@
+import std.core;
+import std.sync;
+
+interface Handle {
+    fun tag(self: *Self) -> i64;
+}
+
+struct TaskHolder {
+    t: Task![i64];
+    fun tag(self: *Self) -> i64 { return 1; }
+}
+
+struct WaitOnDrop {
+    go: Chan![i64];
+    done: sync.Arc![sync.Atomic![i64]];
+    fun drop(self: *mut Self) {
+        _ = <-self.go;
+        _ = self.done.fetch_add(1);
+    }
+}
+
+fun child_work(ready: Chan![i64], wait_ch: Chan![i64], go: Chan![i64], done: sync.Arc![sync.Atomic![i64]]) -> i64 {
+    const guard = WaitOnDrop.{ go: go, done: move done };
+    _ = guard.&;
+    ready <- 1;
+    _ = <-wait_ch;
+    return 1;
+}
+
+fun unblocker(go: Chan![i64]) -> i64 {
+    go <- 1;
+    return 1;
+}
+
+fun drop_owned_iface(done: sync.Arc![sync.Atomic![i64]]) -> i64 {
+    const ready = Chan![i64](cap: 1);
+    const wait_ch = Chan![i64]();
+    const go = Chan![i64]();
+    const t = cor child_work(ready, wait_ch, go, done.dup());
+    _ = <-ready;
+    const u = cor unblocker(go);
+    {
+        const h = core.Owned(TaskHolder.{ t: move t }) as core.Owned![Handle];
+        assert(h.tag() == 1);
+    }
+    _ = wait u;
+    return 1;
+}
+
+fun drop_any_task(done: sync.Arc![sync.Atomic![i64]]) -> i64 {
+    const ready = Chan![i64](cap: 1);
+    const wait_ch = Chan![i64]();
+    const go = Chan![i64]();
+    const t = cor child_work(ready, wait_ch, go, done.dup());
+    _ = <-ready;
+    const u = cor unblocker(go);
+    {
+        const a: Any + Send = move t;
+        _ = a;
+    }
+    _ = wait u;
+    return 1;
+}
+
+fun drop_closure_task(done: sync.Arc![sync.Atomic![i64]]) -> i64 {
+    const ready = Chan![i64](cap: 1);
+    const wait_ch = Chan![i64]();
+    const go = Chan![i64]();
+    const t = cor child_work(ready, wait_ch, go, done.dup());
+    _ = <-ready;
+    const u = cor unblocker(go);
+    {
+        const f: fun() -> i64 = fun[move t]() -> i64 {
+            _ = t.&;
+            return 1;
+        };
+        _ = f();
+    }
+    _ = wait u;
+    return 1;
+}
+
+fun main() {
+    const d1 = sync.Arc![sync.Atomic![i64]](sync.Atomic![i64]());
+    assert((wait cor drop_owned_iface(d1.dup())) == 1);
+    assert(d1.load() == 1);
+
+    const d2 = sync.Arc![sync.Atomic![i64]](sync.Atomic![i64]());
+    assert((wait cor drop_any_task(d2.dup())) == 1);
+    assert(d2.load() == 1);
+
+    const d3 = sync.Arc![sync.Atomic![i64]](sync.Atomic![i64]());
+    assert((wait cor drop_closure_task(d3.dup())) == 1);
+    assert(d3.load() == 1);
+
+    println("ok");
+}
