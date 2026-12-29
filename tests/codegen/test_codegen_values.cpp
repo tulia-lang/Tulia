@@ -342,7 +342,8 @@ TEST_CASE("Moves of owned values are checked", "[codegen][e2e][ownership][diag]"
               "match o { O.Some(x) => { take(move x); }, O.None => {}, }") == V{"S0024"});
   CHECK(codes("const o = O.Some(D.{ id: 1 }); "
               "match move o { O.Some(x) => { take(move x); }, O.None => {}, }") == V{});
-  CHECK(codes("const a: Any = D.{ id: 1 };") == V{"S0025"});
+  CHECK(codes("const a: Any = D.{ id: 1 };") == V{});
+  CHECK(codes("const a: Any = D.{ id: 1 }; match a { d: D => {}, _ => {}, }") == V{"S0025"});
   CHECK(codes("var a = D.{ id: 1 }; a.drop();") == V{"S0026"});
   CHECK(codes("const o = O.None; match o { O.Some(3) => {}, _ => {}, }") == V{"S0027"});
 }

@@ -137,13 +137,13 @@ struct OwnedObject![T] {
 
     /// Returns whether this object is still live and owns its allocation.
     @[unsafe]
-    fun is_live_slot(self: *Self) -> bool {
+    fun _is_live_slot(self: *Self) -> bool {
         return (self.raw as usize) != 0 and self.arena.is_live();
     }
 
     /// Frees the backing allocation after a coroutine destructor has already run on `self.raw`.
     @[unsafe]
-    fun free_slot(self: *mut Self) {
+    fun _free_slot(self: *mut Self) {
         self.arena.free(self.raw, tulia_rt_object_size(self.table) as usize);
         self.raw = 0 as RawPtr;
     }

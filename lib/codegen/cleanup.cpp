@@ -118,6 +118,8 @@ llvm::Value* CleanupEmitter::emit_clone(llvm::Value* val, TypeId type) {
 }
 
 bool CleanupEmitter::type_drop_may_suspend(TypeId type) const {
+  if (!e_.program_uses_coro_)
+    return false;
   const auto may_wait = [this](const std::string& name) {
     const auto found = e_.fn_meta_.find(name);
     return found != e_.fn_meta_.end() && found->second->is_suspending;
@@ -235,8 +237,8 @@ void CleanupEmitter::emit_drop_at(llvm::Value* ptr, TypeId type, llvm::Value* re
     llvm::Value* table = e_.builder_.CreateLoad(
         e_.ptr_ty_, e_.builder_.CreateStructGEP(st_ty, ptr, e_.member_slot(type, 1)));
     llvm::Value* coro_fn = e_.builder_.CreateCall(e_.rt_fn("tulia_rt_object_coro_drop"), {table});
-    const auto live_it = e_.fn_map_.find(hs.name + ".is_live_slot");
-    const auto free_it = e_.fn_map_.find(hs.name + ".free_slot");
+    const auto live_it = e_.fn_map_.find(hs.name + "._is_live_slot");
+    const auto free_it = e_.fn_map_.find(hs.name + "._free_slot");
     const auto drop_it = e_.fn_map_.find(hs.drop_fn_name);
     if (live_it != e_.fn_map_.end() && free_it != e_.fn_map_.end() && drop_it != e_.fn_map_.end()) {
       auto* coro_bb = llvm::BasicBlock::Create(e_.ctx_, "owned.coro.check", e_.cur_llvm_fn_);
@@ -340,7 +342,7 @@ void CleanupEmitter::emit_drop_members(TypeId type, llvm::Value* ptr, llvm::Valu
       const auto* drop_meta = e_.fn_meta_.at(hs.drop_fn_name);
       if (drop_meta->allocates)
         args.push_back(region);
-      if (e_.in_coro_ && drop_meta->is_suspending) {
+      if (e_.in_coro_ && e_.has_coro_copy(*drop_meta) && drop_meta->is_suspending) {
         (void)CoroutineCalls(e_).emit_call(hs.drop_fn_name, args, drop_meta->ret_type,
                                            Cancel::Impossible);
       } else {
