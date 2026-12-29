@@ -17,6 +17,7 @@
 #include "tulia/diag/codes.hpp"
 #include "tulia/hir/drop_info.hpp"
 #include "tulia/hir/expressions.hpp"
+#include "tulia/hir/interface_set.hpp"
 #include "tulia/hir/items.hpp"
 #include "tulia/support/format.hpp"
 
@@ -93,6 +94,93 @@ TypeId InterfaceValues::named(const std::string& name, std::vector<TypeId> args,
   return types.intern_interface(sema_.interface_name_to_id_.at(name), name, std::move(args));
 }
 
+TypeId InterfaceValues::combine(std::vector<InterfaceEntry> entries, bool is_send,
+                                source::SourceSpan span) {
+  auto& types = sema_.mod_.types;
+  if (entries.empty())
+    return types.error_ty();
+  const bool any_sendable = std::ranges::any_of(entries, [&](const InterfaceEntry& e) {
+    return e.iface_id < sema_.mod_.interfaces.size() &&
+           sema_.mod_.interfaces[e.iface_id].is_sendable;
+  });
+  const bool norm_send = is_send && !any_sendable;
+  const TypeId combined = types.intern_interface_set(std::move(entries), norm_send);
+  if (combined == types.error_ty())
+    return combined;
+  const InterfaceType iface = std::get<InterfaceType>(types.get(combined).kind);
+  if (iface.entries.size() > kMaxCombinedInterfaces) {
+    sema_.report_once(
+        Code::S0008,
+        support::format("a combined interface value can have at most {} interfaces, got {}",
+                        kMaxCombinedInterfaces, iface.entries.size()),
+        span, "vtable sub-table tables grow as 2^N - 2; split or group the interfaces");
+    return types.error_ty();
+  }
+  if (iface.entries.size() <= 1)
+    return combined;
+
+  // Check for conflicting method signatures after substituting each entry's generic arguments.
+  struct MethodSig {
+    std::string owner;
+    bool is_mut = false;
+    bool is_variadic = false;
+    std::vector<TypeId> params;
+    TypeId ret = kInvalidTypeId;
+  };
+
+  const auto format_sig = [&](const MethodSig& m) {
+    std::string out = m.is_mut ? "fun(self: *mut Self" : "fun(self: *Self";
+    for (std::size_t i = 0; i < m.params.size(); ++i) {
+      out += ", ";
+      if (m.is_variadic && i + 1 == m.params.size())
+        out += "...";
+      out += types.to_string(m.params[i]);
+    }
+    out += ')';
+    if (m.ret != types.void_ty())
+      out += " -> " + types.to_string(m.ret);
+    return out;
+  };
+  const TypeId self_param = types.intern_type_param("Self");
+  std::map<std::string, MethodSig> seen;
+  for (const InterfaceEntry& entry : iface.entries) {
+    const TypeId iface_self = sema_.interface_name_to_type_.at(entry.name);
+    const Bound bound{.kind = Bound::Interface, .iface = iface_self, .args = entry.args};
+    const auto env = Bounds(sema_).interface_env(bound);
+    const std::string entry_label =
+        entry.args.empty()
+            ? entry.name
+            : types.to_string(types.intern_interface(entry.iface_id, entry.name, entry.args));
+    const auto methods = sema_.mod_.interfaces[entry.iface_id].methods;
+    for (const HirInterfaceMethod& m : methods) {
+      MethodSig sig;
+      sig.owner = entry_label;
+      sig.is_mut = m.is_mut;
+      sig.is_variadic = m.is_variadic;
+      sig.params.reserve(m.params.size());
+      for (const TypeId p : m.params)
+        sig.params.push_back(Bounds(sema_).substitute(p, self_param, iface_self, env));
+      sig.ret = Bounds(sema_).substitute(m.ret, self_param, iface_self, env);
+      const auto [it, inserted] = seen.emplace(m.name, sig);
+      if (!inserted) {
+        const MethodSig& prev = it->second;
+        if (prev.is_mut != sig.is_mut || prev.is_variadic != sig.is_variadic ||
+            prev.params != sig.params || prev.ret != sig.ret) {
+          sema_.report_once(
+              Code::S0008,
+              support::format("method '{}' has conflicting signatures in '{}' and '{}'", m.name,
+                              prev.owner, sig.owner),
+              span,
+              support::format("'{}' declares '{}', while '{}' declares '{}'", prev.owner,
+                              format_sig(prev), sig.owner, format_sig(sig)));
+          return types.error_ty();
+        }
+      }
+    }
+  }
+  return combined;
+}
+
 bool InterfaceValues::is_interface(TypeId type) const {
   return std::holds_alternative<InterfaceType>(sema_.mod_.types.get(type).kind);
 }
@@ -136,18 +224,31 @@ std::unique_ptr<HirExpr> InterfaceValues::convert(std::unique_ptr<HirExpr> value
     if (source == iface)
       return std::make_unique<HirExpr>(
           HirExpr{.type = to, .span = span, .kind = HirCast{.operand = std::move(value)}});
-    if (const auto* si = std::get_if<InterfaceType>(&types.get(source).kind);
-        si != nullptr && si->is_send && !target.is_send && si->entries == target.entries) {
-      return std::make_unique<HirExpr>(
-          HirExpr{.type = to, .span = span, .kind = HirCast{.operand = std::move(value)}});
+    if (const auto* si = std::get_if<InterfaceType>(&types.get(source).kind)) {
+      const bool src_send = interface_type_is_send(sema_.mod_, *si);
+      const bool dst_send = interface_type_is_send(sema_.mod_, target);
+      if (dst_send && !src_send)
+        return reject("cannot add 'Send' to a non-'Send' interface value");
+      if (si->entries == target.entries || interface_subset_mask(*si, target) != 0) {
+        return std::make_unique<HirExpr>(
+            HirExpr{.type = to, .span = span, .kind = HirCast{.operand = std::move(value)}});
+      }
+      return reject("can only upcast an interface value to a subset of its interfaces");
     }
   } else {
     const auto origin = sema_.generic_origins_.find(value->type);
     if (origin != sema_.generic_origins_.end() && origin->second.base == kOwner) {
       const auto* si = std::get_if<InterfaceType>(&types.get(origin->second.args.front()).kind);
-      if (si != nullptr && si->is_send && !target.is_send && si->entries == target.entries) {
-        return std::make_unique<HirExpr>(
-            HirExpr{.type = to, .span = span, .kind = HirCast{.operand = std::move(value)}});
+      if (si != nullptr) {
+        const bool src_send = interface_type_is_send(sema_.mod_, *si);
+        const bool dst_send = interface_type_is_send(sema_.mod_, target);
+        if (dst_send && !src_send)
+          return reject("cannot add 'Send' to a non-'Send' interface value");
+        if (si->entries == target.entries || interface_subset_mask(*si, target) != 0) {
+          return std::make_unique<HirExpr>(
+              HirExpr{.type = to, .span = span, .kind = HirCast{.operand = std::move(value)}});
+        }
+        return reject("can only upcast an interface value to a subset of its interfaces");
       }
     }
     if (origin == sema_.generic_origins_.end() || origin->second.base != "std.core.Owned")
@@ -161,22 +262,34 @@ std::unique_ptr<HirExpr> InterfaceValues::convert(std::unique_ptr<HirExpr> value
   if (!is_param && !std::holds_alternative<StructType>(kind) &&
       !std::holds_alternative<EnumType>(kind))
     return reject("only structs and enums have methods of their own");
-  const Bound bound{.kind = Bound::Interface,
-                    .iface = sema_.interface_name_to_type_.at(target.name),
-                    .args = target.args};
-  if (is_param) {
-    if (!Bounds(sema_).check_bound(source, bound, span))
+  for (const InterfaceEntry& entry : target.entries) {
+    const Bound bound{.kind = Bound::Interface,
+                      .iface = sema_.interface_name_to_type_.at(entry.name),
+                      .args = entry.args};
+    if (is_param) {
+      if (!Bounds(sema_).check_bound(source, bound, span))
+        return sema_.error_expr(span);
+    } else if (const auto problems = Bounds(sema_).interface_problems(source, bound);
+               !problems.empty()) {
+      std::string detail;
+      for (const std::string& p : problems)
+        detail += (detail.empty() ? "" : "; ") + p;
+      sema_.report_once(Code::S0008,
+                        support::format("type '{}' does not satisfy '{}'", types.to_string(source),
+                                        types.to_string(bound.iface)),
+                        span, std::move(detail));
       return sema_.error_expr(span);
-  } else if (const auto problems = Bounds(sema_).interface_problems(source, bound);
-             !problems.empty()) {
-    std::string detail;
-    for (const std::string& p : problems)
-      detail += (detail.empty() ? "" : "; ") + p;
-    sema_.report_once(Code::S0008,
-                      support::format("type '{}' does not satisfy '{}'", types.to_string(source),
-                                      types.to_string(bound.iface)),
-                      span, std::move(detail));
-    return sema_.error_expr(span);
+    }
+    if (!is_param) {
+      const std::string owner =
+          types.get(source).kind.index() == Type{.kind = StructType{}}.kind.index()
+              ? std::get<StructType>(kind).name
+              : std::get<EnumType>(kind).name;
+      if (Bounds(sema_).is_dup_interface(bound.iface) && !sema_.fn_sigs_.contains(owner + ".dup")) {
+        const std::string derived = Calls(sema_).ensure_derived_dup(source, span);
+        sema_.call_edges_[sema_.cur_fn_->name].insert(derived);
+      }
+    }
   }
   if (!to_pointer && !Bounds(sema_).mentions_param(source) &&
       type_holds_reference(sema_.mod_, source)) {
@@ -186,16 +299,6 @@ std::unique_ptr<HirExpr> InterfaceValues::convert(std::unique_ptr<HirExpr> value
                                        types.to_string(to), types.to_string(source)),
                        span, "use a type that owns its values, or lend it as a pointer");
     return sema_.error_expr(span);
-  }
-  if (!is_param) {
-    const std::string owner =
-        types.get(source).kind.index() == Type{.kind = StructType{}}.kind.index()
-            ? std::get<StructType>(kind).name
-            : std::get<EnumType>(kind).name;
-    if (Bounds(sema_).is_dup_interface(bound.iface) && !sema_.fn_sigs_.contains(owner + ".dup")) {
-      const std::string derived = Calls(sema_).ensure_derived_dup(source, span);
-      sema_.call_edges_[sema_.cur_fn_->name].insert(derived);
-    }
   }
   return std::make_unique<HirExpr>(HirExpr{
       .type = to,
@@ -261,11 +364,15 @@ std::unique_ptr<HirExpr> InterfaceValues::call(TypeId self, std::unique_ptr<HirE
   auto& types = sema_.mod_.types;
   const bool is_value = is_interface(self);
   std::vector<Bound> bounds;
+  std::vector<MergedInterfaceMethod> merged;
   if (is_value) {
     const InterfaceType type = std::get<InterfaceType>(types.get(self).kind);
-    bounds.push_back(Bound{.kind = Bound::Interface,
-                           .iface = sema_.interface_name_to_type_.at(type.name),
-                           .args = type.args});
+    merged = merged_interface_methods(sema_.mod_, type);
+    for (const InterfaceEntry& entry : type.entries) {
+      bounds.push_back(Bound{.kind = Bound::Interface,
+                             .iface = sema_.interface_name_to_type_.at(entry.name),
+                             .args = entry.args});
+    }
   } else if (const auto declared = sema_.param_bounds_.find(self);
              declared != sema_.param_bounds_.end()) {
     bounds = declared->second;
@@ -322,7 +429,12 @@ std::unique_ptr<HirExpr> InterfaceValues::call(TypeId self, std::unique_ptr<HirE
       if (!site.is_coro_spawn)
         sema_.cur_fn_->is_suspending = true;
       made.callee_name = kInterfaceCall;
-      made.interface_method = static_cast<std::uint32_t>(found - methods.begin());
+      const auto slot_it = std::ranges::find_if(merged, [&](const MergedInterfaceMethod& mm) {
+        return sema_.mod_.interfaces[mm.iface_id].methods[mm.method_index].name == method;
+      });
+      made.interface_method = slot_it != merged.end()
+                                  ? slot_it->slot
+                                  : static_cast<std::uint32_t>(found - methods.begin());
       for (const auto& option : site.options) {
         if (option.name == "region")
           made.region_override = sema_.lower_region_option(option.value);
