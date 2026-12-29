@@ -84,8 +84,10 @@ bool Bounds::mentions_param(TypeId type) const {
   const auto mentions = [this](TypeId e) {
     return mentions_param(e);
   };
-  if (const auto* i = std::get_if<InterfaceType>(&kind))
-    return std::ranges::any_of(i->args, mentions);
+  if (const auto* i = std::get_if<InterfaceType>(&kind)) {
+    return std::ranges::any_of(
+        i->entries, [&](const InterfaceEntry& e) { return std::ranges::any_of(e.args, mentions); });
+  }
   if (const auto* t = std::get_if<TupleType>(&kind))
     return std::ranges::any_of(t->elems, mentions);
   if (const auto* task = std::get_if<TaskType>(&kind))
@@ -145,13 +147,24 @@ TypeId Bounds::substitute(TypeId type, TypeId self, TypeId iface,
                ? a_.mod_.types.intern_simd(elem, static_cast<std::uint32_t>(known->value))
                : a_.mod_.types.intern_simd(elem, sv->lanes, lanes);
   }
-  if (const auto* i = std::get_if<InterfaceType>(&kind); i != nullptr && !i->args.empty()) {
-    std::vector<TypeId> args;
-    args.reserve(i->args.size());
-    for (const TypeId arg : i->args)
-      args.push_back(sub(arg));
-    return a_.mod_.types.intern_interface(i->iface_id, i->name, std::move(args), i->is_self,
-                                          i->is_send);
+  if (const auto* i = std::get_if<InterfaceType>(&kind)) {
+    bool changed = false;
+    std::vector<InterfaceEntry> entries = i->entries;
+    for (InterfaceEntry& e : entries) {
+      for (TypeId& arg : e.args) {
+        const TypeId next = sub(arg);
+        if (next != arg) {
+          arg = next;
+          changed = true;
+        }
+      }
+    }
+    if (changed) {
+      if (entries.size() == 1)
+        return a_.mod_.types.intern_interface(entries[0].iface_id, entries[0].name,
+                                              std::move(entries[0].args), i->is_self, i->is_send);
+      return a_.mod_.types.intern_interface_set(std::move(entries), i->is_send);
+    }
   }
   if (const auto* t = std::get_if<TupleType>(&kind)) {
     std::vector<TypeId> elems;

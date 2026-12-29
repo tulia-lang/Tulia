@@ -1,0 +1,179 @@
+//@ rule: interface.value
+//@ rule: interface.coroutines
+//@ rule: iface.fits_test
+import std.core;
+import std.sync;
+
+interface Alpha {
+    fun get_a(self: *Self) -> i64;
+    fun shared(self: *Self) -> i64;
+}
+
+interface Beta {
+    fun get_b(self: *Self) -> i64;
+    fun shared(self: *Self) -> i64;
+    fun bump(self: *mut Self, d: i64);
+}
+
+interface Gamma {
+    fun get_c(self: *Self) -> i64;
+}
+
+interface Delta {
+    fun get_d(self: *Self) -> i64;
+}
+
+interface Source![T] {
+    fun take_val(self: *Self) -> T;
+}
+
+interface Sink![T] {
+    fun put_val(self: *mut Self, v: T);
+}
+
+type BothSend = core.Owned![Alpha + Beta + Send];
+type FourRef = *(Alpha + Beta + Gamma + Delta);
+
+struct Plain {
+    a: i64;
+    b: i64;
+    fun get_a(self: *Self) -> i64 { return self.a; }
+    fun get_b(self: *Self) -> i64 { return self.b; }
+    fun shared(self: *Self) -> i64 { return self.a + self.b; }
+    fun bump(self: *mut Self, d: i64) { self.b += d; }
+}
+
+struct Widget {
+    a: i64;
+    b: i64;
+    c: i64;
+    d: i64;
+    drops: Option![sync.Arc![sync.Mutex![i64]]];
+
+    fun drop(self: *mut Self) {
+        match self.drops.& {
+            Option.Some(counter) => { counter.lock().* += 1; },
+            Option.None => {},
+        }
+    }
+
+    fun get_a(self: *Self) -> i64 { return self.a; }
+    fun get_b(self: *Self) -> i64 { return self.b; }
+    fun get_c(self: *Self) -> i64 { return self.c; }
+    fun get_d(self: *Self) -> i64 { return self.d; }
+    fun shared(self: *Self) -> i64 { return self.a + self.b; }
+    fun bump(self: *mut Self, d: i64) { self.b += d; }
+    fun take_val(self: *Self) -> i64 { return self.a * 2; }
+    fun put_val(self: *mut Self, v: i64) { self.a = v; }
+}
+
+// Reversed order `*(Beta + Alpha)` is identical to `*(Alpha + Beta)`.
+fun sum_ab(x: *(Beta + Alpha)) -> i64 {
+    const a = x as *Alpha;
+    const b = x as *Beta;
+    return a.get_a() + b.get_b() + x.shared() + a.shared() + b.shared();
+}
+
+fun use_plain_ab(x: *(Alpha + Beta)) -> i64 {
+    return x.get_a() + x.get_b();
+}
+
+fun use_plain_owned_ab(o: core.Owned![Alpha + Beta]) -> i64 {
+    const a = move o as core.Owned![Alpha];
+    return a.get_a() + a.shared();
+}
+
+fun bump_and_read(x: *mut (Alpha + Beta)) -> i64 {
+    const bm = x as *mut Beta;
+    bm.bump(5);
+    const ar = x as *Alpha;
+    return ar.get_a() + x.get_b();
+}
+
+fun sum_four(x: FourRef) -> i64 {
+    const ac = x as *(Gamma + Alpha);
+    const bd = x as *(Delta + Beta);
+    const d = bd as *Delta;
+    return ac.get_a() + ac.get_c() + bd.get_b() + d.get_d();
+}
+
+fun task_worker(o: BothSend) -> i64 {
+    const a = move o as core.Owned![Alpha + Send];
+    return a.get_a() + a.shared();
+}
+
+fun generic_fits![T](x: *T) -> i64 {
+    if T fits (Alpha + Beta) {
+        return x.get_a() + x.get_b();
+    }
+    return -1;
+}
+
+fun main() {
+    // 1. Canonical order, shared method merging, and explicit `as` upcasting.
+    var w = Widget.{ a: 3, b: 4, c: 5, d: 6, drops: Option.None };
+    const ab: *(Alpha + Beta) = w.& as *(Alpha + Beta);
+    const ba: *(Beta + Alpha) = ab;
+    const dup_dedup: *(Alpha + Alpha + Beta) = ba;
+    println(sum_ab(dup_dedup));
+    println(bump_and_read(w.&mut as *mut (Alpha + Beta)));
+
+    // 2. 4-interface combination + subset upcasts (4 -> 2 -> 1).
+    println(sum_four(w.& as *(Alpha + Beta + Gamma + Delta)));
+
+    // 3. Generic multi-interface `Source![i64] + Sink![i64]`.
+    const gs = w.&mut as *mut (Source![i64] + Sink![i64]);
+    gs.put_val(10);
+    println(gs.take_val());
+
+    // 4. Implicit `+ Send` -> plain narrowing vs explicit `as` interface upcasting.
+    const ab_send = w.& as *(Alpha + Beta + Send);
+    println(use_plain_ab(ab_send));
+
+    // 5. Owned![A + B + Send] moved into a task and upcast, plus destructor runs exactly once.
+    const drop_count = sync.Arc(sync.Mutex(0));
+    const o1: BothSend = core.Owned(Widget.{
+        a: 7, b: 8, c: 0, d: 0, drops: Option.Some(drop_count.dup()),
+    }) as BothSend;
+    const t = cor task_worker(move o1);
+    println(wait t);
+    println(drop_count.lock().*);
+
+    // 6. Implicit Owned![A + B + Send] -> Owned![A + B] then explicit upcast to Owned![A].
+    const o2: BothSend = core.Owned(Widget.{
+        a: 2, b: 3, c: 0, d: 0, drops: Option.Some(drop_count.dup()),
+    }) as BothSend;
+    println(use_plain_owned_ab(move o2));
+    println(drop_count.lock().*);
+
+    // 7. Region-allocated multi-interface value + upcast.
+    region {
+        const rw = core.Owned(Widget.{
+            a: 11, b: 12, c: 0, d: 0, drops: Option.Some(drop_count.dup()),
+        }) as core.Owned![Alpha + Beta];
+        const ra = move rw as core.Owned![Alpha];
+        println(ra.get_a());
+    }
+    println(drop_count.lock().*);
+
+    // 8. `match` and `if const` on `Any` and `Union` with `*(Alpha + Beta)`.
+    const a_val: Any = Plain.{ a: 20, b: 22 };
+    const matched_any = match a_val {
+        p: *(Alpha + Beta) => p.get_a() + p.get_b(),
+        _ => 0,
+    };
+    println(matched_any);
+    if const p: *(Alpha + Beta) = a_val {
+        println(p.shared());
+    }
+    const u_val: Union![i64, Widget] = Widget.{ a: 1, b: 2, c: 0, d: 0, drops: Option.None };
+    const matched_u = match u_val {
+        p: *(Beta + Alpha) => p.get_a() + p.get_b(),
+        _ => 0,
+    };
+    println(matched_u);
+
+    // 9. `T fits (A + B)` and `if T fits (A + B)`.
+    println(Widget fits (Alpha + Beta + Send));
+    println(generic_fits(w.&));
+}

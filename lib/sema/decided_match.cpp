@@ -12,6 +12,7 @@
 #include "tulia/ast/types.hpp"
 #include "tulia/diag/codes.hpp"
 #include "tulia/hir/expressions.hpp"
+#include "tulia/hir/interface_set.hpp"
 #include "tulia/hir/statements.hpp"
 #include "tulia/support/format.hpp"
 
@@ -171,14 +172,21 @@ std::unique_ptr<HirExpr> InterfaceValues::decided_match(const ast::MatchExpr& me
           return s.error_expr(span);
         }
         const auto& it = std::get<InterfaceType>(types.get(iface).kind);
-        const Bound bound{.kind = Bound::Interface,
-                          .iface = s.interface_name_to_type_.at(it.name),
-                          .args = it.args};
         const auto& kind = types.get(param->base).kind;
-        applies =
+        bool fits_all =
             !generic &&
             (std::holds_alternative<StructType>(kind) || std::holds_alternative<EnumType>(kind)) &&
-            Bounds(s).check_bound(param->base, bound, std::nullopt);
+            (!interface_type_is_send(s.mod_, it) ||
+             Bounds(s).check_bound(param->base, Bound{.kind = Bound::Send}, std::nullopt));
+        for (const InterfaceEntry& entry : it.entries) {
+          if (!fits_all)
+            break;
+          const Bound bound{.kind = Bound::Interface,
+                            .iface = s.interface_name_to_type_.at(entry.name),
+                            .args = entry.args};
+          fits_all = Bounds(s).check_bound(param->base, bound, std::nullopt);
+        }
+        applies = fits_all;
         const ast::Expr* place =
             param->is_pointer
                 ? me.scrutinee

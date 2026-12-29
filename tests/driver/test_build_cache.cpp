@@ -708,3 +708,43 @@ TEST_CASE("Changing an exported signature from *I to *(I + Send) recompiles depe
   ::unsetenv("TULIA_CACHE_DIR");
   fs::remove_all(dir, ec);
 }
+
+TEST_CASE("Multi-interface *(A + B) and *(B + A) match across modules", "[driver][build]") {
+  const fs::path dir = tulia::test_support::unique_temp_dir("tulia_build_cache_multi_iface");
+  std::error_code ec;
+  fs::remove_all(dir, ec);
+  fs::create_directories(dir / "api", ec);
+  ::setenv("TULIA_CACHE_DIR", (dir / "cache").c_str(), 1);
+  write(dir / "tulia.toml", "[package]\nname = \"demo\"\n");
+  write(dir / "api/api.tul", "pub interface A {\n"
+                             "    fun a(self: *Self) -> i64;\n"
+                             "}\n"
+                             "pub interface B {\n"
+                             "    fun b(self: *Self) -> i64;\n"
+                             "}\n"
+                             "pub fun combine(x: *(A + B)) -> i64 {\n"
+                             "    const pa = x as *A;\n"
+                             "    const pb = x as *B;\n"
+                             "    return pa.a() + pb.b();\n"
+                             "}\n");
+  write(dir / "main.tul", "import api;\n"
+                          "struct Pair {\n"
+                          "    x: i64;\n"
+                          "    y: i64;\n"
+                          "    pub fun a(self: *Self) -> i64 { return self.x; }\n"
+                          "    pub fun b(self: *Self) -> i64 { return self.y; }\n"
+                          "}\n"
+                          "fun main() -> i64 {\n"
+                          "    const p = Pair.{ x: 13, y: 29 };\n"
+                          "    return api.combine(p.& as *(api.B + api.A));\n"
+                          "}\n");
+
+  const Built first = build(dir);
+  REQUIRE(first.status == 0);
+  CHECK(run(dir) == 42);
+  // Second build hits the module cache cleanly.
+  CHECK(build(dir).compiled.empty());
+
+  ::unsetenv("TULIA_CACHE_DIR");
+  fs::remove_all(dir, ec);
+}

@@ -39,6 +39,15 @@ public:
   TypeId named(const std::string& name, std::vector<TypeId> args, InterfaceUse use,
                source::SourceSpan span);
 
+  /// @brief Combines one or more interfaces (optionally with `+ Send`) into a canonical sorted
+  ///        `InterfaceType`, checking for conflicting method signatures after substituting generic
+  ///        arguments.
+  /// @param entries Interface entries to combine.
+  /// @param is_send Whether `+ Send` was requested.
+  /// @param span Source span of the combined type expression.
+  /// @return Canonical interned `InterfaceType`, or `error_ty()` after reporting a diagnostic.
+  TypeId combine(std::vector<InterfaceEntry> entries, bool is_send, source::SourceSpan span);
+
   /// @brief Tells whether a type is an interface.
   /// @param type Any type.
   /// @return True for an interface itself, not for a pointer to one.
@@ -115,10 +124,10 @@ public:
   /// @return A `bool`.
   std::unique_ptr<HirExpr> fits(const ast::CastExpr& e, source::SourceSpan span);
 
-  /// @brief Reads `T fits I` written about a type.
+  /// @brief Reads `T fits I` or `T fits (A + B)` written about a type.
   /// @param e The test.
-  /// @return The type and the bound, or nothing for a test of a value or after an error.
-  std::optional<std::pair<TypeId, Bound>> type_test(const ast::CastExpr& e);
+  /// @return The type and all required bounds, or nothing for a test of a value or after an error.
+  std::optional<std::pair<TypeId, std::vector<Bound>>> type_test(const ast::CastExpr& e);
 
   /// @brief Tells whether an arm names a type that this instance of a generic function never meets.
   ///

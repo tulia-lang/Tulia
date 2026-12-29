@@ -6,6 +6,7 @@
 #include "tulia/ast/operators.hpp"
 #include "tulia/hir/drop_info.hpp"
 #include "tulia/hir/expressions.hpp"
+#include "tulia/hir/interface_set.hpp"
 #include "tulia/support/format.hpp"
 
 #include <cstddef>
@@ -235,10 +236,10 @@ Loans BorrowPass::eval_kind(const HirExpr&, const HirBoxAny& e) {
 Loans BorrowPass::eval_kind(const HirExpr& expr, const HirInterfaceValue& e) {
   Loans out = eval(e.value.get());
   const auto& it = std::get<InterfaceType>(mod_.types.get(e.interface).kind);
-  const auto& iface = mod_.interfaces[it.iface_id];
-  if (it.is_send || iface.is_sendable)
+  if (interface_type_is_send(mod_, it))
     check_one_coroutine(e.source_type, out, expr.span);
-  check_kept_arguments(expr, e, iface);
+  for (const InterfaceEntry& entry : it.entries)
+    check_kept_arguments(expr, e, mod_.interfaces[entry.iface_id]);
   return out;
 }
 

@@ -286,40 +286,53 @@ TypeId ModuleAnalyzer::resolve_type(const ast::TypeNode* node,
                         "'(fun()) + Send'");
             return mod_.types.error_ty();
           }
-          if (base_parts.size() > 1) {
-            report_once(Code::S0008, "combining multiple types with '+' is not supported here",
-                        base_parts[1]->span,
-                        "only '+ Send' is supported on an interface or function type");
-            return mod_.types.error_ty();
-          }
-          interface_use_ = use;
-          const TypeId base = part(base_parts[0]);
-          if (has_error || base == mod_.types.error_ty())
-            return mod_.types.error_ty();
-          if (!has_send)
-            return base;
-          if (const auto* iface = std::get_if<InterfaceType>(&mod_.types.get(base).kind)) {
-            if (mod_.interfaces[iface->iface_id].is_sendable)
+          if (base_parts.size() == 1) {
+            interface_use_ = use;
+            const TypeId base = part(base_parts[0]);
+            if (has_error || base == mod_.types.error_ty())
+              return mod_.types.error_ty();
+            if (!has_send)
               return base;
-            return mod_.types.intern_interface(iface->iface_id, iface->name, iface->args,
-                                               iface->is_self, true);
-          }
-          if (const auto* fn = std::get_if<FunctionType>(&mod_.types.get(base).kind)) {
-            FunctionType copy = *fn;
-            copy.is_sendable = true;
-            return mod_.types.intern_function(std::move(copy));
-          }
-          if (base == mod_.types.any_ty()) {
-            report_once(Code::S0008, "'Any + Send' is not supported yet", node->span);
+            if (const auto* iface = std::get_if<InterfaceType>(&mod_.types.get(base).kind))
+              return InterfaceValues(*this).combine(iface->entries, iface->is_send || has_send,
+                                                    node->span);
+            if (const auto* fn = std::get_if<FunctionType>(&mod_.types.get(base).kind)) {
+              FunctionType copy = *fn;
+              copy.is_sendable = true;
+              return mod_.types.intern_function(std::move(copy));
+            }
+            if (base == mod_.types.any_ty()) {
+              report_once(Code::S0008, "'Any + Send' is not supported yet", node->span);
+              return mod_.types.error_ty();
+            }
+            report_once(
+                Code::S0008,
+                support::format("'{}' cannot be combined with 'Send'", mod_.types.to_string(base)),
+                node->span,
+                "a concrete type is 'Send' or not by itself; '+ Send' applies to an "
+                "interface or function type");
             return mod_.types.error_ty();
           }
-          report_once(
-              Code::S0008,
-              support::format("'{}' cannot be combined with 'Send'", mod_.types.to_string(base)),
-              node->span,
-              "a concrete type is 'Send' or not by itself; '+ Send' applies to an "
-              "interface or function type");
-          return mod_.types.error_ty();
+          std::vector<InterfaceEntry> entries;
+          bool combined_send = has_send;
+          for (const ast::TypeNode* bp : base_parts) {
+            interface_use_ = use;
+            const TypeId resolved = part(bp);
+            if (has_error || resolved == mod_.types.error_ty())
+              return mod_.types.error_ty();
+            const auto* iface = std::get_if<InterfaceType>(&mod_.types.get(resolved).kind);
+            if (iface == nullptr) {
+              report_once(Code::S0008,
+                          support::format("'{}' is not an interface and cannot be combined with "
+                                          "'+'",
+                                          mod_.types.to_string(resolved)),
+                          bp->span, "only interfaces (and '+ Send') can be combined with '+'");
+              return mod_.types.error_ty();
+            }
+            combined_send = combined_send || iface->is_send;
+            entries.insert(entries.end(), iface->entries.begin(), iface->entries.end());
+          }
+          return InterfaceValues(*this).combine(std::move(entries), combined_send, node->span);
         } else if constexpr (std::is_same_v<T, ast::TupleType>) {
           std::vector<TypeId> elems;
           elems.reserve(t.elems.size());
