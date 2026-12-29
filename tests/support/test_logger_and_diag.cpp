@@ -132,7 +132,8 @@ TEST_CASE("The short format is one line for each diagnostic", "[diag]") {
                             .code = Code::S0041,
                             .message = std::move(message),
                             .span = span,
-                            .hint = "not shown"},
+                            .hint = "not shown",
+                            .related = {}},
                  buf, out);
     return out.str();
   };
@@ -148,10 +149,85 @@ TEST_CASE("Every code is found by its name", "[diag]") {
     CHECK(find_code(entry.name) == entry.code);
     CHECK(&info(entry.code) == &entry);
     CHECK_FALSE(entry.title.empty());
+    CHECK_FALSE(entry.title.contains('\''));
     CHECK(entry.name.starts_with("RT") == (entry.kind == CodeKind::Trap));
   }
   CHECK_FALSE(find_code("S9999").has_value());
   CHECK_FALSE(find_code("").has_value());
+}
+
+TEST_CASE("Secondary spans and spanless notes render in full and short formats", "[diag]") {
+  const SourceBuffer main_buf("main.tul",
+                              "fun main() {\n"
+                              "    const a = .{ x: 1 };\n"
+                              "    const b: i64 = a;\n"
+                              "}\n",
+                              0);
+  const SourceBuffer other_buf("net.tul",
+                               "pub fun connect(host: str, port: u16 = 443, ...opts: i64) {}\n", 1);
+
+  const auto lookup = [&](std::uint32_t file_id) -> const SourceBuffer* {
+    if (file_id == 0)
+      return &main_buf;
+    if (file_id == 1)
+      return &other_buf;
+    return nullptr;
+  };
+
+  Diagnostic diag{
+      .severity = DiagnosticSeverity::Error,
+      .code = Code::S0010,
+      .message = "cannot initialize `b` of type `i64` with `{ x: i64 }`",
+      .span = SourceSpan{SourceLocation{3, 20, 56, 0}, 1},
+      .hint = "extract the field with `a.x` or change the type of `b` to `{ x: i64 }`",
+      .related =
+          {
+              RelatedSpan{
+                  .span = SourceSpan{SourceLocation{3, 14, 50, 0}, 3},
+                  .message = "expected `i64` because of this annotation",
+              },
+              RelatedSpan{
+                  .span = SourceSpan{SourceLocation{1, 9, 8, 1}, 7},
+                  .message = "`connect` has signature `fun connect(host: str, port: u16 = 443, "
+                             "...opts: i64)`",
+              },
+              RelatedSpan{
+                  .span = std::nullopt,
+                  .message = "`sync.Atomic` has signature `fun new(initial: T) -> Atomic![T]`",
+              },
+          },
+  };
+
+  std::ostringstream full_out;
+  render_diagnostic(diag, main_buf, full_out, 0, lookup);
+  CHECK(full_out.str() ==
+        "error[S0010]: cannot initialize `b` of type `i64` with `{ x: i64 }`\n"
+        "  --> main.tul:3:20\n"
+        "   |\n"
+        " 3 |     const b: i64 = a;\n"
+        "   |                    ^\n"
+        "note: expected `i64` because of this annotation\n"
+        "  --> main.tul:3:14\n"
+        "   |\n"
+        " 3 |     const b: i64 = a;\n"
+        "   |              ---\n"
+        "note: `connect` has signature `fun connect(host: str, port: u16 = 443, ...opts: i64)`\n"
+        "  --> net.tul:1:9\n"
+        "   |\n"
+        " 1 | pub fun connect(host: str, port: u16 = 443, ...opts: i64) {}\n"
+        "   |         -------\n"
+        "   = note: `sync.Atomic` has signature `fun new(initial: T) -> Atomic![T]`\n"
+        "   |\n"
+        "   = hint: extract the field with `a.x` or change the type of `b` to `{ x: i64 }`\n");
+
+  std::ostringstream short_out;
+  render_short(diag, main_buf, short_out, lookup);
+  CHECK(short_out.str() ==
+        "main.tul:3:20: error[S0010]: cannot initialize `b` of type `i64` with `{ x: i64 }`\n"
+        "main.tul:3:14: note: expected `i64` because of this annotation\n"
+        "net.tul:1:9: note: `connect` has signature `fun connect(host: str, port: u16 = 443, "
+        "...opts: i64)`\n"
+        "main.tul:3:20: note: `sync.Atomic` has signature `fun new(initial: T) -> Atomic![T]`\n");
 }
 
 TEST_CASE("Long diagnostic lines and spans are truncated cleanly on UTF-8 boundaries", "[diag]") {
@@ -171,7 +247,8 @@ TEST_CASE("Long diagnostic lines and spans are truncated cleanly on UTF-8 bounda
                   .code = Code::S0006,
                   .message = "unknown name 'BAD'",
                   .span = SourceSpan{SourceLocation{2, col, ctx.size() + 1 + left.size()}, 3},
-                  .hint = {}};
+                  .hint = {},
+                  .related = {}};
 
   std::ostringstream out;
   render_diagnostic(diag, buf, out, 1);
@@ -193,7 +270,8 @@ TEST_CASE("Long diagnostic lines and spans are truncated cleanly on UTF-8 bounda
                        .code = Code::L0012,
                        .message = "too long",
                        .span = SourceSpan{SourceLocation{1, 7, 6}, 200},
-                       .hint = {}};
+                       .hint = {},
+                       .related = {}};
   std::ostringstream span_out;
   render_diagnostic(span_diag, span_buf, span_out, 0);
   CHECK(span_out.str().contains("..."));
