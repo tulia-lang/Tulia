@@ -465,6 +465,57 @@ ReplChildProcess::run_line(std::string_view entry_sym, bool capture_str,
   }
 }
 
+std::expected<RunLineOutcome, std::string>
+ReplChildProcess::drop_slot(std::string_view storage_sym, const OutputCallback& on_output) {
+  Writer w;
+  w.write_str(storage_sym);
+  std::string stderr_capture;
+  if (auto r = send_frame(proto_write_fd_, MsgKind::DropSlot, w.bytes()); !r) {
+    RunLineOutcome out;
+    out.child_died = true;
+    out.exit_info = reap_child(on_output, std::move(stderr_capture));
+    return out;
+  }
+  while (true) {
+    struct pollfd pfds[3]{};
+    pfds[0].fd = proto_read_fd_;
+    pfds[0].events = POLLIN;
+    pfds[1].fd = stdout_fd_;
+    pfds[1].events = POLLIN;
+    pfds[2].fd = stderr_fd_;
+    pfds[2].events = POLLIN;
+
+    const int pr = ::poll(pfds, 3, -1);
+    if (pr < 0) {
+      if (errno == EINTR)
+        continue;
+      return std::unexpected(support::format("poll failed: {}", std::strerror(errno)));
+    }
+    if ((pfds[1].revents & (POLLIN | POLLHUP)) != 0)
+      (void)drain_one_nonblock(stdout_fd_, false, on_output, &stderr_capture);
+    if ((pfds[2].revents & (POLLIN | POLLHUP)) != 0)
+      (void)drain_one_nonblock(stderr_fd_, true, on_output, &stderr_capture);
+
+    if ((pfds[0].revents & (POLLIN | POLLHUP | POLLERR)) != 0) {
+      auto reply = recv_frame(proto_read_fd_);
+      if (!reply) {
+        RunLineOutcome out;
+        out.child_died = true;
+        out.exit_info = reap_child(on_output, std::move(stderr_capture));
+        return out;
+      }
+      drain_pipes(on_output, &stderr_capture, /*until_eof=*/false);
+      if (reply->kind == MsgKind::Ok)
+        return RunLineOutcome{};
+      if (reply->kind == MsgKind::Err) {
+        Reader rd(reply->payload);
+        return std::unexpected(rd.read_str().value_or("drop_slot failed"));
+      }
+      return std::unexpected("unexpected IPC response to DropSlot");
+    }
+  }
+}
+
 void ReplChildProcess::shutdown(const OutputCallback& on_output) {
   if (pid_ <= 0) {
     close_fds();
@@ -630,6 +681,28 @@ int run_repl_session_child(int read_fd, int write_fd) {
         reply.write_str("");
       }
       (void)send_frame(write_fd, MsgKind::LineResult, reply.bytes());
+      break;
+    }
+    case MsgKind::DropSlot: {
+      auto storage_sym = rd.read_str();
+      if (!storage_sym) {
+        send_err(write_fd, "malformed DropSlot");
+        continue;
+      }
+      for (SessionSlot& s : slots) {
+        if (s.storage_sym == *storage_sym) {
+          if (s.alive != nullptr && *s.alive != 0) {
+            *s.alive = 0;
+            if (s.dtor != nullptr)
+              s.dtor(s.storage);
+          }
+          break;
+        }
+      }
+      (void)tulia_rt_stdout_flush();
+      std::fflush(stdout);
+      std::fflush(stderr);
+      (void)send_frame(write_fd, MsgKind::Ok);
       break;
     }
     case MsgKind::Shutdown: {

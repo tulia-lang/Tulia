@@ -112,13 +112,19 @@ std::string format_calls(std::span<const CallPlace> calls) {
     // The program's entry, or a coroutine's, ends its calls. In an executable the C entry `main`
     // calls the program's, `__tulia_main`.
     if (frame.name == "__tulia_run" || is_runtime_symbol(frame.name) ||
-        (frame.name == "main" && after_main))
+        (frame.name == "main" && after_main) ||
+        (frame.name.starts_with("__repl_line_") &&
+         (frame.name.ends_with("$run") || frame.name.ends_with("$run_str") ||
+          frame.name.ends_with("$status")))) {
       break;
+    }
     after_main = frame.name == "__tulia_main";
-    // What the compiler makes around a coroutine or a test, other than the program's `main`, is not
-    // part of what the program wrote.
-    if (frame.name.starts_with("__") && !after_main)
+    // What the compiler makes around a coroutine, a REPL destructor wrapper, or a test, other than
+    // the program's `main`, is not part of what the program wrote.
+    if ((frame.name.starts_with("__") && !after_main && !frame.name.starts_with("__repl_line_")) ||
+        frame.name.starts_with("_.__repl_drop_")) {
       continue;
+    }
     // Frames without a name, such as C code that the program called, are shown only between frames
     // of the program, not past its end.
     if (frame.name.empty()) {

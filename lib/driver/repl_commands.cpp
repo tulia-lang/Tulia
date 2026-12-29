@@ -25,7 +25,7 @@ struct CommandSpec {
   bool is_path_arg;
 };
 
-constexpr std::array<CommandSpec, 9> kCommandSpecs{{
+constexpr std::array<CommandSpec, 10> kCommandSpecs{{
     {"help", CommandKind::Help, false, false, false},
     {"quit", CommandKind::Quit, false, false, false},
     {"vars", CommandKind::Vars, false, false, false},
@@ -35,6 +35,7 @@ constexpr std::array<CommandSpec, 9> kCommandSpecs{{
     {"ir", CommandKind::Ir, true, true, false},
     {"load", CommandKind::Load, true, false, true},
     {"reset", CommandKind::Reset, false, false, false},
+    {"forget", CommandKind::Forget, true, false, false},
 }};
 
 /// @brief Trims leading and trailing ASCII whitespace.
@@ -255,6 +256,7 @@ std::string_view repl_help_text() noexcept {
          "  @hir <code>       Print typed HIR\n"
          "  @ir <code>        Print LLVM IR\n"
          "  @load <file.tul>  Load declarations from file (quotes optional)\n"
+         "  @forget <a, b>    Remove variables, functions, or types (running destructors)\n"
          "  @reset            Drop variables, clear definitions, and restart session\n"
          "  @quit | exit      Exit the REPL (Ctrl-D also exits)\n";
 }
