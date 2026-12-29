@@ -146,14 +146,15 @@ void BorrowPass::visit_function(const HirFunction& fn) {
   visit_block(fn.body.get());
 
   // Persistent REPL bindings cannot hold references that outlive the line, except static `str`
-  // literals and closures that capture no references.
+  // literals, closures that capture no references, and `Task![T]` handles with no borrowed loans.
   for (const HirLocal& loc : fn.locals) {
     if (!loc.is_repl_export || !holds_ref_local(loc.id))
       continue;
     const auto& loans = flow_.loans[loc.id];
     const auto& kind = mod_.types.get(loc.type).kind;
     if (loans.empty() &&
-        (loc.type == mod_.types.str_ty() || std::holds_alternative<FunctionType>(kind))) {
+        (loc.type == mod_.types.str_ty() || std::holds_alternative<FunctionType>(kind) ||
+         std::holds_alternative<TaskType>(kind))) {
       continue;
     }
     std::string target;
