@@ -1,0 +1,88 @@
+import std.collections;
+import std.core;
+
+struct RequestId {
+    value: String;
+}
+
+struct Context {
+    items: collections.Vec![Any + Send];
+
+    fun new() -> Context {
+        return Context.{ items: collections.Vec![Any + Send]() };
+    }
+
+    fun put![T: Send](self: *mut Self, v: T) {
+        self.items.push(move v);
+    }
+
+    fun get![T](self: *Self) -> Option![*T] {
+        var i: usize = self.items.len();
+        for i > 0 {
+            i = i - 1;
+            if const p: T = self.items[i].& {
+                return Option.Some(p);
+            }
+        }
+        return Option.None;
+    }
+
+    fun child(self: *Self) -> Context {
+        var next = collections.Vec![Any + Send]();
+        var i: usize = 0;
+        for i < self.items.len() {
+            next.push(self.items[i]);
+            i = i + 1;
+        }
+        return Context.{ items: move next };
+    }
+}
+
+interface HasCtx {
+    fun count(self: *Self) -> usize;
+}
+
+struct BoxedCtx {
+    items: collections.Vec![Any + Send];
+    fun count(self: *Self) -> usize { return self.items.len(); }
+}
+
+fun worker(ctx: Context) -> i64 {
+    var score: i64 = 0;
+    if const Some(id) = ctx.get![RequestId]() {
+        if id.value == "req-9" { score = score + 10; }
+    }
+    if const Some(n) = ctx.get![i64]() {
+        score = score + n.*;
+    }
+    return score;
+}
+
+fun take_plain_any(a: Any) -> i64 {
+    return match a {
+        n: i64 => n,
+        _ => 0,
+    };
+}
+
+fun main() {
+    var ctx = Context();
+    ctx.put(RequestId.{ value: String("req-9") });
+    ctx.put(32);
+
+    // Spawn worker with child context across tasks.
+    const t = cor worker(ctx.child());
+    assert((wait t) == 42);
+
+    // Implicit Any + Send -> Any conversion.
+    const s: Any + Send = 7;
+    assert(take_plain_any(s) == 7);
+
+    // Owned![I] containing Vec![Any + Send] compiles cleanly (holds_reference == false).
+    var bc = BoxedCtx.{ items: collections.Vec![Any + Send]() };
+    bc.items.push(1);
+    const owned = core.Owned(move bc) as core.Owned![HasCtx];
+    assert(owned.count() == 1);
+
+    println("ok");
+}

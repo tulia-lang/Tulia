@@ -5,6 +5,7 @@
 #include "builtins.hpp"
 #include "module_analyzer.hpp"
 #include "operator_methods.hpp"
+#include "send_check.hpp"
 
 #include "tulia/ast/expressions.hpp"
 #include "tulia/ast/types.hpp"
@@ -153,7 +154,12 @@ std::unique_ptr<HirExpr> ModuleAnalyzer::wrap_implicit_conversion(std::unique_pt
       }
     }
   }
-  if (expected == mod_.types.any_ty() && reject_region(*res))
+  // `Any + Send` -> `Any`.
+  if (res->type == mod_.types.any_send_ty() && expected == mod_.types.any_ty()) {
+    return std::make_unique<HirExpr>(
+        HirExpr{.type = expected, .span = sp, .kind = HirCast{.operand = std::move(res)}});
+  }
+  if (mod_.types.is_any(expected) && reject_region(*res))
     return res;
   if (const auto* ep = std::get_if<PointerType>(&mod_.types.get(expected).kind);
       ep != nullptr && !ep->is_region_fat)
@@ -184,8 +190,36 @@ std::unique_ptr<HirExpr> ModuleAnalyzer::wrap_implicit_conversion(std::unique_pt
         .kind = HirSlice{.target = std::move(res), .start = nullptr, .end = nullptr},
     });
   }
-  if (expected == mod_.types.any_ty() && res->type != mod_.types.void_ty()) {
+  if (mod_.types.is_any(expected) && res->type != mod_.types.void_ty()) {
     const TypeId src = res->type;
+    if (expected == mod_.types.any_send_ty()) {
+      const bool has_param = Bounds(*this).mentions_param(src);
+      if (!Bounds(*this).check_bound(src, Bound{.kind = Bound::Send}, std::nullopt)) {
+        if (has_param) {
+          report_once(Code::S0043,
+                      support::format("'{}' is not known to be 'Send' and cannot be stored in "
+                                      "'Any + Send'",
+                                      mod_.types.to_string(src)),
+                      sp, "add a ': Send' bound on the type parameter");
+        } else {
+          const std::string part = non_send_part(mod_, src, {}, send_cache_, false);
+          report_once(Code::S0043,
+                      support::format("'{}' is not 'Send' (contains '{}') and cannot be stored in "
+                                      "'Any + Send'",
+                                      mod_.types.to_string(src),
+                                      part.empty() ? mod_.types.to_string(src) : part),
+                      sp, "use plain 'Any' if it stays in one coroutine");
+        }
+        return error_expr(sp);
+      }
+      if (!has_param && type_holds_reference(mod_, src, /*include_tasks=*/false)) {
+        report_once(Code::S0041,
+                    support::format("cannot store '{}' in 'Any + Send': it holds a reference",
+                                    mod_.types.to_string(src)),
+                    sp, "store an owned value instead, or use plain 'Any'");
+        return error_expr(sp);
+      }
+    }
     // An interface pattern on an `Any` may meet this type.
     if (!Bounds(*this).mentions_param(src))
       any_sources_.insert(src);

@@ -291,14 +291,15 @@ bool BorrowPass::value_hides_parts(TypeId type) const {
   return false;
 }
 
-void BorrowPass::remember_hidden(TypeId type, Loans& loans) {
+void BorrowPass::remember_hidden(TypeId type, Loans& loans, bool is_box_any) {
   if (!single_coroutine_type(type).empty())
     add_loan(loans, new_loan(OriginKind::OneCoroutine, type, false));
   if (drop_uses_references(type, loans))
     add_loan(loans, new_loan(OriginKind::Destructor, type, false));
-  // It may have its memory from the region of the innermost block, and nothing can move that memory
-  // once the type does not show it.
-  if (type_needs_relocate(mod_, type)) {
+  // Closures capture values in place, so a region-owned capture stays in that region.
+  // `HirBoxAny` relocates region-owned payloads onto the heap at boxing time, so it never hides
+  // a region allocation.
+  if (!is_box_any && type_needs_relocate(mod_, type)) {
     Loans memory{new_loan(OriginKind::Region, kInvalidLocalId, false)};
     add_loans(loans, fn_ != nullptr ? in_open_region(memory) : memory);
   }

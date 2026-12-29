@@ -197,7 +197,7 @@ std::unique_ptr<HirExpr> ModuleAnalyzer::lower_cast_expr(const ast::CastExpr& e,
     return op;
   if (lend_as(op, dst, span) && op->type == dst)
     return op;
-  if (dst == mod_.types.any_ty() || std::holds_alternative<UnionType>(mod_.types.get(dst).kind)) {
+  if (mod_.types.is_any(dst) || std::holds_alternative<UnionType>(mod_.types.get(dst).kind)) {
     op = wrap_implicit_conversion(std::move(op), dst);
     if (op->type == dst)
       return op;

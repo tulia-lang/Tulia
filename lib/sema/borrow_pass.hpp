@@ -288,7 +288,9 @@ private:
   ///        `Any`: that it belongs to one coroutine, or may have memory of a region.
   /// @param type Type of the value.
   /// @param loans Its loans.
-  void remember_hidden(TypeId type, Loans& loans);
+  /// @param is_box_any When `true`, skip `OriginKind::Region` because `HirBoxAny` relocates
+  ///        region-owned payloads onto the heap at boxing time.
+  void remember_hidden(TypeId type, Loans& loans, bool is_box_any = false);
 
   /// @brief Puts the innermost open region in place of an unknown one.
   /// @param hidden Loans from `remember_hidden` in another function.

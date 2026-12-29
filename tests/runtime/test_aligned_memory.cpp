@@ -155,12 +155,13 @@ TEST_CASE("A region uses a freed block with a large alignment again", "[runtime]
 }
 
 TEST_CASE("A shared box is aligned, counted, and freed whatever its type", "[runtime][memory]") {
+  static constexpr TuliaDropDescriptor kCountDesc{&count_destroyed, nullptr};
   g_destroyed = 0;
   std::vector<void*> boxes;
   for (const std::size_t align : kAligns) {
     for (int i = 0; i < kAtOnce; ++i) {
       void* const payload =
-          tulia_rt_shared_new(static_cast<std::int64_t>(align), align, &count_destroyed);
+          tulia_rt_shared_new(static_cast<std::int64_t>(align), align, &kCountDesc);
       CHECK(is_aligned(payload, align));
       std::memset(payload, 7, align);
       boxes.push_back(payload);

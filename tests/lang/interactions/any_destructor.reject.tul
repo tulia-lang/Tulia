@@ -6,6 +6,9 @@ struct OwnedDrop {
 }
 fun main() {
     const drops = sync.Atomic![i64]();
-    const a: Any = OwnedDrop.{ drops: drops.& }; //~ S0025
-    _ = a;
+    const a: Any = OwnedDrop.{ drops: drops.& };
+    match a {
+        d: OwnedDrop => { _ = d; }, //~ S0025
+        _ => {},
+    }
 }

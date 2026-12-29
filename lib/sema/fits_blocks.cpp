@@ -126,7 +126,7 @@ bool InterfaceValues::match_arm(TypeId target, TypeId scrutinee, HirMatchArm& ar
   arm.is_type_match = true;
   arm.match_type = target;
   arm.by_interface = iface;
-  if (scrutinee == types.any_ty()) {
+  if (types.is_any(scrutinee)) {
     s.matched_ifaces_.insert(iface);
     return true;
   }

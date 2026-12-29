@@ -43,7 +43,7 @@ void IrEmitter::emit_capture_unpack(const HirFunction& fn) {
   }
 }
 
-llvm::Value* IrEmitter::emit_shared_new(llvm::Type* type, llvm::Function* destroy) {
+llvm::Value* IrEmitter::emit_shared_new(llvm::Type* type, llvm::Constant* destroy) {
   llvm::Value* dtor = destroy;
   if (dtor == nullptr)
     dtor = llvm::ConstantPointerNull::get(ptr_ty_);
@@ -53,16 +53,18 @@ llvm::Value* IrEmitter::emit_shared_new(llvm::Type* type, llvm::Function* destro
       {llvm::ConstantInt::get(i64_ty_, size), llvm::ConstantInt::get(i64_ty_, align), dtor});
 }
 
-llvm::Function* IrEmitter::capture_env_dtor(const HirClosure& e, llvm::StructType* env_ty) {
+llvm::Constant* IrEmitter::capture_env_dtor(const HirClosure& e, llvm::StructType* env_ty) {
   const auto is_owned = [&](const auto& capture) {
     return type_needs_drop(hir_, capture->type);
   };
   if (std::ranges::none_of(e.captures, is_owned))
     return nullptr;
   const std::string name = e.lifted_fn_name + ".env.drop";
-  if (llvm::Function* existing = mod_.getFunction(name))
+  const std::string desc_sym = "__tulia_dropdesc_" + name;
+  if (auto* existing = mod_.getNamedGlobal(desc_sym))
     return existing;
-  return emit_helper_fn(name, void_ty_, {ptr_ty_}, [&](llvm::Function* fn) {
+  CleanupEmitter cleanup(*this);
+  llvm::Function* plain = emit_helper_fn(name, void_ty_, {ptr_ty_}, [&](llvm::Function* fn) {
     for (std::size_t i = 0; i < e.captures.size(); ++i) {
       if (is_owned(e.captures[i])) {
         CleanupEmitter(*this).emit_drop_at(
@@ -72,6 +74,21 @@ llvm::Function* IrEmitter::capture_env_dtor(const HirClosure& e, llvm::StructTyp
     }
     builder_.CreateRetVoid();
   });
+  const bool may_suspend = std::ranges::any_of(
+      e.captures, [&](const auto& c) { return cleanup.type_drop_may_suspend(c->type); });
+  llvm::Function* coro = nullptr;
+  if (may_suspend) {
+    coro = cleanup.emit_coro_drop_helper(name + ".coro", [&](llvm::Value* env_ptr) {
+      for (std::size_t i = 0; i < e.captures.size(); ++i) {
+        if (is_owned(e.captures[i])) {
+          CleanupEmitter(*this).emit_drop_at(
+              builder_.CreateStructGEP(env_ty, env_ptr, static_cast<unsigned>(i)),
+              e.captures[i]->type, llvm::ConstantPointerNull::get(ptr_ty_));
+        }
+      }
+    });
+  }
+  return cleanup.make_drop_descriptor(name, plain, coro);
 }
 
 llvm::Value* IrEmitter::emit_closure(const HirClosure& e) {

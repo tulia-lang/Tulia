@@ -828,13 +828,13 @@ public:
   /// @param type Type of its payload.
   /// @param destroy `void(ptr)` destructor, or `nullptr`.
   /// @return Payload address.
-  llvm::Value* emit_shared_new(llvm::Type* type, llvm::Function* destroy);
+  llvm::Value* emit_shared_new(llvm::Type* type, llvm::Constant* destroy);
 
   /// @brief Returns the `void(ptr)` destructor of a closure environment.
   /// @return `nullptr` when the environment owns nothing.
   /// @param e Input parameter.
   /// @param env_ty Input parameter.
-  llvm::Function* capture_env_dtor(const HirClosure& e, llvm::StructType* env_ty);
+  llvm::Constant* capture_env_dtor(const HirClosure& e, llvm::StructType* env_ty);
 
   /// @brief Builds a closure value that owns a share of its environment.
   /// @param e Input parameter.

@@ -29,7 +29,6 @@ interface OldMark {
 fun need_send![T: Send](_x: T) {}
 
 fun bad_concrete(_x: i64 + Send) {} //~ S0008
-fun bad_any(_x: Any + Send) {} //~ S0008
 fun bad_old_fn(_f: @[coroutines(any)] fun(i64) -> i64) {} //~ S0052
 
 fun bad_type_param![T](_x: T + Send) {} //~ S0008

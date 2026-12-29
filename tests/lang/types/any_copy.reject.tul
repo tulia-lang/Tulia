@@ -1,2 +1,8 @@
 //@ rule: any.copy
-fun f() { const a: Any = String("a"); } //~ S0025
+fun f() {
+    const a: Any = String("a");
+    match a {
+        s: String => { _ = s; }, //~ S0025
+        _ => {},
+    }
+}

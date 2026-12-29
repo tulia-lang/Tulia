@@ -301,10 +301,8 @@ TypeId ModuleAnalyzer::resolve_type(const ast::TypeNode* node,
               copy.is_sendable = true;
               return mod_.types.intern_function(std::move(copy));
             }
-            if (base == mod_.types.any_ty()) {
-              report_once(Code::S0008, "'Any + Send' is not supported yet", node->span);
-              return mod_.types.error_ty();
-            }
+            if (base == mod_.types.any_ty())
+              return mod_.types.any_send_ty();
             report_once(
                 Code::S0008,
                 support::format("'{}' cannot be combined with 'Send'", mod_.types.to_string(base)),

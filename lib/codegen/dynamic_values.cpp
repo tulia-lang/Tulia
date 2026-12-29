@@ -4,6 +4,7 @@
 #include "cleanup.hpp"
 #include "formatting.hpp"
 #include "ir_emitter_impl.hpp"
+#include "relocation.hpp"
 
 #include "tulia/hir/drop_info.hpp"
 #include "tulia/hir/expressions.hpp"
@@ -65,21 +66,21 @@ llvm::Value* IrEmitter::emit_box_any(const HirBoxAny& box) {
   llvm::Value* desc = get_type_desc(box.source_type);
   llvm::Value* data_ptr = nullptr;
   if (is_boxed_in_any(box.source_type)) {
-    llvm::Function* destroy = nullptr;
-    if (type_needs_drop(hir_, box.source_type)) {
-      const std::string name =
-          support::format("__tulia_any_drop {}", hir_.types.to_string(box.source_type));
-      destroy = mod_.getFunction(name);
-      if (destroy == nullptr) {
-        destroy = emit_helper_fn(name, void_ty_, {ptr_ty_}, [&](llvm::Function* fn) {
-          CleanupEmitter(*this).emit_drop_at(fn->getArg(0), box.source_type,
-                                             llvm::ConstantPointerNull::get(ptr_ty_));
-          builder_.CreateRetVoid();
-        });
-      }
-    }
+    llvm::Constant* destroy = CleanupEmitter(*this).drop_descriptor(box.source_type);
     data_ptr = emit_shared_new(val->getType(), destroy);
     builder_.CreateStore(val, data_ptr);
+    // Relocate region-owned payloads onto the heap so the boxed `Any` outlives any active region.
+    if (type_needs_relocate(hir_, box.source_type) && active_region_slot_ != nullptr) {
+      llvm::Value* reg = builder_.CreateLoad(ptr_ty_, active_region_slot_, "any.reg");
+      auto* reloc_bb = llvm::BasicBlock::Create(ctx_, "any.reloc", cur_llvm_fn_);
+      auto* done_bb = llvm::BasicBlock::Create(ctx_, "any.reloc.done", cur_llvm_fn_);
+      builder_.CreateCondBr(builder_.CreateIsNotNull(reg), reloc_bb, done_bb);
+      builder_.SetInsertPoint(reloc_bb);
+      builder_.CreateCall(Relocation(*this).relocate_glue(box.source_type),
+                          {data_ptr, reg, llvm::ConstantPointerNull::get(ptr_ty_)});
+      builder_.CreateBr(done_bb);
+      builder_.SetInsertPoint(done_bb);
+    }
   } else {
     llvm::AllocaInst* tmp = create_entry_alloca(size_ty_, "any.inline");
     builder_.CreateStore(llvm::ConstantInt::get(size_ty_, 0), tmp);

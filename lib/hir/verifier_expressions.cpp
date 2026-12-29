@@ -562,7 +562,7 @@ void Verifier::check(const HirBoxAny& e, const HirExpr& expr) {
   visit(e.value.get(), "a value for Any", expr.span);
   expect(e.value.get(), e.source_type, "a value for Any");
   expect_owned(e.value.get(), "a value for Any");
-  if (expr.type != mod_.types.any_ty())
+  if (!mod_.types.is_any(expr.type))
     broken("E2", "a boxed value is no Any", expr.span);
 }
 

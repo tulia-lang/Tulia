@@ -226,10 +226,16 @@ Loans BorrowPass::eval_kind(const HirExpr& expr, const HirSelect& e) {
   return pop_frame(expr.span);
 }
 
-Loans BorrowPass::eval_kind(const HirExpr&, const HirBoxAny& e) {
+Loans BorrowPass::eval_kind(const HirExpr& expr, const HirBoxAny& e) {
   Loans out = eval(e.value.get());
+  if (expr.type == mod_.types.any_send_ty()) {
+    check_sendable(out, expr.span, "a value in 'Any + Send'");
+    if (e.value != nullptr)
+      check_one_coroutine(e.source_type, out, expr.span, /*strict=*/true);
+    return {};
+  }
   if (e.value != nullptr)
-    remember_hidden(e.value->type, out);
+    remember_hidden(e.value->type, out, /*is_box_any=*/true);
   return out;
 }
 
@@ -240,6 +246,10 @@ Loans BorrowPass::eval_kind(const HirExpr& expr, const HirInterfaceValue& e) {
     check_one_coroutine(e.source_type, out, expr.span);
   for (const InterfaceEntry& entry : it.entries)
     check_kept_arguments(expr, e, mod_.interfaces[entry.iface_id]);
+  if (!std::holds_alternative<PointerType>(mod_.types.get(expr.type).kind)) {
+    check_sendable(out, expr.span, "an owned interface value");
+    return {};
+  }
   return out;
 }
 

@@ -117,8 +117,9 @@ llvm::Value* IrEmitter::emit_wide_to_float(llvm::Value* src, llvm::Type* type, b
 
 llvm::Value* IrEmitter::emit_cast(const HirCast& c, TypeId dst_ty) {
   const TypeId src_ty = c.operand->type;
-  // A function value is the same with and without `+ Send`.
-  if (src_ty == dst_ty || std::holds_alternative<FunctionType>(hir_.types.get(dst_ty).kind))
+  // A function value or `Any` is the same with and without `+ Send`.
+  if (src_ty == dst_ty || std::holds_alternative<FunctionType>(hir_.types.get(dst_ty).kind) ||
+      std::holds_alternative<AnyType>(hir_.types.get(dst_ty).kind))
     return emit_expr(c.operand.get());
   // `Owned![I + Send]` -> `Owned![I]` and `Owned![A + B]` -> `Owned![A]` upcasts.
   if (const auto* st_src = std::get_if<StructType>(&hir_.types.get(src_ty).kind);

@@ -468,22 +468,23 @@ void ModuleAnalyzer::propagate_call_graph_effects() {
   // Who destroys a value may have to wait too: at the end of a variable's scope, or where a
   // container destroys its elements.
   const auto spread_waiting = [&](bool HirFunction::* effect) {
+    const bool include_erased = effect == &HirFunction::is_suspending;
     const auto may_wait = [&](const std::string& name) {
       const auto it = name_to_idx.find(name);
       return it != name_to_idx.end() && mod_.functions[it->second].*effect;
     };
     const auto waits_to_drop = [&](const HirFunction& fn) {
       bool found = std::ranges::any_of(fn.locals, [&](const HirLocal& local) {
-        return local.needs_drop && dropping_may_wait(mod_, local.type, may_wait);
+        return local.needs_drop && dropping_may_wait(mod_, local.type, may_wait, include_erased);
       });
       for_each_expression(fn.body.get(), [&](const HirExpr& expr) {
         const auto* call = std::get_if<HirCall>(&expr.kind);
         if (found || call == nullptr || call->args.empty())
           return;
         if (call->callee_name == "$tulia_drop_in_place")
-          found = dropping_may_wait(mod_, call->type_arg, may_wait);
+          found = dropping_may_wait(mod_, call->type_arg, may_wait, include_erased);
         else if (call->callee_name == "$tulia_drop")
-          found = dropping_may_wait(mod_, call->args[0]->type, may_wait);
+          found = dropping_may_wait(mod_, call->args[0]->type, may_wait, include_erased);
       });
       return found;
     };

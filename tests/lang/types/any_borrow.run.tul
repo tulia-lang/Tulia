@@ -1,0 +1,103 @@
+struct SmallId {
+    v: i32;
+    fun show(self: *Self) -> i64 { return self.v as i64; }
+}
+
+struct RequestId {
+    text: String;
+    fun show(self: *Self) -> i64 { return self.text.len() as i64; }
+}
+
+interface Show {
+    fun show(self: *Self) -> i64;
+}
+
+fun get_i64(a: *Any) -> Option![*i64] {
+    if const p: i64 = a {
+        return Option.Some(p);
+    }
+    return Option.None;
+}
+
+fun get_small(a: *Any) -> Option![*SmallId] {
+    return match a {
+        p: SmallId => Option.Some(p),
+        _ => Option.None,
+    };
+}
+
+fun get_req(a: *Any) -> Option![*RequestId] {
+    return match a {
+        p: RequestId => Option.Some(p),
+        _ => Option.None,
+    };
+}
+
+fun get_show(a: *Any) -> Option![*Show] {
+    return match a {
+        p: *Show => Option.Some(p),
+        _ => Option.None,
+    };
+}
+
+fun clobber_stack(n: i64) -> i64 {
+    var buf: [64]i64 = [0; 64];
+    var i: usize = 0;
+    for i < 64 {
+        buf[i] = n + (i as i64);
+        i = i + 1;
+    }
+    return buf[63];
+}
+
+fun main() {
+    // Inline i64
+    const a_int: Any = 123456;
+    const p_int = get_i64(a_int.&);
+    _ = clobber_stack(999);
+    if const Some(p) = p_int {
+        assert(p.* == 123456);
+    } else {
+        assert(false);
+    }
+
+    // Inline small struct
+    const a_small: Any = SmallId.{ v: 77 };
+    const p_small = get_small(a_small.&);
+    _ = clobber_stack(888);
+    if const Some(p) = p_small {
+        assert(p.v == 77);
+    } else {
+        assert(false);
+    }
+
+    // Interface arm on inline small struct
+    const p_show_small = get_show(a_small.&);
+    _ = clobber_stack(777);
+    if const Some(p) = p_show_small {
+        assert(p.show() == 77);
+    } else {
+        assert(false);
+    }
+
+    // Heap-boxed owned struct
+    const a_req: Any = RequestId.{ text: String("req-42") };
+    const p_req = get_req(a_req.&);
+    _ = clobber_stack(666);
+    if const Some(p) = p_req {
+        assert(p.text == "req-42");
+    } else {
+        assert(false);
+    }
+
+    // Interface arm on heap-boxed owned struct
+    const p_show_req = get_show(a_req.&);
+    _ = clobber_stack(555);
+    if const Some(p) = p_show_req {
+        assert(p.show() == 6);
+    } else {
+        assert(false);
+    }
+
+    println("ok");
+}

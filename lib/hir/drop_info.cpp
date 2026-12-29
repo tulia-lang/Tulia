@@ -84,7 +84,7 @@ bool type_holds_mut(const HirModule& mod, TypeId id) {
   });
 }
 
-bool type_holds_reference(const HirModule& mod, TypeId id) {
+bool type_holds_reference(const HirModule& mod, TypeId id, bool include_tasks) {
   return any_part(mod, id, [&](TypeId part, std::vector<TypeId>& open) {
     return std::visit(
         [&](const auto& k) {
@@ -101,10 +101,15 @@ bool type_holds_reference(const HirModule& mod, TypeId id) {
             const auto& args = mod.enums[k.enum_id].type_args;
             open.insert(open.end(), args.begin(), args.end());
           }
+          if constexpr (std::is_same_v<T, AnyType>)
+            return !k.is_send;
+          if constexpr (std::is_same_v<T, FunctionType>)
+            return !k.is_sendable;
+          if constexpr (std::is_same_v<T, TaskType>)
+            return include_tasks;
           return std::is_same_v<T, PointerType> || std::is_same_v<T, SliceType> ||
-                 std::is_same_v<T, StrType> || std::is_same_v<T, FunctionType> ||
-                 std::is_same_v<T, TaskType> || std::is_same_v<T, AnyType> ||
-                 std::is_same_v<T, InterfaceType> || std::is_same_v<T, TypeParamType>;
+                 std::is_same_v<T, StrType> || std::is_same_v<T, InterfaceType> ||
+                 std::is_same_v<T, TypeParamType>;
         },
         mod.types.get(part).kind);
   });
@@ -216,10 +221,16 @@ bool type_needs_drop(const HirModule& mod, TypeId id) {
   });
 }
 
-bool dropping_may_wait(const HirModule& mod, TypeId id, const FunctionMayWait& may_wait) {
+bool dropping_may_wait(const HirModule& mod, TypeId id, const FunctionMayWait& may_wait,
+                       bool include_erased) {
   return any_part(mod, id, [&](TypeId part, auto&) {
     const auto& kind = mod.types.get(part).kind;
     const auto* st = std::get_if<StructType>(&kind);
+    if (include_erased &&
+        (std::holds_alternative<AnyType>(kind) || std::holds_alternative<FunctionType>(kind) ||
+         (st != nullptr && st->name.starts_with("std.core.OwnedObject!")))) {
+      return true;
+    }
     return std::holds_alternative<TaskType>(kind) ||
            (st != nullptr && !mod.structs[st->struct_id].drop_fn_name.empty() &&
             may_wait(mod.structs[st->struct_id].drop_fn_name));

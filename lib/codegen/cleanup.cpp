@@ -4,6 +4,7 @@
 #include "cleanup.hpp"
 
 #include "coroutine_calls.hpp"
+#include "coroutine_frame.hpp"
 #include "ir_emitter_impl.hpp"
 #include "task_emitter.hpp"
 
@@ -116,18 +117,158 @@ llvm::Value* CleanupEmitter::emit_clone(llvm::Value* val, TypeId type) {
   return e_.builder_.CreateCall(e_.rt_fn_named(fn), {val});
 }
 
-void CleanupEmitter::emit_drop_at(llvm::Value* ptr, TypeId type, llvm::Value* region) {
-  if (!type_needs_drop(e_.hir_, type))
-    return;
-  if (e_.in_coro_ && std::holds_alternative<TaskType>(e_.hir_.types.get(type).kind)) {
-    TaskEmitter(e_).emit_cancel(e_.builder_.CreateLoad(e_.lower_type(type), ptr));
-    return;
-  }
+bool CleanupEmitter::type_drop_may_suspend(TypeId type) const {
+  if (!e_.program_uses_coro_)
+    return false;
   const auto may_wait = [this](const std::string& name) {
     const auto found = e_.fn_meta_.find(name);
     return found != e_.fn_meta_.end() && found->second->is_suspending;
   };
-  if (e_.in_coro_ && dropping_may_wait(e_.hir_, type, may_wait)) {
+  return dropping_may_wait(e_.hir_, type, may_wait, /*include_erased=*/true);
+}
+
+llvm::Constant* CleanupEmitter::make_drop_descriptor(const std::string& name, llvm::Constant* plain,
+                                                     llvm::Constant* coro) {
+  const std::string sym = "__tulia_dropdesc_" + name;
+  if (auto* existing = e_.mod_.getNamedGlobal(sym))
+    return existing;
+  llvm::Constant* none = llvm::ConstantPointerNull::get(e_.ptr_ty_);
+  auto* desc_ty = llvm::StructType::get(e_.ctx_, {e_.ptr_ty_, e_.ptr_ty_});
+  auto* init = llvm::ConstantStruct::get(
+      desc_ty, {plain != nullptr ? plain : none, coro != nullptr ? coro : none});
+  return new llvm::GlobalVariable(e_.mod_, desc_ty, /*isConstant=*/true,
+                                  llvm::GlobalValue::InternalLinkage, init, sym);
+}
+
+llvm::Function* CleanupEmitter::emit_coro_drop_helper(const std::string& name,
+                                                      llvm::function_ref<void(llvm::Value*)> body) {
+  if (llvm::Function* existing = e_.mod_.getFunction(name))
+    return existing;
+  OtherFunctionScope scope(e_);
+  auto* fn_ty = llvm::FunctionType::get(e_.ptr_ty_, {e_.ptr_ty_, e_.ptr_ty_}, false);
+  llvm::Function* fn =
+      llvm::Function::Create(fn_ty, llvm::Function::InternalLinkage, name, &e_.mod_);
+  auto* entry = llvm::BasicBlock::Create(e_.ctx_, "entry", fn);
+  e_.builder_.SetInsertPoint(entry);
+  llvm::AllocaInst* val_slot = nullptr;
+  CoroutineFrame frame(e_);
+  frame.begin(*fn, name, [&] {
+    val_slot = e_.create_entry_alloca(e_.ptr_ty_, "drop.val");
+    e_.builder_.CreateStore(fn->getArg(1), val_slot);
+  });
+  body(e_.builder_.CreateLoad(e_.ptr_ty_, val_slot));
+  frame.emit_return(nullptr);
+  frame.finish();
+  return fn;
+}
+
+llvm::Constant* CleanupEmitter::drop_descriptor(TypeId type) {
+  llvm::Constant* none = llvm::ConstantPointerNull::get(e_.ptr_ty_);
+  if (!type_needs_drop(e_.hir_, type))
+    return none;
+  const std::string tname = e_.hir_.types.to_string(type);
+  const std::string sym = "__tulia_dropdesc_" + tname;
+  if (auto* existing = e_.mod_.getNamedGlobal(sym))
+    return existing;
+  const std::string plain_name = "__tulia_erased_drop_" + tname;
+  llvm::Function* plain = e_.mod_.getFunction(plain_name);
+  if (plain == nullptr) {
+    plain = e_.emit_helper_fn(plain_name, e_.void_ty_, {e_.ptr_ty_}, [&](llvm::Function* fn) {
+      emit_drop_at(fn->getArg(0), type, none);
+      e_.builder_.CreateRetVoid();
+    });
+  }
+  llvm::Function* coro = nullptr;
+  if (type_drop_may_suspend(type)) {
+    coro = emit_coro_drop_helper("__tulia_erased_drop_coro_" + tname,
+                                 [&](llvm::Value* val_ptr) { emit_drop_at(val_ptr, type, none); });
+  }
+  return make_drop_descriptor(tname, plain, coro);
+}
+
+void CleanupEmitter::emit_drop_at(llvm::Value* ptr, TypeId type, llvm::Value* region) {
+  if (!type_needs_drop(e_.hir_, type))
+    return;
+  const auto& kind = e_.hir_.types.get(type).kind;
+  if (e_.in_coro_ && std::holds_alternative<TaskType>(kind)) {
+    TaskEmitter(e_).emit_cancel(e_.builder_.CreateLoad(e_.lower_type(type), ptr));
+    return;
+  }
+  const auto emit_run_coro_dtor = [&](llvm::Value* coro_fn, llvm::Value* payload,
+                                      llvm::function_ref<void()> after) {
+    auto* run_bb = llvm::BasicBlock::Create(e_.ctx_, "drop.coro", e_.cur_llvm_fn_);
+    auto* done_bb = llvm::BasicBlock::Create(e_.ctx_, "drop.coro.done", e_.cur_llvm_fn_);
+    e_.builder_.CreateCondBr(e_.builder_.CreateIsNotNull(coro_fn), run_bb, done_bb);
+    e_.builder_.SetInsertPoint(run_bb);
+    e_.builder_.CreateCall(e_.rt_fn("tulia_rt_coro_cleanup_enter"), {e_.coro_header_});
+    auto* fn_ty = llvm::FunctionType::get(e_.ptr_ty_, {e_.ptr_ty_, e_.ptr_ty_}, false);
+    llvm::Value* child = e_.builder_.CreateCall(
+        fn_ty, coro_fn, {llvm::ConstantPointerNull::get(e_.ptr_ty_), payload}, "drop.frame");
+    CoroutineCalls(e_).emit_run_child(child, Cancel::Impossible);
+    after();
+    e_.builder_.CreateCall(e_.rt_fn("tulia_rt_coro_cleanup_leave"), {e_.coro_header_});
+    e_.builder_.CreateBr(done_bb);
+    e_.builder_.SetInsertPoint(done_bb);
+  };
+  if (e_.in_coro_ && std::holds_alternative<FunctionType>(kind)) {
+    llvm::Value* fn_val = e_.builder_.CreateLoad(e_.lower_type(type), ptr);
+    llvm::Value* env = e_.builder_.CreateExtractValue(fn_val, 1);
+    llvm::Value* coro_fn = e_.builder_.CreateCall(e_.rt_fn("tulia_rt_shared_release_coro"), {env});
+    emit_run_coro_dtor(coro_fn, env,
+                       [&] { e_.builder_.CreateCall(e_.rt_fn("tulia_rt_shared_free"), {env}); });
+    return;
+  }
+  if (e_.in_coro_ && std::holds_alternative<AnyType>(kind)) {
+    llvm::Value* any_val = e_.builder_.CreateLoad(e_.lower_type(type), ptr);
+    llvm::Value* desc = e_.builder_.CreateExtractValue(any_val, 0);
+    llvm::Value* data = e_.builder_.CreateExtractValue(any_val, 1);
+    llvm::Value* coro_fn =
+        e_.builder_.CreateCall(e_.rt_fn("tulia_rt_any_release_coro"), {desc, data});
+    emit_run_coro_dtor(coro_fn, data,
+                       [&] { e_.builder_.CreateCall(e_.rt_fn("tulia_rt_shared_free"), {data}); });
+    return;
+  }
+  if (const auto* st = std::get_if<StructType>(&kind);
+      e_.in_coro_ && st != nullptr && st->name.starts_with("std.core.OwnedObject!")) {
+    const auto& hs = e_.hir_.structs[st->struct_id];
+    llvm::Type* st_ty = e_.struct_types_[st->struct_id];
+    llvm::Value* raw = e_.builder_.CreateLoad(
+        e_.ptr_ty_, e_.builder_.CreateStructGEP(st_ty, ptr, e_.member_slot(type, 0)));
+    llvm::Value* table = e_.builder_.CreateLoad(
+        e_.ptr_ty_, e_.builder_.CreateStructGEP(st_ty, ptr, e_.member_slot(type, 1)));
+    llvm::Value* coro_fn = e_.builder_.CreateCall(e_.rt_fn("tulia_rt_object_coro_drop"), {table});
+    const auto live_it = e_.fn_map_.find(hs.name + "._is_live_slot");
+    const auto free_it = e_.fn_map_.find(hs.name + "._free_slot");
+    const auto drop_it = e_.fn_map_.find(hs.drop_fn_name);
+    if (live_it != e_.fn_map_.end() && free_it != e_.fn_map_.end() && drop_it != e_.fn_map_.end()) {
+      auto* coro_bb = llvm::BasicBlock::Create(e_.ctx_, "owned.coro.check", e_.cur_llvm_fn_);
+      auto* plain_bb = llvm::BasicBlock::Create(e_.ctx_, "owned.plain.drop", e_.cur_llvm_fn_);
+      auto* done_bb = llvm::BasicBlock::Create(e_.ctx_, "owned.drop.done", e_.cur_llvm_fn_);
+      e_.builder_.CreateCondBr(e_.builder_.CreateIsNotNull(coro_fn), coro_bb, plain_bb);
+
+      e_.builder_.SetInsertPoint(coro_bb);
+      llvm::Value* is_live = e_.builder_.CreateCall(live_it->second, {ptr});
+      auto* run_bb = llvm::BasicBlock::Create(e_.ctx_, "owned.coro.run", e_.cur_llvm_fn_);
+      e_.builder_.CreateCondBr(is_live, run_bb, done_bb);
+      e_.builder_.SetInsertPoint(run_bb);
+      e_.builder_.CreateCall(e_.rt_fn("tulia_rt_coro_cleanup_enter"), {e_.coro_header_});
+      auto* fn_ty = llvm::FunctionType::get(e_.ptr_ty_, {e_.ptr_ty_, e_.ptr_ty_}, false);
+      llvm::Value* child = e_.builder_.CreateCall(
+          fn_ty, coro_fn, {llvm::ConstantPointerNull::get(e_.ptr_ty_), raw}, "owned.drop.frame");
+      CoroutineCalls(e_).emit_run_child(child, Cancel::Impossible);
+      e_.builder_.CreateCall(free_it->second, {ptr});
+      e_.builder_.CreateCall(e_.rt_fn("tulia_rt_coro_cleanup_leave"), {e_.coro_header_});
+      e_.builder_.CreateBr(done_bb);
+
+      e_.builder_.SetInsertPoint(plain_bb);
+      e_.builder_.CreateCall(drop_it->second, {ptr});
+      e_.builder_.CreateBr(done_bb);
+
+      e_.builder_.SetInsertPoint(done_bb);
+      return;
+    }
+  }
+  if (e_.in_coro_ && type_drop_may_suspend(type)) {
     const auto tell_runtime = [&](RuntimeName what) {
       e_.builder_.CreateCall(e_.rt_fn(what), {e_.coro_header_});
     };
@@ -201,7 +342,7 @@ void CleanupEmitter::emit_drop_members(TypeId type, llvm::Value* ptr, llvm::Valu
       const auto* drop_meta = e_.fn_meta_.at(hs.drop_fn_name);
       if (drop_meta->allocates)
         args.push_back(region);
-      if (e_.in_coro_ && drop_meta->is_suspending) {
+      if (e_.in_coro_ && e_.has_coro_copy(*drop_meta) && drop_meta->is_suspending) {
         (void)CoroutineCalls(e_).emit_call(hs.drop_fn_name, args, drop_meta->ret_type,
                                            Cancel::Impossible);
       } else {

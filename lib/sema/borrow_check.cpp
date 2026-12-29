@@ -66,7 +66,8 @@ void BorrowPass::find_hidden_values() {
           keep(capture.get());
         users[closure->lifted_fn_name].push_back(fn.name);
       } else if (const auto* any = std::get_if<HirBoxAny>(&expr.kind)) {
-        keep(any->value.get());
+        if (any->value != nullptr && expr.type != mod_.types.any_send_ty())
+          remember_hidden(any->value->type, own, /*is_box_any=*/true);
       } else if (const auto* call = std::get_if<HirCall>(&expr.kind)) {
         users[call->callee_name].push_back(fn.name);
       } else if (const auto* ref = std::get_if<HirGlobalRef>(&expr.kind)) {

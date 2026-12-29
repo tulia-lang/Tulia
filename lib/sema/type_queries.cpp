@@ -28,8 +28,8 @@ bool TypeQueries::is_type_compatible(TypeId actual, TypeId expected) const noexc
   const auto* ep = std::get_if<PointerType>(&mod_.types.get(expected).kind);
   if (ap && ep && ap->pointee == ep->pointee && ap->is_mut == ep->is_mut)
     return true;
-  // Any concrete non-void/non-error type coerces to Any.
-  if (expected == mod_.types.any_ty() && actual != mod_.types.void_ty() &&
+  // Any concrete non-void/non-error type coerces to Any or Any + Send.
+  if (mod_.types.is_any(expected) && actual != mod_.types.void_ty() &&
       actual != mod_.types.error_ty()) {
     return true;
   }
