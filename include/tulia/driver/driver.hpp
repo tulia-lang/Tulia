@@ -76,6 +76,8 @@ struct DriverOptions {
   std::string fuzz_entry;            ///< Internal `--fuzz-entry=NAME` for libFuzzer targets.
   int repl_read_fd = -1;             ///< Internal `--repl-session` protocol read descriptor.
   int repl_write_fd = -1;            ///< Internal `--repl-session` protocol write descriptor.
+  int repl_ctrl_read_fd = -1;        ///< Internal `--repl-session` control read descriptor.
+  int repl_ctrl_write_fd = -1;       ///< Internal `--repl-session` control write descriptor.
   std::string std_path;              ///< Value of `--std-path`, or empty.
   std::string cache_dir;             ///< `--cache-dir`, or empty.
   std::string cache_limit;           ///< `--cache-limit`, such as `2G`, or empty.

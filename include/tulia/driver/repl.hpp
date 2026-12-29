@@ -72,6 +72,17 @@ public:
   /// @return Child PID.
   [[nodiscard]] pid_t session_pid() const noexcept;
 
+  /// @brief Sets an optional non-blocking file descriptor whose readable bytes simulate Ctrl-C
+  ///        (`SIGINT`) during `eval_line()`. Primarily used by automated tests.
+  /// @param fd Pipe read descriptor, or `-1` to disable.
+  void set_interrupt_fd(int fd) noexcept;
+
+  /// @brief Drains any pending asynchronous stdout/stderr output from background tasks and checks
+  ///        whether the session child trapped or exited in the background.
+  /// @param out Output stream for background stdout.
+  /// @param err Error stream for background stderr and restart notices.
+  void drain_background_output(std::ostream& out, std::ostream& err);
+
 private:
   struct Impl;
   std::unique_ptr<Impl> impl_;

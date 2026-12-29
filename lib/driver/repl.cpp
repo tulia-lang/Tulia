@@ -31,19 +31,25 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cctype>
+#include <cerrno>
 #include <csignal>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <fcntl.h>
 #include <filesystem>
+#include <iostream>
 #include <memory>
 #include <optional>
+#include <poll.h>
 #include <set>
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <unistd.h>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -51,6 +57,153 @@
 namespace tulia::driver {
 
 namespace {
+
+std::atomic<int> g_sigint_write_fd{-1};
+
+void repl_sigint_handler(int /*sig*/) noexcept {
+  const int fd = g_sigint_write_fd.load(std::memory_order_relaxed);
+  if (fd >= 0) {
+    const char byte = 1;
+    const ssize_t ignored = ::write(fd, &byte, 1);
+    (void)ignored;
+  }
+}
+
+/// @brief RAII self-pipe and `SIGINT` handler for interactive REPL Ctrl-C delivery.
+class ScopedSigintPipe {
+public:
+  ScopedSigintPipe() {
+    int fds[2]{-1, -1};
+    if (::pipe(fds) != 0)
+      return;
+    for (int fd : fds) {
+      const int fl = ::fcntl(fd, F_GETFL);
+      if (fl >= 0)
+        (void)::fcntl(fd, F_SETFL, fl | O_NONBLOCK);
+      const int fdfl = ::fcntl(fd, F_GETFD);
+      if (fdfl >= 0)
+        (void)::fcntl(fd, F_SETFD, fdfl | FD_CLOEXEC);
+    }
+    read_fd_ = fds[0];
+    write_fd_ = fds[1];
+    prev_write_fd_ = g_sigint_write_fd.exchange(write_fd_, std::memory_order_acq_rel);
+    struct sigaction sa{};
+    sa.sa_handler = &repl_sigint_handler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0; // Do not set SA_RESTART so poll/read wakes promptly.
+    if (::sigaction(SIGINT, &sa, &prev_action_) == 0)
+      installed_ = true;
+  }
+
+  ~ScopedSigintPipe() {
+    if (installed_)
+      (void)::sigaction(SIGINT, &prev_action_, nullptr);
+    g_sigint_write_fd.store(prev_write_fd_, std::memory_order_release);
+    if (read_fd_ >= 0)
+      ::close(read_fd_);
+    if (write_fd_ >= 0)
+      ::close(write_fd_);
+  }
+
+  ScopedSigintPipe(const ScopedSigintPipe&) = delete;
+  ScopedSigintPipe& operator=(const ScopedSigintPipe&) = delete;
+
+  [[nodiscard]] int read_fd() const noexcept {
+    return read_fd_;
+  }
+
+private:
+  int read_fd_ = -1;
+  int write_fd_ = -1;
+  int prev_write_fd_ = -1;
+  bool installed_ = false;
+  struct sigaction prev_action_{};
+};
+
+/// @brief Human-readable wait reason for numeric `WaitKind`.
+/// @param kind Numeric `WaitKind` value.
+/// @return Static label.
+std::string_view wait_kind_label(std::uint8_t kind) noexcept {
+  switch (kind) {
+  case 0:
+    return "task";
+  case 1:
+    return "task (timeout)";
+  case 2:
+    return "any task";
+  case 3:
+    return "channel send";
+  case 4:
+    return "channel recv";
+  case 5:
+    return "select";
+  case 6:
+    return "Mutex";
+  case 7:
+    return "RwLock";
+  case 8:
+    return "Semaphore";
+  case 9:
+    return "WaitGroup";
+  case 10:
+    return "timer";
+  case 11:
+    return "I/O";
+  default:
+    return "wait";
+  }
+}
+
+/// @brief Formats one live task line for `@tasks`.
+/// @param t Task snapshot.
+/// @return Formatted single-line summary ending in `\n`.
+std::string format_task_line(const repl::TaskSnapshot& t) {
+  std::string state_str;
+  if (t.cancel_requested) {
+    state_str = "cancelling";
+  } else if (t.is_waiting || t.state == 3) {
+    state_str = "waiting";
+  } else if (t.state == 0) {
+    state_str = "queued";
+  } else if (t.state == 4) {
+    state_str = "done";
+  } else {
+    state_str = "running";
+  }
+  std::string line = support::format("#{}  {}  {}", t.id, t.function_name, state_str);
+  if (t.is_waiting) {
+    const std::int64_t secs = t.wait_duration_ms / 1000;
+    line += support::format(" ({}, since {} s)", wait_kind_label(t.wait_kind), secs);
+  }
+  if (t.spawn_line > 0)
+    line += support::format("  [line {}]", t.spawn_line);
+  line.push_back('\n');
+  return line;
+}
+
+/// @brief Parses a positive task ID argument (with optional leading `#`).
+/// @param raw Argument text.
+/// @return Parsed ID, or `std::nullopt` if malformed.
+std::optional<std::uint64_t> parse_task_id(std::string_view raw) noexcept {
+  while (!raw.empty() && std::isspace(static_cast<unsigned char>(raw.front())) != 0)
+    raw.remove_prefix(1);
+  while (!raw.empty() && std::isspace(static_cast<unsigned char>(raw.back())) != 0)
+    raw.remove_suffix(1);
+  if (!raw.empty() && raw.front() == '#')
+    raw.remove_prefix(1);
+  if (raw.empty())
+    return std::nullopt;
+  std::uint64_t val = 0;
+  for (const char c : raw) {
+    if (std::isdigit(static_cast<unsigned char>(c)) == 0)
+      return std::nullopt;
+    const std::uint64_t digit = static_cast<std::uint64_t>(c - '0');
+    if (val > (UINT64_MAX - digit) / 10)
+      return std::nullopt;
+    val = val * 10 + digit;
+  }
+  return val > 0 ? std::optional<std::uint64_t>(val) : std::nullopt;
+}
 
 /// @brief Trims leading and trailing ASCII whitespace from @p sv.
 /// @param sv Input view.
@@ -81,9 +234,16 @@ bool starts_with_kw(std::string_view sv, std::string_view kw) noexcept {
 /// @param sv Trimmed input snippet.
 /// @return `true` for top-level declarations.
 bool is_top_decl(std::string_view sv) noexcept {
+  if (sv.starts_with("@[")) {
+    const std::size_t close = sv.find(']');
+    if (close == std::string_view::npos)
+      return false;
+    const std::string_view after = trim_ws(sv.substr(close + 1));
+    return !after.empty() && !after.starts_with('{') && is_top_decl(after);
+  }
   return starts_with_kw(sv, "pub") || starts_with_kw(sv, "struct") || starts_with_kw(sv, "enum") ||
          starts_with_kw(sv, "interface") || starts_with_kw(sv, "type") ||
-         starts_with_kw(sv, "fun") || sv.starts_with("@[");
+         starts_with_kw(sv, "fun") || starts_with_kw(sv, "extern");
 }
 
 /// @brief Checks if a source snippet should be executed as a statement rather than a bare
@@ -92,8 +252,8 @@ bool is_top_decl(std::string_view sv) noexcept {
 /// @return `true` if statement-like.
 bool is_stmt_like(std::string_view sv) noexcept {
   if (starts_with_kw(sv, "var") || starts_with_kw(sv, "const") || starts_with_kw(sv, "for") ||
-      starts_with_kw(sv, "region") || starts_with_kw(sv, "return") || sv.starts_with('{') ||
-      (!sv.empty() && sv.back() == ';')) {
+      starts_with_kw(sv, "select") || starts_with_kw(sv, "region") ||
+      starts_with_kw(sv, "return") || sv.starts_with('{') || (!sv.empty() && sv.back() == ';')) {
     return true;
   }
   // Labeled loop or block (`:outer for ...`).
@@ -265,6 +425,7 @@ struct ReplSession::Impl {
   std::set<std::string> loaded_std_units; ///< `std.*` units already loaded into `child`.
   /// Parent-side cache of compiled `std.*` `.o` bytes so session restarts skip re-emitting std.
   std::map<std::string, std::vector<std::byte>> std_obj_cache;
+  int interrupt_fd = -1; ///< Optional non-blocking pipe fd delivering Ctrl-C bytes.
 
   /// @brief Returns `true` if an active variable or compile-time constant named @p name exists.
   /// @param name Identifier to check.
@@ -374,23 +535,29 @@ struct ReplSession::Impl {
   ///        imports, declarations, and compile-time constants.
   /// @param info Details of how the child exited.
   /// @param screen Screen receiving restart notices.
-  void handle_child_exit(const repl::ChildExitInfo& info, repl::ReplScreen& screen) {
+  /// @param interrupted `true` when triggered by a double Ctrl-C forced restart.
+  void handle_child_exit(const repl::ChildExitInfo& info, repl::ReplScreen& screen,
+                         bool interrupted = false) {
     std::string notice;
-    switch (info.kind) {
-    case repl::ChildExitKind::CleanExit:
-      notice = support::format("session exited with status {}\n", info.exit_code);
-      break;
-    case repl::ChildExitKind::Trap:
-      notice = "session trapped; restarting\n";
-      break;
-    case repl::ChildExitKind::Signal: {
-      const char* sig_name = ::strsignal(info.signal_num);
-      notice = support::format("session terminated by signal {} ({}); restarting\n",
-                               info.signal_num, sig_name != nullptr ? sig_name : "unknown");
-      break;
-    }
-    case repl::ChildExitKind::None:
-      return;
+    if (interrupted) {
+      notice = "session interrupted; restarting\n";
+    } else {
+      switch (info.kind) {
+      case repl::ChildExitKind::CleanExit:
+        notice = support::format("session exited with status {}\n", info.exit_code);
+        break;
+      case repl::ChildExitKind::Trap:
+        notice = "session trapped; restarting\n";
+        break;
+      case repl::ChildExitKind::Signal: {
+        const char* sig_name = ::strsignal(info.signal_num);
+        notice = support::format("session terminated by signal {} ({}); restarting\n",
+                                 info.signal_num, sig_name != nullptr ? sig_name : "unknown");
+        break;
+      }
+      case repl::ChildExitKind::None:
+        return;
+      }
     }
 
     std::vector<std::string> cleared;
@@ -602,8 +769,12 @@ struct ReplSession::Impl {
       }
     }
 
+    const auto on_notice = [&screen](std::string_view text) {
+      screen.emit(repl::DiagnosticEvent{.is_error = true, .rendered = std::string(text)});
+    };
+    (void)child.set_line(eval_counter);
     const std::string entry_sym = capture_str ? (fn_name + "$run_str") : (fn_name + "$run");
-    return child.run_line(entry_sym, capture_str, on_output, dylib_name);
+    return child.run_line(entry_sym, capture_str, on_output, dylib_name, interrupt_fd, on_notice);
   }
 
   /// @brief Commits newly exported variables and moved-out states from a successfully executed
@@ -1145,7 +1316,12 @@ struct ReplSession::Impl {
         return 1;
       }
       if (outcome->child_died) {
-        handle_child_exit(outcome->exit_info, screen);
+        handle_child_exit(outcome->exit_info, screen, outcome->interrupted_kill);
+        ++eval_counter;
+        return 1;
+      }
+      if (outcome->cancelled) {
+        screen.emit(repl::DiagnosticEvent{.is_error = true, .rendered = "tulia: interrupted\n"});
         ++eval_counter;
         return 1;
       }
@@ -1211,7 +1387,12 @@ struct ReplSession::Impl {
           return 1;
         }
         if (outcome->child_died) {
-          handle_child_exit(outcome->exit_info, screen);
+          handle_child_exit(outcome->exit_info, screen, outcome->interrupted_kill);
+          ++eval_counter;
+          return 1;
+        }
+        if (outcome->cancelled) {
+          screen.emit(repl::DiagnosticEvent{.is_error = true, .rendered = "tulia: interrupted\n"});
           ++eval_counter;
           return 1;
         }
@@ -1253,7 +1434,12 @@ struct ReplSession::Impl {
         return 1;
       }
       if (outcome->child_died) {
-        handle_child_exit(outcome->exit_info, screen);
+        handle_child_exit(outcome->exit_info, screen, outcome->interrupted_kill);
+        ++eval_counter;
+        return 1;
+      }
+      if (outcome->cancelled) {
+        screen.emit(repl::DiagnosticEvent{.is_error = true, .rendered = "tulia: interrupted\n"});
         ++eval_counter;
         return 1;
       }
@@ -1285,7 +1471,12 @@ struct ReplSession::Impl {
       return 1;
     }
     if (outcome->child_died) {
-      handle_child_exit(outcome->exit_info, screen);
+      handle_child_exit(outcome->exit_info, screen, outcome->interrupted_kill);
+      ++eval_counter;
+      return 1;
+    }
+    if (outcome->cancelled) {
+      screen.emit(repl::DiagnosticEvent{.is_error = true, .rendered = "tulia: interrupted\n"});
       ++eval_counter;
       return 1;
     }
@@ -1299,6 +1490,16 @@ struct ReplSession::Impl {
   /// @param screen Screen receiving events.
   /// @return `0` on success, `1` on error, or `-1` on quit.
   [[nodiscard]] int eval_with_screen(std::string_view input, repl::ReplScreen& screen) {
+    // Drain any asynchronous output from background tasks and detect background traps first.
+    if (child.is_running()) {
+      const auto on_output = [&screen](bool is_stderr, std::string_view chunk) {
+        screen.emit(repl::ProgramOutputEvent{.is_stderr = is_stderr, .text = std::string(chunk)});
+      };
+      child.drain_output(on_output);
+      if (const auto died = child.poll_exit(on_output); died.kind != repl::ChildExitKind::None)
+        handle_child_exit(died, screen);
+    }
+
     const std::string_view trimmed = trim_ws(input);
     if (trimmed.empty())
       return 0;
@@ -1308,7 +1509,9 @@ struct ReplSession::Impl {
       const auto on_output = [&screen](bool is_stderr, std::string_view chunk) {
         screen.emit(repl::ProgramOutputEvent{.is_stderr = is_stderr, .text = std::string(chunk)});
       };
-      child.shutdown(on_output);
+      const std::string summary = child.shutdown(on_output);
+      if (!summary.empty())
+        screen.emit(repl::NoticeEvent{.text = summary});
       return -1;
     }
 
@@ -1362,8 +1565,120 @@ struct ReplSession::Impl {
         const auto on_output = [&screen](bool is_stderr, std::string_view chunk) {
           screen.emit(repl::ProgramOutputEvent{.is_stderr = is_stderr, .text = std::string(chunk)});
         };
-        child.shutdown(on_output);
+        const std::string summary = child.shutdown(on_output);
+        if (!summary.empty())
+          screen.emit(repl::NoticeEvent{.text = summary});
         return -1;
+      }
+      case repl::CommandKind::Tasks: {
+        if (!child.is_running()) {
+          if (cmd.arg.empty()) {
+            screen.emit(repl::NoticeEvent{.text = "no running tasks\n"});
+          } else {
+            screen.emit(repl::DiagnosticEvent{
+                .is_error = true,
+                .rendered = support::format("error: task #{} is not running\n", cmd.arg),
+            });
+            rollback();
+            return 1;
+          }
+          break;
+        }
+        if (cmd.arg.empty()) {
+          auto tasks = child.list_tasks();
+          if (!tasks) {
+            screen.emit(repl::DiagnosticEvent{
+                .is_error = true,
+                .rendered = support::format("error[repl]: {}\n", tasks.error()),
+            });
+            rollback();
+            return 1;
+          }
+          if (tasks->empty()) {
+            screen.emit(repl::NoticeEvent{.text = "no running tasks\n"});
+          } else {
+            constexpr std::size_t kMaxShown = 50;
+            const std::size_t shown = std::min(tasks->size(), kMaxShown);
+            std::string text;
+            for (std::size_t i = 0; i < shown; ++i)
+              text += format_task_line((*tasks)[i]);
+            if (tasks->size() > shown) {
+              text += support::format("... and {} more ({} total)\n", tasks->size() - shown,
+                                      tasks->size());
+            }
+            screen.emit(repl::NoticeEvent{.text = std::move(text)});
+          }
+        } else {
+          const auto id = parse_task_id(cmd.arg);
+          if (!id) {
+            screen.emit(repl::DiagnosticEvent{
+                .is_error = true,
+                .rendered = support::format("error: invalid task id '{}'\n", cmd.arg),
+            });
+            rollback();
+            return 1;
+          }
+          auto info = child.inspect_task(*id);
+          if (!info) {
+            screen.emit(repl::DiagnosticEvent{
+                .is_error = true,
+                .rendered = support::format("error[repl]: {}\n", info.error()),
+            });
+            rollback();
+            return 1;
+          }
+          if (!*info) {
+            screen.emit(repl::DiagnosticEvent{
+                .is_error = true,
+                .rendered = support::format("error: task #{} is not running\n", *id),
+            });
+            rollback();
+            return 1;
+          }
+          std::string text = format_task_line(**info);
+          if (!(*info)->detail.empty())
+            text += (*info)->detail;
+          screen.emit(repl::NoticeEvent{.text = std::move(text)});
+        }
+        break;
+      }
+      case repl::CommandKind::Cancel: {
+        const auto id = parse_task_id(cmd.arg);
+        if (!id) {
+          screen.emit(repl::DiagnosticEvent{
+              .is_error = true,
+              .rendered = support::format("error: invalid task id '{}'\n", cmd.arg),
+          });
+          rollback();
+          return 1;
+        }
+        if (!child.is_running()) {
+          screen.emit(repl::DiagnosticEvent{
+              .is_error = true,
+              .rendered = support::format("error: task #{} is not running\n", *id),
+          });
+          rollback();
+          return 1;
+        }
+        auto ok = child.cancel_task(*id);
+        if (!ok) {
+          screen.emit(repl::DiagnosticEvent{
+              .is_error = true,
+              .rendered = support::format("error[repl]: {}\n", ok.error()),
+          });
+          rollback();
+          return 1;
+        }
+        if (!*ok) {
+          screen.emit(repl::DiagnosticEvent{
+              .is_error = true,
+              .rendered = support::format("error: task #{} is not running\n", *id),
+          });
+          rollback();
+          return 1;
+        }
+        load_notices.push_back(support::format("cancelled task #{}\n", *id));
+        break;
       }
       case repl::CommandKind::Vars: {
         std::string out_text;
@@ -1586,7 +1901,9 @@ struct ReplSession::Impl {
             screen.emit(
                 repl::ProgramOutputEvent{.is_stderr = is_stderr, .text = std::string(chunk)});
           };
-          child.shutdown(on_output);
+          const std::string summary = child.shutdown(on_output);
+          if (!summary.empty())
+            screen.emit(repl::NoticeEvent{.text = summary});
           imports.clear();
           decls.clear();
           const_names.clear();
@@ -1610,7 +1927,9 @@ struct ReplSession::Impl {
         const auto on_output = [&screen](bool is_stderr, std::string_view chunk) {
           screen.emit(repl::ProgramOutputEvent{.is_stderr = is_stderr, .text = std::string(chunk)});
         };
-        child.shutdown(on_output);
+        const std::string summary = child.shutdown(on_output);
+        if (!summary.empty())
+          screen.emit(repl::NoticeEvent{.text = summary});
         loaded_std_units.clear();
         screen.emit(repl::NoticeEvent{.text = "session reset.\n"});
       }
@@ -1669,6 +1988,23 @@ pid_t ReplSession::session_pid() const noexcept {
   return impl_->child.pid();
 }
 
+void ReplSession::set_interrupt_fd(int fd) noexcept {
+  impl_->interrupt_fd = fd;
+}
+
+void ReplSession::drain_background_output(std::ostream& out, std::ostream& err) {
+  if (!impl_->child.is_running())
+    return;
+  std::istringstream unused_in;
+  repl::PlainReplScreen screen(unused_in, out, err, /*interactive=*/false);
+  const auto on_output = [&screen](bool is_stderr, std::string_view chunk) {
+    screen.emit(repl::ProgramOutputEvent{.is_stderr = is_stderr, .text = std::string(chunk)});
+  };
+  impl_->child.drain_output(on_output);
+  if (const auto died = impl_->child.poll_exit(on_output); died.kind != repl::ChildExitKind::None)
+    impl_->handle_child_exit(died, screen);
+}
+
 int ReplSession::eval_line(std::string_view input, std::ostream& out, std::ostream& err) {
   std::istringstream unused_in;
   repl::PlainReplScreen screen(unused_in, out, err, /*interactive=*/false);
@@ -1677,9 +2013,130 @@ int ReplSession::eval_line(std::string_view input, std::ostream& out, std::ostre
 
 int ReplSession::run(std::istream& in, std::ostream& out, std::ostream& err, bool interactive) {
   repl::PlainReplScreen screen(in, out, err, interactive);
+  std::optional<ScopedSigintPipe> sigint_pipe;
+  const int prev_interrupt_fd = impl_->interrupt_fd;
+  const bool use_stdin_poll = interactive && (&in == &std::cin);
+  if (use_stdin_poll) {
+    sigint_pipe.emplace();
+    impl_->interrupt_fd = sigint_pipe->read_fd();
+  }
+
+  struct RestoreInterruptFd {
+    int& slot;
+    int prev;
+
+    ~RestoreInterruptFd() {
+      slot = prev;
+    }
+  } restore_fd{impl_->interrupt_fd, prev_interrupt_fd};
+
+  const auto on_output = [&screen](bool is_stderr, std::string_view chunk) {
+    screen.emit(repl::ProgramOutputEvent{.is_stderr = is_stderr, .text = std::string(chunk)});
+  };
+
   std::string pending;
   while (true) {
-    auto line = screen.read_line(/*continuation=*/!pending.empty());
+    std::optional<repl::InputLine> line;
+    if (use_stdin_poll) {
+      out << (pending.empty() ? "> " : "... ") << std::flush;
+      std::string buf;
+      bool got_line = false;
+      bool got_eof = false;
+      bool got_sigint = false;
+      while (!got_line && !got_eof && !got_sigint) {
+        struct pollfd pfds[5]{};
+        nfds_t n = 0;
+        pfds[n].fd = STDIN_FILENO;
+        pfds[n].events = POLLIN;
+        ++n;
+        const int sig_fd = sigint_pipe ? sigint_pipe->read_fd() : -1;
+        const nfds_t sig_idx = n;
+        if (sig_fd >= 0) {
+          pfds[n].fd = sig_fd;
+          pfds[n].events = POLLIN;
+          ++n;
+        }
+        const int out_fd = impl_->child.stdout_fd();
+        const nfds_t out_idx = n;
+        if (out_fd >= 0) {
+          pfds[n].fd = out_fd;
+          pfds[n].events = POLLIN;
+          ++n;
+        }
+        const int err_fd = impl_->child.stderr_fd();
+        const nfds_t err_idx = n;
+        if (err_fd >= 0) {
+          pfds[n].fd = err_fd;
+          pfds[n].events = POLLIN;
+          ++n;
+        }
+        const int proto_fd = impl_->child.proto_read_fd();
+        const nfds_t proto_idx = n;
+        if (proto_fd >= 0) {
+          pfds[n].fd = proto_fd;
+          pfds[n].events = POLLIN;
+          ++n;
+        }
+
+        const int pr = ::poll(pfds, n, -1);
+        if (pr < 0) {
+          if (errno == EINTR)
+            continue;
+          got_eof = true;
+          break;
+        }
+
+        bool bg_printed = false;
+        const auto bg_on_output = [&](bool is_stderr, std::string_view chunk) {
+          if (!bg_printed) {
+            out << '\n' << std::flush;
+            bg_printed = true;
+          }
+          on_output(is_stderr, chunk);
+        };
+        if (out_fd >= 0 && (pfds[out_idx].revents & (POLLIN | POLLHUP)) != 0)
+          impl_->child.drain_output(bg_on_output);
+        if (err_fd >= 0 && (pfds[err_idx].revents & (POLLIN | POLLHUP)) != 0)
+          impl_->child.drain_output(bg_on_output);
+        if (proto_fd >= 0 && (pfds[proto_idx].revents & (POLLHUP | POLLERR)) != 0) {
+          if (const auto died = impl_->child.poll_exit(bg_on_output);
+              died.kind != repl::ChildExitKind::None) {
+            if (!bg_printed) {
+              out << '\n' << std::flush;
+              bg_printed = true;
+            }
+            impl_->handle_child_exit(died, screen);
+          }
+        }
+        if (bg_printed)
+          out << (pending.empty() ? "> " : "... ") << std::flush;
+
+        if (sig_fd >= 0 && (pfds[sig_idx].revents & POLLIN) != 0) {
+          char drain[64];
+          while (::read(sig_fd, drain, sizeof(drain)) > 0) {}
+          got_sigint = true;
+          break;
+        }
+
+        if ((pfds[0].revents & (POLLIN | POLLHUP)) != 0) {
+          if (!std::getline(in, buf)) {
+            got_eof = true;
+          } else {
+            got_line = true;
+          }
+        }
+      }
+      if (got_sigint) {
+        pending.clear();
+        out << "\ntulia: use @quit or Ctrl-D to exit\n" << std::flush;
+        continue;
+      }
+      if (got_line)
+        line = repl::InputLine{.text = std::move(buf)};
+    } else {
+      line = screen.read_line(/*continuation=*/!pending.empty());
+    }
+
     if (!line) {
       int rc = 0;
       if (!pending.empty()) {
@@ -1687,10 +2144,9 @@ int ReplSession::run(std::istream& in, std::ostream& out, std::ostream& err, boo
         if (rc < 0)
           rc = 0;
       }
-      const auto on_output = [&screen](bool is_stderr, std::string_view chunk) {
-        screen.emit(repl::ProgramOutputEvent{.is_stderr = is_stderr, .text = std::string(chunk)});
-      };
-      impl_->child.shutdown(on_output);
+      const std::string summary = impl_->child.shutdown(on_output);
+      if (!summary.empty())
+        screen.emit(repl::NoticeEvent{.text = summary});
       return rc;
     }
 
