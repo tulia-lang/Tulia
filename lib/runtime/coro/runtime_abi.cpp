@@ -442,10 +442,10 @@ void copy_to_c_buf(const std::string& text, char* buf, size_t cap) {
 
 extern "C" {
 
-void tulia_rt_repl_init_session(size_t extra_known_threads) {
+void tulia_rt_repl_init_session(uint64_t extra_known_threads) {
   tulia_rt_stdout_set_flush_each_print();
   Scheduler& scheduler = program_scheduler();
-  scheduler.set_repl_session(extra_known_threads);
+  scheduler.set_repl_session(static_cast<std::size_t>(extra_known_threads));
   scheduler.task_registry().set_enabled(true);
   set_panic_context_printer(&print_repl_panic_task_context);
 }
@@ -494,7 +494,7 @@ void tulia_rt_repl_list_tasks(TuliaReplTaskVisitor visitor, void* user_data) {
 }
 
 int32_t tulia_rt_repl_inspect_task(uint64_t task_id, TuliaReplTaskInfo* out_info, char* detail_buf,
-                                   size_t detail_cap) {
+                                   uint64_t detail_cap) {
   Scheduler* const sched = Scheduler::current();
   if (sched == nullptr)
     return 0;
@@ -512,15 +512,15 @@ int32_t tulia_rt_repl_inspect_task(uint64_t task_id, TuliaReplTaskInfo* out_info
       detail += describe(link, true);
     if (links.empty() && ref->private_.started_at != 0)
       detail += "  started here:\n" + describe_place({.code = ref->private_.started_at});
-    copy_to_c_buf(detail, detail_buf, detail_cap);
+    copy_to_c_buf(detail, detail_buf, static_cast<size_t>(detail_cap));
   }
   return 1;
 }
 
-int32_t tulia_rt_repl_shutdown_tasks(char* summary_buf, size_t summary_cap) {
+int32_t tulia_rt_repl_shutdown_tasks(char* summary_buf, uint64_t summary_cap) {
   Scheduler* const sched = Scheduler::current();
   if (sched == nullptr) {
-    copy_to_c_buf("", summary_buf, summary_cap);
+    copy_to_c_buf("", summary_buf, static_cast<size_t>(summary_cap));
     return 1;
   }
   const std::vector<TaskReference> cancelled = sched->task_registry().cancel_all();
@@ -543,7 +543,7 @@ int32_t tulia_rt_repl_shutdown_tasks(char* summary_buf, size_t summary_cap) {
     }
     if (cancelled.size() > shown)
       summary += ", and " + std::to_string(cancelled.size() - shown) + " more";
-    summary += "\n";
+    summary += '\n';
   }
 
   const ExitWait wait = effective_exit_wait();
@@ -555,7 +555,7 @@ int32_t tulia_rt_repl_shutdown_tasks(char* summary_buf, size_t summary_cap) {
   const bool all_tracked = sched->task_registry().wait_until_none(deadline);
   const bool all_detached = sched->detached_tasks().wait_until_none(deadline);
   if (all_tracked && all_detached) {
-    copy_to_c_buf(summary, summary_buf, summary_cap);
+    copy_to_c_buf(summary, summary_buf, static_cast<size_t>(summary_cap));
     return 1;
   }
 
@@ -568,7 +568,7 @@ int32_t tulia_rt_repl_shutdown_tasks(char* summary_buf, size_t summary_cap) {
                              : " background tasks did not stop after ") +
              std::to_string(tenths / 10) + "." + std::to_string(tenths % 10) +
              " s; exiting without waiting for their destructors\n";
-  copy_to_c_buf(summary, summary_buf, summary_cap);
+  copy_to_c_buf(summary, summary_buf, static_cast<size_t>(summary_cap));
   return 0;
 }
 

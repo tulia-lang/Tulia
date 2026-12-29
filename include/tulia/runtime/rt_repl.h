@@ -36,7 +36,7 @@ void tulia_rt_stdout_set_flush_each_print(void);
 ///        registers background-task trap attribution, and accounts for @p extra_known_threads in
 ///        deadlock detection without weakening `RT0026` for normal programs.
 /// @param extra_known_threads Number of dedicated REPL control/IPC threads in the child process.
-void tulia_rt_repl_init_session(size_t extra_known_threads);
+void tulia_rt_repl_init_session(uint64_t extra_known_threads);
 
 /// @brief Records the current REPL input line number so tasks spawned during it carry line origin.
 /// @param line_number 1-based REPL input line number.
@@ -70,7 +70,7 @@ void tulia_rt_repl_list_tasks(TuliaReplTaskVisitor visitor, void* user_data);
 /// @param detail_cap Capacity of @p detail_buf in bytes.
 /// @return 1 if the task was found, 0 otherwise.
 int32_t tulia_rt_repl_inspect_task(uint64_t task_id, TuliaReplTaskInfo* out_info, char* detail_buf,
-                                   size_t detail_cap);
+                                   uint64_t detail_cap);
 
 /// @brief Cancels all live tracked and detached tasks and waits up to the configured `ExitWait`
 ///        timeout before session shutdown runs slot destructors.
@@ -78,7 +78,7 @@ int32_t tulia_rt_repl_inspect_task(uint64_t task_id, TuliaReplTaskInfo* out_info
 ///        (and any timeout warning).
 /// @param summary_cap Capacity of @p summary_buf in bytes.
 /// @return 1 if all live tasks finished within `ExitWait`, 0 if some timed out and are still live.
-int32_t tulia_rt_repl_shutdown_tasks(char* summary_buf, size_t summary_cap);
+int32_t tulia_rt_repl_shutdown_tasks(char* summary_buf, uint64_t summary_cap);
 
 #ifdef __cplusplus
 } // extern "C"

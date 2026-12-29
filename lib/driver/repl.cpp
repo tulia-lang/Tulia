@@ -197,7 +197,7 @@ std::optional<std::uint64_t> parse_task_id(std::string_view raw) noexcept {
   for (const char c : raw) {
     if (std::isdigit(static_cast<unsigned char>(c)) == 0)
       return std::nullopt;
-    const std::uint64_t digit = static_cast<std::uint64_t>(c - '0');
+    const auto digit = static_cast<std::uint64_t>(c - '0');
     if (val > (UINT64_MAX - digit) / 10)
       return std::nullopt;
     val = val * 10 + digit;
@@ -2025,10 +2025,15 @@ int ReplSession::run(std::istream& in, std::ostream& out, std::ostream& err, boo
     int& slot;
     int prev;
 
+    RestoreInterruptFd(int& s, int p) noexcept : slot(s), prev(p) {}
+
+    RestoreInterruptFd(const RestoreInterruptFd&) = delete;
+    RestoreInterruptFd& operator=(const RestoreInterruptFd&) = delete;
+
     ~RestoreInterruptFd() {
       slot = prev;
     }
-  } restore_fd{impl_->interrupt_fd, prev_interrupt_fd};
+  } restore_fd(impl_->interrupt_fd, prev_interrupt_fd);
 
   const auto on_output = [&screen](bool is_stderr, std::string_view chunk) {
     screen.emit(repl::ProgramOutputEvent{.is_stderr = is_stderr, .text = std::string(chunk)});
@@ -2082,7 +2087,6 @@ int ReplSession::run(std::istream& in, std::ostream& out, std::ostream& err, boo
         if (pr < 0) {
           if (errno == EINTR)
             continue;
-          got_eof = true;
           break;
         }
 
