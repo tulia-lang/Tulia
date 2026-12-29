@@ -65,6 +65,7 @@ Time, pipes and other programs do not come from a task, so somebody has to look 
 - **After giving up** the stuck threads still run, so nothing they may use is destroyed: compiled programs and `tulia run` end with `tulia_rt_process_exit()`, not by returning from `main`.
 - **Signals**: `restore_stop_signals()` comes first. Nobody reads the requests of `process.stop_requests()` any more, so Ctrl-C has to end the process again.
 - **The calls of a running task** are written down by its own thread, which `running_calls.cpp` interrupts with a signal. That may end a call of the system early, so it is done only here and only for `TULIA_EXIT_DETAIL=calls`.
+- **REPL task registry** (`task_registry.hpp`): an opt-in intrusive list of all live `cor` tasks (detached, handle-held, and subtasks) carrying monotonic IDs, spawn lines, and `wait_since_ns` timestamps. Disabled in normal programs (zero overhead); enabled by `tulia repl` sessions via `rt_repl.h` to power `@tasks`, `@cancel`, background-task trap attribution, and `ExitWait`-bounded cancellation of handle-held tasks on exit, while accounting for the REPL's dedicated control thread in `Scheduler::on_all_sleep()` so deadlocked lines still trigger `RT0026`.
 
 ## Finding races in programs
 
