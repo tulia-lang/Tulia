@@ -61,6 +61,7 @@ tulia_add_simulated_runtime(
     coro/sleep.cpp
     coro/task.cpp
     coro/task_join.cpp
+    coro/task_registry.cpp
     coro/timer_heap.cpp
     coro/wait_group.cpp
     coro/worker.cpp

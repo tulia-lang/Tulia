@@ -7,6 +7,7 @@
 #include "rt_unwatched.hpp"
 
 #include "tulia/runtime/rt_panic.h"
+#include "tulia/runtime/rt_repl.h"
 #include "tulia/runtime/rt_string.h"
 
 #include <cerrno>
@@ -76,7 +77,14 @@ public:
       std::memcpy(&buffer_[used_], bytes.data(), bytes.size());
       set_used(used_ + bytes.size());
     }
-    return error == 0 && is_terminal_ ? write_out() : error;
+    return error == 0 && flush_each_print_ ? write_out() : error;
+  }
+
+  /// @brief Forces every print call to flush immediately (used by REPL session processes whose
+  ///        stdout is a pipe to the parent).
+  void set_flush_each_print() {
+    const std::scoped_lock lock(mutex_);
+    flush_each_print_ = true;
   }
 
   /// @brief Writes what has been collected.
@@ -146,7 +154,7 @@ private:
   std::mutex mutex_;
   char buffer_[kBufferBytes]; // NOLINT: see rescue()
   std::size_t used_ = 0;      ///< Changed under the lock, read by rescue().
-  const bool is_terminal_ = ::isatty(STDOUT_FILENO) != 0;
+  bool flush_each_print_ = ::isatty(STDOUT_FILENO) != 0;
 };
 
 /// The only Output, once something was printed.
@@ -238,6 +246,10 @@ void tulia_rt_print_end(TuliaString* text, int32_t newline, int32_t to_stderr) {
 int32_t tulia_rt_stdout_flush(void) {
   Output* const out = __atomic_load_n(&g_stdout, __ATOMIC_ACQUIRE);
   return out != nullptr ? -out->flush() : 0;
+}
+
+void tulia_rt_stdout_set_flush_each_print(void) {
+  output().set_flush_each_print();
 }
 
 void tulia_rt_stdout_flush_if_free(void) {

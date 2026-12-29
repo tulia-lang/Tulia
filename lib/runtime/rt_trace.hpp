@@ -74,6 +74,11 @@ void swap_trace_stack(void*& slot) noexcept;
 /// @param slot Per-coroutine opaque trace-stack pointer (NULL-safe).
 void destroy_trace_stack(void* slot) noexcept;
 
+/// @brief Registers an optional callback invoked by `tulia_rt_panic` right before printing the
+///        stack trace (e.g. to identify a trapping background task in a REPL session).
+/// @param fn Callback writing to @p out, or null to clear.
+void set_panic_context_printer(void (*fn)(std::FILE* out)) noexcept;
+
 } // namespace tulia::rt
 
 #endif // TULIA_RUNTIME_RT_TRACE_HPP

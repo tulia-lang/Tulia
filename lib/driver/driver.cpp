@@ -141,8 +141,10 @@ int Driver::run(std::istream& in, std::ostream& out, std::ostream& err, std::ost
 
   support::ScopedPhaseTimer total_timer(&logger, support::LogCategory::Driver, "driver_run");
 
-  if (options_.command == Command::ReplSession)
-    return repl::run_repl_session_child(options_.repl_read_fd, options_.repl_write_fd);
+  if (options_.command == Command::ReplSession) {
+    return repl::run_repl_session_child(options_.repl_read_fd, options_.repl_write_fd,
+                                        options_.repl_ctrl_read_fd, options_.repl_ctrl_write_fd);
+  }
   if (options_.command == Command::Batch) {
     std::string line;
     while (std::getline(in, line)) {

@@ -529,6 +529,22 @@ A closure that captured an `Rc`, or a `*mut` to one of your variables, is refuse
 
 Not everything gets faster. Starting a coroutine costs little, but not nothing: a task for each number of a sum is slower than a loop. Start a task for something that waits, or that computes for longer than a few thousandths of a second.
 
+## Try it line by line
+
+You can also experiment with tasks and channels interactively in `tulia repl`. Background tasks started with `cor` keep running while you type the next line, and you can collect their results later with `wait`:
+
+```text
+> import std.time;
+> fun work() -> i64 { time.sleep(time.millis(200)); return 42; }
+> const t = cor work();
+> @tasks
+#1  work  waiting (timer, since 0 s)  [line 3]
+> wait t
+42 : i64
+```
+
+Use `@tasks <id>` to inspect what a background task is waiting on, `@cancel <id>` to cancel it, and Ctrl-C to interrupt a running line without stopping background tasks from earlier lines.
+
 ## Going on
 
 - How coroutines run, and the settings of a program: [Memory and coroutines](../memory_and_coroutines.md#5-coroutines).

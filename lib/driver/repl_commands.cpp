@@ -21,21 +21,24 @@ struct CommandSpec {
   std::string_view name;
   CommandKind kind;
   bool takes_arg;
+  bool optional_arg;
   bool is_code_arg;
   bool is_path_arg;
 };
 
-constexpr std::array<CommandSpec, 10> kCommandSpecs{{
-    {"help", CommandKind::Help, false, false, false},
-    {"quit", CommandKind::Quit, false, false, false},
-    {"vars", CommandKind::Vars, false, false, false},
-    {"type", CommandKind::Type, true, true, false},
-    {"ast", CommandKind::Ast, true, true, false},
-    {"hir", CommandKind::Hir, true, true, false},
-    {"ir", CommandKind::Ir, true, true, false},
-    {"load", CommandKind::Load, true, false, true},
-    {"reset", CommandKind::Reset, false, false, false},
-    {"forget", CommandKind::Forget, true, false, false},
+constexpr std::array<CommandSpec, 12> kCommandSpecs{{
+    {"help", CommandKind::Help, false, false, false, false},
+    {"quit", CommandKind::Quit, false, false, false, false},
+    {"vars", CommandKind::Vars, false, false, false, false},
+    {"type", CommandKind::Type, true, false, true, false},
+    {"ast", CommandKind::Ast, true, false, true, false},
+    {"hir", CommandKind::Hir, true, false, true, false},
+    {"ir", CommandKind::Ir, true, false, true, false},
+    {"load", CommandKind::Load, true, false, false, true},
+    {"reset", CommandKind::Reset, false, false, false, false},
+    {"forget", CommandKind::Forget, true, false, false, false},
+    {"tasks", CommandKind::Tasks, true, true, false, false},
+    {"cancel", CommandKind::Cancel, true, false, false, false},
 }};
 
 /// @brief Trims leading and trailing ASCII whitespace.
@@ -230,7 +233,7 @@ std::expected<ParsedLine, std::string> parse_repl_line(std::string_view input) {
         return std::unexpected(path.error());
       cmd.arg = std::move(*path);
     } else {
-      if (raw_arg.empty())
+      if (raw_arg.empty() && !spec->optional_arg)
         return std::unexpected(support::format("'@{}' requires an argument", name));
       cmd.arg = std::string(raw_arg);
     }
@@ -256,6 +259,8 @@ std::string_view repl_help_text() noexcept {
          "  @hir <code>       Print typed HIR\n"
          "  @ir <code>        Print LLVM IR\n"
          "  @load <file.tul>  Load declarations from file (quotes optional)\n"
+         "  @tasks [id]       List live background tasks or inspect task <id>\n"
+         "  @cancel <id>      Cancel live background task <id>\n"
          "  @forget <a, b>    Remove variables, functions, or types (running destructors)\n"
          "  @reset            Drop variables, clear definitions, and restart session\n"
          "  @quit | exit      Exit the REPL (Ctrl-D also exits)\n";

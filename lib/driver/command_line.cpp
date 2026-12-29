@@ -420,7 +420,7 @@ std::expected<DriverOptions, std::string> parse_cli_args(int argc, const char* c
     opts.command = Command::Batch;
     return opts;
   }
-  if (word == "--repl-session" && argc == 4) {
+  if (word == "--repl-session" && (argc == 4 || argc == 6)) {
     auto parse_fd = [](const char* s) -> std::optional<int> {
       char* end = nullptr;
       const long v = std::strtol(s, &end, 10);
@@ -435,6 +435,14 @@ std::expected<DriverOptions, std::string> parse_cli_args(int argc, const char* c
     opts.command = Command::ReplSession;
     opts.repl_read_fd = *rfd;
     opts.repl_write_fd = *wfd;
+    if (argc == 6) {
+      const auto crfd = parse_fd(argv[4]);
+      const auto cwfd = parse_fd(argv[5]);
+      if (!crfd || !cwfd)
+        return std::unexpected("invalid '--repl-session' control file descriptors");
+      opts.repl_ctrl_read_fd = *crfd;
+      opts.repl_ctrl_write_fd = *cwfd;
+    }
     return opts;
   }
   if (auto res = parse_command(word, argc > 2 ? argv[2] : "", opts); !res)

@@ -54,6 +54,7 @@ set(sources
     coro/task.cpp
     coro/task_fiber.cpp
     coro/task_join.cpp
+    coro/task_registry.cpp
     coro/timer_heap.cpp
     coro/turn_hooks.cpp
     coro/usable_cores.cpp

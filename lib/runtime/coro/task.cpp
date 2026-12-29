@@ -92,6 +92,8 @@ void Task::finish() {
   }
   if (is_listed)
     forget_detached(*this);
+  if (private_.id != 0)
+    forget_tracked(*this);
   if (joiner != nullptr)
     joiner->record->wake();
   drop_reference();
@@ -130,6 +132,8 @@ bool Task::begin_wait(WaitRecord& record) {
   assert(current_wait_ == nullptr);
   if (cancel_requested() && record.try_cancel())
     return false;
+  if (private_.id != 0)
+    private_.wait_since_ns = sync::now_ns();
   current_wait_ = &record;
   return true;
 }
@@ -137,6 +141,7 @@ bool Task::begin_wait(WaitRecord& record) {
 void Task::end_wait() {
   const LockScope scope(lock_);
   current_wait_ = nullptr;
+  private_.wait_since_ns = 0;
 }
 
 void Task::wake_after_claim() {

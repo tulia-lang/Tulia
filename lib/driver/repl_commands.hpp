@@ -24,6 +24,8 @@ enum class CommandKind {
   Load,
   Reset,
   Forget,
+  Tasks,
+  Cancel,
 };
 
 /// @brief One parsed `@name arguments;` command.

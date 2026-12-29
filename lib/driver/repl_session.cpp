@@ -3,14 +3,19 @@
 
 #include "repl_session.hpp"
 
+#include "../runtime/trace/symbol_names.hpp"
 #include "repl_protocol.hpp"
 
 #include "tulia/codegen/jit_engine.hpp"
+#include "tulia/runtime/rt_coro.h"
+#include "tulia/runtime/rt_process.h"
+#include "tulia/runtime/rt_repl.h"
 #include "tulia/runtime/rt_string.h"
 #include "tulia/support/format.hpp"
 
 #include <algorithm>
 #include <cerrno>
+#include <chrono>
 #include <csignal>
 #include <cstdio>
 #include <cstring>
@@ -20,6 +25,7 @@
 #include <poll.h>
 #include <string>
 #include <sys/wait.h>
+#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -155,6 +161,8 @@ ReplChildProcess::~ReplChildProcess() {
 void ReplChildProcess::close_fds() noexcept {
   close_fd(proto_write_fd_);
   close_fd(proto_read_fd_);
+  close_fd(ctrl_write_fd_);
+  close_fd(ctrl_read_fd_);
   close_fd(stdout_fd_);
   close_fd(stderr_fd_);
 }
@@ -162,35 +170,40 @@ void ReplChildProcess::close_fds() noexcept {
 std::expected<void, std::string> ReplChildProcess::start(const std::filesystem::path& executable) {
   ignore_sigpipe_once();
   if (is_running())
-    shutdown();
+    (void)shutdown();
 
   int p2c[2]{-1, -1};
   int c2p[2]{-1, -1};
+  int ctrl_p2c[2]{-1, -1};
+  int ctrl_c2p[2]{-1, -1};
   int out_pipe[2]{-1, -1};
   int err_pipe[2]{-1, -1};
 
   const auto cleanup_pipes = [&] {
-    for (int fd :
-         {p2c[0], p2c[1], c2p[0], c2p[1], out_pipe[0], out_pipe[1], err_pipe[0], err_pipe[1]}) {
+    for (int fd : {p2c[0], p2c[1], c2p[0], c2p[1], ctrl_p2c[0], ctrl_p2c[1], ctrl_c2p[0],
+                   ctrl_c2p[1], out_pipe[0], out_pipe[1], err_pipe[0], err_pipe[1]}) {
       if (fd >= 0)
         ::close(fd);
     }
   };
 
-  if (::pipe(p2c) != 0 || ::pipe(c2p) != 0 || ::pipe(out_pipe) != 0 || ::pipe(err_pipe) != 0) {
+  if (::pipe(p2c) != 0 || ::pipe(c2p) != 0 || ::pipe(ctrl_p2c) != 0 || ::pipe(ctrl_c2p) != 0 ||
+      ::pipe(out_pipe) != 0 || ::pipe(err_pipe) != 0) {
     const std::string err = std::strerror(errno);
     cleanup_pipes();
     return std::unexpected(support::format("failed to create REPL session pipes: {}", err));
   }
 
-  for (int fd :
-       {p2c[0], p2c[1], c2p[0], c2p[1], out_pipe[0], out_pipe[1], err_pipe[0], err_pipe[1]}) {
+  for (int fd : {p2c[0], p2c[1], c2p[0], c2p[1], ctrl_p2c[0], ctrl_p2c[1], ctrl_c2p[0], ctrl_c2p[1],
+                 out_pipe[0], out_pipe[1], err_pipe[0], err_pipe[1]}) {
     set_cloexec(fd);
   }
 
   const std::string exe_str = executable.string();
   const std::string rfd_str = std::to_string(p2c[0]);
   const std::string wfd_str = std::to_string(c2p[1]);
+  const std::string crfd_str = std::to_string(ctrl_p2c[0]);
+  const std::string cwfd_str = std::to_string(ctrl_c2p[1]);
 
   const pid_t child = ::fork();
   if (child < 0) {
@@ -212,12 +225,16 @@ std::expected<void, std::string> ReplChildProcess::start(const std::filesystem::
 
     clear_cloexec(p2c[0]);
     clear_cloexec(c2p[1]);
+    clear_cloexec(ctrl_p2c[0]);
+    clear_cloexec(ctrl_c2p[1]);
 
     char* const argv[] = {
         const_cast<char*>(exe_str.c_str()),
         const_cast<char*>("--repl-session"),
         const_cast<char*>(rfd_str.c_str()),
         const_cast<char*>(wfd_str.c_str()),
+        const_cast<char*>(crfd_str.c_str()),
+        const_cast<char*>(cwfd_str.c_str()),
         nullptr,
     };
     ::execv(exe_str.c_str(), argv);
@@ -227,12 +244,16 @@ std::expected<void, std::string> ReplChildProcess::start(const std::filesystem::
   // Parent process.
   ::close(p2c[0]);
   ::close(c2p[1]);
+  ::close(ctrl_p2c[0]);
+  ::close(ctrl_c2p[1]);
   ::close(out_pipe[1]);
   ::close(err_pipe[1]);
 
   pid_ = child;
   proto_write_fd_ = p2c[1];
   proto_read_fd_ = c2p[0];
+  ctrl_write_fd_ = ctrl_p2c[1];
+  ctrl_read_fd_ = ctrl_c2p[0];
   stdout_fd_ = out_pipe[0];
   stderr_fd_ = err_pipe[0];
   set_nonblock(stdout_fd_);
@@ -396,9 +417,154 @@ std::expected<void, std::string> ReplChildProcess::bind_slot_dtor(std::string_vi
   return std::unexpected("unexpected IPC response to BindSlotDtor");
 }
 
+std::expected<void, std::string> ReplChildProcess::set_line(std::uint64_t line_number) {
+  Writer w;
+  w.write_u64(line_number);
+  if (auto r = send_frame(proto_write_fd_, MsgKind::SetLine, w.bytes()); !r)
+    return r;
+  auto reply = recv_frame(proto_read_fd_);
+  if (!reply)
+    return std::unexpected(reply.error());
+  if (reply->kind == MsgKind::Ok)
+    return {};
+  if (reply->kind == MsgKind::Err) {
+    Reader rd(reply->payload);
+    return std::unexpected(rd.read_str().value_or("set_line failed"));
+  }
+  return std::unexpected("unexpected IPC response to SetLine");
+}
+
+std::expected<bool, std::string> ReplChildProcess::cancel_running_line() {
+  if (ctrl_write_fd_ < 0 || ctrl_read_fd_ < 0)
+    return std::unexpected("control channel not connected");
+  if (auto r = send_frame(ctrl_write_fd_, MsgKind::CancelLine); !r)
+    return std::unexpected(r.error());
+  auto reply = recv_frame(ctrl_read_fd_);
+  if (!reply)
+    return std::unexpected(reply.error());
+  if (reply->kind == MsgKind::Ok) {
+    Reader rd(reply->payload);
+    return rd.read_u8().value_or(0) != 0;
+  }
+  return std::unexpected("unexpected IPC response to CancelLine");
+}
+
+std::expected<std::vector<TaskSnapshot>, std::string> ReplChildProcess::list_tasks() {
+  if (ctrl_write_fd_ < 0 || ctrl_read_fd_ < 0)
+    return std::unexpected("control channel not connected");
+  if (auto r = send_frame(ctrl_write_fd_, MsgKind::ListTasks); !r)
+    return std::unexpected(r.error());
+  auto reply = recv_frame(ctrl_read_fd_);
+  if (!reply)
+    return std::unexpected(reply.error());
+  if (reply->kind != MsgKind::TaskList)
+    return std::unexpected("unexpected IPC response to ListTasks");
+  Reader rd(reply->payload);
+  auto count = rd.read_u64();
+  if (!count)
+    return std::unexpected("malformed TaskList count");
+  std::vector<TaskSnapshot> out;
+  out.reserve(static_cast<std::size_t>(std::min<std::uint64_t>(*count, 4096)));
+  for (std::uint64_t i = 0; i < *count; ++i) {
+    auto id = rd.read_u64();
+    auto line = rd.read_u64();
+    auto fn = rd.read_str();
+    auto state = rd.read_u32();
+    auto cancel = rd.read_u8();
+    auto waiting = rd.read_u8();
+    auto wkind = rd.read_u8();
+    auto wms = rd.read_i64();
+    if (!id || !line || !fn || !state || !cancel || !waiting || !wkind || !wms)
+      return std::unexpected("malformed TaskList entry");
+    out.push_back(TaskSnapshot{
+        .id = *id,
+        .spawn_line = *line,
+        .function_name = std::move(*fn),
+        .state = *state,
+        .cancel_requested = *cancel != 0,
+        .is_waiting = *waiting != 0,
+        .wait_kind = *wkind,
+        .wait_duration_ms = *wms,
+        .detail = {},
+    });
+  }
+  return out;
+}
+
+std::expected<std::optional<TaskSnapshot>, std::string>
+ReplChildProcess::inspect_task(std::uint64_t task_id) {
+  if (ctrl_write_fd_ < 0 || ctrl_read_fd_ < 0)
+    return std::unexpected("control channel not connected");
+  Writer w;
+  w.write_u64(task_id);
+  if (auto r = send_frame(ctrl_write_fd_, MsgKind::InspectTask, w.bytes()); !r)
+    return std::unexpected(r.error());
+  auto reply = recv_frame(ctrl_read_fd_);
+  if (!reply)
+    return std::unexpected(reply.error());
+  if (reply->kind != MsgKind::TaskDetail)
+    return std::unexpected("unexpected IPC response to InspectTask");
+  Reader rd(reply->payload);
+  auto found = rd.read_u8();
+  if (!found)
+    return std::unexpected("malformed TaskDetail");
+  if (*found == 0)
+    return std::nullopt;
+  auto id = rd.read_u64();
+  auto line = rd.read_u64();
+  auto fn = rd.read_str();
+  auto state = rd.read_u32();
+  auto cancel = rd.read_u8();
+  auto waiting = rd.read_u8();
+  auto wkind = rd.read_u8();
+  auto wms = rd.read_i64();
+  auto detail = rd.read_str();
+  if (!id || !line || !fn || !state || !cancel || !waiting || !wkind || !wms || !detail)
+    return std::unexpected("malformed TaskDetail payload");
+  return TaskSnapshot{
+      .id = *id,
+      .spawn_line = *line,
+      .function_name = std::move(*fn),
+      .state = *state,
+      .cancel_requested = *cancel != 0,
+      .is_waiting = *waiting != 0,
+      .wait_kind = *wkind,
+      .wait_duration_ms = *wms,
+      .detail = std::move(*detail),
+  };
+}
+
+std::expected<bool, std::string> ReplChildProcess::cancel_task(std::uint64_t task_id) {
+  if (ctrl_write_fd_ < 0 || ctrl_read_fd_ < 0)
+    return std::unexpected("control channel not connected");
+  Writer w;
+  w.write_u64(task_id);
+  if (auto r = send_frame(ctrl_write_fd_, MsgKind::CancelTask, w.bytes()); !r)
+    return std::unexpected(r.error());
+  auto reply = recv_frame(ctrl_read_fd_);
+  if (!reply)
+    return std::unexpected(reply.error());
+  if (reply->kind == MsgKind::Ok) {
+    Reader rd(reply->payload);
+    return rd.read_u8().value_or(0) != 0;
+  }
+  return std::unexpected("unexpected IPC response to CancelTask");
+}
+
+void ReplChildProcess::drain_output(const OutputCallback& on_output) {
+  drain_pipes(on_output, nullptr, /*until_eof=*/false);
+}
+
+ChildExitInfo ReplChildProcess::kill_and_reap(const OutputCallback& on_output) {
+  if (pid_ > 0)
+    (void)::kill(pid_, SIGKILL);
+  return reap_child(on_output, {});
+}
+
 std::expected<RunLineOutcome, std::string>
 ReplChildProcess::run_line(std::string_view entry_sym, bool capture_str,
-                           const OutputCallback& on_output, std::string_view dylib_name) {
+                           const OutputCallback& on_output, std::string_view dylib_name,
+                           int interrupt_fd, const NoticeCallback& on_notice) {
   Writer w;
   w.write_str(entry_sym);
   w.write_str(dylib_name);
@@ -411,16 +577,34 @@ ReplChildProcess::run_line(std::string_view entry_sym, bool capture_str,
     return out;
   }
 
+  bool cancel_sent = false;
+  bool warned_non_yielding = false;
+  std::chrono::steady_clock::time_point cancel_sent_at{};
+
   while (true) {
-    struct pollfd pfds[3]{};
+    struct pollfd pfds[4]{};
     pfds[0].fd = proto_read_fd_;
     pfds[0].events = POLLIN;
     pfds[1].fd = stdout_fd_;
     pfds[1].events = POLLIN;
     pfds[2].fd = stderr_fd_;
     pfds[2].events = POLLIN;
+    nfds_t nfds = 3;
+    if (interrupt_fd >= 0) {
+      pfds[3].fd = interrupt_fd;
+      pfds[3].events = POLLIN;
+      nfds = 4;
+    }
 
-    const int pr = ::poll(pfds, 3, -1);
+    int timeout_ms = -1;
+    if (cancel_sent && !warned_non_yielding) {
+      const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+                               std::chrono::steady_clock::now() - cancel_sent_at)
+                               .count();
+      timeout_ms = elapsed >= 200 ? 0 : static_cast<int>(200 - elapsed);
+    }
+
+    const int pr = ::poll(pfds, nfds, timeout_ms);
     if (pr < 0) {
       if (errno == EINTR)
         continue;
@@ -431,6 +615,53 @@ ReplChildProcess::run_line(std::string_view entry_sym, bool capture_str,
       (void)drain_one_nonblock(stdout_fd_, false, on_output, &stderr_capture);
     if ((pfds[2].revents & (POLLIN | POLLHUP)) != 0)
       (void)drain_one_nonblock(stderr_fd_, true, on_output, &stderr_capture);
+
+    if (nfds == 4 && (pfds[3].revents & POLLIN) != 0) {
+      char buf[64];
+      std::size_t sigs = 0;
+      while (true) {
+        const ssize_t n = ::read(interrupt_fd, buf, sizeof(buf));
+        if (n > 0)
+          sigs += static_cast<std::size_t>(n);
+        else
+          break;
+      }
+      if (sigs > 0) {
+        if (!cancel_sent) {
+          cancel_sent = true;
+          cancel_sent_at = std::chrono::steady_clock::now();
+          (void)cancel_running_line();
+          if (sigs > 1) {
+            if (pid_ > 0)
+              (void)::kill(pid_, SIGKILL);
+            RunLineOutcome out;
+            out.child_died = true;
+            out.interrupted_kill = true;
+            out.exit_info = reap_child(on_output, std::move(stderr_capture));
+            return out;
+          }
+        } else {
+          if (pid_ > 0)
+            (void)::kill(pid_, SIGKILL);
+          RunLineOutcome out;
+          out.child_died = true;
+          out.interrupted_kill = true;
+          out.exit_info = reap_child(on_output, std::move(stderr_capture));
+          return out;
+        }
+      }
+    }
+
+    if (cancel_sent && !warned_non_yielding &&
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() -
+                                                              cancel_sent_at)
+                .count() >= 200) {
+      warned_non_yielding = true;
+      if (on_notice) {
+        on_notice(
+            "tulia: line is not yielding to cancel; press Ctrl-C again to restart the session\n");
+      }
+    }
 
     if ((pfds[0].revents & (POLLIN | POLLHUP | POLLERR)) != 0) {
       auto reply = recv_frame(proto_read_fd_);
@@ -447,10 +678,13 @@ ReplChildProcess::run_line(std::string_view entry_sym, bool capture_str,
         Reader rd(reply->payload);
         auto status = rd.read_i64();
         auto text = rd.read_str();
+        const bool was_cancelled = rd.read_u8().value_or(0) != 0;
         if (!status || !text)
           return std::unexpected("malformed LineResult frame");
         return RunLineOutcome{
             .child_died = false,
+            .cancelled = was_cancelled,
+            .interrupted_kill = false,
             .status = *status,
             .display_text = std::move(*text),
             .exit_info = {},
@@ -516,14 +750,18 @@ ReplChildProcess::drop_slot(std::string_view storage_sym, const OutputCallback& 
   }
 }
 
-void ReplChildProcess::shutdown(const OutputCallback& on_output) {
+std::string ReplChildProcess::shutdown(const OutputCallback& on_output) {
+  std::string summary;
   if (pid_ <= 0) {
     close_fds();
-    return;
+    return summary;
   }
+  // Close the control channel first so the child's control thread exits promptly.
+  close_fd(ctrl_write_fd_);
+  close_fd(ctrl_read_fd_);
   if (proto_write_fd_ >= 0) {
     if (send_frame(proto_write_fd_, MsgKind::Shutdown).has_value()) {
-      // Wait for ShutdownAck while draining destructor output.
+      // Wait for ShutdownAck while draining task/destructor output (up to ExitWait).
       while (true) {
         struct pollfd pfds[3]{};
         pfds[0].fd = proto_read_fd_;
@@ -532,15 +770,24 @@ void ReplChildProcess::shutdown(const OutputCallback& on_output) {
         pfds[1].events = POLLIN;
         pfds[2].fd = stderr_fd_;
         pfds[2].events = POLLIN;
-        const int pr = ::poll(pfds, 3, 2000);
-        if (pr <= 0)
+        const int pr = ::poll(pfds, 3, 60000);
+        if (pr < 0) {
+          if (errno == EINTR)
+            continue;
+          break;
+        }
+        if (pr == 0)
           break;
         if ((pfds[1].revents & (POLLIN | POLLHUP)) != 0)
           (void)drain_one_nonblock(stdout_fd_, false, on_output, nullptr);
         if ((pfds[2].revents & (POLLIN | POLLHUP)) != 0)
           (void)drain_one_nonblock(stderr_fd_, true, on_output, nullptr);
         if ((pfds[0].revents & (POLLIN | POLLHUP | POLLERR)) != 0) {
-          (void)recv_frame(proto_read_fd_);
+          if (auto ack = recv_frame(proto_read_fd_); ack && ack->kind == MsgKind::ShutdownAck) {
+            Reader rd(ack->payload);
+            (void)rd.read_u8();
+            summary = rd.read_str().value_or("");
+          }
           break;
         }
       }
@@ -551,13 +798,149 @@ void ReplChildProcess::shutdown(const OutputCallback& on_output) {
   int status = 0;
   while (::waitpid(pid_, &status, 0) < 0 && errno == EINTR) {}
   pid_ = 0;
+  return summary;
 }
 
-int run_repl_session_child(int read_fd, int write_fd) {
+namespace {
+
+/// @brief Formats a human-readable function name from a raw runtime symbol name.
+std::string format_task_fn(const char* raw) {
+  if (raw == nullptr || *raw == '\0')
+    return "<anonymous>";
+  std::string name = tulia::rt::source_name(raw);
+  return name.empty() ? std::string(raw) : name;
+}
+
+/// @brief Runs the dedicated REPL control loop handling `@tasks`, `@cancel`, and Ctrl-C.
+void run_control_loop(int ctrl_read_fd, int ctrl_write_fd) {
+  while (true) {
+    auto frame = recv_frame(ctrl_read_fd);
+    if (!frame)
+      return;
+    Reader rd(frame->payload);
+    switch (frame->kind) {
+    case MsgKind::CancelLine: {
+      const int32_t cancelled = tulia_rt_repl_cancel_main_task();
+      Writer w;
+      w.write_u8(cancelled != 0 ? 1U : 0U);
+      (void)send_frame(ctrl_write_fd, MsgKind::Ok, w.bytes());
+      break;
+    }
+    case MsgKind::ListTasks: {
+      struct CollectCtx {
+        std::vector<TaskSnapshot> items;
+      } ctx;
+
+      tulia_rt_repl_list_tasks(
+          [](const TuliaReplTaskInfo* info, void* user) {
+            auto* c = static_cast<CollectCtx*>(user);
+            const std::int64_t wait_ms = (info->is_waiting != 0 && info->wait_since_ns > 0 &&
+                                          info->now_ns >= info->wait_since_ns)
+                                             ? (info->now_ns - info->wait_since_ns) / 1'000'000
+                                             : 0;
+            c->items.push_back(TaskSnapshot{
+                .id = info->id,
+                .spawn_line = info->spawn_line,
+                .function_name = format_task_fn(info->entry_function),
+                .state = info->state,
+                .cancel_requested = info->cancel_requested != 0,
+                .is_waiting = info->is_waiting != 0,
+                .wait_kind = info->wait_kind,
+                .wait_duration_ms = wait_ms,
+                .detail = {},
+            });
+          },
+          &ctx);
+      Writer w;
+      w.write_u64(ctx.items.size());
+      for (const TaskSnapshot& item : ctx.items) {
+        w.write_u64(item.id);
+        w.write_u64(item.spawn_line);
+        w.write_str(item.function_name);
+        w.write_u32(item.state);
+        w.write_u8(item.cancel_requested ? 1U : 0U);
+        w.write_u8(item.is_waiting ? 1U : 0U);
+        w.write_u8(item.wait_kind);
+        w.write_i64(item.wait_duration_ms);
+      }
+      (void)send_frame(ctrl_write_fd, MsgKind::TaskList, w.bytes());
+      break;
+    }
+    case MsgKind::InspectTask: {
+      auto id = rd.read_u64();
+      if (!id) {
+        send_err(ctrl_write_fd, "malformed InspectTask");
+        break;
+      }
+      TuliaReplTaskInfo info{};
+      char detail_buf[4096]{};
+      const int32_t found = tulia_rt_repl_inspect_task(*id, &info, detail_buf, sizeof(detail_buf));
+      Writer w;
+      w.write_u8(found != 0 ? 1U : 0U);
+      if (found != 0) {
+        const std::int64_t wait_ms =
+            (info.is_waiting != 0 && info.wait_since_ns > 0 && info.now_ns >= info.wait_since_ns)
+                ? (info.now_ns - info.wait_since_ns) / 1'000'000
+                : 0;
+        w.write_u64(info.id);
+        w.write_u64(info.spawn_line);
+        w.write_str(format_task_fn(info.entry_function));
+        w.write_u32(info.state);
+        w.write_u8(info.cancel_requested ? 1U : 0U);
+        w.write_u8(info.is_waiting ? 1U : 0U);
+        w.write_u8(info.wait_kind);
+        w.write_i64(wait_ms);
+        w.write_str(detail_buf);
+      }
+      (void)send_frame(ctrl_write_fd, MsgKind::TaskDetail, w.bytes());
+      break;
+    }
+    case MsgKind::CancelTask: {
+      auto id = rd.read_u64();
+      if (!id) {
+        send_err(ctrl_write_fd, "malformed CancelTask");
+        break;
+      }
+      const int32_t ok = tulia_rt_repl_cancel_task(*id);
+      Writer w;
+      w.write_u8(ok != 0 ? 1U : 0U);
+      (void)send_frame(ctrl_write_fd, MsgKind::Ok, w.bytes());
+      break;
+    }
+    default:
+      send_err(ctrl_write_fd, "unknown control IPC message kind");
+      break;
+    }
+  }
+}
+
+} // namespace
+
+int run_repl_session_child(int read_fd, int write_fd, int ctrl_read_fd, int ctrl_write_fd) {
   ignore_sigpipe_once();
+  // Parent handles SIGINT and sends CancelLine (first Ctrl-C) or SIGKILL (second Ctrl-C).
+  (void)::signal(SIGINT, SIG_IGN);
+
+  const bool has_ctrl = ctrl_read_fd >= 0 && ctrl_write_fd >= 0;
+  tulia_rt_repl_init_session(has_ctrl ? 1U : 0U);
+  std::thread ctrl_thread;
+  if (has_ctrl)
+    ctrl_thread = std::thread(run_control_loop, ctrl_read_fd, ctrl_write_fd);
+
+  auto stop_ctrl = [&] {
+    if (ctrl_thread.joinable())
+      ctrl_thread.join();
+    if (ctrl_read_fd >= 0)
+      ::close(ctrl_read_fd);
+    if (ctrl_write_fd >= 0)
+      ::close(ctrl_write_fd);
+  };
+
   auto jit = codegen::JitEngine::create(nullptr, /*traces=*/true);
   if (!jit) {
     send_err(write_fd, jit.error());
+    if (ctrl_thread.joinable())
+      ctrl_thread.detach();
     return 1;
   }
 
@@ -565,12 +948,31 @@ int run_repl_session_child(int read_fd, int write_fd) {
   while (true) {
     auto frame = recv_frame(read_fd);
     if (!frame) {
-      destroy_slots_reverse(slots);
-      return 0;
+      char summary[4096]{};
+      const int32_t all_stopped = tulia_rt_repl_shutdown_tasks(summary, sizeof(summary));
+      if (all_stopped != 0) {
+        destroy_slots_reverse(slots);
+        (void)tulia_rt_tasks_finish();
+        stop_ctrl();
+        return 0;
+      }
+      if (ctrl_thread.joinable())
+        ctrl_thread.detach();
+      tulia_rt_process_exit(0);
     }
 
     Reader rd(frame->payload);
     switch (frame->kind) {
+    case MsgKind::SetLine: {
+      auto line = rd.read_u64();
+      if (!line) {
+        send_err(write_fd, "malformed SetLine");
+        continue;
+      }
+      tulia_rt_repl_set_line(*line);
+      (void)send_frame(write_fd, MsgKind::Ok);
+      break;
+    }
     case MsgKind::AllocSlot: {
       auto storage_sym = rd.read_str();
       auto alive_sym = rd.read_str();
@@ -666,8 +1068,10 @@ int run_repl_session_child(int read_fd, int write_fd) {
           send_err(write_fd, text.error());
           continue;
         }
-        reply.write_i64(0);
-        reply.write_str(*text);
+        const bool was_cancelled = tulia_rt_repl_last_line_was_cancelled() != 0;
+        reply.write_i64(was_cancelled ? 130 : 0);
+        reply.write_str(was_cancelled ? "" : *text);
+        reply.write_u8(was_cancelled ? 1U : 0U);
       } else {
         auto status = (*jit)->run_i64(*entry_sym, *dylib);
         (void)tulia_rt_stdout_flush();
@@ -677,8 +1081,10 @@ int run_repl_session_child(int read_fd, int write_fd) {
           send_err(write_fd, status.error());
           continue;
         }
+        const bool was_cancelled = tulia_rt_repl_last_line_was_cancelled() != 0;
         reply.write_i64(*status);
         reply.write_str("");
+        reply.write_u8(was_cancelled ? 1U : 0U);
       }
       (void)send_frame(write_fd, MsgKind::LineResult, reply.bytes());
       break;
@@ -706,9 +1112,25 @@ int run_repl_session_child(int read_fd, int write_fd) {
       break;
     }
     case MsgKind::Shutdown: {
-      destroy_slots_reverse(slots);
-      (void)send_frame(write_fd, MsgKind::ShutdownAck);
-      return 0;
+      char summary[4096]{};
+      const int32_t all_stopped = tulia_rt_repl_shutdown_tasks(summary, sizeof(summary));
+      if (all_stopped != 0)
+        destroy_slots_reverse(slots);
+      (void)tulia_rt_stdout_flush();
+      std::fflush(stdout);
+      std::fflush(stderr);
+      Writer ack;
+      ack.write_u8(all_stopped != 0 ? 1U : 0U);
+      ack.write_str(summary);
+      (void)send_frame(write_fd, MsgKind::ShutdownAck, ack.bytes());
+      if (all_stopped != 0) {
+        (void)tulia_rt_tasks_finish();
+        stop_ctrl();
+        return 0;
+      }
+      if (ctrl_thread.joinable())
+        ctrl_thread.detach();
+      tulia_rt_process_exit(0);
     }
     default:
       send_err(write_fd, "unknown IPC message kind");

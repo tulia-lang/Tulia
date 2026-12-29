@@ -16,16 +16,23 @@ namespace tulia::driver::repl {
 
 /// @brief Wire message tag for compiler <-> session IPC frames.
 enum class MsgKind : std::uint8_t {
-  AllocSlot = 1,     ///< Parent -> Child: allocate fixed heap storage & bind symbols.
-  LoadObject = 2,    ///< Parent -> Child: load an in-memory `.o` buffer into `LLJIT`.
-  BindSlotDtor = 3,  ///< Parent -> Child: attach a JIT destructor symbol to an allocated slot.
-  RunLine = 4,       ///< Parent -> Child: execute a compiled line entry on the `Scheduler`.
-  Shutdown = 5,      ///< Parent -> Child: run reverse-order destructors and exit cleanly.
-  DropSlot = 6,      ///< Parent -> Child: immediately run a single slot's destructor and mark dead.
-  Ok = 100,          ///< Child -> Parent: request succeeded with no payload.
-  Err = 101,         ///< Child -> Parent: request failed with an error string.
-  LineResult = 102,  ///< Child -> Parent: line completed with status and optional display text.
-  ShutdownAck = 103, ///< Child -> Parent: all destructors finished and session is exiting.
+  AllocSlot = 1,    ///< Parent -> Child: allocate fixed heap storage & bind symbols.
+  LoadObject = 2,   ///< Parent -> Child: load an in-memory `.o` buffer into `LLJIT`.
+  BindSlotDtor = 3, ///< Parent -> Child: attach a JIT destructor symbol to an allocated slot.
+  RunLine = 4,      ///< Parent -> Child: execute a compiled line entry on the `Scheduler`.
+  Shutdown = 5,     ///< Parent -> Child: cancel tasks, run destructors, and exit cleanly.
+  DropSlot = 6,     ///< Parent -> Child: immediately run a single slot's destructor and mark dead.
+  SetLine = 7,      ///< Parent -> Child: set current REPL line number for task attribution.
+  CancelLine = 8,   ///< Control Parent -> Child: cancel only the currently running line's task.
+  ListTasks = 9,    ///< Control Parent -> Child: list all live tracked tasks.
+  InspectTask = 10, ///< Control Parent -> Child: inspect one live tracked task by ID.
+  CancelTask = 11,  ///< Control Parent -> Child: cancel one live tracked task by ID.
+  Ok = 100,         ///< Child -> Parent: request succeeded with optional small payload.
+  Err = 101,        ///< Child -> Parent: request failed with an error string.
+  LineResult = 102, ///< Child -> Parent: line completed with status, display text, and cancel flag.
+  ShutdownAck = 103, ///< Child -> Parent: session shutdown finished with optional task summary.
+  TaskList = 104,    ///< Control Child -> Parent: serialized list of live tasks.
+  TaskDetail = 105,  ///< Control Child -> Parent: serialized detail for one task.
 };
 
 /// @brief One decoded IPC frame.
