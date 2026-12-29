@@ -50,12 +50,17 @@ fun name_of(o: *Option![String]) -> str { return match o.* { Option.Some(s) => s
 fun list(a: str, b: str) -> collections.Vec![str] { var v = collections.Vec![str](); v.push(a); v.push(b); return v; }
 fun keep(all: *mut collections.Vec![str], s: str) -> str { all.push(s); return first(all as *collections.Vec![str]); }
 interface Named { fun name(self: *Self) -> str; fun put(self: *mut Self, s: str); }
+interface Sized { fun size(self: *Self) -> usize; }
 fun Both.name(self: *Self) -> str { return self.text as str; }
 fun Both.put(self: *mut Self, s: str) { self.text.extend(s); }
+fun Both.size(self: *Self) -> usize { return self.text.len(); }
 fun View.name(self: *Self) -> str { return self.s; }
 fun View.put(self: *mut Self, s: str) { self.s = s; }
+fun View.size(self: *Self) -> usize { return self.s.len(); }
 fun called(a: *Named, b: str) -> str { if a.name().len() > 3 { return a.name(); } return b; }
+fun called_both(a: *(Named + Sized), b: str) -> str { const n = a as *Named; if a.size() > 3 { return n.name(); } return b; }
 fun put_made(a: *mut Named) { const s = f"put {a.name().len()}"; a.put(s as str); }
+fun put_both(a: *mut (Named + Sized)) { put_made(a as *mut Named); }
 fun stir(m: *mut collections.HashMap![String, String]) {
     for i <- 0..20 { _ = m.insert(f"more {i}", f"value {i}"); }
     for i <- 0..20 { println(m.remove(f"more {i}" as str).is_some()); }
@@ -92,7 +97,7 @@ constexpr std::array<std::string_view, 14> kText{
     "{v:deque}.pop_front().unwrap_or(String(\"nothing {#}\"))",
     "{v:mboth}.more.take().unwrap_or({e:text})",
     "{v:mtexts}.pop().unwrap_or({e:text})"};
-constexpr std::array<std::string_view, 45> kStr{
+constexpr std::array<std::string_view, 47> kStr{
     "\"word {#}\"",
     "{v:text}[..]",
     "{v:text}[..]",
@@ -128,6 +133,8 @@ constexpr std::array<std::string_view, 45> kStr{
     "{v:onamed}.name()",
     "{v:pnamed}.name()",
     "called({e:pnamed}, {e:str})",
+    "called_both({v:both}.& as *(Named + Sized), {e:str})",
+    "called_both({v:view}.& as *(Named + Sized), {e:str})",
     "{v:text} as str",
     "{v:text}[..]",
     "{v:mtext}.* as str",
