@@ -54,6 +54,10 @@ An integer smaller than a register leaves the upper bits of it open. Most system
 4. The rule for structs by value in `lib/codegen/c_signatures.cpp`.
 5. The runtime compiled for it, and the tests on a machine or an emulator of that kind. Until then the table says `Checked` or `Untried`, and `tulia` warns.
 
+## Interface vtables
+
+An interface pointer (`*I`, `*mut I`, `*(A + B)`) is two words `{ data, table }`; `Owned![I]` is `{ data, table, arena }`. Each static vtable starts with the 4-word `TuliaObjectTable` header (`drop`, `size`, `align`, `relocate`), followed immediately by the merged method descriptor pointers at fixed compile-time offsets (`4 + slot`). Interfaces in a combined type `A + B` are sorted canonically by `(name, args)`, and identical-signature shared methods merge into one slot. For multi-interface vtables ($n > 1$, up to 8), pointers to every proper non-empty subset's vtable follow immediately after the method slots in deterministic bitmask order (`mask = 1 .. (1 << n) - 2`), so separate compilation agrees on every offset and explicit `as` upcasting is a single load with zero allocation. Single-interface vtables carry zero sub-table pointers, and `+ Send` shares the same runtime vtable as the plain interface set.
+
 ## Modularity Principles
 
 - **One file, one subject**: keep cohesive data and behavior together; split along real subsystem boundaries rather than arbitrary line counts.

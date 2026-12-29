@@ -448,6 +448,17 @@ public:
                                         std::vector<TypeId> args = {}, bool is_self = false,
                                         bool is_send = false);
 
+  /// @brief Interns a canonical sorted multi-interface type (`A + B`, `A + B + Send`).
+  ///
+  /// Entries are sorted deterministically by canonical `(name, to_string(args)...)` and
+  /// deduplicated so `A + B` and `B + A` always yield the exact same `TypeId` across compilation
+  /// units.
+  /// @param entries Non-empty list of interface entries.
+  /// @param is_send Whether `+ Send` is required on this interface value.
+  /// @return Interned TypeId.
+  [[nodiscard]] TypeId intern_interface_set(std::vector<InterfaceEntry> entries,
+                                            bool is_send = false);
+
   /// @brief Interns a generic type parameter placeholder.
   /// @param name Parameter identifier.
   /// @return Interned TypeId.

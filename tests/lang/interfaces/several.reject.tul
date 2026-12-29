@@ -1,0 +1,63 @@
+//@ rule: interface.value
+//@ rule: interface.methods
+import std.core;
+
+interface A {
+    fun ping(self: *Self) -> i64;
+}
+
+interface B {
+    fun pong(self: *Self) -> i64;
+}
+
+interface C {
+    fun extra(self: *Self) -> i64;
+}
+
+interface DiffRet {
+    fun ping(self: *Self) -> str;
+}
+
+interface DiffMut {
+    fun ping(self: *mut Self) -> i64;
+}
+
+interface DiffParam {
+    fun ping(self: *Self, x: i64) -> i64;
+}
+
+interface DiffVar {
+    fun ping(self: *Self, ...xs: i64) -> i64;
+}
+
+interface Source![T] {
+    fun next(self: *Self) -> T;
+}
+
+interface NotObjSafe {
+    fun clone_me(self: *Self) -> Self;
+}
+
+// Conflicting method signatures.
+fun bad_ret(_x: *(A + DiffRet)) {} //~ S0008
+fun bad_mut(_x: *(A + DiffMut)) {} //~ S0008
+fun bad_param(_x: *(A + DiffParam)) {} //~ S0008
+fun bad_var(_x: *(DiffParam + DiffVar)) {} //~ S0008
+fun bad_generic(_x: *(Source![i64] + Source![str])) {} //~ S0008
+
+// Non-object-safe member.
+fun bad_obj(_x: *(A + NotObjSafe)) {} //~ S0063
+
+fun take_a(_a: *A) {}
+
+fun bad_upcasts(ab: *(A + B), a_only: *A) {
+    // Dropping an interface requires explicit `as`.
+    take_a(ab); //~ S0010
+    // Cannot upcast to a superset or unrelated interface.
+    const _super = a_only as *(A + B); //~ S0034
+    const _other = ab as *C; //~ S0034
+    // Cannot fabricate `+ Send` during upcast.
+    const _send = ab as *(A + Send); //~ S0034
+}
+
+fun main() {}
