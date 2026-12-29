@@ -102,6 +102,7 @@ if(TULIA_ENABLE_TESTING)
             driver/test_driver.cpp
             driver/test_driver_build.cpp
             driver/test_repl.cpp
+            driver/test_repl_recovery.cpp
             driver/test_extreme_inputs.cpp
             driver/test_program_files.cpp
             driver/test_json.cpp
