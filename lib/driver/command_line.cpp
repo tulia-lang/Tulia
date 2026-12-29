@@ -379,8 +379,10 @@ std::expected<void, std::string> parse_command(std::string_view word, std::strin
                                                DriverOptions& opts) {
   if (word == "-h" || word == "--help")
     return {};
-  if (word == "--version") {
+  if (word == "--version" || word == "-vV") {
     opts.command = Command::Version;
+    if (word == "-vV")
+      opts.version_verbose = true;
     return {};
   }
   if (const auto it = std::ranges::find(kCommands, word, &CommandInfo::name);
@@ -455,8 +457,23 @@ std::expected<DriverOptions, std::string> parse_cli_args(int argc, const char* c
     opts.help_topic = topic.command;
     return opts;
   }
-  if (opts.command == Command::Help || opts.command == Command::Version)
+  if (opts.command == Command::Help)
     return opts;
+  if (opts.command == Command::Version) {
+    for (int i = 2; i < argc; ++i) {
+      const std::string_view arg = argv[i];
+      if (arg == "--verbose" || arg == "-vV") {
+        opts.version_verbose = true;
+      } else if (arg == "--help" || arg == "-h") {
+        opts.help_topic = Command::Version;
+        opts.command = Command::Help;
+        return opts;
+      } else {
+        return std::unexpected(support::format("unknown option '{}' for '--version'", arg));
+      }
+    }
+    return opts;
+  }
 
   for (int i = 2; i < argc; ++i) {
     const std::string_view arg = argv[i];

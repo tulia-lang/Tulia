@@ -67,10 +67,17 @@ struct CacheContents {
 int cache_command(const CacheSettings& cache, bool clean, bool trim, std::ostream& out,
                   std::ostream& err);
 
+/// @brief Formats the version and git portion of compiler_identity().
+/// @param version Compiler version string.
+/// @param commit Embedded git commit hash (or `"unknown"`).
+/// @param dirty Whether the checkout had uncommitted modifications.
+/// @return Identity prefix string that changes whenever version, commit, or dirty state changes.
+[[nodiscard]] std::string format_compiler_identity(std::string_view version,
+                                                   std::string_view commit, bool dirty);
+
 /// @brief Names the running compiler, so that nothing in the cache outlives a change of it.
-/// @return Version, and path, size and time of the running executable; its contents would take
-/// longer
-///         to read than most builds.
+/// @return Version, git commit, dirty state, and path, size and time of the running executable; its
+///         contents would take longer to read than most builds.
 [[nodiscard]] std::string compiler_identity();
 
 /// @brief Gives each module a key that changes whenever its object would.

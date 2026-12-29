@@ -39,13 +39,16 @@ struct TuliaModStruct {
   std::vector<std::pair<std::string, std::string>> fields = {}; ///< `(name, type)` pairs.
 };
 
+/// @brief Current binary schema version for `.tulia.mod` artifacts.
+inline constexpr std::uint32_t kTuliaModFormatVersion = 1;
+
 /// @brief Compact binary interface artifact (`.tulia.mod`) for partial and incremental builds.
 struct TuliaModArtifact {
-  std::uint32_t format_version = 6;             ///< Binary schema version.
-  std::string module_name = {};                 ///< Canonical module identifier.
-  std::uint64_t source_hash = 0;                ///< FNV-1a 64-bit hash of module sources.
-  std::vector<TuliaModStruct> structs = {};     ///< Public exported structs.
-  std::vector<TuliaModFunction> functions = {}; ///< Public exported functions.
+  std::uint32_t format_version = kTuliaModFormatVersion; ///< Binary schema version.
+  std::string module_name = {};                          ///< Canonical module identifier.
+  std::uint64_t source_hash = 0;                         ///< FNV-1a 64-bit hash of module sources.
+  std::vector<TuliaModStruct> structs = {};              ///< Public exported structs.
+  std::vector<TuliaModFunction> functions = {};          ///< Public exported functions.
 };
 
 /// @brief Computes a deterministic 64-bit FNV-1a hash of @p text for incremental `.tulia.mod`

@@ -41,5 +41,11 @@ target_link_libraries(
 target_include_directories(tulia_driver PUBLIC ${PROJECT_SOURCE_DIR}/include)
 target_compile_definitions(
     tulia_driver
-    PRIVATE TULIA_SOURCE_STD_DIR="${PROJECT_SOURCE_DIR}/std" TULIA_VERSION="${PROJECT_VERSION}"
+    PRIVATE
+        TULIA_SOURCE_STD_DIR="${PROJECT_SOURCE_DIR}/std"
+        TULIA_VERSION="${PROJECT_VERSION}"
+        TULIA_GIT_COMMIT="${TULIA_GIT_COMMIT}"
+        TULIA_GIT_DATE="${TULIA_GIT_DATE}"
+        TULIA_GIT_DIRTY=${TULIA_GIT_DIRTY}
+        TULIA_GIT_IS_TAGGED_RELEASE=${TULIA_GIT_IS_TAGGED_RELEASE}
 )

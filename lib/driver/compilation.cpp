@@ -144,9 +144,10 @@ std::filesystem::path tulia_mod_cache_path(const std::filesystem::path& dir, std
 
 Compilation::Compilation(const DriverOptions& options, const source::SourceBuffer& buffer,
                          std::ostream& out, std::ostream& err, support::Logger& logger,
-                         CacheSettings cache)
+                         CacheSettings cache,
+                         std::vector<module::OlderManifestNotice> older_manifests)
     : options_(options), buffer_(buffer), out_(out), err_(err), logger_(logger),
-      cache_(std::move(cache)) {}
+      cache_(std::move(cache)), older_manifests_(std::move(older_manifests)) {}
 
 std::optional<int> Compilation::refuse_output_over_source() {
   if (options_.command != Command::Build || options_.output_path.empty())
@@ -317,6 +318,15 @@ int Compilation::report() {
 void Compilation::suggest_explain() {
   if (options_.error_format == diag::ErrorFormat::Short)
     return;
+  if (diags_.has_errors()) {
+    for (const auto& notice : older_manifests_) {
+      const std::string target = notice.package_name.empty()
+                                     ? std::string("this project")
+                                     : support::format("dependency '{}'", notice.package_name);
+      err_ << "note: " << target << " was written for Tulia " << notice.required.to_string()
+           << "; see https://github.com/tulia-lang/Tulia/blob/main/CHANGELOG.md\n";
+    }
+  }
   for (const auto& d : diags_.diagnostics()) {
     const std::string_view code = diag::to_string(d.code);
     if (d.severity == diag::DiagnosticSeverity::Error && code.starts_with('S')) {
@@ -436,8 +446,8 @@ hir::HirModule Compilation::analyze(const ast::Program& program) {
       }
       if (!found && !cache_.directory.empty()) {
         const auto path = tulia_mod_cache_path(cache_.directory, h);
-        if (auto art = module::read_tulia_mod_file(path);
-            art && art->source_hash == h && art->module_name == imp.canonical_name) {
+        auto art = module::read_tulia_mod_file(path);
+        if (art && art->source_hash == h && art->module_name == imp.canonical_name) {
           for (const auto& fn : art->functions) {
             map[fn.name] = sema::ForeignFnSummary{
                 .allocates = fn.allocates,
@@ -454,6 +464,13 @@ hir::HirModule Compilation::analyze(const ast::Program& program) {
           auto& cache = foreign_summary_cache();
           const std::scoped_lock lock(cache.mu);
           cache.by_hash[h] = map;
+        } else if (!art) {
+          std::error_code ec;
+          if (std::filesystem::exists(path, ec)) {
+            logger_.debug(support::LogCategory::Driver,
+                          support::format("rebuilding stale .tulia.mod '{}': {}", path.string(),
+                                          art.error()));
+          }
         }
       }
       if (found) {

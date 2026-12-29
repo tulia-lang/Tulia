@@ -26,7 +26,7 @@ namespace tulia::driver {
 /// @brief What one run of `tulia` does.
 enum class Command : std::uint8_t {
   Help,        ///< `help`, `--help`, or no command: print the usage.
-  Version,     ///< `--version`: print the version.
+  Version,     ///< `--version` or `-vV`: print the version.
   Run,         ///< `run`: compile in memory and execute `main()`.
   Build,       ///< `build`: make an executable, or what `--emit` names.
   Check,       ///< `check`: report errors only.
@@ -83,6 +83,7 @@ struct DriverOptions {
   std::string cache_limit;           ///< `--cache-limit`, such as `2G`, or empty.
   bool cache_clean = false;          ///< `cache --clean`: empty the cache.
   bool cache_trim = false;           ///< `cache --trim`: trim it to its limit now.
+  bool version_verbose = false;      ///< `--version --verbose` or `-vV`: print build details.
   bool fail_fast = false;            ///< `--fail-fast`: stop at the first failed test.
   std::string test_filter;           ///< `--filter`: part of the names of the tests to run.
   std::chrono::seconds test_timeout{10}; ///< `--timeout` of each test; 0 for none.
@@ -163,9 +164,32 @@ struct DriverOptions {
 /// @param topic The command, or none for the list of commands.
 void print_usage(std::ostream& out, std::optional<Command> topic = std::nullopt);
 
+/// @brief Build-time version and git identity metadata embedded in `tulia`.
+struct VersionInfo {
+  std::string_view version;     ///< Release version, such as `"0.1.0"`.
+  std::string_view commit;      ///< Full git commit hash, or `"unknown"`.
+  std::string_view commit_date; ///< ISO commit date (`YYYY-MM-DD`), or `"unknown"`.
+  std::string_view host;        ///< Host target triple.
+  bool dirty = false;           ///< `true` when built from a modified checkout.
+  bool tagged_release = false;  ///< `true` when built from a clean matching release tag.
+};
+
+/// @brief Returns the embedded VersionInfo for the running `tulia` binary.
+/// @return Populated version metadata including the host target triple.
+[[nodiscard]] VersionInfo build_version_info();
+
+/// @brief Formats version metadata as either the concise single line or verbose key-value lines.
+/// @param info Version and git metadata to format.
+/// @param verbose When `true`, appends `release`, `commit-hash`, `commit-date`, `host`, and
+///        (when modified) `modified` lines.
+/// @return Formatted version string without a trailing newline.
+[[nodiscard]] std::string format_version_text(const VersionInfo& info, bool verbose = false);
+
 /// @brief Gives the version of `tulia`.
-/// @return Such as `tulia 0.2.0`.
-[[nodiscard]] std::string version_text();
+/// @param verbose When `true`, prints verbose build details (`--version --verbose` / `-vV`).
+/// @return Concise line such as `tulia 0.1.0` or `tulia 0.1.0 (35496c0d)`, or verbose multi-line
+///         metadata.
+[[nodiscard]] std::string version_text(bool verbose = false);
 
 /// @brief Runs one command of `tulia`.
 class Driver {
