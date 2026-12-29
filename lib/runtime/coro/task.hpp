@@ -93,6 +93,10 @@ public:
     std::size_t result_offset = 0;             ///< from the start of the task
     std::uintptr_t started_at = 0;             ///< code address of the `cor`, for reports
     WaitReason wait_reason;                    ///< of its last wait, see look_at_wait()
+    std::uint64_t id = 0;                      ///< monotonic ID when TaskRegistry is enabled
+    std::uint64_t spawn_line = 0;              ///< REPL line number that spawned this task
+    const char* entry_function = nullptr;      ///< raw symbol name of the first function
+    std::int64_t wait_since_ns = 0;            ///< monotonic start time of current wait (or 0)
     void* call_trace = nullptr;                ///< of `--instrument-functions`
     [[no_unique_address]] TaskFiber fiber;     ///< for `--race`; empty without
   };
@@ -105,6 +109,7 @@ public:
   void set_first_function(FrameHeader& first, std::size_t stack_bytes) {
     first.task = this;
     private_.frame = &first;
+    private_.entry_function = first.function_name;
     private_.fiber.begin(first.function_name, stack_bytes);
   }
 
@@ -154,6 +159,12 @@ public:
   /// @return True from request_cancel() on, also inside destructors.
   [[nodiscard]] bool cancel_requested() const noexcept {
     return cancel_requested_.load(std::memory_order_relaxed);
+  }
+
+  /// @brief Current task lifecycle state.
+  /// @return TaskState snapshot.
+  [[nodiscard]] TaskState state() const noexcept {
+    return state_.load(std::memory_order_acquire);
   }
 
   /// @brief Whether its destructors have run.
@@ -223,6 +234,8 @@ public:
   Task* next_in_queue = nullptr;     ///< guarded by the lock of the queue it is in
   Task* previous_detached = nullptr; ///< guarded by the lock of DetachedTasks
   Task* next_detached = nullptr;     ///< the same
+  Task* previous_tracked = nullptr;  ///< guarded by the lock of TaskRegistry
+  Task* next_tracked = nullptr;      ///< the same
 
 private:
   /// Hands the frame from one worker to the next: whoever stops the task releases, and whoever
@@ -322,6 +335,10 @@ void submit(Task& task, Placement placement);
 /// @brief Takes a task that is done out of the list again.
 /// @param task Task given to remember_detached().
 void forget_detached(Task& task);
+
+/// @brief Removes a finished tracked task from the scheduler's TaskRegistry.
+/// @param task Task with non-zero `private_.id`.
+void forget_tracked(Task& task);
 
 /// @brief Frees a task without references, and a result that nobody took. coroutine_memory
 ///        implements it.

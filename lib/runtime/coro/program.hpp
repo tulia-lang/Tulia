@@ -32,6 +32,14 @@ std::int64_t run_main_task(FrameHeader& first_frame, std::int64_t (*status_of)(v
 /// @param wait How long, and what to report.
 void set_exit_wait(const ExitWait& wait);
 
+/// @brief Returns the effective exit-wait configuration (merging environment overrides).
+/// @return Effective ExitWait.
+[[nodiscard]] ExitWait effective_exit_wait();
+
+/// @brief Whether the most recently completed `run_main_task()` ended due to cancellation.
+/// @return True if cancelled.
+[[nodiscard]] bool last_main_was_cancelled() noexcept;
+
 /// @brief Called when `main` has returned: cancels detached tasks, waits for them as exit_wait.hpp
 ///        says, and ends the threads. A later task starts anew.
 ///

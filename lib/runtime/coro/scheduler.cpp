@@ -50,6 +50,11 @@ void forget_detached(Task& task) {
   tasks.remove(task);
 }
 
+void forget_tracked(Task& task) {
+  if (Scheduler* const sched = Scheduler::current())
+    sched->task_registry().remove(task);
+}
+
 void start_timer(WaitNode& node) {
   const Hidden from_race_detector;
   const Worker* const worker = Worker::current();
@@ -82,11 +87,18 @@ void Scheduler::submit(Task& task, Placement placement) {
 }
 
 void Scheduler::run_main(Task& main_task, OnMainEnded on_main_ended) {
-  Worker& worker = pool_.adopt_this_thread();
+  if (main_worker_ == nullptr) {
+    main_worker_ = &pool_.adopt_this_thread();
+  } else {
+    pool_.thread_returns();
+  }
+  Worker& worker = *main_worker_;
   main_has_ended_.store(false);
   may_main_return_.store(false);
-  main_worker_ = &worker;
-  main_task_ = &main_task;
+  {
+    const sync::LockScope scope(main_task_lock_);
+    main_task_ = &main_task;
+  }
   on_main_ended_ = std::move(on_main_ended);
   main_task.private_.is_main = true;
   comes_before(&main_task);
@@ -95,8 +107,26 @@ void Scheduler::run_main(Task& main_task, OnMainEnded on_main_ended) {
   worker.run(&may_main_return_);
   comes_after(&main_task);
   on_main_ended_ = {};
-  main_task_ = nullptr;
+  {
+    const sync::LockScope scope(main_task_lock_);
+    main_task_ = nullptr;
+  }
   pool_.thread_leaves();
+}
+
+bool Scheduler::cancel_main_task() {
+  TaskReference ref;
+  {
+    const Hidden from_race_detector;
+    const sync::LockScope scope(main_task_lock_);
+    if (main_task_ == nullptr || main_has_ended_.load())
+      return false;
+    ref = TaskReference(*main_task_);
+  }
+  ref->add_reference();
+  ref->request_cancel();
+  ref->drop_reference();
+  return true;
 }
 
 void Scheduler::on_main_ended(const Worker& worker) {
@@ -158,7 +188,8 @@ void Scheduler::on_all_sleep() {
   if (main_task_ == nullptr || pool_.is_stopping() || !does_everybody_wait())
     return;
   // A C library may have threads that wake a coroutine some day.
-  const std::size_t known = 1 + pool_.count_threads() + (monitor_.is_started() ? 1U : 0U);
+  const std::size_t known =
+      1 + pool_.count_threads() + (monitor_.is_started() ? 1U : 0U) + extra_known_threads_.load();
   if (count_process_threads() > known)
     return;
   // Or one had such a thread, which has woken somebody since the first look and has ended.

@@ -14,6 +14,7 @@
 #include "ready_queue.hpp"
 #include "sync_layer.hpp"
 #include "task.hpp"
+#include "task_registry.hpp"
 #include "worker.hpp"
 #include "worker_pool.hpp"
 
@@ -96,10 +97,36 @@ public:
   void on_main_ended(const Worker& worker);
 
   /// @brief The tasks that nobody waits for.
-  /// @return Lives as long as the scheduler, as do the next three.
+  /// @return Lives as long as the scheduler, as do the next four.
   [[nodiscard]] DetachedTasks& detached_tasks() noexcept {
     return detached_tasks_;
   }
+
+  /// @brief Opt-in registry of all live tasks (detached, handle-held, and subtasks).
+  /// @return See detached_tasks().
+  [[nodiscard]] TaskRegistry& task_registry() noexcept {
+    return task_registry_;
+  }
+
+  /// @brief Marks this scheduler as hosting an interactive REPL session and records @p
+  /// extra_threads
+  ///        dedicated control/IPC threads for deadlock detection.
+  /// @param extra_threads Number of dedicated REPL control/IPC threads.
+  void set_repl_session(std::size_t extra_threads) noexcept {
+    is_repl_session_.store(true);
+    extra_known_threads_.store(extra_threads);
+  }
+
+  /// @brief Whether this scheduler is hosting an interactive REPL session.
+  /// @return True when set_repl_session() was called.
+  [[nodiscard]] bool is_repl_session() const noexcept {
+    return is_repl_session_.load();
+  }
+
+  /// @brief Cancels only the currently executing `main_task` (if any), leaving background tasks
+  ///        untouched. Safe to call from any thread.
+  /// @return True if a running main task was found and cancel was requested.
+  [[nodiscard]] bool cancel_main_task();
 
   /// @brief The threads.
   /// @return See detached_tasks().
@@ -137,9 +164,11 @@ private:
   const std::unique_ptr<ReadyQueue[]> lanes_; // one for each core
   ReadyQueue shared_queue_;                   // from threads that are no workers
   DetachedTasks detached_tasks_;
+  TaskRegistry task_registry_;
   OutsideEvents events_;
   WorkerPool pool_;
   Monitor monitor_;
+  sync::Lock main_task_lock_;
   Task* main_task_ = nullptr; // set before any other thread can see it; gone after main
   Worker* main_worker_ = nullptr;
   OnMainEnded on_main_ended_;                 // set with main_task_
@@ -147,6 +176,8 @@ private:
   sync::Atomic<bool> may_main_return_{false}; // run_main() may
   sync::Atomic<sync::Signal*> waits_until_all_sleep_{nullptr};
   sync::Atomic<bool> has_reported_deadlock_{false};
+  sync::Atomic<bool> is_repl_session_{false};
+  sync::Atomic<std::size_t> extra_known_threads_{0};
 };
 
 } // namespace tulia::rt

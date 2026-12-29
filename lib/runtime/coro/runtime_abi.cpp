@@ -4,11 +4,17 @@
 /// Only translation: from the names and plain pointers of compiled code to the classes of the
 /// runtime. What a function does is documented in those headers.
 
+#include "../rt_trace.hpp"
+#include "../trace/symbol_names.hpp"
+#include "call_places.hpp"
 #include "channel.hpp"
 #include "coroutine_abi.hpp"
 #include "coroutine_memory.hpp"
+#include "deadlock.hpp"
+#include "exit_wait.hpp"
 #include "mutex.hpp"
 #include "program.hpp"
+#include "race_view.hpp"
 #include "rw_lock.hpp"
 #include "select.hpp"
 #include "semaphore.hpp"
@@ -22,9 +28,14 @@
 
 #include "tulia/runtime/rt_coro.h"
 #include "tulia/runtime/rt_panic.h"
+#include "tulia/runtime/rt_repl.h"
 #include "tulia/runtime/rt_sync.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string>
 
 namespace {
 
@@ -165,6 +176,8 @@ void tulia_rt_task_start(TuliaTask* task, TuliaFrame* frame) {
   Task& started = *unwrap(task);
   Scheduler& scheduler = program_scheduler();
   started.set_first_function(*unwrap(frame), scheduler.settings().limits.stack_bytes);
+  if (scheduler.task_registry().enabled())
+    scheduler.task_registry().add(started);
   scheduler.submit(started, Placement::Next);
 }
 
@@ -366,6 +379,197 @@ TULIA_DEFINE_IN_COROUTINE(tulia_rt_wg_wait, WaitGroupOperation, Nothing, (TuliaW
 
 void tulia_rt_wg_drop(TuliaWaitGroup* wg) {
   delete unwrap(wg);
+}
+
+} // extern "C"
+
+// ---- REPL session hooks ----
+
+namespace {
+
+void print_repl_panic_task_context(std::FILE* out) {
+  const Worker* const worker = Worker::current();
+  if (worker == nullptr)
+    return;
+  const Task* const task = worker->running_task();
+  if (task == nullptr || task->private_.id == 0 || task->private_.is_main)
+    return;
+  std::string fn =
+      task->private_.entry_function != nullptr ? source_name(task->private_.entry_function) : "";
+  if (fn.empty())
+    fn = "<anonymous>";
+  if (task->private_.spawn_line > 0) {
+    std::fprintf(out, "in background task #%llu (%s, line %llu)\n",
+                 static_cast<unsigned long long>(task->private_.id), fn.c_str(),
+                 static_cast<unsigned long long>(task->private_.spawn_line));
+  } else {
+    std::fprintf(out, "in background task #%llu (%s)\n",
+                 static_cast<unsigned long long>(task->private_.id), fn.c_str());
+  }
+}
+
+TuliaReplTaskInfo fill_repl_task_info(Task& task, std::int64_t now_ns) {
+  const Hidden from_race_detector;
+  TuliaReplTaskInfo info{};
+  info.id = task.private_.id;
+  info.spawn_line = task.private_.spawn_line;
+  info.entry_function = task.private_.entry_function;
+  info.state = static_cast<uint32_t>(task.state());
+  info.cancel_requested = task.cancel_requested() ? 1U : 0U;
+  info.now_ns = now_ns;
+  info.started_at = task.private_.started_at;
+  const bool waits = task.look_at_wait([&](const WaitReason& reason) {
+    info.is_waiting = 1U;
+    info.wait_kind = static_cast<uint8_t>(reason.kind);
+    info.wait_since_ns = task.private_.wait_since_ns;
+  });
+  if (!waits) {
+    info.is_waiting = 0U;
+    info.wait_since_ns = 0;
+  }
+  return info;
+}
+
+void copy_to_c_buf(const std::string& text, char* buf, size_t cap) {
+  if (buf == nullptr || cap == 0)
+    return;
+  const size_t n = std::min(text.size(), cap - 1);
+  std::memcpy(buf, text.data(), n);
+  buf[n] = '\0';
+}
+
+} // namespace
+
+extern "C" {
+
+void tulia_rt_repl_init_session(size_t extra_known_threads) {
+  tulia_rt_stdout_set_flush_each_print();
+  Scheduler& scheduler = program_scheduler();
+  scheduler.set_repl_session(extra_known_threads);
+  scheduler.task_registry().set_enabled(true);
+  set_panic_context_printer(&print_repl_panic_task_context);
+}
+
+void tulia_rt_repl_set_line(uint64_t line_number) {
+  if (Scheduler* const sched = Scheduler::current())
+    sched->task_registry().set_current_line(line_number);
+}
+
+int32_t tulia_rt_repl_cancel_main_task(void) {
+  Scheduler* const sched = Scheduler::current();
+  if (sched == nullptr)
+    return 0;
+  return sched->cancel_main_task() ? 1 : 0;
+}
+
+int32_t tulia_rt_repl_last_line_was_cancelled(void) {
+  return last_main_was_cancelled() ? 1 : 0;
+}
+
+int32_t tulia_rt_repl_cancel_task(uint64_t task_id) {
+  Scheduler* const sched = Scheduler::current();
+  if (sched == nullptr)
+    return 0;
+  TaskReference ref = sched->task_registry().find(task_id);
+  if (!ref)
+    return 0;
+  ref->add_reference();
+  ref->request_cancel();
+  ref->drop_reference();
+  return 1;
+}
+
+void tulia_rt_repl_list_tasks(TuliaReplTaskVisitor visitor, void* user_data) {
+  if (visitor == nullptr)
+    return;
+  Scheduler* const sched = Scheduler::current();
+  if (sched == nullptr)
+    return;
+  const std::int64_t now = sync::now_ns();
+  const std::vector<TaskReference> tasks = sched->task_registry().list();
+  for (const TaskReference& ref : tasks) {
+    const TuliaReplTaskInfo info = fill_repl_task_info(*ref, now);
+    visitor(&info, user_data);
+  }
+}
+
+int32_t tulia_rt_repl_inspect_task(uint64_t task_id, TuliaReplTaskInfo* out_info, char* detail_buf,
+                                   size_t detail_cap) {
+  Scheduler* const sched = Scheduler::current();
+  if (sched == nullptr)
+    return 0;
+  TaskReference ref = sched->task_registry().find(task_id);
+  if (!ref)
+    return 0;
+  const std::int64_t now = sync::now_ns();
+  const TuliaReplTaskInfo info = fill_repl_task_info(*ref, now);
+  if (out_info != nullptr)
+    *out_info = info;
+  if (detail_buf != nullptr && detail_cap > 0) {
+    std::string detail;
+    const std::vector<WaitLink> links = follow_waits(*ref);
+    for (const WaitLink& link : links)
+      detail += describe(link, true);
+    if (links.empty() && ref->private_.started_at != 0)
+      detail += "  started here:\n" + describe_place({.code = ref->private_.started_at});
+    copy_to_c_buf(detail, detail_buf, detail_cap);
+  }
+  return 1;
+}
+
+int32_t tulia_rt_repl_shutdown_tasks(char* summary_buf, size_t summary_cap) {
+  Scheduler* const sched = Scheduler::current();
+  if (sched == nullptr) {
+    copy_to_c_buf("", summary_buf, summary_cap);
+    return 1;
+  }
+  const std::vector<TaskReference> cancelled = sched->task_registry().cancel_all();
+  sched->detached_tasks().cancel_all();
+
+  std::string summary;
+  if (!cancelled.empty()) {
+    summary = "cancelled background tasks: ";
+    constexpr std::size_t kMaxListed = 20;
+    const std::size_t shown = std::min(cancelled.size(), kMaxListed);
+    for (std::size_t i = 0; i < shown; ++i) {
+      if (i > 0)
+        summary += ", ";
+      const Task& t = *cancelled[i];
+      std::string fn =
+          t.private_.entry_function != nullptr ? source_name(t.private_.entry_function) : "";
+      if (fn.empty())
+        fn = "<anonymous>";
+      summary += "#" + std::to_string(t.private_.id) + " (" + fn + ")";
+    }
+    if (cancelled.size() > shown)
+      summary += ", and " + std::to_string(cancelled.size() - shown) + " more";
+    summary += "\n";
+  }
+
+  const ExitWait wait = effective_exit_wait();
+  const std::int64_t start_ns = sync::now_ns();
+  const std::int64_t clamped = std::max<std::int64_t>(wait.longest_ns, 0);
+  const std::int64_t deadline =
+      clamped >= ExitWait::kNoLimit - start_ns ? ExitWait::kNoLimit : start_ns + clamped;
+
+  const bool all_tracked = sched->task_registry().wait_until_none(deadline);
+  const bool all_detached = sched->detached_tasks().wait_until_none(deadline);
+  if (all_tracked && all_detached) {
+    copy_to_c_buf(summary, summary_buf, summary_cap);
+    return 1;
+  }
+
+  const std::vector<TaskReference> still_live = sched->task_registry().list();
+  const std::size_t remaining =
+      !still_live.empty() ? still_live.size() : sched->detached_tasks().list().size();
+  const std::int64_t tenths = std::max<std::int64_t>(wait.longest_ns, 0) / 100'000'000;
+  summary += "tulia: " + std::to_string(remaining) +
+             (remaining == 1 ? " background task did not stop after "
+                             : " background tasks did not stop after ") +
+             std::to_string(tenths / 10) + "." + std::to_string(tenths % 10) +
+             " s; exiting without waiting for their destructors\n";
+  copy_to_c_buf(summary, summary_buf, summary_cap);
+  return 0;
 }
 
 } // extern "C"

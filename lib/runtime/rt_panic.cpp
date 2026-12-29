@@ -14,7 +14,16 @@
 
 namespace {
 std::atomic<TuliaTrapCallback> g_trap_handler{nullptr};
+std::atomic<void (*)(std::FILE*)> g_panic_context_printer{nullptr};
 } // namespace
+
+namespace tulia::rt {
+
+void set_panic_context_printer(void (*fn)(std::FILE*)) noexcept {
+  g_panic_context_printer.store(fn, std::memory_order_release);
+}
+
+} // namespace tulia::rt
 
 // Documented in rt_panic.h.
 /// @cond
@@ -33,6 +42,8 @@ void tulia_rt_panic(const char* code, const char* message) {
   // What was printed comes before the message; the program stops anyhow.
   (void)tulia_rt_stdout_flush();
   std::fprintf(stderr, "panic[%s]: %s\n", code, message);
+  if (auto printer = g_panic_context_printer.load(std::memory_order_acquire))
+    printer(stderr);
   std::fflush(stderr);
   tulia::rt::print_trace(stderr);
   std::abort();

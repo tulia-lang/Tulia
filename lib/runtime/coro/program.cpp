@@ -28,6 +28,8 @@ sync::Lock g_exit_wait_lock;
 ExitWait g_exit_wait TULIA_GUARDED_BY(g_exit_wait_lock);
 /// Whether the program goes on to its end although some tasks have not stopped.
 sync::Atomic<bool> g_tasks_are_left{false};
+/// Whether the most recently completed `run_main_task()` ended due to cancellation.
+sync::Atomic<bool> g_last_main_cancelled{false};
 
 /// @brief The part of end_program() that waits.
 /// @param scheduler The program's.
@@ -76,9 +78,15 @@ std::int64_t run_main_task(FrameHeader& first_frame, std::int64_t (*status_of)(v
   Task& main_task = new_task(0, 1, nullptr);
   main_task.set_first_function(first_frame, scheduler.settings().limits.stack_bytes);
   std::int64_t status = 0;
+  g_last_main_cancelled.store(false);
   scheduler.run_main(main_task, [&](bool is_first_thread) {
-    status = status_of(result);
-    if (!is_first_thread && !end_tasks(scheduler))
+    if (!main_task.private_.has_result) {
+      g_last_main_cancelled.store(true);
+      status = 130;
+    } else {
+      status = status_of(result);
+    }
+    if (!is_first_thread && !scheduler.is_repl_session() && !end_tasks(scheduler))
       tulia_rt_process_exit(static_cast<std::int32_t>(status));
   });
   main_task.drop_reference();
@@ -88,6 +96,19 @@ std::int64_t run_main_task(FrameHeader& first_frame, std::int64_t (*status_of)(v
 void set_exit_wait(const ExitWait& wait) {
   const LockScope scope(g_exit_wait_lock);
   g_exit_wait = wait;
+}
+
+ExitWait effective_exit_wait() {
+  ExitWait wait;
+  {
+    const LockScope scope(g_exit_wait_lock);
+    wait = g_exit_wait;
+  }
+  return read_exit_wait(wait);
+}
+
+bool last_main_was_cancelled() noexcept {
+  return g_last_main_cancelled.load();
 }
 
 bool end_program() {
