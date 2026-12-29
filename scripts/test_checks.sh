@@ -28,7 +28,7 @@ fresh() {
   rm -rf "$work/repo"
   mkdir -p "$work"/repo/{scripts,cmake,lib,tests,docs/diagrams,docs/images,.github/workflows}
   cd "$work/repo" || exit 2
-  cp "$root"/scripts/{format.sh,lint_files.sh,lint.sh,verify.sh,tools.sh,blank_lines.py} scripts/
+  cp "$root"/scripts/{format.sh,lint_files.sh,lint.sh,verify.sh,tools.sh,blank_lines.py,summarize_log.py} scripts/
   cp -R "$root/scripts/diagrams" scripts/
   cp "$root/docs/diagrams/move.toml" docs/diagrams/
   cp "$root/docs/images/move.svg" docs/images/
@@ -185,6 +185,7 @@ lint() {
 
 start lint 0 "no finding" "1 sources without findings" '' 0
 start lint 1 "a finding" "a.cpp:1:1: warning: bad" 'a.cpp:1:1: warning: bad [a-check]\n' 0
+start lint 1 "a finding with snippet" "  1 | int x;" 'a.cpp:1:1: warning: bad [a-check]\n  1 | int x;\n    | ^\n' 0
 start lint 0 "a finding in a header of the system" "without findings" '/usr/a.h:1:1: warning: bad [b]\n' 0
 start lint 1 "a source that does not compile, noticed in a header of the system" \
   "a.cpp: not checked, since it does not compile: incomplete type" \
