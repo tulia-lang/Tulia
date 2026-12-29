@@ -51,15 +51,16 @@ void ModuleAnalyzer::pop_scope() {
   // Functions that the analyzer derives, such as the one that checks a default (`f$default$x`), are
   // not written by anyone.
   const bool derived = cur_fn_ != nullptr && cur_fn_->name.contains('$');
+  const bool repl_top = scopes_.back().is_repl_top_scope;
   for (const LocalId id : scopes_.back().declared_locals) {
-    if (derived)
+    if (derived || repl_top)
       break;
     const ScopeLocal& local = local_states_[id];
     const HirLocal& declared = cur_fn_->locals[id];
     // `_name` says that it is unused on purpose; names the analyzer makes itself start with `__`,
     // and parameters are part of a signature.
-    if (local.used || declared.is_param || local.name.starts_with('_') || local.name == "self" ||
-        local.name.contains(' '))
+    if (local.used || declared.is_param || declared.is_repl_import || local.name.starts_with('_') ||
+        local.name == "self" || local.name.contains(' '))
       continue;
     report_once(Code::W0001, support::format("'{}' is never used", local.name), declared.span,
                 support::format("remove it; or call it '_{}' if it is kept "
@@ -139,6 +140,10 @@ std::unique_ptr<HirBlock> ModuleAnalyzer::lower_block(const ast::BlockStmt* blk,
   out->span = blk != nullptr ? blk->span : source::SourceSpan{};
 
   push_scope(out->label, is_loop, is_region, region_local, yields);
+  const bool is_repl_line_body = repl_ctx_ != nullptr && cur_fn_ != nullptr &&
+                                 cur_fn_->name == repl_ctx_->line_fn_name && scopes_.size() == 2;
+  if (is_repl_line_body)
+    scopes_.back().is_repl_top_scope = true;
 
   if (blk != nullptr) {
     // Set once a statement always leaves the block; what follows never runs.
@@ -166,6 +171,18 @@ std::unique_ptr<HirBlock> ModuleAnalyzer::lower_block(const ast::BlockStmt* blk,
         left_hint = "the 'for' loop before it has no 'break'";
       }
       out->stmts.push_back(std::move(lowered));
+    }
+  }
+
+  if (is_repl_line_body) {
+    for (const LocalId id : scopes_.back().declared_locals) {
+      HirLocal& loc = cur_fn_->locals[id];
+      if (loc.name.empty() || loc.name == "_" || loc.name.starts_with("__repl_"))
+        continue;
+      loc.is_repl_export = true;
+      const std::size_t slot = repl_ctx_->next_slot_id++;
+      loc.external_symbol = support::format("__repl_var_{}", slot);
+      loc.external_alive_symbol = support::format("__repl_alive_{}", slot);
     }
   }
 

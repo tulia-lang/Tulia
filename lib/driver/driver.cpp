@@ -10,6 +10,7 @@
 #include "module_search.hpp"
 #include "parsed_files.hpp"
 #include "program_files.hpp"
+#include "repl_session.hpp"
 #include "test_command.hpp"
 #include "unit_compiler.hpp"
 
@@ -140,6 +141,8 @@ int Driver::run(std::istream& in, std::ostream& out, std::ostream& err, std::ost
 
   support::ScopedPhaseTimer total_timer(&logger, support::LogCategory::Driver, "driver_run");
 
+  if (options_.command == Command::ReplSession)
+    return repl::run_repl_session_child(options_.repl_read_fd, options_.repl_write_fd);
   if (options_.command == Command::Batch) {
     std::string line;
     while (std::getline(in, line)) {
@@ -248,8 +251,9 @@ int Driver::run(std::istream& in, std::ostream& out, std::ostream& err, std::ost
   if (options_.command == Command::Cache)
     return cache_command(*cache, options_.cache_clean, options_.cache_trim, out, err);
   if (options_.command == Command::Repl) {
-    ReplSession repl(&logger);
-    return repl.run(in, out, err);
+    ReplSession repl(&logger, {}, options_.std_path, options_.file_size_limit);
+    const bool interactive = (&in == &std::cin) && (::isatty(STDIN_FILENO) != 0);
+    return repl.run(in, out, err, interactive);
   }
 
   if (options_.command == Command::Test) {

@@ -179,4 +179,5 @@
     - [Building, checks & separate compilation](compiler/building_and_checks.md)
     - [The Concurrency Runtime](compiler/concurrency_runtime.md)
     - [The borrow check](compiler/borrow_check.md)
+    - [The Live REPL](compiler/repl.md)
 - [How it is tested](testing.md)

@@ -341,6 +341,7 @@ std::expected<void, std::string> check_files(const DriverOptions& opts) {
       return std::unexpected("'tulia repl' takes no files");
     return {};
   case Command::Batch:
+  case Command::ReplSession:
     return {};
   case Command::Cache:
     if (count != 0)
@@ -417,6 +418,23 @@ std::expected<DriverOptions, std::string> parse_cli_args(int argc, const char* c
   const std::string_view word = argv[1];
   if (word == "--batch" && argc == 2) {
     opts.command = Command::Batch;
+    return opts;
+  }
+  if (word == "--repl-session" && argc == 4) {
+    auto parse_fd = [](const char* s) -> std::optional<int> {
+      char* end = nullptr;
+      const long v = std::strtol(s, &end, 10);
+      if (end == s || *end != '\0' || v < 0 || v > 65535)
+        return std::nullopt;
+      return static_cast<int>(v);
+    };
+    const auto rfd = parse_fd(argv[2]);
+    const auto wfd = parse_fd(argv[3]);
+    if (!rfd || !wfd)
+      return std::unexpected("invalid '--repl-session' file descriptors");
+    opts.command = Command::ReplSession;
+    opts.repl_read_fd = *rfd;
+    opts.repl_write_fd = *wfd;
     return opts;
   }
   if (auto res = parse_command(word, argc > 2 ? argv[2] : "", opts); !res)

@@ -121,7 +121,7 @@ std::expected<void, std::string> IrEmitter::emit() {
   for (const auto& c : hir_.consts)
     const_map_[c.name] = &c;
 
-  program_uses_coro_ = uses_coroutines(hir_);
+  program_uses_coro_ = uses_coroutines(hir_) || opts_.force_coro || !opts_.repl_entry.empty();
 
   // Step 2: Declare the functions. A unit declares only what its code calls, when it first calls
   // it.
@@ -146,6 +146,8 @@ std::expected<void, std::string> IrEmitter::emit() {
   llvm::Function* run_entry = nullptr;
   if (opts_.emit_entry_shim || opts_.emit_run_entry)
     run_entry = emit_run_entry();
+  else if (!opts_.repl_entry.empty())
+    run_entry = emit_repl_entry_and_drops();
   emit_function_bodies(run_entry == nullptr);
 
   // Step 4: Optional C-ABI `int main(int argc, char** argv)` entry shim for AOT binaries.

@@ -34,7 +34,15 @@ struct HirLocal {
                                 ///< its type can hold a `*mut`, which then only allows reading.
   bool names_place = false;     ///< Stands for a part of the matched value itself, also when its
                                 ///< type is copied, as in `match x.&mut { Some(n) => ... }`.
-  source::SourceSpan span;      ///< Declaration span.
+  /// External symbol name for a persistent REPL session variable, or empty for normal locals.
+  std::string external_symbol = {};
+  /// External symbol name for a REPL session variable's 1-byte liveness flag, or empty.
+  std::string external_alive_symbol = {};
+  bool is_repl_import = false;       ///< Pre-existing REPL session variable from an earlier line.
+  bool is_repl_export = false;       ///< New top-level REPL session variable declared on this line.
+  bool repl_initially_moved = false; ///< For `is_repl_import`: already moved on an earlier line.
+  bool repl_moved_out = false;       ///< Set by ownership pass: moved out by end of this line.
+  source::SourceSpan span;           ///< Declaration span.
 };
 
 /// @brief Typed struct field descriptor.

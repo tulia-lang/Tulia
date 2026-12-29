@@ -144,6 +144,32 @@ void BorrowPass::visit_function(const HirFunction& fn) {
   for (const LocalId id : fn.capture_unpack_locals)
     outside(id);
   visit_block(fn.body.get());
+
+  // Persistent REPL bindings cannot hold references that outlive the line, except static `str`
+  // literals and closures that capture no references.
+  for (const HirLocal& loc : fn.locals) {
+    if (!loc.is_repl_export || !holds_ref_local(loc.id))
+      continue;
+    const auto& loans = flow_.loans[loc.id];
+    const auto& kind = mod_.types.get(loc.type).kind;
+    if (loans.empty() &&
+        (loc.type == mod_.types.str_ty() || std::holds_alternative<FunctionType>(kind))) {
+      continue;
+    }
+    std::string target;
+    for (const Loan& loan : loans) {
+      if (loan.kind == OriginKind::Local && loan.id < fn.locals.size() &&
+          !fn.locals[loan.id].name.empty() && !fn.locals[loan.id].name.starts_with("__")) {
+        target = fn.locals[loan.id].name;
+        break;
+      }
+    }
+    const std::string msg =
+        target.empty() ? support::format("'{}' would hold a reference after its line", loc.name)
+                       : support::format("'{}' would hold a reference to '{}' after its line",
+                                         loc.name, target);
+    report(Code::S0041, msg, loc.span, "use it in the same line, or copy the value with '.dup()'");
+  }
 }
 
 bool BorrowPass::holds_reference(TypeId type) const {

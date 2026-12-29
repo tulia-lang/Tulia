@@ -214,6 +214,8 @@ void UnusedNames::report(std::span<const ast::Program* const> programs,
                                       "must stay",
                                       param));
   }
+  if (sema_.repl_ctx_ != nullptr)
+    return;
   std::set<std::string_view> interface_methods;
   for (const auto& [_, decl] : sema_.interface_decls_)
     for (const ast::FunDecl* m : decl->methods)

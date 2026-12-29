@@ -120,6 +120,8 @@ void IrEmitter::add_target_features(llvm::Function& lfn, const HirFunction& fn) 
 }
 
 bool IrEmitter::has_coro_copy(const HirFunction& fn) const {
+  if (!opts_.repl_entry.empty() && fn.name == opts_.repl_entry)
+    return true;
   return program_uses_coro_ && (fn.is_suspending || fn.has_loop) && !fn.is_extern &&
          fn.intrinsic_name.empty();
 }
@@ -186,6 +188,7 @@ void IrEmitter::emit_function_body(const HirFunction& fn) {
   }
   if (fn.is_closure_lifted && !fn.capture_unpack_locals.empty())
     emit_capture_unpack(fn);
+  bind_repl_locals(fn);
 
   if (opts_.instrument_functions && !fn.is_no_profile && !fn.is_extern) {
     builder_.CreateCall(rt_fn("tulia_rt_trace_enter"), {make_global_cstr(fn.name)});
@@ -195,6 +198,8 @@ void IrEmitter::emit_function_body(const HirFunction& fn) {
     emit_block(*fn.body);
 
   // Ensure every function exits with a valid LLVM terminator.
+  if (!is_terminated())
+    flush_repl_alive_flags();
   CleanupEmitter(*this).pop_cleanups(0);
   if (!is_terminated()) {
     if (lfn->getReturnType()->isVoidTy())

@@ -84,6 +84,7 @@ void TaskEmitter::emit_coroutine_copy(const HirFunction& fn) {
     }
     if (fn.is_closure_lifted && !fn.capture_unpack_locals.empty())
       e_.emit_capture_unpack(fn);
+    e_.bind_repl_locals(fn);
   });
 
   if (e_.traces_function(&fn)) {

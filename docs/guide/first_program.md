@@ -152,7 +152,7 @@ The compiler finds most mistakes before the program runs: wrong types, forgotten
 | `tulia check hello.tul` | only looks for mistakes, which is quicker |
 | `tulia build hello.tul -O3 -o hello` | makes a fast program, the file `hello`, that runs without `tulia` |
 | `tulia test` | runs the [tests](modules.md#tests) of a project |
-| `tulia repl` | reads one line at a time and shows its result |
+| `tulia repl` | starts a live session that runs each line once and keeps variables across lines (`@help` lists commands) |
 | `tulia explain S0010` | explains an error |
 
 While you write a program, use `run`. It checks more while the program runs, for example that every [number fits its type](values_and_types.md#when-a-result-does-not-fit-rt0016). For the finished program there is `build`, where `-O1` to `-O3` make it faster and leave out some of these checks.

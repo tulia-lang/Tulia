@@ -128,15 +128,67 @@ std::expected<void, std::string> JitEngine::add_object(const std::filesystem::pa
   return {};
 }
 
-std::expected<std::uintptr_t, std::string> JitEngine::lookup_address(std::string_view symbol_name) {
-  auto sym = impl_->jit->lookup(llvm::StringRef(symbol_name.data(), symbol_name.size()));
+std::expected<void, std::string> JitEngine::add_object_buffer(std::span<const std::byte> object,
+                                                              std::string_view name,
+                                                              std::string_view dylib_name) {
+  support::ScopedPhaseTimer timer(impl_->logger, support::LogCategory::Codegen,
+                                  "jit_add_object_buffer");
+  const llvm::StringRef data(reinterpret_cast<const char*>(object.data()), object.size());
+  auto buffer =
+      llvm::MemoryBuffer::getMemBufferCopy(data, llvm::StringRef(name.data(), name.size()));
+  llvm::orc::JITDylib* jd = &impl_->jit->getMainJITDylib();
+  if (!dylib_name.empty()) {
+    const llvm::StringRef jname(dylib_name.data(), dylib_name.size());
+    jd = impl_->jit->getJITDylibByName(jname);
+    if (jd == nullptr) {
+      auto created = impl_->jit->createJITDylib(std::string(dylib_name));
+      if (!created)
+        return std::unexpected(consume_llvm_error(created.takeError()));
+      jd = &*created;
+      jd->addToLinkOrder(impl_->jit->getMainJITDylib());
+    }
+  }
+  if (auto err = impl_->jit->addObjectFile(*jd, std::move(buffer)))
+    return std::unexpected(consume_llvm_error(std::move(err)));
+  return {};
+}
+
+std::expected<void, std::string> JitEngine::define_absolute_symbol(std::string_view symbol_name,
+                                                                   void* address) {
+  llvm::orc::SymbolMap syms;
+  syms[impl_->jit->mangleAndIntern(llvm::StringRef(symbol_name.data(), symbol_name.size()))] = {
+      llvm::orc::ExecutorAddr::fromPtr(address),
+      llvm::JITSymbolFlags::Exported,
+  };
+  if (auto err =
+          impl_->jit->getMainJITDylib().define(llvm::orc::absoluteSymbols(std::move(syms)))) {
+    return std::unexpected(consume_llvm_error(std::move(err)));
+  }
+  return {};
+}
+
+std::expected<std::uintptr_t, std::string> JitEngine::lookup_address(std::string_view symbol_name,
+                                                                     std::string_view dylib_name) {
+  const llvm::StringRef sym_ref(symbol_name.data(), symbol_name.size());
+  if (!dylib_name.empty()) {
+    llvm::orc::JITDylib* jd =
+        impl_->jit->getJITDylibByName(llvm::StringRef(dylib_name.data(), dylib_name.size()));
+    if (jd == nullptr)
+      return std::unexpected(support::format("unknown JITDylib '{}'", dylib_name));
+    auto sym = impl_->jit->lookup(*jd, sym_ref);
+    if (!sym)
+      return std::unexpected(consume_llvm_error(sym.takeError()));
+    return static_cast<std::uintptr_t>(sym->getValue());
+  }
+  auto sym = impl_->jit->lookup(sym_ref);
   if (!sym)
     return std::unexpected(consume_llvm_error(sym.takeError()));
   return static_cast<std::uintptr_t>(sym->getValue());
 }
 
-std::expected<std::int64_t, std::string> JitEngine::run_i64(std::string_view symbol_name) {
-  auto addr = lookup_address(symbol_name);
+std::expected<std::int64_t, std::string> JitEngine::run_i64(std::string_view symbol_name,
+                                                            std::string_view dylib_name) {
+  auto addr = lookup_address(symbol_name, dylib_name);
   if (!addr)
     return std::unexpected(addr.error());
   using FnPtr = std::int64_t (*)();
@@ -147,8 +199,9 @@ std::expected<std::int64_t, std::string> JitEngine::run_i64(std::string_view sym
   return result;
 }
 
-std::expected<std::string, std::string> JitEngine::run_str(std::string_view symbol_name) {
-  auto addr = lookup_address(symbol_name);
+std::expected<std::string, std::string> JitEngine::run_str(std::string_view symbol_name,
+                                                           std::string_view dylib_name) {
+  auto addr = lookup_address(symbol_name, dylib_name);
   if (!addr)
     return std::unexpected(addr.error());
   using FnPtr = void (*)(TuliaString*);

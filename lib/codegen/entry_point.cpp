@@ -8,6 +8,7 @@
 #include "runtime_attributes.hpp"
 #include "task_emitter.hpp"
 
+#include "tulia/hir/drop_info.hpp"
 #include "tulia/hir/module.hpp"
 
 #include <llvm/IR/Attributes.h>
@@ -59,6 +60,94 @@ llvm::Function* IrEmitter::emit_run_entry() {
   return entry;
 }
 
+llvm::Function* IrEmitter::emit_repl_entry_and_drops() {
+  if (opts_.repl_entry.empty() || !fn_meta_.contains(opts_.repl_entry))
+    return nullptr;
+  const HirFunction& fn = *fn_meta_.at(opts_.repl_entry);
+  llvm::Function* entry = nullptr;
+  if (fn.ret_type == hir_.types.string_ty()) {
+    llvm::Function* noop_status =
+        emit_helper_fn(opts_.repl_entry + "$status", i64_ty_, {ptr_ty_},
+                       [&](llvm::Function*) { builder_.CreateRet(builder_.getInt64(0)); });
+    entry = emit_helper_fn(
+        opts_.repl_entry + "$run_str", void_ty_, {ptr_ty_}, [&](llvm::Function* wrapper) {
+          builder_.CreateCall(rt_fn("tulia_rt_stack_watch"), {});
+          active_region_slot_ = create_entry_alloca(ptr_ty_, "__active_region");
+          llvm::Value* no_region = llvm::ConstantPointerNull::get(ptr_ty_);
+          builder_.CreateStore(no_region, active_region_slot_);
+          std::vector<llvm::Value*> args{wrapper->getArg(0)};
+          if (fn.allocates)
+            args.push_back(no_region);
+          llvm::CallInst* frame = builder_.CreateCall(coro_fn_map_.at(opts_.repl_entry), args);
+          frame->setIsNoInline();
+          builder_.CreateCall(rt_fn("tulia_rt_coro_run_main"),
+                              {frame, noop_status, wrapper->getArg(0)});
+          builder_.CreateRetVoid();
+        });
+  } else {
+    entry = emit_status_function(opts_.repl_entry + "$run", opts_.repl_entry);
+  }
+  entry->setLinkage(llvm::Function::ExternalLinkage);
+
+  for (const HirLocal& loc : fn.locals) {
+    if (!loc.is_repl_export)
+      continue;
+    const auto [sz, al] = size_and_align(storage_type(loc.type));
+    std::string dtor_sym;
+    if (type_needs_drop(hir_, loc.type)) {
+      dtor_sym = "__repl_drop_" + loc.external_symbol;
+      llvm::Function* dtor =
+          emit_helper_fn(dtor_sym, void_ty_, {ptr_ty_}, [&](llvm::Function* dfn) {
+            CleanupEmitter(*this).emit_drop_at(dfn->getArg(0), loc.type,
+                                               llvm::ConstantPointerNull::get(ptr_ty_));
+            builder_.CreateRetVoid();
+          });
+      dtor->setLinkage(llvm::Function::ExternalLinkage);
+    }
+    if (opts_.repl_slots_out != nullptr) {
+      opts_.repl_slots_out->push_back(ReplSlotLayout{
+          .external_symbol = loc.external_symbol,
+          .external_alive_symbol = loc.external_alive_symbol,
+          .dtor_symbol = std::move(dtor_sym),
+          .size = sz,
+          .align = al > 0 ? al : 1,
+      });
+    }
+  }
+  return entry;
+}
+
+void IrEmitter::bind_repl_locals(const HirFunction& fn) {
+  for (const HirLocal& loc : fn.locals) {
+    if (!loc.is_repl_import && !loc.is_repl_export)
+      continue;
+    llvm::Constant* storage = mod_.getOrInsertGlobal(loc.external_symbol, local_types_[loc.id]);
+    CleanupEmitter(*this).alias_local(loc.id, storage);
+    if (!type_needs_drop(hir_, loc.type))
+      continue;
+    local_flags_[loc.id] = CleanupEmitter(*this).create_flag();
+    if (loc.is_repl_import) {
+      llvm::Constant* alive = mod_.getOrInsertGlobal(loc.external_alive_symbol, i8_ty_);
+      llvm::Value* loaded = builder_.CreateLoad(i8_ty_, alive, "repl.alive");
+      llvm::Value* is_live = builder_.CreateICmpNE(loaded, builder_.getInt8(0));
+      builder_.CreateStore(is_live, local_flags_[loc.id]);
+    }
+  }
+}
+
+void IrEmitter::flush_repl_alive_flags() {
+  if (cur_hir_fn_ == nullptr)
+    return;
+  for (const HirLocal& loc : cur_hir_fn_->locals) {
+    if ((!loc.is_repl_import && !loc.is_repl_export) || local_flags_[loc.id] == nullptr)
+      continue;
+    llvm::Constant* alive = mod_.getOrInsertGlobal(loc.external_alive_symbol, i8_ty_);
+    llvm::Value* flag = builder_.CreateLoad(i1_ty_, local_flags_[loc.id]);
+    llvm::Value* byte = builder_.CreateZExt(flag, i8_ty_);
+    builder_.CreateStore(byte, alive);
+  }
+}
+
 llvm::Function* IrEmitter::emit_status_function(const std::string& symbol,
                                                 const std::string& target) {
   const HirFunction& meta = *fn_meta_.at(target);
@@ -74,8 +163,9 @@ llvm::Function* IrEmitter::emit_status_function(const std::string& symbol,
     llvm::Value* place = no_region;
     if (!rty->isVoidTy())
       place = create_entry_alloca(rty, "main.ret");
-    const bool run_as_coro = program_uses_coro_ && meta.is_suspending &&
-                             (!meta.is_test || function_uses_coroutines(hir_, meta));
+    const bool run_as_coro = (!opts_.repl_entry.empty() && target == opts_.repl_entry) ||
+                             (program_uses_coro_ && meta.is_suspending &&
+                              (!meta.is_test || function_uses_coroutines(hir_, meta)));
     if (run_as_coro) {
       args.push_back(place);
       if (meta.allocates && target != "main")

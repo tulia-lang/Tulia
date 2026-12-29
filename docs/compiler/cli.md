@@ -10,3 +10,29 @@
 - **Limits**: `--error-limit=<N>` (default `100`, `0` = all), `--warning-limit=<N>` (default `100`, `0` = all), and `--file-size-limit=<size>` (default `100M`, `0` = unlimited) bound diagnostic output and source reads; see [Limits & resource exhaustion](../reference/limits.md#11-compiler-limits).
 
 All commands and options are described once in `lib/driver/command_table.hpp`; the parser, help text, and suggestions are derived from those tables.
+
+## Interactive REPL (`tulia repl`)
+
+`tulia repl` compiles each line once and executes it inside a persistent child session process. Variables keep their values across lines, and typing a bare variable (including `String` and `Vec`) borrows it for display without moving it.
+
+### REPL Commands
+
+Commands begin with `@` at the start of a line (without parentheses). A trailing `;` is optional when a command stands alone and required when chaining another command or Tulia statement (for example `@load shapes.tul; area(2.0)`). If a chained Tulia statement fails to compile, the preceding command is not applied.
+
+| Command | Effect |
+| --- | --- |
+| `@help` | List available REPL commands |
+| `@vars` | List live session variables and their types |
+| `@type <expr>` | Print the inferred type of `<expr>` without executing it |
+| `@ast <code>` | Print the parsed AST of `<code>` |
+| `@hir <code>` | Print the typed HIR of `<code>` |
+| `@ir <code>` | Print the emitted LLVM IR of `<code>` |
+| `@load <file.tul>` | Load declarations from a file (quotes optional for paths with spaces) |
+| `@reset` | Run destructors in reverse order, clear all state, and restart the session |
+| `@quit` | Run destructors and exit (Ctrl-D and bare `exit` when no variable is named `exit` also quit) |
+
+### Standard Input and Session Restarts
+
+- **Piped input**: When `tulia repl`'s standard input is not a terminal, prompts (`>` and `...`) are suppressed so piped scripts produce plain output.
+- **Empty session `stdin`**: The session child process has its standard input redirected to `/dev/null` so user code never competes with the REPL for terminal input; reading from `std.io` inside the REPL sees immediate EOF.
+- **Traps, exits, and signals**: If a line traps, calls `process.exit(n)`, or crashes, the REPL reports what happened, announces which live runtime variables were cleared, and starts a fresh session with all `import`s, functions, types, and compile-time `const`s intact. Runtime `const` bindings whose values came from running code are cleared like `var`s and never re-evaluated.
