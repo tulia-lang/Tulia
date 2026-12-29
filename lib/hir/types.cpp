@@ -246,6 +246,34 @@ TypeId TypeTable::intern_interface(std::uint32_t iface_id, std::string name,
                             .is_send = is_send});
 }
 
+TypeId TypeTable::intern_interface_set(std::vector<InterfaceEntry> entries, bool is_send) {
+  if (entries.empty())
+    return error_id_;
+  // Sort deterministically by canonical printed form (never by numeric TypeId/iface_id) so
+  // separate compilation units always agree on `A + B` == `B + A`.
+  const auto key_of = [this](const InterfaceEntry& e) {
+    return e.args.empty() ? e.name : nominal_name(e.name, {e.name, e.args});
+  };
+  std::ranges::sort(entries, [&](const InterfaceEntry& a, const InterfaceEntry& b) {
+    return key_of(a) < key_of(b);
+  });
+  const auto dup = std::ranges::unique(entries);
+  entries.erase(dup.begin(), dup.end());
+  for (TypeId id = 0; id < types_.size(); ++id) {
+    if (const auto* i = std::get_if<InterfaceType>(&types_[id].kind)) {
+      if (i->entries == entries && !i->is_self && i->is_send == is_send)
+        return id;
+    }
+  }
+  const auto primary = entries.front();
+  return push(InterfaceType{.iface_id = primary.iface_id,
+                            .name = primary.name,
+                            .args = primary.args,
+                            .entries = std::move(entries),
+                            .is_self = false,
+                            .is_send = is_send});
+}
+
 TypeId TypeTable::intern_type_param(std::string name) {
   for (TypeId id = 0; id < types_.size(); ++id) {
     if (const auto* tp = std::get_if<TypeParamType>(&types_[id].kind)) {
@@ -404,7 +432,17 @@ std::string TypeTable::to_string(TypeId id) const {
         } else if constexpr (std::is_same_v<T, StructType> || std::is_same_v<T, EnumType>) {
           return nominal_name(t.name, t.origin);
         } else if constexpr (std::is_same_v<T, InterfaceType>) {
-          std::string out = t.args.empty() ? t.name : nominal_name(t.name, {t.name, t.args});
+          std::string out;
+          if (t.entries.size() > 1) {
+            for (std::size_t idx = 0; idx < t.entries.size(); ++idx) {
+              if (idx > 0)
+                out += " + ";
+              const auto& e = t.entries[idx];
+              out += e.args.empty() ? e.name : nominal_name(e.name, {e.name, e.args});
+            }
+          } else {
+            out = t.args.empty() ? t.name : nominal_name(t.name, {t.name, t.args});
+          }
           if (t.is_send)
             out += " + Send";
           return out;

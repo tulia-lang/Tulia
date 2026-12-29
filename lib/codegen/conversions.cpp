@@ -10,6 +10,7 @@
 
 #include "tulia/diag/codes.hpp"
 #include "tulia/hir/expressions.hpp"
+#include "tulia/hir/interface_set.hpp"
 #include "tulia/support/format.hpp"
 
 #include <llvm/IR/BasicBlock.h>
@@ -119,19 +120,31 @@ llvm::Value* IrEmitter::emit_cast(const HirCast& c, TypeId dst_ty) {
   // A function value is the same with and without `+ Send`.
   if (src_ty == dst_ty || std::holds_alternative<FunctionType>(hir_.types.get(dst_ty).kind))
     return emit_expr(c.operand.get());
-  // `Owned![I + Send]` -> `Owned![I]`: distinct nominal LLVM structs with identical field layout.
+  // `Owned![I + Send]` -> `Owned![I]` and `Owned![A + B]` -> `Owned![A]` upcasts.
   if (const auto* st_src = std::get_if<StructType>(&hir_.types.get(src_ty).kind);
       st_src != nullptr && st_src->name.starts_with("std.core.OwnedObject!")) {
     if (const auto* st_dst = std::get_if<StructType>(&hir_.types.get(dst_ty).kind);
         st_dst != nullptr && st_dst->name.starts_with("std.core.OwnedObject!")) {
       llvm::Value* owned = emit_expr(c.operand.get());
       llvm::Type* ldst = lower_type(dst_ty);
-      if (owned->getType() == ldst)
-        return owned;
+      llvm::Value* table = builder_.CreateExtractValue(owned, 1);
+      if (!st_src->origin.args.empty() && !st_dst->origin.args.empty()) {
+        const auto* si = std::get_if<InterfaceType>(&hir_.types.get(st_src->origin.args[0]).kind);
+        const auto* di = std::get_if<InterfaceType>(&hir_.types.get(st_dst->origin.args[0]).kind);
+        if (si != nullptr && di != nullptr) {
+          if (const std::uint32_t mask = interface_subset_mask(*si, *di); mask != 0) {
+            constexpr std::uint64_t kTableHead = 4;
+            const std::uint64_t slot =
+                kTableHead + merged_interface_methods(hir_, *si).size() + (mask - 1U);
+            table = builder_.CreateLoad(ptr_ty_,
+                                        builder_.CreateConstInBoundsGEP1_64(ptr_ty_, table, slot));
+          }
+        }
+      }
       llvm::Value* out = llvm::UndefValue::get(ldst);
-      const unsigned n = llvm::cast<llvm::StructType>(ldst)->getNumElements();
-      for (unsigned i = 0; i < n; ++i)
-        out = builder_.CreateInsertValue(out, builder_.CreateExtractValue(owned, i), i);
+      out = builder_.CreateInsertValue(out, builder_.CreateExtractValue(owned, 0), 0);
+      out = builder_.CreateInsertValue(out, table, 1);
+      out = builder_.CreateInsertValue(out, builder_.CreateExtractValue(owned, 2), 2);
       return out;
     }
   }
@@ -151,8 +164,27 @@ llvm::Value* IrEmitter::emit_cast(const HirCast& c, TypeId dst_ty) {
 
   llvm::Type* ldst = lower_type(dst_ty);
   llvm::Type* lsrc = src->getType();
-  if (lsrc == ldst && lsrc->isStructTy())
+  if (lsrc == ldst && lsrc->isStructTy()) {
+    // Upcast `*(A + B)` -> `*A` / `*mut (A + B)` -> `*mut A` via one sub-table pointer load.
+    const auto* sp = std::get_if<PointerType>(&hir_.types.get(src_ty).kind);
+    const auto* dp = std::get_if<PointerType>(&hir_.types.get(dst_ty).kind);
+    if (sp != nullptr && dp != nullptr) {
+      const auto* si = std::get_if<InterfaceType>(&hir_.types.get(sp->pointee).kind);
+      const auto* di = std::get_if<InterfaceType>(&hir_.types.get(dp->pointee).kind);
+      if (si != nullptr && di != nullptr) {
+        if (const std::uint32_t mask = interface_subset_mask(*si, *di); mask != 0) {
+          constexpr std::uint64_t kTableHead = 4;
+          const std::uint64_t slot =
+              kTableHead + merged_interface_methods(hir_, *si).size() + (mask - 1U);
+          llvm::Value* sub_table =
+              builder_.CreateLoad(ptr_ty_, builder_.CreateConstInBoundsGEP1_64(
+                                               ptr_ty_, builder_.CreateExtractValue(src, 1), slot));
+          return builder_.CreateInsertValue(src, sub_table, 1);
+        }
+      }
+    }
     return src; // A `*mut Shape` as a `*Shape`, or `*(I + Send)` as `*I`.
+  }
   // A packed struct and an integer of as many bits.
   if (lsrc->isStructTy() && ldst->isIntegerTy())
     return PackedEmitter(*this).value_to_bits(src, src_ty);

@@ -77,3 +77,7 @@ Split by meaning, not by length. A file, a class or a function has one task, and
 ## Comments
 
 See [Code documentation](building_and_checks.md#code-documentation-doxygen---wdocumentation) for what has to be documented. Comments say what the code cannot: why it is so, what was rejected, and what a caller has to know.
+
+## Diagnostics
+
+Compiler errors, warnings, and runtime traps follow the [Diagnostic Style Guide](diagnostics.md).

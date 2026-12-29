@@ -10,11 +10,11 @@ Every mistake that the compiler or a running program reports has a code. `tulia 
 | [L0002](L0002.md) | malformed number |
 | [L0003](L0003.md) | unknown or malformed escape sequence |
 | [L0004](L0004.md) | string without an end |
-| [L0005](L0005.md) | '!' on its own |
+| [L0005](L0005.md) | `!` on its own |
 | [L0006](L0006.md) | character that starts no token |
 | [L0007](L0007.md) | raw string without an end |
 | [L0008](L0008.md) | malformed character literal |
-| [L0009](L0009.md) | '}' without '{' in a format string |
+| [L0009](L0009.md) | `}` without `{` in a format string |
 | [L0010](L0010.md) | format specifier without an end |
 | [L0011](L0011.md) | name not in Unicode normal form C |
 | [L0012](L0012.md) | name is too long |
@@ -28,16 +28,16 @@ Every mistake that the compiler or a running program reports has a code. `tulia 
 | [P0003](P0003.md) | token that cannot stand in a struct body |
 | [P0004](P0004.md) | a type was expected |
 | [P0005](P0005.md) | label in front of something that takes none |
-| [P0006](P0006.md) | unknown option of a 'region' block |
+| [P0006](P0006.md) | unknown option of a `region` block |
 | [P0007](P0007.md) | a pattern was expected |
 | [P0008](P0008.md) | label in front of an expression that takes none |
 | [P0009](P0009.md) | an expression was expected |
 | [P0012](P0012.md) | malformed format specifier |
-| [P0013](P0013.md) | misplaced 'self' |
+| [P0013](P0013.md) | misplaced `self` |
 | [P0014](P0014.md) | parameter without a default after one that has one |
 | [P0015](P0015.md) | capture that is not a variable |
 | [P0016](P0016.md) | default of a function that gets every argument |
-| [P0017](P0017.md) | '...' that cannot stand here |
+| [P0017](P0017.md) | `...` that cannot stand here |
 | [P0018](P0018.md) | operator that a type cannot define |
 | [P0019](P0019.md) | program nested too deeply |
 | [P0020](P0020.md) | sign in front of a power |
@@ -66,14 +66,14 @@ Every mistake that the compiler or a running program reports has a code. `tulia 
 | [S0011](S0011.md) | jump without a target |
 | [S0012](S0012.md) | use of a moved value |
 | [S0013](S0013.md) | operation that the type does not support |
-| [S0015](S0015.md) | 'drop()' of a value without a destructor |
+| [S0015](S0015.md) | `drop()` of a value without a destructor |
 | [S0016](S0016.md) | wrong number of arguments |
 | [S0017](S0017.md) | wrong fields in a struct literal |
-| [S0018](S0018.md) | '?' that cannot return the failure |
+| [S0018](S0018.md) | `?` that cannot return the failure |
 | [S0020](S0020.md) | type without a zero value |
 | [S0021](S0021.md) | type of infinite size |
 | [S0022](S0022.md) | type arguments that cannot be inferred |
-| [S0023](S0023.md) | missing 'move' |
+| [S0023](S0023.md) | missing `move` |
 | [S0024](S0024.md) | move out of a borrowed place |
 | [S0025](S0025.md) | copy of a value that can only be moved |
 | [S0026](S0026.md) | destructor called as a method |
@@ -83,19 +83,19 @@ Every mistake that the compiler or a running program reports has a code. `tulia 
 | [S0030](S0030.md) | unknown field or method |
 | [S0031](S0031.md) | type that cannot be written as JSON |
 | [S0032](S0032.md) | path that ends without a value |
-| [S0033](S0033.md) | 'match' with a missing or unreachable arm |
+| [S0033](S0033.md) | `match` with a missing or unreachable arm |
 | [S0034](S0034.md) | impossible conversion |
-| [S0036](S0036.md) | missing or unsupported 'main' |
+| [S0036](S0036.md) | missing or unsupported `main` |
 | [S0037](S0037.md) | value that nothing uses |
-| [S0038](S0038.md) | raw memory outside '@[unsafe]' |
+| [S0038](S0038.md) | raw memory outside `@[unsafe]` |
 | [S0039](S0039.md) | region used outside its block |
-| [S0040](S0040.md) | 'str' literal that is not UTF-8 |
+| [S0040](S0040.md) | `str` literal that is not UTF-8 |
 | [S0041](S0041.md) | reference outlives its target |
 | [S0042](S0042.md) | target changed while a reference is in use |
 | [S0043](S0043.md) | value shared between coroutines |
 | [S0044](S0044.md) | destructor that could see a destroyed value |
 | [S0045](S0045.md) | misplaced or malformed test |
-| [S0046](S0046.md) | 'new' called by its name |
+| [S0046](S0046.md) | `new` called by its name |
 | [S0047](S0047.md) | name that is not a value |
 | [S0048](S0048.md) | yielded value that nothing uses |
 | [S0049](S0049.md) | method that cannot stand outside its type |
@@ -104,16 +104,16 @@ Every mistake that the compiler or a running program reports has a code. `tulia 
 | [S0052](S0052.md) | mark that does not fit the type |
 | [S0053](S0053.md) | field type that a packed struct cannot hold |
 | [S0054](S0054.md) | reference to a field of a packed struct |
-| [S0055](S0055.md) | 'drop', 'fmt' or 'repr' with other parameters |
+| [S0055](S0055.md) | `drop`, `fmt` or `repr` with other parameters |
 | [S0056](S0056.md) | argument name that does not fit |
 | [S0058](S0058.md) | format specifier that does not fit the type |
 | [S0059](S0059.md) | default that uses a later parameter |
 | [S0060](S0060.md) | operator method with a wrong signature |
-| [S0061](S0061.md) | comparison beside 'op borrow' |
+| [S0061](S0061.md) | comparison beside `op borrow` |
 | [S0062](S0062.md) | interface used as the type of a value |
 | [S0063](S0063.md) | interface that cannot be a value |
 | [S0064](S0064.md) | range with a step of zero |
-| [S0065](S0065.md) | struct in an extern signature without '@[layout(C)]' |
+| [S0065](S0065.md) | struct in an extern signature without `@[layout(C)]` |
 | [S0066](S0066.md) | pointer that only reads made into one that writes |
 | [S0067](S0067.md) | value that cannot be passed to another language |
 | [S0068](S0068.md) | comparison or hash that waits |
@@ -150,7 +150,7 @@ Every mistake that the compiler or a running program reports has a code. `tulia 
 | [RT0011](RT0011.md) | slice bounds out of range |
 | [RT0012](RT0012.md) | bytes that are not UTF-8 |
 | [RT0013](RT0013.md) | RefCell lent in conflict |
-| [RT0014](RT0014.md) | 'panic' called |
+| [RT0014](RT0014.md) | `panic` called |
 | [RT0015](RT0015.md) | assertion failed |
 | [RT0016](RT0016.md) | integer overflow |
 | [RT0017](RT0017.md) | stack overflow |

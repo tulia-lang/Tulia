@@ -81,6 +81,7 @@ The times are for four processors. After the first build, a change of one `.cpp`
 - **A rule of the language** is a sentence in `docs/reference` with a name, such as `<!-- rule: op.hash -->`. Programs in `tests/lang` show what it accepts and what it refuses. [How Tulia is tested](docs/testing.md) explains the kinds of tests.
 - **Examples in the documentation are compiled** by the tests, and those marked `run` are started.
 - **C++** follows a mix of the LLVM and Google guides: 100 columns, `snake_case` for functions, opening braces on the same line, `///` comments with `@brief`. `mise run format` does the layout, and [the coding style](docs/compiler/coding_style.md) has the rest.
+- **Diagnostics** (compiler errors, warnings, and runtime traps) follow [the diagnostic style guide](docs/compiler/diagnostics.md).
 - **Split by what code does**, not by a number of lines.
 - **One pull request, one purpose.** Tidying up elsewhere belongs into another one.
 

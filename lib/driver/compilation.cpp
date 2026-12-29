@@ -273,11 +273,18 @@ int Compilation::report() {
       }
       ++shown_warnings;
     }
+    const auto lookup_source = [this](std::uint32_t id) -> const source::SourceBuffer* {
+      if (id == 0)
+        return &buffer_;
+      if (id <= modules_.buffers.size())
+        return modules_.buffers[id - 1].get();
+      return nullptr;
+    };
     const source::SourceBuffer& source = file == 0 ? buffer_ : *modules_.buffers.at(file - 1);
     if (options_.error_format == diag::ErrorFormat::Short)
-      diag::render_short(d, source, err_);
+      diag::render_short(d, source, err_, lookup_source);
     else
-      diag::render_diagnostic(d, source, err_);
+      diag::render_diagnostic(d, source, err_, 1, lookup_source);
   }
   if (omitted_errors > 0 && options_.error_format == diag::ErrorFormat::Full) {
     err_ << "note: omitted " << omitted_errors
