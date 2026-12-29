@@ -46,6 +46,9 @@ set -u
 cd "$(dirname "$0")/.." || exit 1
 logs="$PWD/build/verify"
 mkdir -p "$logs"
+export TULIA_IN_VERIFY=1
+annotation_state="$logs/.annotations.json"
+rm -f "$annotation_state"
 export CXX="${CXX:-clang++-21}"
 failed=0
 full_parts="style files docs debug timing programs portable gcc release stress lint counts"
@@ -77,9 +80,19 @@ describe_machine() {
     "$(getconf PAGESIZE)" "${features:-none of interest}"
 }
 
+# check_kind <log-basename>: classifies a check log for bounded failure summaries
+check_kind() {
+  case "$1" in
+    lint) echo lint ;;
+    build-* | configure-*) echo build ;;
+    test-* | lang-* | examples-* | std-* | malloc8 | stress | short-race) echo test ;;
+    *) echo generic ;;
+  esac
+}
+
 # check <name> <log> <command...>: runs a command and keeps its output in a log
 check() {
-  local name="$1" log="$logs/$2.log"
+  local name="$1" log_name="$2" log="$logs/$2.log"
   shift 2
   if "$@" > "$log" 2>&1; then
     say ok "$name"
@@ -87,9 +100,14 @@ check() {
     sed -n 's/^skipped /skipped   /p' "$log"
   else
     say FAILED "$name, see $log"
-    # The errors of a build that went on after them are not at its end
-    grep -E '(^|[ :])error: ' "$log" | sort -u | head -n 25 || true
-    tail -n 25 "$log"
+    local kind summarize_args
+    kind="$(check_kind "$log_name")"
+    summarize_args=(verify --kind "$kind" --log "$log" --root "$PWD"
+      --annotation-state "$annotation_state")
+    if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+      summarize_args+=(--annotations)
+    fi
+    python3 scripts/summarize_log.py "${summarize_args[@]}" || tail -n 25 "$log"
     failed=1
     return 1
   fi

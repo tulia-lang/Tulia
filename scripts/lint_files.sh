@@ -37,6 +37,7 @@ check_scripts() {
   local status=0
   python3 scripts/test_code_shape.py || status=1
   python3 scripts/test_affected_tests.py || status=1
+  python3 scripts/test_summarize_log.py || status=1
   scripts/test_checks.sh || status=1
   return "$status"
 }

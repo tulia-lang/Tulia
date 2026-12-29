@@ -121,27 +121,15 @@ xargs -P "${JOBS:-$(nproc)}" -I{} bash -c '
   "${tidy[@]}" > "$log" 2>&1 || echo "$file" >> "$logs/failed"
 ' _ {} <<< "$sources"
 
-findings="$logs/findings.txt"
-# What the analyzer says about headers of the system, or of libraries fetched into the
-# build directory, is not about this code
-cat "$logs"/*.cpp.txt | grep -E '(warning|error): ' | sed "s#$PWD/##" | grep -vE '^(/|build/)' |
-  sort -u > "$findings"
-
-# clang-tidy only fails for a source that does not compile, or when it crashes. The compiler
-# often notices that inside a header of the system, which is not among the findings.
-if [[ -e "$logs/failed" ]]; then
-  while read -r file; do
-    log="$logs/${file//\//.}.txt"
-    reason="$(grep -m 1 -oE 'error: .*' "$log")" || reason="error: $(tail -n 1 "$log")"
-    echo "$file: not checked, since it does not compile: ${reason#error: }"
-  done < <(sort "$logs/failed") >> "$findings"
-fi
 if [[ -e "$logs/unbuilt" ]]; then
   echo "not checked, since no target builds them: $(sort "$logs/unbuilt" | tr '\n' ' ')" >&2
 fi
-if [[ -s "$findings" ]]; then
-  cat "$findings"
-  echo "$(wc -l < "$findings") findings in $(wc -l <<< "$sources") sources; with their surroundings in $logs" >&2
+sources_count="$(wc -l <<< "$sources")"
+summarize_args=(lint --root "$PWD" --logs "$logs" --sources-count "$sources_count")
+if [[ "${GITHUB_ACTIONS:-}" == true && "${TULIA_IN_VERIFY:-0}" != 1 ]]; then
+  summarize_args+=(--annotations)
+fi
+if ! python3 scripts/summarize_log.py "${summarize_args[@]}"; then
   exit 1
 fi
-echo "$(wc -l <<< "$sources") sources without findings"
+echo "$sources_count sources without findings"
