@@ -275,17 +275,19 @@ void render_diagnostic(const Diagnostic& diag, const source::SourceBuffer& sourc
   render_snippet(diag.span, source, out, context_lines, gutter_width, '^', '~');
 
   for (const RelatedSpan& rel : diag.related) {
-    const source::SourceBuffer* rel_buf =
-        rel.span ? resolve_related_source(*rel.span, source, lookup_source) : nullptr;
-    if (rel_buf != nullptr) {
-      out << "note: " << rel.message << '\n';
-      const std::size_t rel_line = std::clamp<std::size_t>(
-          rel.span->start.line, 1, std::max<std::size_t>(rel_buf->line_count(), 1));
-      const std::size_t rel_gutter = std::max(gutter_width, digit_count(rel_line));
-      render_snippet(*rel.span, *rel_buf, out, 0, rel_gutter, '-', '-');
-    } else {
-      out << ' ' << blank_gutter << " = note: " << rel.message << '\n';
+    if (rel.span) {
+      if (const source::SourceBuffer* rel_buf =
+              resolve_related_source(*rel.span, source, lookup_source);
+          rel_buf != nullptr) {
+        out << "note: " << rel.message << '\n';
+        const std::size_t rel_line = std::clamp<std::size_t>(
+            rel.span->start.line, 1, std::max<std::size_t>(rel_buf->line_count(), 1));
+        const std::size_t rel_gutter = std::max(gutter_width, digit_count(rel_line));
+        render_snippet(*rel.span, *rel_buf, out, 0, rel_gutter, '-', '-');
+        continue;
+      }
     }
+    out << ' ' << blank_gutter << " = note: " << rel.message << '\n';
   }
 
   if (!diag.hint.empty()) {
@@ -305,14 +307,18 @@ void render_short(const Diagnostic& diag, const source::SourceBuffer& source, st
   out << '\n';
 
   for (const RelatedSpan& rel : diag.related) {
-    const source::SourceBuffer* rel_buf =
-        rel.span ? resolve_related_source(*rel.span, source, lookup_source) : nullptr;
-    if (rel_buf != nullptr) {
-      out << rel_buf->name() << ':' << std::max<std::size_t>(rel.span->start.line, 1) << ':'
-          << std::max<std::size_t>(rel.span->start.column, 1) << ": note: ";
-    } else {
-      out << source.name() << ':' << primary_line << ':' << primary_col << ": note: ";
+    if (rel.span) {
+      if (const source::SourceBuffer* rel_buf =
+              resolve_related_source(*rel.span, source, lookup_source);
+          rel_buf != nullptr) {
+        out << rel_buf->name() << ':' << std::max<std::size_t>(rel.span->start.line, 1) << ':'
+            << std::max<std::size_t>(rel.span->start.column, 1) << ": note: ";
+        write_single_line(rel.message, out);
+        out << '\n';
+        continue;
+      }
     }
+    out << source.name() << ':' << primary_line << ':' << primary_col << ": note: ";
     write_single_line(rel.message, out);
     out << '\n';
   }
