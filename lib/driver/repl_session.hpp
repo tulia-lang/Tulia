@@ -108,6 +108,13 @@ public:
   run_line(std::string_view entry_sym, bool capture_str, const OutputCallback& on_output,
            std::string_view dylib_name = {});
 
+  /// @brief Immediately runs the destructor of @p storage_sym (if live) and marks the slot dead.
+  /// @param storage_sym Slot storage symbol name.
+  /// @param on_output Callback invoked for stdout/stderr chunks produced by the destructor.
+  /// @return RunLineOutcome (indicating whether the destructor trapped/died), or an IPC error.
+  [[nodiscard]] std::expected<RunLineOutcome, std::string>
+  drop_slot(std::string_view storage_sym, const OutputCallback& on_output);
+
   /// @brief Requests clean shutdown (running reverse-order destructors), drains output, and reaps
   ///        the child process.
   /// @param on_output Optional callback receiving output printed by destructors.

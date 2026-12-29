@@ -28,6 +28,7 @@ Commands begin with `@` at the start of a line (without parentheses). A trailing
 | `@hir <code>` | Print the typed HIR of `<code>` |
 | `@ir <code>` | Print the emitted LLVM IR of `<code>` |
 | `@load <file.tul>` | Load declarations from a file (quotes optional for paths with spaces) |
+| `@forget <a, b>` | Remove variables, functions, or types (running destructors immediately) |
 | `@reset` | Run destructors in reverse order, clear all state, and restart the session |
 | `@quit` | Run destructors and exit (Ctrl-D and bare `exit` when no variable is named `exit` also quit) |
 
@@ -35,4 +36,5 @@ Commands begin with `@` at the start of a line (without parentheses). A trailing
 
 - **Piped input**: When `tulia repl`'s standard input is not a terminal, prompts (`>` and `...`) are suppressed so piped scripts produce plain output.
 - **Empty session `stdin`**: The session child process has its standard input redirected to `/dev/null` so user code never competes with the REPL for terminal input; reading from `std.io` inside the REPL sees immediate EOF.
-- **Traps, exits, and signals**: If a line traps, calls `process.exit(n)`, or crashes, the REPL reports what happened, announces which live runtime variables were cleared, and starts a fresh session with all `import`s, functions, types, and compile-time `const`s intact. Runtime `const` bindings whose values came from running code are cleared like `var`s and never re-evaluated.
+- **Traps, exits, and signals**: If a line traps (`v[10]`, `1 / 0`, `panic`, overflow), calls `process.exit(n)`, or crashes (stack overflow, `@[unsafe]` segfault), the session prints a filtered trace naming user inputs and library frames (hiding internal wrapper frames) and exits cleanly without parking worker threads. The REPL reports what happened, announces which live runtime variables were cleared, and starts a fresh session with all `import`s, functions, types, and compile-time `const`s intact. Runtime `const` bindings whose values came from running code are cleared like `var`s and never re-evaluated.
+- **Replacing definitions and `@forget`**: Re-entering a function, method, generic, or type replaces the previous definition and announces affected dependents. Dependents are re-checked whenever a function's signature or semantic summary (allocation, suspension, waiting, or borrow effects) changes; any dependent that no longer checks is marked invalid until re-entered (or restored if the original signature returns). Replacing or forgetting a type drops all live variables whose types transitively depend on it in reverse creation order. `@forget` also supports chained replacement on one line (`@forget area; fun area(...) -> ... { ... }`), rolling back if the replacement fails to compile. Captured closures and tasks already running old code continue safely on their existing code pages until session exit.
