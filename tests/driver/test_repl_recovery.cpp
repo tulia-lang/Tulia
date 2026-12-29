@@ -65,8 +65,7 @@ TEST_CASE("REPL recovers cleanly from traps, destructors, mutexes, stack overflo
   CHECK(repl.eval_line("v[10]", out, err) == 1);
   CHECK(err.str().contains("RT0010"));
   CHECK(err.str().contains("cleared variables:"));
-  CHECK(err.str().contains("secret"));
-  CHECK(err.str().contains("v"));
+  CHECK(err.str().contains("secret, v"));
   CHECK_FALSE(out.str().contains("SECRET_EFFECT"));
 
   // Compile-time const LIMIT survived; runtime const `secret` is gone.

@@ -332,7 +332,7 @@ struct ReplSession::Impl {
   /// @param child_died Optional output flag set to `true` if a destructor trapped/killed the child.
   /// @return Names of active (unshadowed, unmoved) variables that were cleared.
   template <typename Pred>
-  std::vector<std::string> drop_vars_matching(Pred&& pred, repl::ReplScreen& screen,
+  std::vector<std::string> drop_vars_matching(const Pred& pred, repl::ReplScreen& screen,
                                               bool* child_died = nullptr) {
     const auto on_output = [&screen](bool is_stderr, std::string_view chunk) {
       screen.emit(repl::ProgramOutputEvent{.is_stderr = is_stderr, .text = std::string(chunk)});
@@ -920,8 +920,11 @@ struct ReplSession::Impl {
 
     // Replacing an existing declaration: validate the new declaration excluding itself and its
     // transitive dependents first, so a broken dependent never blocks a valid replacement.
+    if (!parsed_decl)
+      return 1;
+    repl::ReplDecl new_decl = std::move(*parsed_decl);
     const std::size_t idx = *existing_idx;
-    const std::string target_name = parsed_decl->name;
+    const std::string target_name = new_decl.name;
     const std::vector<std::size_t> dep_indices = repl::transitive_dependents(decls, {target_name});
     std::set<std::size_t> skip(dep_indices.begin(), dep_indices.end());
     skip.insert(idx);
@@ -939,11 +942,11 @@ struct ReplSession::Impl {
       return 0;
 
     const repl::DeclKind old_kind = decls[idx].kind;
-    parsed_decl->valid = true;
-    parsed_decl->invalid_reason.clear();
-    if (parsed_decl->kind == repl::DeclKind::Fun && !parsed_decl->is_generic)
-      parsed_decl->summary = repl::extract_fn_summary(hir_mod->mod, parsed_decl->name);
-    decls[idx] = std::move(*parsed_decl);
+    new_decl.valid = true;
+    new_decl.invalid_reason.clear();
+    if (new_decl.kind == repl::DeclKind::Fun && !new_decl.is_generic)
+      new_decl.summary = repl::extract_fn_summary(hir_mod->mod, new_decl.name);
+    decls[idx] = std::move(new_decl);
 
     // If a type (`struct`, `enum`, `interface`, `type`) was replaced, drop any live or shadowed
     // variables whose type transitively depends on it before removing them.
