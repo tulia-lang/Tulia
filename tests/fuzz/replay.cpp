@@ -72,7 +72,8 @@ public:
 private:
   using Clock = std::chrono::steady_clock;
   static constexpr std::size_t kMostGrowthMb = 1024;
-  static constexpr std::chrono::seconds kMostTime{240};
+  // Below the 600 s CTest timeout while leaving headroom for parallel sanitizer builds.
+  static constexpr std::chrono::seconds kMostTime{420};
 
   void watch(const std::stop_token& stop) {
     while (!stop.stop_requested()) {

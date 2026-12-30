@@ -277,17 +277,25 @@ TEST_CASE("REPL Ctrl-C cancels running line without killing background tasks, an
   // Single Ctrl-C cancels a waiting line while keeping `bg` alive.
   const pid_t pid_before = repl.session_pid();
   std::atomic<bool> sleep_started{false};
+  std::atomic<bool> sleep_done{false};
   TriggerBuf wait_buf("SLEEP_READY", sleep_started);
   std::ostream wait_out(&wait_buf);
   std::thread sender([&] {
-    for (int i = 0; i < 400 && !sleep_started.load(std::memory_order_acquire); ++i)
+    // Wait until the line actually begins executing (or finishes) so heavy sanitizer builds do not
+    // deliver Ctrl-C prematurely before `main_task` starts.
+    for (int i = 0; i < 3000 && !sleep_started.load(std::memory_order_acquire) &&
+                    !sleep_done.load(std::memory_order_acquire);
+         ++i)
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    if (sleep_done.load(std::memory_order_acquire))
+      return;
     std::this_thread::sleep_for(std::chrono::milliseconds(30));
     sig_pipe.send_ctrl_c();
   });
   err.str("");
   CHECK(repl.eval_line("println(\"SLEEP_READY\"); time.sleep(time.seconds(30));", wait_out, err) ==
         1);
+  sleep_done.store(true, std::memory_order_release);
   sender.join();
   CHECK(err.str().contains("interrupted"));
   CHECK(repl.session_pid() == pid_before);
@@ -314,7 +322,7 @@ TEST_CASE("REPL Ctrl-C cancels running line without killing background tasks, an
   TriggerBuf warn_buf("not yielding to cancel", warn_seen);
   std::ostream warn_err(&warn_buf);
   std::thread double_ctrl_c([&] {
-    for (int i = 0; i < 400 && !block_started.load(std::memory_order_acquire) &&
+    for (int i = 0; i < 3000 && !block_started.load(std::memory_order_acquire) &&
                     !block_done.load(std::memory_order_acquire);
          ++i)
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -324,7 +332,7 @@ TEST_CASE("REPL Ctrl-C cancels running line without killing background tasks, an
     sig_pipe.send_ctrl_c();
     // Wait until the non-yielding warning is actually emitted before sending the second Ctrl-C,
     // so heavy CPU load cannot collapse both interrupts into a rapid kill that skips the warning.
-    for (int i = 0; i < 800 && !warn_seen.load(std::memory_order_acquire) &&
+    for (int i = 0; i < 3000 && !warn_seen.load(std::memory_order_acquire) &&
                     !block_done.load(std::memory_order_acquire);
          ++i)
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
