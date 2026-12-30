@@ -1,0 +1,230 @@
+/// @file std/crypto/rsa_verify_test.tul
+/// @brief RSA verification: limits of keys and signatures, forged blocks, and malformed PSS.
+///
+/// Signatures of Wycheproof and of the program openssl are checked by tests/crypto.
+
+import std.collections;
+
+/// Reads hexadecimal digits, with zeros in front up to `size` bytes.
+fun signature_test_bytes(text: str, size: usize = 0) -> collections.Vec![u8] {
+    var out = collections.Vec![u8]();
+    for _ <- text.len() / 2..size {
+        out.push(0);
+    }
+    const value = fun(c: u8) -> u8 {
+        return if c >= 'a' as u8 { yield c - 'a' as u8 + 10; } else { yield c - '0' as u8; };
+    };
+    const digits = text as []u8;
+    for i <- 0..digits.len() / 2 {
+        out.push(value(digits[2 * i]) * 16 + value(digits[2 * i + 1]));
+    }
+    return move out;
+}
+
+/// Tells whether `result` is this error.
+fun fails_with(result: Result![(), CryptoError], wanted: CryptoError) -> bool {
+    return match result {
+        Result.Ok(_) => false,
+        Result.Err(error) => error == wanted,
+    };
+}
+
+/// A modulus of 2048 bits that belongs to the exponent 3, from Wycheproof
+fun rsa_test_modulus() -> String {
+    return String.concat(
+        "90a5d7aba2c8dc828e616fc1fc45c7c52130c8589dcbe2913da187572f6c2321",
+        "7b89a5186b6f90cbe053abfb0885a91f141dbe106ce6ad303904a5941df26ced",
+        "10478cb56a7bd6cf1313c4966d9cf7c4509d9dc63566aa323e110af219f3398c",
+        "04e79bb486de8703793473136f5c9051af24bd2c0208ea1bf9321a3e8f24af00",
+        "aaca1216842eab248d58cf46ac786c49fd3ca8557e9b53993a4b9718cdc5c474",
+        "bf1cfe58c07ad97b2c5acb7d86accc0fc7bed147adb2e77b8697d80150948117",
+        "714b806ff76f9d88147d84e93987b724bf4870429e85a7a7b51486a78d8a88f1",
+        "688f60e215d43d06221e2b993b5c12a607b80e9e0122472b29945f76b55737c1"
+    );
+}
+
+/// A valid PKCS#1 signature with SHA-256 on "3670" by that key, without its leading zeros
+fun rsa_test_signature() -> String {
+    return String.concat(
+        "0989e7ff72e67e680bd21d5f966e4ad8a48c3592dbacc4a2f035b4ef4d17a2f2",
+        "5f8a9fef7e78eb99d76d68629ed02d67c43c4b7ec8c3badc32e3d0a524c32653",
+        "7739b0fde156723b27c23ae2b09895e470c64d700f5c"
+    );
+}
+
+/// The cube root of a block that starts well and ends with garbage, without its leading zeros
+fun rsa_forged_signature() -> String {
+    return String.concat(
+        "32cbfd4a7adc7905583d767520f51640759176d37826f2ef63ae3dc7ace44fc0",
+        "61a4b3170290639a174f250874a9e7dd7fdd6fbebf5ada66cbb490f64ec07e84",
+        "3eb21ef96dc14bbc689c624c8e6042130ebcb34e20"
+    );
+}
+
+@[test]
+fun rsa_pkcs1_accepts_only_the_signed_message() {
+    const n = signature_test_bytes(rsa_test_modulus()[..]);
+    const signature = signature_test_bytes(rsa_test_signature()[..], size: 256);
+    const hash = SignatureHash.Sha256;
+    const msg = "3670" as []u8;
+    check(rsa_pkcs1_verify(n[..], 3, hash, msg, signature[..]).is_ok());
+    const failed = CryptoError.AuthenticationFailed;
+    check(fails_with(rsa_pkcs1_verify(n[..], 3, hash, "3671" as []u8, signature[..]), failed));
+    check(fails_with(rsa_pkcs1_verify(n[..], 5, hash, msg, signature[..]), failed));
+    check(fails_with(rsa_pkcs1_verify(n[..], 3, SignatureHash.Sha384, msg, signature[..]), failed));
+    check(fails_with(rsa_pss_verify(n[..], 3, hash, msg, signature[..]), failed));
+}
+
+@[test]
+fun rsa_pkcs1_rejects_a_forged_cube_root() {
+    // Bleichenbacher's forgery for exponent 3 (CVE-2006-4339) needs no private key: a block with
+    // short padding and the right digest, then free bytes that make the number nearly a cube.
+    const n = signature_test_bytes(rsa_test_modulus()[..]);
+    const signature = signature_test_bytes(rsa_forged_signature()[..], size: 256);
+    const msg = "forged" as []u8;
+
+    // The start of the block is right, so a verifier that stops reading there is fooled.
+    const block = rsa_open_vartime(n[..], 3, signature[..]).expect("a number below the modulus");
+    const digest = sha256(msg);
+    check(block.bytes[0] == 0 and block.bytes[1] == 1 and block.bytes[10] == 0);
+    check(block.bytes[11..30] == RSA_SHA256_PREFIX[..]);
+    check(block.bytes[30..62] == digest[..]);
+
+    check(fails_with(
+        rsa_pkcs1_verify(n[..], 3, SignatureHash.Sha256, msg, signature[..]),
+        CryptoError.AuthenticationFailed
+    ));
+}
+
+@[test]
+fun rsa_rejects_bad_keys_and_ranges() {
+    const n = signature_test_bytes(rsa_test_modulus()[..]);
+    const signature = signature_test_bytes(rsa_test_signature()[..], size: 256);
+    const hash = SignatureHash.Sha256;
+    const msg = "3670" as []u8;
+    const encoding = CryptoError.InvalidEncoding;
+    const length = CryptoError.InvalidLength;
+
+    const exponents: [6]u64 = [0, 1, 2, 65536, 1 << 31, (1 << 31) + 1];
+    for e <- exponents {
+        check(fails_with(rsa_pkcs1_verify(n[..], e, hash, msg, signature[..]), encoding), msg: f"{e}");
+        check(fails_with(rsa_pss_verify(n[..], e, hash, msg, signature[..]), encoding), msg: f"{e}");
+    }
+    // The largest exponent is allowed, but it is not the right one.
+    const largest: u64 = (1 << 31) - 1;
+    check(fails_with(
+        rsa_pkcs1_verify(n[..], largest, hash, msg, signature[..]),
+        CryptoError.AuthenticationFailed
+    ));
+
+    var even = signature_test_bytes(rsa_test_modulus()[..]);
+    even[255] ^= 1;
+    check(fails_with(rsa_pkcs1_verify(even[..], 3, hash, msg, signature[..]), encoding));
+
+    // 2047 bits, 2040 bits, 8200 bits, and a needless zero byte in front
+    var short = signature_test_bytes(rsa_test_modulus()[..]);
+    short[0] &= 0x7f;
+    check(fails_with(rsa_pkcs1_verify(short[..], 3, hash, msg, signature[..]), encoding));
+    check(fails_with(rsa_pkcs1_verify(n[1..], 3, hash, msg, signature[1..]), length));
+    const long: [1025]u8 = [0xff; 1025];
+    check(fails_with(rsa_pkcs1_verify(long[..], 3, hash, msg, long[..]), length));
+    const padded = signature_test_bytes(rsa_test_modulus()[..], size: 257);
+    const padded_signature = signature_test_bytes(rsa_test_signature()[..], size: 257);
+    check(fails_with(rsa_pkcs1_verify(padded[..], 3, hash, msg, padded_signature[..]), encoding));
+
+    // A signature that is too short, too long, equal to the modulus, or empty
+    check(fails_with(rsa_pkcs1_verify(n[..], 3, hash, msg, signature[1..]), length));
+    check(fails_with(rsa_pkcs1_verify(n[..], 3, hash, msg, padded_signature[..]), length));
+    check(fails_with(rsa_pkcs1_verify(n[..], 3, hash, msg, n[..]), encoding));
+    check(fails_with(rsa_pkcs1_verify(n[..], 3, hash, msg, n[0..0]), length));
+}
+
+/// Makes the PSS block of `digest` for a modulus of `bits` bits, with a salt of `salt_len` bytes
+/// (EMSA-PSS-ENCODE, RFC 8017, 9.1.1). `separator` is 01 and `trailer` BC in a valid block.
+fun pss_encode(
+    bits: usize,
+    hash: SignatureHash,
+    digest: *SignatureDigest,
+    salt_len: usize,
+    separator: u8 = 0x01,
+    trailer: u8 = 0xbc
+) -> RsaBlock {
+    const hash_len = digest.len;
+    var block = RsaBlock.{ bytes: [0; 1024], len: (bits + 7) / 8, bits: bits };
+    const encoded_len = (bits - 1 + 7) / 8;
+    const start = block.len - encoded_len;
+    const data_len = encoded_len - hash_len - 1;
+
+    var salted = collections.Vec![u8]();
+    for _ <- 0..8 {
+        salted.push(0);
+    }
+    for b <- digest.bytes[0..hash_len] {
+        salted.push(b);
+    }
+    block.bytes[start + data_len - salt_len - 1] = separator;
+    for i <- 0..salt_len {
+        const b = (i * 7 + 1) as u8;
+        salted.push(b);
+        block.bytes[start + data_len - salt_len + i] = b;
+    }
+    const salted_hash = signature_digest(hash, salted[..]);
+
+    for i <- 0..data_len {
+        var seed = collections.Vec![u8]();
+        for b <- salted_hash.bytes[0..hash_len] {
+            seed.push(b);
+        }
+        seed.push(0);
+        seed.push(0);
+        seed.push(0);
+        seed.push((i / hash_len) as u8);
+        block.bytes[start + i] ^= signature_digest(hash, seed[..]).bytes[i % hash_len];
+    }
+    const unused = encoded_len * 8 - (bits - 1);
+    block.bytes[start] &= (0xff as u8) >> (unused as u8);
+    for i <- 0..hash_len {
+        block.bytes[start + data_len + i] = salted_hash.bytes[i];
+    }
+    block.bytes[block.len - 1] = trailer;
+    return block;
+}
+
+@[test]
+fun rsa_pss_accepts_only_its_own_encoding() {
+    const hashes = [SignatureHash.Sha256, SignatureHash.Sha384, SignatureHash.Sha512];
+    // In a block for 2049 bits, the first byte does not belong to the encoding.
+    const sizes: [4]usize = [2048, 2049, 2050, 2055];
+    for hash <- hashes {
+        const digest = signature_digest(hash, "message" as []u8);
+        const other = signature_digest(hash, "massage" as []u8);
+        for bits <- sizes {
+            const good = pss_encode(bits, hash, digest.&, digest.len);
+            check(pss_matches_vartime(good.&, hash, digest.&), msg: f"{bits}");
+            check(not pss_matches_vartime(good.&, hash, other.&));
+
+            // The salt has another length, although everything else fits it
+            const salts: [4]usize = [0, 20, digest.len - 1, digest.len + 1];
+            for salt_len <- salts {
+                const block = pss_encode(bits, hash, digest.&, salt_len);
+                check(not pss_matches_vartime(block.&, hash, digest.&), msg: f"{salt_len}");
+            }
+            const separator = pss_encode(bits, hash, digest.&, digest.len, separator: 0x02);
+            check(not pss_matches_vartime(separator.&, hash, digest.&));
+            const trailer = pss_encode(bits, hash, digest.&, digest.len, trailer: 0xcc);
+            check(not pss_matches_vartime(trailer.&, hash, digest.&));
+
+            // Any changed byte, and the highest bit, which is never a part of the encoding
+            var at: usize = 0;
+            for at < good.len {
+                var changed = good;
+                changed.bytes[at] ^= 1;
+                check(not pss_matches_vartime(changed.&, hash, digest.&), msg: f"{bits} {at}");
+                at += 5;
+            }
+            var highest = good;
+            highest.bytes[0] ^= 0x80;
+            check(not pss_matches_vartime(highest.&, hash, digest.&));
+        }
+    }
+}

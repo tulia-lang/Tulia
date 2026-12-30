@@ -1,0 +1,215 @@
+/// @file std/crypto/rsa_verify.tul
+/// @brief Verification of RSA signatures (RFC 8017): PKCS#1 v1.5 and PSS.
+///
+/// Only public data goes through this file, so it uses the variable-time arithmetic of
+/// montgomery.tul. There is no RSA signing.
+
+/// The most bytes of a modulus: 8192 bits.
+const RSA_MAX_BYTES: usize = 1024;
+
+/// What stands before the digest in a PKCS#1 v1.5 block (RFC 8017, 9.2, note 1): the DER encoding
+/// of `DigestInfo` with the identifier of the hash function and NULL parameters.
+const RSA_SHA256_PREFIX: [19]u8 = [
+    0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01,
+    0x65, 0x03, 0x04, 0x02, 0x01, 0x05, 0x00, 0x04, 0x20,
+];
+const RSA_SHA384_PREFIX: [19]u8 = [
+    0x30, 0x41, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01,
+    0x65, 0x03, 0x04, 0x02, 0x02, 0x05, 0x00, 0x04, 0x30,
+];
+const RSA_SHA512_PREFIX: [19]u8 = [
+    0x30, 0x51, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01,
+    0x65, 0x03, 0x04, 0x02, 0x03, 0x05, 0x00, 0x04, 0x40,
+];
+
+/// The padded message that a signature stands for: `signature^exponent mod modulus`.
+struct RsaBlock {
+    /// Big-endian, in the first `len` bytes.
+    bytes: [1024]u8;
+    /// As many bytes as the modulus.
+    len: usize;
+    /// Bits of the modulus.
+    bits: usize;
+}
+
+/// Checks the public key and the range of the signature, then raises it to the public exponent.
+fun rsa_open_vartime(modulus: []u8, exponent: u64, signature: []u8) -> Result![RsaBlock, CryptoError] {
+    const len = modulus.len();
+    if len < 256 or len > RSA_MAX_BYTES {
+        return Result.Err(CryptoError.InvalidLength);
+    }
+    // A 256-byte modulus without leading zero bits has 2048 bits. A longer one may have some.
+    if modulus[0] == 0 or (len == 256 and modulus[0] < 0x80) or (modulus[len - 1] & 1) == 0 {
+        return Result.Err(CryptoError.InvalidEncoding);
+    }
+    if exponent < 3 or exponent >= (1 << 31) or (exponent & 1) == 0 {
+        return Result.Err(CryptoError.InvalidEncoding);
+    }
+    if signature.len() != len {
+        return Result.Err(CryptoError.InvalidLength);
+    }
+    var bits = len * 8;
+    var highest = modulus[0];
+    for highest < 0x80 {
+        highest <<= 1;
+        bits -= 1;
+    }
+
+    const k = (len + 7) / 8;
+    var n: [128]u64 = [0; 128];
+    var value: [128]u64 = [0; 128];
+    words_from_be_vartime(n[0..k], modulus);
+    words_from_be_vartime(value[0..k], signature);
+    if not words_less_vartime(value[0..k], n[0..k]) {
+        return Result.Err(CryptoError.InvalidEncoding);
+    }
+
+    const n0 = mont_inverse_vartime(n[0]);
+    var one: [128]u64 = [0; 128];
+    var square: [128]u64 = [0; 128];
+    var base: [128]u64 = [0; 128];
+    mont_setup_vartime(one[0..k], square[0..k], n[0..k], n0);
+    mont_mul_vartime(base[0..k], value[0..k], square[0..k], n[0..k], n0);
+    const exponent_words: [1]u64 = [exponent];
+    mont_pow_vartime(value[0..k], base[0..k], exponent_words[..], n[0..k], n0);
+    // A product with the plain number 1 leaves Montgomery form.
+    for i <- 0..k {
+        one[i] = 0;
+    }
+    one[0] = 1;
+    mont_mul_vartime(base[0..k], value[0..k], one[0..k], n[0..k], n0);
+
+    var block = RsaBlock.{ bytes: [0; 1024], len: len, bits: bits };
+    words_to_be_vartime(block.bytes[0..len], base[0..k]);
+    return Result.Ok(block);
+}
+
+/// Verifies an RSA PKCS#1 v1.5 `signature` on `msg` (RSASSA-PKCS1-v1_5, RFC 8017, 8.2.2).
+///
+/// - `modulus` is big-endian without leading zero bytes: odd, 2048 to 8192 bits.
+/// - `exponent` is odd, at least 3 and below 2^31.
+/// - `signature` is as long as `modulus` and stands for a smaller number.
+///
+/// Returns `InvalidLength` or `InvalidEncoding` for a key or a signature that breaks these rules,
+/// and `AuthenticationFailed` for a signature that does not belong to `msg`.
+pub fun rsa_pkcs1_verify(
+    modulus: []u8,
+    exponent: u64,
+    hash: SignatureHash,
+    msg: []u8,
+    signature: []u8
+) -> Result![(), CryptoError] {
+    const block = rsa_open_vartime(modulus, exponent, signature)?;
+    const digest = signature_digest(hash, msg);
+    const prefix = match hash {
+        SignatureHash.Sha256 => RSA_SHA256_PREFIX,
+        SignatureHash.Sha384 => RSA_SHA384_PREFIX,
+        SignatureHash.Sha512 => RSA_SHA512_PREFIX,
+    };
+
+    // Build the only valid block, 00 01 FF ... FF 00 prefix digest, and compare all of it. Code
+    // that searches the opened block for the digest instead can be made to skip bytes that an
+    // attacker chose, which forges signatures for exponent 3 (CVE-2006-4339).
+    var expected: [1024]u8 = [0xff; 1024];
+    const digest_at = block.len - digest.len;
+    const prefix_at = digest_at - prefix.len();
+    expected[0] = 0x00;
+    expected[1] = 0x01;
+    expected[prefix_at - 1] = 0x00;
+    for i <- 0..prefix.len() {
+        expected[prefix_at + i] = prefix[i];
+    }
+    for i <- 0..digest.len {
+        expected[digest_at + i] = digest.bytes[i];
+    }
+    if not ct_eq(block.bytes[0..block.len], expected[0..block.len]) {
+        return Result.Err(CryptoError.AuthenticationFailed);
+    }
+    return Result.Ok(());
+}
+
+/// Verifies an RSA-PSS `signature` on `msg` (RSASSA-PSS, RFC 8017, 8.1.2).
+///
+/// `hash` is used for the message and for the mask (MGF1), and the salt is as long as its result,
+/// as TLS 1.3 requires. Signatures with other settings are refused. What `modulus`, `exponent` and
+/// `signature` must be, and the errors, are the same as for `rsa_pkcs1_verify`.
+pub fun rsa_pss_verify(
+    modulus: []u8,
+    exponent: u64,
+    hash: SignatureHash,
+    msg: []u8,
+    signature: []u8
+) -> Result![(), CryptoError] {
+    const block = rsa_open_vartime(modulus, exponent, signature)?;
+    const digest = signature_digest(hash, msg);
+    if not pss_matches_vartime(block.&, hash, digest.&) {
+        return Result.Err(CryptoError.AuthenticationFailed);
+    }
+    return Result.Ok(());
+}
+
+/// Tells whether `block` is a PSS encoding of `digest` (EMSA-PSS-VERIFY, RFC 8017, 9.1.2):
+/// masked data (zeros, 01, salt), the hash of digest and salt, and the byte BC.
+fun pss_matches_vartime(block: *RsaBlock, hash: SignatureHash, digest: *SignatureDigest) -> bool {
+    const hash_len = digest.len;
+    // The encoding has one bit less than the modulus. When that makes it a byte shorter, the
+    // first byte of the block does not belong to it and is zero.
+    const encoded_bits = block.bits - 1;
+    const encoded_len = (encoded_bits + 7) / 8;
+    if encoded_len < block.len and block.bytes[0] != 0 {
+        return false;
+    }
+    const encoded = block.bytes[block.len - encoded_len..block.len];
+    if encoded[encoded_len - 1] != 0xbc {
+        return false;
+    }
+
+    const data_len = encoded_len - hash_len - 1;
+    const masked = encoded[0..data_len];
+    const salted_hash = encoded[data_len..data_len + hash_len];
+    // 0 to 7 bits at the top are unused. They are zero, and the mask does not cover them.
+    const used_bits: u8 = (0xff as u8) >> ((encoded_len * 8 - encoded_bits) as u8);
+    if (masked[0] & ~used_bits) != 0 {
+        return false;
+    }
+
+    // MGF1: the mask is hash(seed, 0), hash(seed, 1), ... with a big-endian counter of 4 bytes.
+    var data: [1024]u8 = [0; 1024];
+    var seed: [68]u8 = [0; 68];
+    for i <- 0..hash_len {
+        seed[i] = salted_hash[i];
+    }
+    var counter: u32 = 0;
+    var at: usize = 0;
+    for at < data_len {
+        store_be_u32(seed[..], hash_len, counter);
+        const mask = signature_digest(hash, seed[0..hash_len + 4]);
+        for i <- 0..hash_len {
+            if at < data_len {
+                data[at] = masked[at] ^ mask.bytes[i];
+                at += 1;
+            }
+        }
+        counter += 1;
+    }
+    data[0] &= used_bits;
+
+    const salt_at = data_len - hash_len;
+    for i <- 0..salt_at - 1 {
+        if data[i] != 0 {
+            return false;
+        }
+    }
+    if data[salt_at - 1] != 0x01 {
+        return false;
+    }
+
+    // The hash covers 8 zero bytes, the digest of the message, and the salt.
+    var salted: [136]u8 = [0; 136];
+    for i <- 0..hash_len {
+        salted[8 + i] = digest.bytes[i];
+        salted[8 + hash_len + i] = data[salt_at + i];
+    }
+    const expected = signature_digest(hash, salted[0..8 + 2 * hash_len]);
+    return ct_eq(expected.bytes[0..hash_len], salted_hash);
+}
