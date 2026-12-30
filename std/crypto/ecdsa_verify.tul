@@ -1,0 +1,424 @@
+/// @file std/crypto/ecdsa_verify.tul
+/// @brief Verification of ECDSA signatures (FIPS 186-5, 6.4.2) on the curves P-256 and P-384.
+///
+/// Only public data goes through this file, so it uses the variable-time arithmetic of
+/// montgomery.tul. There is no ECDSA signing.
+
+/// A number modulo the prime or the order of a curve, least significant word first.
+/// P-256 uses the first 4 words, P-384 all 6.
+struct EcNumber {
+    words: [6]u64;
+}
+
+/// An odd modulus of `len` words with what Montgomery multiplication needs beside it.
+struct EcModulus {
+    len: usize;
+    n: EcNumber;
+    n0: u64;
+    /// 1 in Montgomery form.
+    one: EcNumber;
+    /// Brings a number into Montgomery form.
+    square: EcNumber;
+}
+
+fun EcModulus.prepare(n: [6]u64, len: usize) -> EcModulus {
+    var out = EcModulus.{
+        len: len,
+        n: EcNumber.{ words: n },
+        n0: mont_inverse_vartime(n[0]),
+        one: EcNumber.{ words: [0; 6] },
+        square: EcNumber.{ words: [0; 6] },
+    };
+    mont_setup_vartime(out.one.words[0..len], out.square.words[0..len], n[0..len], out.n0);
+    return out;
+}
+
+fun EcModulus.mul(self: *Self, a: EcNumber, b: EcNumber) -> EcNumber {
+    const k = self.len;
+    var out = EcNumber.{ words: [0; 6] };
+    mont_mul_vartime(out.words[0..k], a.words[0..k], b.words[0..k], self.n.words[0..k], self.n0);
+    return out;
+}
+
+fun EcModulus.add(self: *Self, a: EcNumber, b: EcNumber) -> EcNumber {
+    const k = self.len;
+    var out = a;
+    mod_add_vartime(out.words[0..k], b.words[0..k], self.n.words[0..k]);
+    return out;
+}
+
+fun EcModulus.sub(self: *Self, a: EcNumber, b: EcNumber) -> EcNumber {
+    const k = self.len;
+    var out = a;
+    mod_sub_vartime(out.words[0..k], b.words[0..k], self.n.words[0..k]);
+    return out;
+}
+
+/// Returns `3 * a`.
+fun EcModulus.triple(self: *Self, a: EcNumber) -> EcNumber {
+    return self.add(self.add(a, a), a);
+}
+
+/// Brings a number below the modulus into Montgomery form.
+fun EcModulus.enter(self: *Self, a: EcNumber) -> EcNumber {
+    return self.mul(a, self.square);
+}
+
+/// Brings a number out of Montgomery form.
+fun EcModulus.leave(self: *Self, a: EcNumber) -> EcNumber {
+    var plain_one = EcNumber.{ words: [0; 6] };
+    plain_one.words[0] = 1;
+    return self.mul(a, plain_one);
+}
+
+/// Returns `1 / a` for `a` above zero, both in Montgomery form. The modulus is a prime, so this is
+/// `a^(n - 2)` (Fermat's little theorem).
+fun EcModulus.invert(self: *Self, a: EcNumber) -> EcNumber {
+    const k = self.len;
+    var exponent = self.n;
+    const two: [6]u64 = [2, 0, 0, 0, 0, 0];
+    _ = words_sub_vartime(exponent.words[0..k], two[0..k]);
+    var out = EcNumber.{ words: [0; 6] };
+    mont_pow_vartime(
+        out.words[0..k],
+        a.words[0..k],
+        exponent.words[0..k],
+        self.n.words[0..k],
+        self.n0
+    );
+    return out;
+}
+
+/// Tells whether `a` is below the modulus.
+fun EcModulus.holds(self: *Self, a: EcNumber) -> bool {
+    return words_less_vartime(a.words[..], self.n.words[..]);
+}
+
+/// Reduces a number below twice the modulus.
+fun EcModulus.reduce_once(self: *Self, a: EcNumber) -> EcNumber {
+    var out = a;
+    if not self.holds(a) {
+        _ = words_sub_vartime(out.words[..], self.n.words[..]);
+    }
+    return out;
+}
+
+/// The curve `y^2 = x^3 - 3x + b` over the numbers modulo `field`. Its base point has the prime
+/// `order`, and every point of the curve is a multiple of the base point.
+struct EcCurve {
+    field: EcModulus;
+    order: EcModulus;
+    /// In Montgomery form.
+    b: EcNumber;
+    base: EcPoint;
+}
+
+/// The point `(x / z, y / z)`, or the point at infinity when `z` is zero. All three are in
+/// Montgomery form.
+struct EcPoint {
+    x: EcNumber;
+    y: EcNumber;
+    z: EcNumber;
+}
+
+/// Builds a curve from the numbers of its standard, least significant word first.
+fun ec_curve(
+    len: usize,
+    p: [6]u64,
+    n: [6]u64,
+    b: [6]u64,
+    base_x: [6]u64,
+    base_y: [6]u64
+) -> EcCurve {
+    const field = EcModulus.prepare(p, len);
+    return EcCurve.{
+        field: field,
+        order: EcModulus.prepare(n, len),
+        b: field.enter(EcNumber.{ words: b }),
+        base: EcPoint.{
+            x: field.enter(EcNumber.{ words: base_x }),
+            y: field.enter(EcNumber.{ words: base_y }),
+            z: field.one,
+        },
+    };
+}
+
+/// P-256 (SP 800-186, 3.2.1.3).
+fun ec_p256() -> EcCurve {
+    return ec_curve(
+        4,
+        [0xffffffffffffffff, 0x00000000ffffffff, 0x0000000000000000, 0xffffffff00000001, 0, 0],
+        [0xf3b9cac2fc632551, 0xbce6faada7179e84, 0xffffffffffffffff, 0xffffffff00000000, 0, 0],
+        [0x3bce3c3e27d2604b, 0x651d06b0cc53b0f6, 0xb3ebbd55769886bc, 0x5ac635d8aa3a93e7, 0, 0],
+        [0xf4a13945d898c296, 0x77037d812deb33a0, 0xf8bce6e563a440f2, 0x6b17d1f2e12c4247, 0, 0],
+        [0xcbb6406837bf51f5, 0x2bce33576b315ece, 0x8ee7eb4a7c0f9e16, 0x4fe342e2fe1a7f9b, 0, 0]
+    );
+}
+
+/// P-384 (SP 800-186, 3.2.1.4).
+fun ec_p384() -> EcCurve {
+    return ec_curve(
+        6,
+        [
+            0x00000000ffffffff, 0xffffffff00000000, 0xfffffffffffffffe,
+            0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff,
+        ],
+        [
+            0xecec196accc52973, 0x581a0db248b0a77a, 0xc7634d81f4372ddf,
+            0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff,
+        ],
+        [
+            0x2a85c8edd3ec2aef, 0xc656398d8a2ed19d, 0x0314088f5013875a,
+            0x181d9c6efe814112, 0x988e056be3f82d19, 0xb3312fa7e23ee7e4,
+        ],
+        [
+            0x3a545e3872760ab7, 0x5502f25dbf55296c, 0x59f741e082542a38,
+            0x6e1d3b628ba79b98, 0x8eb1c71ef320ad74, 0xaa87ca22be8b0537,
+        ],
+        [
+            0x7a431d7c90ea0e5f, 0x0a60b1ce1d7e819d, 0xe9da3113b5f0b8c0,
+            0xf8f41dbd289a147c, 0x5d9e98bf9292dc29, 0x3617de4a96262c6f,
+        ]
+    );
+}
+
+/// The point at infinity, which is the zero of point addition.
+fun EcCurve.infinity(self: *Self) -> EcPoint {
+    const zero = EcNumber.{ words: [0; 6] };
+    return EcPoint.{ x: zero, y: self.field.one, z: zero };
+}
+
+/// Adds two points of the curve with the complete formula of Renes, Costello and Batina
+/// ("Complete addition formulas for prime order elliptic curves", 2016, algorithm 4). It is right
+/// for every pair: equal points, opposite points, and the point at infinity need no special case,
+/// so none can be forgotten.
+fun EcCurve.add(self: *Self, p: EcPoint, q: EcPoint) -> EcPoint {
+    const f = self.field.&;
+    const xx = f.mul(p.x, q.x);
+    const yy = f.mul(p.y, q.y);
+    const zz = f.mul(p.z, q.z);
+    // The mixed sums, such as p.x * q.y + p.y * q.x, with one multiplication each
+    const xy = f.sub(f.mul(f.add(p.x, p.y), f.add(q.x, q.y)), f.add(xx, yy));
+    const yz = f.sub(f.mul(f.add(p.y, p.z), f.add(q.y, q.z)), f.add(yy, zz));
+    const xz = f.sub(f.mul(f.add(p.x, p.z), f.add(q.x, q.z)), f.add(xx, zz));
+
+    const zz3 = f.triple(zz);
+    const d = f.triple(f.sub(xz, f.mul(self.b, zz)));
+    const e = f.triple(f.sub(f.sub(f.mul(self.b, xz), zz3), xx));
+    const g = f.sub(f.triple(xx), zz3);
+    const plus = f.add(yy, d);
+    const minus = f.sub(yy, d);
+    return EcPoint.{
+        x: f.sub(f.mul(xy, plus), f.mul(yz, e)),
+        y: f.add(f.mul(plus, minus), f.mul(g, e)),
+        z: f.add(f.mul(yz, minus), f.mul(xy, g)),
+    };
+}
+
+/// Returns `2 * p` with 10 multiplications instead of the 14 of `add` (Bernstein and Lange,
+/// Explicit-Formulas Database, "dbl-2007-bl-2" for projective coordinates and a = -3).
+/// Its only special case is the point at infinity: the order of the curve is odd, so no point
+/// has y = 0.
+fun EcCurve.double_vartime(self: *Self, p: EcPoint) -> EcPoint {
+    if words_is_zero_vartime(p.z.words[..]) {
+        return p;
+    }
+    const f = self.field.&;
+    const w = f.triple(f.mul(f.sub(p.x, p.z), f.add(p.x, p.z)));
+    const yz = f.mul(p.y, p.z);
+    const s = f.add(yz, yz);
+    const r = f.mul(p.y, s);
+    const xr = f.mul(p.x, r);
+    const b = f.add(xr, xr);
+    const h = f.sub(f.mul(w, w), f.add(b, b));
+    const rr = f.mul(r, r);
+    return EcPoint.{
+        x: f.mul(h, s),
+        y: f.sub(f.mul(w, f.sub(b, h)), f.add(rr, rr)),
+        z: f.mul(f.mul(s, s), s),
+    };
+}
+
+/// Returns `0 * p` to `15 * p`.
+fun EcCurve.multiples(self: *Self, p: EcPoint) -> [16]EcPoint {
+    var out: [16]EcPoint = [self.infinity(); 16];
+    for i <- 1..16 {
+        out[i] = self.add(out[i - 1], p);
+    }
+    return out;
+}
+
+/// Returns `u * base + v * q`. `u` and `v` are ordinary numbers.
+///
+/// Both products share their doublings (Shamir's trick). From the highest digit of 4 bits down,
+/// the sum is doubled four times, and then the multiples that the two digits name are added.
+fun EcCurve.double_mul_vartime(self: *Self, u: EcNumber, v: EcNumber, q: EcPoint) -> EcPoint {
+    const of_base = self.multiples(self.base);
+    const of_q = self.multiples(q);
+    var sum = self.infinity();
+    var digit = self.field.len * 16;
+    for digit > 0 {
+        digit -= 1;
+        for _ <- 0..4 {
+            sum = self.double_vartime(sum);
+        }
+        const shift = ((digit % 16) * 4) as u64;
+        const in_u = ((u.words[digit / 16] >> shift) & 15) as usize;
+        const in_v = ((v.words[digit / 16] >> shift) & 15) as usize;
+        if in_u != 0 {
+            sum = self.add(sum, of_base[in_u]);
+        }
+        if in_v != 0 {
+            sum = self.add(sum, of_q[in_v]);
+        }
+    }
+    return sum;
+}
+
+/// Reads an uncompressed public key, `04 x y`. Both numbers are below the prime and the point is on
+/// the curve. The point at infinity has no such encoding, and there are no points of a small order,
+/// since the order of the curve is a prime.
+fun EcCurve.read_point_vartime(self: *Self, bytes: []u8) -> Result![EcPoint, CryptoError] {
+    const size = self.field.len * 8;
+    if bytes.len() != 1 + 2 * size {
+        return Result.Err(CryptoError.InvalidLength);
+    }
+    var x = EcNumber.{ words: [0; 6] };
+    var y = EcNumber.{ words: [0; 6] };
+    words_from_be_vartime(x.words[..], bytes[1..1 + size]);
+    words_from_be_vartime(y.words[..], bytes[1 + size..1 + 2 * size]);
+    if bytes[0] != 0x04 or not self.field.holds(x) or not self.field.holds(y) {
+        return Result.Err(CryptoError.InvalidEncoding);
+    }
+    const f = self.field.&;
+    x = f.enter(x);
+    y = f.enter(y);
+    // y^2 = (x^2 - 3) * x + b
+    const right = f.add(f.mul(f.sub(f.mul(x, x), f.triple(f.one)), x), self.b);
+    const difference = f.sub(f.mul(y, y), right);
+    if not words_is_zero_vartime(difference.words[..]) {
+        return Result.Err(CryptoError.InvalidEncoding);
+    }
+    return Result.Ok(EcPoint.{ x: x, y: y, z: f.one });
+}
+
+/// Reads the DER `INTEGER` at `at.*`, which is above zero and below `order`, and moves `at` behind
+/// it. Returns `None` for anything else, also for a number with needless leading zeros.
+fun der_read_scalar(der: []u8, at: *mut usize, order: *EcModulus) -> Option![EcNumber] {
+    const start = at.*;
+    if der.len() - start < 2 or der[start] != 0x02 {
+        return Option.None;
+    }
+    // At most 49 bytes are valid, so a length in more than one byte (80 and above) is not.
+    const len = der[start + 1] as usize;
+    const first = start + 2;
+    if len == 0 or len > order.len * 8 + 1 or der.len() - first < len {
+        return Option.None;
+    }
+    // The highest bit is the sign. A zero byte stands before a number that has this bit, only there.
+    if der[first] >= 0x80 or (der[first] == 0 and (len == 1 or der[first + 1] < 0x80)) {
+        return Option.None;
+    }
+    const digits = if der[first] == 0 { yield der[first + 1..first + len]; }
+        else { yield der[first..first + len]; };
+    if digits.len() > order.len * 8 {
+        return Option.None;
+    }
+    var out = EcNumber.{ words: [0; 6] };
+    words_from_be_vartime(out.words[..], digits);
+    if not order.holds(out) {
+        return Option.None;
+    }
+    at.* = first + len;
+    return Option.Some(out);
+}
+
+/// Reads `SEQUENCE { INTEGER r, INTEGER s }` in strict DER, with nothing behind it and both numbers
+/// from 1 to `order - 1`. Without the lower bound, a signature of zeros would fit every message
+/// (CVE-2022-21449).
+fun der_read_signature(der: []u8, order: *EcModulus) -> Option![(EcNumber, EcNumber)] {
+    // Two numbers of up to 51 bytes with their headers fit into a length of one byte.
+    if der.len() < 2 or der[0] != 0x30 or der[1] >= 0x80 or der[1] as usize != der.len() - 2 {
+        return Option.None;
+    }
+    var at: usize = 2;
+    const r = der_read_scalar(der, at.&mut, order)?;
+    const s = der_read_scalar(der, at.&mut, order)?;
+    if at != der.len() {
+        return Option.None;
+    }
+    return Option.Some((r, s));
+}
+
+/// Verifies a signature on either curve.
+fun ecdsa_verify_vartime(
+    curve: *EcCurve,
+    public_key: []u8,
+    hash: SignatureHash,
+    msg: []u8,
+    signature: []u8
+) -> Result![(), CryptoError] {
+    const q = curve.read_point_vartime(public_key)?;
+    const order = curve.order.&;
+    const (r, s) = der_read_signature(signature, order).ok_or(CryptoError.InvalidEncoding)?;
+
+    // The leftmost bytes of the digest, as many as the order has. The highest bit of the order is
+    // set, so one subtraction reduces them.
+    const digest = signature_digest(hash, msg);
+    const size = order.len * 8;
+    const used = if digest.len < size { yield digest.len; } else { yield size; };
+    var z = EcNumber.{ words: [0; 6] };
+    words_from_be_vartime(z.words[..], digest.bytes[0..used]);
+    z = order.reduce_once(z);
+
+    // u = z / s and v = r / s. A product of a plain number and one in Montgomery form is plain.
+    const inverse = order.invert(order.enter(s));
+    const u = order.mul(z, inverse);
+    const v = order.mul(r, inverse);
+    const point = curve.double_mul_vartime(u, v, q);
+    if words_is_zero_vartime(point.z.words[..]) {
+        return Result.Err(CryptoError.AuthenticationFailed);
+    }
+
+    // The signature is valid when x mod order is r. The prime is below twice the order.
+    const field = curve.field.&;
+    const x = order.reduce_once(field.leave(field.mul(point.x, field.invert(point.z))));
+    if x.words != r.words {
+        return Result.Err(CryptoError.AuthenticationFailed);
+    }
+    return Result.Ok(());
+}
+
+/// Verifies an ECDSA `signature` on `msg` with a public key on the curve P-256.
+///
+/// - `public_key` is an uncompressed point of 65 bytes: `04`, x, y.
+/// - `signature` is the strict DER encoding of `SEQUENCE { INTEGER r, INTEGER s }`, as in
+///   certificates and in TLS.
+/// - `hash` may be any of the three; of a digest longer than 32 bytes the first 32 count.
+///
+/// Returns `InvalidLength` or `InvalidEncoding` for a key that is not such a point of the curve,
+/// `InvalidEncoding` for a signature that is not such an encoding or has a number out of range, and
+/// `AuthenticationFailed` for a signature that does not belong to `msg`.
+pub fun ecdsa_p256_verify(
+    public_key: []u8,
+    hash: SignatureHash,
+    msg: []u8,
+    signature: []u8
+) -> Result![(), CryptoError] {
+    const curve = ec_p256();
+    return ecdsa_verify_vartime(curve.&, public_key, hash, msg, signature);
+}
+
+/// Verifies an ECDSA `signature` on `msg` with a public key on the curve P-384.
+///
+/// `public_key` is an uncompressed point of 97 bytes, and of a digest the first 48 bytes count.
+/// Everything else is the same as for `ecdsa_p256_verify`.
+pub fun ecdsa_p384_verify(
+    public_key: []u8,
+    hash: SignatureHash,
+    msg: []u8,
+    signature: []u8
+) -> Result![(), CryptoError] {
+    const curve = ec_p384();
+    return ecdsa_verify_vartime(curve.&, public_key, hash, msg, signature);
+}
