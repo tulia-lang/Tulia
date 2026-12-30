@@ -1,0 +1,37 @@
+/// @file std/crypto/signature_hash.tul
+/// @brief The hash functions that RSA and ECDSA signatures are made with.
+
+/// The hash function of an RSA or ECDSA signature.
+pub enum SignatureHash {
+    /// SHA-256, 32 bytes.
+    Sha256,
+    /// SHA-384, 48 bytes.
+    Sha384,
+    /// SHA-512, 64 bytes.
+    Sha512,
+}
+
+/// The result of any `SignatureHash`: the first `len` bytes of `bytes`.
+struct SignatureDigest {
+    bytes: [64]u8;
+    len: usize;
+}
+
+/// Hashes `data` with `hash`.
+fun signature_digest(hash: SignatureHash, data: []u8) -> SignatureDigest {
+    var out = SignatureDigest.{ bytes: [0; 64], len: 0 };
+    match hash {
+        SignatureHash.Sha256 => { out.fill(sha256(data)[..]); }
+        SignatureHash.Sha384 => { out.fill(sha384(data)[..]); }
+        SignatureHash.Sha512 => { out.fill(sha512(data)[..]); }
+    }
+    return out;
+}
+
+/// Makes `digest` the content.
+fun SignatureDigest.fill(self: *mut Self, digest: []u8) {
+    for i <- 0..digest.len() {
+        self.bytes[i] = digest[i];
+    }
+    self.len = digest.len();
+}

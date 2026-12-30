@@ -1,0 +1,137 @@
+/// @file std/crypto/montgomery_test.tul
+/// @brief The arithmetic modulo large odd numbers, compared with `bigint`.
+
+import std.random;
+
+fun mont_big(words: []u64) -> bigint {
+    var out = 0 as bigint;
+    var i = words.len();
+    for i > 0 {
+        i -= 1;
+        out = (out << 64) + (words[i] as bigint);
+    }
+    return out;
+}
+
+/// Compares every operation on `a` and `b` modulo `n` with `bigint`.
+fun mont_compare(a: []u64, b: []u64, n: []u64) {
+    const k = n.len();
+    const big_a = mont_big(a);
+    const big_b = mont_big(b);
+    const big_n = mont_big(n);
+    const radix = (1 as bigint) << ((64 * k) as bigint);
+    var out: [128]u64 = [0; 128];
+
+    const set = fun(to: []mut u64, from: []u64) {
+        for i <- 0..from.len() {
+            to[i] = from[i];
+        }
+    };
+    set(out[0..k], a);
+    mod_add_vartime(out[0..k], b, n);
+    check(mont_big(out[0..k]) == (big_a + big_b) % big_n);
+    set(out[0..k], a);
+    mod_sub_vartime(out[0..k], b, n);
+    check(mont_big(out[0..k]) == (big_a + big_n - big_b) % big_n);
+    set(out[0..k], a);
+    mod_double_vartime(out[0..k], n);
+    check(mont_big(out[0..k]) == (big_a * 2) % big_n);
+    check(words_less_vartime(a, b) == (big_a < big_b));
+
+    const n0 = mont_inverse_vartime(n[0]);
+    check(n0.wrapping_mul(n[0]) == 0xffffffffffffffff);
+    var one: [128]u64 = [0; 128];
+    var square: [128]u64 = [0; 128];
+    mont_setup_vartime(one[0..k], square[0..k], n, n0);
+    check(mont_big(one[0..k]) == radix % big_n);
+    check(mont_big(square[0..k]) == (radix * radix) % big_n);
+
+    // out * R = a * b, which says that out is a * b / R
+    mont_mul_vartime(out[0..k], a, b, n, n0);
+    check(mont_big(out[0..k]) < big_n);
+    check((mont_big(out[0..k]) * radix) % big_n == (big_a * big_b) % big_n);
+
+    // a^13, into Montgomery form and out of it again
+    var base: [128]u64 = [0; 128];
+    mont_mul_vartime(base[0..k], a, square[0..k], n, n0);
+    const exponent: [2]u64 = [13, 0];
+    mont_pow_vartime(out[0..k], base[0..k], exponent[..], n, n0);
+    set(base[0..k], out[0..k]);
+    for i <- 0..k {
+        one[i] = 0;
+    }
+    one[0] = 1;
+    mont_mul_vartime(out[0..k], base[0..k], one[0..k], n, n0);
+    var power = 1 as bigint;
+    for _ <- 0..13 {
+        power = (power * big_a) % big_n;
+    }
+    check(mont_big(out[0..k]) == power);
+}
+
+/// Fills `out` with a random number below `n`, whose highest word is not zero.
+fun mont_random_below(r: *mut random.Random, out: []mut u64, n: []u64) {
+    for i <- 0..out.len() {
+        out[i] = r.u64();
+    }
+    out[out.len() - 1] %= n[n.len() - 1];
+}
+
+@[test]
+fun montgomery_agrees_with_bigint_on_random_numbers() {
+    var r = random.Random.seeded(33);
+    const sizes: [7]usize = [1, 2, 4, 6, 32, 33, 128];
+    for k <- sizes {
+        for round <- 0..4 {
+            var n: [128]u64 = [0; 128];
+            var a: [128]u64 = [0; 128];
+            var b: [128]u64 = [0; 128];
+            for i <- 0..k {
+                n[i] = r.u64();
+            }
+            n[0] |= 1;
+            // Moduli of every length in bits, also such that fill the highest word
+            n[k - 1] = (n[k - 1] | (1 << 63)) >> ((round * 20) as u64);
+            n[0] |= 1;
+            mont_random_below(r.&mut, a[0..k], n[0..k]);
+            mont_random_below(r.&mut, b[0..k], n[0..k]);
+            mont_compare(a[0..k], b[0..k], n[0..k]);
+        }
+    }
+}
+
+@[test]
+fun montgomery_agrees_with_bigint_at_the_limits() {
+    const sizes: [4]usize = [4, 6, 32, 128];
+    for k <- sizes {
+        // The largest modulus of k words, and the smallest one that needs them all
+        var largest: [128]u64 = [0xffffffffffffffff; 128];
+        var smallest: [128]u64 = [0; 128];
+        smallest[0] = 1;
+        smallest[k - 1] = 1;
+        for pick <- 0..2 {
+            const n = if pick == 0 { yield largest; } else { yield smallest; };
+            var zero: [128]u64 = [0; 128];
+            var one: [128]u64 = [0; 128];
+            one[0] = 1;
+            var last = n;
+            last[0] -= 1;
+            mont_compare(zero[0..k], zero[0..k], n[0..k]);
+            mont_compare(zero[0..k], last[0..k], n[0..k]);
+            mont_compare(one[0..k], last[0..k], n[0..k]);
+            mont_compare(last[0..k], one[0..k], n[0..k]);
+            mont_compare(last[0..k], last[0..k], n[0..k]);
+        }
+    }
+}
+
+@[test]
+fun words_and_bytes_convert_both_ways() {
+    const bytes: [10]u8 = [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a];
+    var words: [3]u64 = [7; 3];
+    words_from_be_vartime(words[..], bytes[..]);
+    check(words == [0x030405060708090a, 0x0102, 0]);
+    var out: [12]u8 = [0xee; 12];
+    words_to_be_vartime(out[..], words[..]);
+    check(out == [0, 0, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a]);
+}

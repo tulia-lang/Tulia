@@ -110,6 +110,9 @@ if(TULIA_ENABLE_TESTING)
     set_tests_properties(fuzz.rejected_coverage PROPERTIES TIMEOUT 60 LABELS random)
 endif()
 
+# A fuzz target is built again when the part of std that it tests changes.
+file(GLOB_RECURSE TULIA_STD_SOURCES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/std/*.tul")
+
 # tulia_add_network_fuzz_target(<name> <source_tul> <corpus_dir>)
 #
 # Compiles a `.tul` parser fuzz target with `--fuzz-entry=fuzz_target` into an object file and
@@ -123,9 +126,9 @@ function(tulia_add_network_fuzz_target name source_tul corpus_dir)
     add_custom_command(
         OUTPUT "${obj_file}"
         COMMAND
-            $<TARGET_FILE:tulia> build --emit=obj --asan -O1 --fuzz-entry=fuzz_target --std-path
-            "${PROJECT_SOURCE_DIR}/std" "${source_tul}" -o "${obj_file}"
-        DEPENDS tulia "${source_tul}"
+            $<TARGET_FILE:tulia> build --alone --emit=obj --asan -O1 --fuzz-entry=fuzz_target
+            --std-path "${PROJECT_SOURCE_DIR}/std" "${source_tul}" -o "${obj_file}"
+        DEPENDS tulia "${source_tul}" ${TULIA_STD_SOURCES}
         COMMENT "Building .tul fuzz target ${name}"
         VERBATIM
     )
@@ -151,4 +154,10 @@ tulia_add_network_fuzz_target(
     socket_addr
     "${CMAKE_CURRENT_SOURCE_DIR}/network/socket_addr.tul"
     "${CMAKE_CURRENT_SOURCE_DIR}/corpus/network/socket_addr"
+)
+
+tulia_add_network_fuzz_target(
+    crypto_ecdsa_verify
+    "${CMAKE_CURRENT_SOURCE_DIR}/network/crypto_ecdsa_verify.tul"
+    "${CMAKE_CURRENT_SOURCE_DIR}/corpus/network/crypto_ecdsa_verify"
 )

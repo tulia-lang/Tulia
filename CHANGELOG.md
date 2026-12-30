@@ -8,7 +8,7 @@ The compiler, language, and standard library share a single version number. Befo
 
 ### New
 
-- Nothing yet.
+- **Public signatures in `std.crypto`**: `rsa_pkcs1_verify` and `rsa_pss_verify` (2048 to 8192 bits), `ecdsa_p256_verify` and `ecdsa_p384_verify`, each with SHA-256, SHA-384, or SHA-512. They only verify; there is no RSA or ECDSA signing.
 
 ### Changed
 

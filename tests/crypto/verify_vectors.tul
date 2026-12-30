@@ -1,0 +1,124 @@
+/// Checks the RSA and ECDSA verification of `std.crypto` against files of signatures.
+///
+/// Usage: tulia run verify_vectors.tul -- <file>...
+///
+/// A file is text. A line is empty, a comment after `#`, or one of:
+///
+///     key rsa_pkcs1|rsa_pss sha256|sha384|sha512 <modulus> <exponent, decimal>
+///     key ecdsa_p256|ecdsa_p384 sha256|sha384|sha512 <public key>
+///     valid|invalid <name of the test> <message> <signature>
+///
+/// Bytes are in hexadecimal, and `-` stands for no bytes. A test uses the last key above it.
+/// The program prints each line that is judged wrongly, and then ends with status 1.
+import std.collections;
+import std.crypto;
+import std.env;
+import std.fs;
+import std.process;
+
+/// The key of the lines that follow.
+struct Key {
+    scheme: String;
+    hash: crypto.SignatureHash;
+    /// The modulus, or the point of an ECDSA key.
+    bytes: collections.Vec![u8];
+    exponent: u64;
+}
+
+fun digit(c: u8) -> u8 {
+    return if c >= '0' as u8 and c <= '9' as u8 { yield c - '0' as u8; }
+        else if c >= 'a' as u8 and c <= 'f' as u8 { yield c - 'a' as u8 + 10; }
+        else { panic("not a hexadecimal digit"); };
+}
+
+fun from_hex(text: str) -> collections.Vec![u8] {
+    var out = collections.Vec![u8]();
+    if text == "-" {
+        return move out;
+    }
+    const digits = text as []u8;
+    assert(digits.len() % 2 == 0);
+    for i <- 0..digits.len() / 2 {
+        out.push(digit(digits[2 * i]) * 16 + digit(digits[2 * i + 1]));
+    }
+    return move out;
+}
+
+fun read_key(parts: []str) -> Key {
+    const hash = if parts[2] == "sha256" { yield crypto.SignatureHash.Sha256; }
+        else if parts[2] == "sha384" { yield crypto.SignatureHash.Sha384; }
+        else if parts[2] == "sha512" { yield crypto.SignatureHash.Sha512; }
+        else { panic("unknown hash function"); };
+    var exponent: u64 = 0;
+    if parts.len() == 5 {
+        exponent = u64.from_str(parts[4]).expect("an exponent");
+    }
+    return Key.{
+        scheme: String.concat(parts[1]),
+        hash: hash,
+        bytes: from_hex(parts[3]),
+        exponent: exponent,
+    };
+}
+
+fun verify(key: *Key, msg: []u8, signature: []u8) -> bool {
+    const scheme = key.scheme[..];
+    const bytes = key.bytes[..];
+    const result = if scheme == "rsa_pkcs1" {
+        yield crypto.rsa_pkcs1_verify(bytes, key.exponent, key.hash, msg, signature);
+    } else if scheme == "rsa_pss" {
+        yield crypto.rsa_pss_verify(bytes, key.exponent, key.hash, msg, signature);
+    } else if scheme == "ecdsa_p256" {
+        yield crypto.ecdsa_p256_verify(bytes, key.hash, msg, signature);
+    } else if scheme == "ecdsa_p384" {
+        yield crypto.ecdsa_p384_verify(bytes, key.hash, msg, signature);
+    } else {
+        panic("unknown signature scheme");
+    };
+    return result.is_ok();
+}
+
+fun main() {
+    var valid = 0;
+    var invalid = 0;
+    var wrong = 0;
+    const files = env.args();
+    for f <- 1..files.len() {
+        const text = fs.read_text(files[f][..]).expect("a readable file");
+        var key: Option![Key] = Option.None;
+        for line <- text[..].lines() {
+            if line.len() == 0 or line.starts_with("#") {
+                continue;
+            }
+            var parts = collections.Vec![str]();
+            for part <- line.split(" ") {
+                parts.push(part);
+            }
+            if parts[0] == "key" {
+                key = Option.Some(read_key(parts[..]));
+                continue;
+            }
+            assert(parts.len() == 4 and (parts[0] == "valid" or parts[0] == "invalid"));
+            const expected = parts[0] == "valid";
+            const msg = from_hex(parts[2]);
+            const signature = from_hex(parts[3]);
+            const accepted = match key.& {
+                Option.Some(current) => verify(current, msg[..], signature[..]),
+                Option.None => panic("no key above the first test"),
+            };
+            if accepted != expected {
+                println(f"{files[f]}: judged wrongly: {line}");
+                wrong += 1;
+            }
+            if expected {
+                valid += 1;
+            } else {
+                invalid += 1;
+            }
+        }
+    }
+    println(f"{valid} valid and {invalid} invalid signatures, {wrong} judged wrongly");
+    if wrong != 0 or valid == 0 or invalid == 0 {
+        process.exit(1);
+    }
+}
