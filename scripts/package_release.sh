@@ -26,30 +26,12 @@ cmake --install "$build_dir" --component tulia --prefix "$prefix"
 mkdir -p "${prefix}/share/doc/tulia/licenses"
 cp "${repo_root}/LICENSE" "${prefix}/share/doc/tulia/licenses/TULIA-LICENSE"
 
-# Include LLVM licence text (required for static or bundled LLVM distributions).
-llvm_license="${TULIA_LLVM_LICENSE:-}"
-if [[ -z "$llvm_license" ]]; then
-  for candidate in \
-    /usr/share/doc/libllvm21/copyright \
-    /usr/share/doc/llvm-21-dev/copyright \
-    /usr/share/doc/libllvm*/copyright; do
-    if [[ -f "$candidate" ]]; then
-      llvm_license="$candidate"
-      break
-    fi
-  done
-fi
-if [[ -n "$llvm_license" && -f "$llvm_license" ]]; then
-  cp "$llvm_license" "${prefix}/share/doc/tulia/licenses/LLVM-LICENSE"
-else
-  echo "warning: LLVM licence file not found (set TULIA_LLVM_LICENSE)" >&2
-fi
-
-# Include licences of bundled non-system dependencies when running on Debian/Ubuntu.
-for pkg in libffi8 libedit2 libzstd1 libxml2 zlib1g libtinfo6 libbsd0 libmd0; do
-  if [[ -f "/usr/share/doc/${pkg}/copyright" ]]; then
-    cp "/usr/share/doc/${pkg}/copyright" "${prefix}/share/doc/tulia/licenses/${pkg}-LICENSE"
-  fi
+# The licence of every bundled library, from the Debian or Ubuntu package that it came from.
+for library in "${prefix}"/lib/tulia/lib*.so.*; do
+  if [[ -L "$library" || ! -f "$library" ]]; then continue; fi
+  owner="$(dpkg -S "*/$(basename "$library")")"
+  package="${owner%%:*}"
+  cp "/usr/share/doc/${package}/copyright" "${prefix}/share/doc/tulia/licenses/${package}-LICENSE"
 done
 
 if command -v strip > /dev/null; then
@@ -59,9 +41,9 @@ fi
 cat > "${prefix}/README.txt" << EOF
 Tulia ${version} (${target_name})
 
-Add bin/ to PATH. Compiling and running programs requires a system C++ linker
-(clang++ or g++) and a glibc compatible with the build host listed in the
-release notes.
+Add bin/ to PATH. LLVM and the libraries it needs are included. Building and
+running programs also needs a C++ compiler (clang++ or g++) to link them, and a
+glibc at least as new as the release notes say.
 
 Bundled licence texts are in share/doc/tulia/licenses/.
 EOF
@@ -76,7 +58,7 @@ if command -v ldd > /dev/null; then
   ldd "${prefix}/bin/tulia"
 fi
 if command -v objdump > /dev/null; then
-  max_glibc="$(objdump -T "${prefix}/bin/tulia" "${prefix}"/lib/tulia/libLLVM* 2> /dev/null |
+  max_glibc="$(objdump -T "${prefix}/bin/tulia" "${prefix}"/lib/tulia/lib*.so.* 2> /dev/null |
     grep -oE 'GLIBC_[0-9]+\.[0-9]+(\.[0-9]+)?' | sort -Vu | tail -n 1 || true)"
   echo "minimum glibc: ${max_glibc:-unknown}"
 fi
