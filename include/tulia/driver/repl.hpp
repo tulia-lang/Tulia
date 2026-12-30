@@ -58,11 +58,12 @@ public:
   /// @param in Input stream.
   /// @param out Output stream.
   /// @param err Error stream.
-  /// @param interactive Whether to show `> ` / `... ` prompts (defaults to `isatty(STDIN_FILENO)`
-  ///        when @p in is `std::cin`, `false` otherwise).
+  /// @param interactive Whether to show prompts / enable terminal handling.
+  /// @param plain Force plain line-oriented output even on a TTY (`--plain`).
+  /// @param no_history Disable reading and writing the persistent history file (`--no-history`).
   /// @return `0` on clean exit, `1` on EOF with unclosed input.
   [[nodiscard]] int run(std::istream& in, std::ostream& out, std::ostream& err,
-                        bool interactive = false);
+                        bool interactive = false, bool plain = false, bool no_history = false);
 
   /// @brief Shuts down the session child, drops all variables in reverse order, and clears all
   ///        accumulated imports, declarations, and bindings.

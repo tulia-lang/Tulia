@@ -63,6 +63,10 @@ using OutputCallback = std::function<void(bool is_stderr, std::string_view chunk
 /// @brief Callback receiving REPL diagnostic/status notices during execution (e.g. Ctrl-C hints).
 using NoticeCallback = std::function<void(std::string_view text)>;
 
+/// @brief Callback invoked during `run_line()` when an extra input fd becomes readable or on
+///        periodic tick (keeps the full-screen UI responsive during heavy program output).
+using ExecPollCallback = std::function<void(bool readable, bool hup)>;
+
 /// @brief Parent-side handle to one live REPL session child process.
 class ReplChildProcess {
 public:
@@ -130,11 +134,14 @@ public:
   /// @param dylib_name Optional per-line JITDylib name.
   /// @param interrupt_fd Optional non-blocking pipe read fd receiving a byte on each `SIGINT`.
   /// @param on_notice Optional callback receiving Ctrl-C status notices.
+  /// @param extra_poll_fd Optional additional readable fd polled during execution (e.g. raw tty).
+  /// @param on_extra_poll Optional callback invoked when @p extra_poll_fd is readable or on tick.
   /// @return RunLineOutcome on completion or child death, or an IPC error string.
   [[nodiscard]] std::expected<RunLineOutcome, std::string>
   run_line(std::string_view entry_sym, bool capture_str, const OutputCallback& on_output,
            std::string_view dylib_name = {}, int interrupt_fd = -1,
-           const NoticeCallback& on_notice = {});
+           const NoticeCallback& on_notice = {}, int extra_poll_fd = -1,
+           const ExecPollCallback& on_extra_poll = {});
 
   /// @brief Sends `CancelLine` over the control channel to cancel only the currently running line.
   /// @return `true` if a running line task was cancelled, `false` otherwise, or an IPC error.

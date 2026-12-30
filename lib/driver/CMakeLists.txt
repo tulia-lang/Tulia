@@ -15,9 +15,13 @@ add_library(
     repl.cpp
     repl_commands.cpp
     repl_decls.cpp
+    repl_editor.cpp
+    repl_history.cpp
     repl_input.cpp
     repl_protocol.cpp
     repl_session.cpp
+    repl_term.cpp
+    repl_tui.cpp
     runtime_archives.cpp
     test_command.cpp
     unit_compiler.cpp

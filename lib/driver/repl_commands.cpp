@@ -26,7 +26,7 @@ struct CommandSpec {
   bool is_path_arg;
 };
 
-constexpr std::array<CommandSpec, 12> kCommandSpecs{{
+constexpr std::array<CommandSpec, 14> kCommandSpecs{{
     {"help", CommandKind::Help, false, false, false, false},
     {"quit", CommandKind::Quit, false, false, false, false},
     {"vars", CommandKind::Vars, false, false, false, false},
@@ -35,6 +35,8 @@ constexpr std::array<CommandSpec, 12> kCommandSpecs{{
     {"hir", CommandKind::Hir, true, false, true, false},
     {"ir", CommandKind::Ir, true, false, true, false},
     {"load", CommandKind::Load, true, false, false, true},
+    {"save", CommandKind::Save, true, false, false, true},
+    {"save!", CommandKind::SaveForce, true, false, false, true},
     {"reset", CommandKind::Reset, false, false, false, false},
     {"forget", CommandKind::Forget, true, false, false, false},
     {"tasks", CommandKind::Tasks, true, true, false, false},
@@ -105,15 +107,17 @@ std::size_t find_top_level_semicolon(std::string_view sv) noexcept {
   return std::string_view::npos;
 }
 
-/// @brief Unquotes an optional double-quoted path argument for `@load`.
+/// @brief Unquotes an optional double-quoted path argument for `@load` / `@save`.
 /// @param raw Trimmed argument text.
+/// @param cmd_name Command name without `@` (used in error messages).
 /// @return Unquoted path, or an error if quotes are malformed.
-std::expected<std::string, std::string> parse_load_path(std::string_view raw) {
+std::expected<std::string, std::string> parse_path_arg(std::string_view raw,
+                                                       std::string_view cmd_name) {
   if (raw.empty())
-    return std::unexpected("'@load' requires a file path");
+    return std::unexpected(support::format("'@{}' requires a file path", cmd_name));
   if (raw.front() == '"') {
     if (raw.size() < 2 || raw.back() != '"')
-      return std::unexpected("unclosed quote in '@load' path");
+      return std::unexpected(support::format("unclosed quote in '@{}' path", cmd_name));
     std::string out;
     out.reserve(raw.size() - 2);
     for (std::size_t i = 1; i + 1 < raw.size(); ++i) {
@@ -124,13 +128,14 @@ std::expected<std::string, std::string> parse_load_path(std::string_view raw) {
       }
     }
     if (out.empty())
-      return std::unexpected("'@load' path cannot be empty");
+      return std::unexpected(support::format("'@{}' path cannot be empty", cmd_name));
     return out;
   }
   for (const char c : raw) {
-    if (std::isspace(static_cast<unsigned char>(c)) != 0)
-      return std::unexpected(
-          "unexpected extra arguments to '@load' (quote paths containing spaces)");
+    if (std::isspace(static_cast<unsigned char>(c)) != 0) {
+      return std::unexpected(support::format(
+          "unexpected extra arguments to '@{}' (quote paths containing spaces)", cmd_name));
+    }
   }
   return std::string(raw);
 }
@@ -194,6 +199,8 @@ std::expected<ParsedLine, std::string> parse_repl_line(std::string_view input) {
         (std::isalnum(static_cast<unsigned char>(rest[name_end])) != 0 || rest[name_end] == '_')) {
       ++name_end;
     }
+    if (name_end < rest.size() && rest[name_end] == '!' && rest.substr(1, name_end - 1) == "save")
+      ++name_end;
     const std::string_view name = rest.substr(1, name_end - 1);
     if (name_end < rest.size() && rest[name_end] == '(')
       return std::unexpected(support::format("REPL command '@{}' does not take parentheses", name));
@@ -228,7 +235,7 @@ std::expected<ParsedLine, std::string> parse_repl_line(std::string_view input) {
         return std::unexpected(
             support::format("'@{}' takes no arguments (use ';' to chain another statement)", name));
     } else if (spec->is_path_arg) {
-      auto path = parse_load_path(raw_arg);
+      auto path = parse_path_arg(raw_arg, name);
       if (!path)
         return std::unexpected(path.error());
       cmd.arg = std::move(*path);
@@ -258,7 +265,8 @@ std::string_view repl_help_text() noexcept {
          "  @ast <code>       Print parsed AST\n"
          "  @hir <code>       Print typed HIR\n"
          "  @ir <code>        Print LLVM IR\n"
-         "  @load <file.tul>  Load declarations from file (quotes optional)\n"
+         "  @load <file.tul>  Load declarations and statements from file\n"
+         "  @save[!] <file>   Save reloadable .tul script or .txt transcript (! overwrites)\n"
          "  @tasks [id]       List live background tasks or inspect task <id>\n"
          "  @cancel <id>      Cancel live background task <id>\n"
          "  @forget <a, b>    Remove variables, functions, or types (running destructors)\n"

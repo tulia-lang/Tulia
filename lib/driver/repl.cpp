@@ -6,8 +6,10 @@
 #include "module_loader.hpp"
 #include "repl_commands.hpp"
 #include "repl_decls.hpp"
+#include "repl_history.hpp"
 #include "repl_screen.hpp"
 #include "repl_session.hpp"
+#include "repl_tui.hpp"
 
 #include "tulia/ast/ast_printer.hpp"
 #include "tulia/codegen/ir_emitter.hpp"
@@ -19,12 +21,15 @@
 #include "tulia/hir/drop_info.hpp"
 #include "tulia/hir/hir_printer.hpp"
 #include "tulia/hir/module.hpp"
+#include "tulia/lexer/lexer.hpp"
+#include "tulia/lexer/token.hpp"
 #include "tulia/parser/parser.hpp"
 #include "tulia/sema/sema.hpp"
 #include "tulia/source/source_buffer.hpp"
 #include "tulia/support/file_read.hpp"
 #include "tulia/support/format.hpp"
 #include "tulia/support/logger.hpp"
+#include "tulia/support/terminal.hpp"
 
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/Module.h>
@@ -359,30 +364,192 @@ diag::Diagnostic remap_to_user(const diag::Diagnostic& d, const source::SourceBu
   return out;
 }
 
-/// @brief Splits top-level `import ...;` lines from other declarations in a loaded `.tul` file.
-/// @param content File contents.
-/// @param imports Output vector receiving `import` lines.
-/// @param rest Output string receiving non-import declarations.
-void split_imports_and_decls(std::string_view content, std::vector<std::string>& imports,
-                             std::string& rest) {
-  std::size_t pos = 0;
-  while (pos < content.size()) {
-    const std::size_t nl = content.find('\n', pos);
-    const std::string_view line =
-        nl == std::string_view::npos ? content.substr(pos) : content.substr(pos, nl - pos);
-    const std::string_view trimmed = trim_ws(line);
-    if (starts_with_kw(trimmed, "import") && trimmed.ends_with(';')) {
-      imports.emplace_back(trimmed);
-    } else {
-      rest.append(line);
-      if (nl != std::string_view::npos)
-        rest.push_back('\n');
+/// @brief Splits a loaded `.tul` script into `import` lines, top-level declarations, and
+///        top-level statements using the real compiler lexer for exact delimiter/string tracking.
+struct LoadedScriptParts {
+  std::vector<std::string> imports; ///< Top-level `import ...;` lines.
+  std::vector<std::string> decls;   ///< Top-level declarations (`fun`, `struct`, `enum`, ...).
+  std::vector<std::string> stmts;   ///< Top-level executable statements (`var`, `const`, ...).
+};
+
+/// @brief Splits @p content into imports, declarations, and statements.
+/// @param content Full file text.
+/// @return Structured parts in source order within each category.
+LoadedScriptParts split_repl_script(std::string_view content) {
+  LoadedScriptParts parts;
+  const source::SourceBuffer buf("<load>", std::string(content));
+  diag::DiagnosticEngine diags;
+  lexer::Lexer lex(buf, diags);
+
+  int brace = 0;
+  int paren = 0;
+  int bracket = 0;
+  std::size_t chunk_start = 0;
+  bool has_token = false;
+
+  const auto flush_chunk = [&](std::size_t end_off) {
+    if (!has_token || end_off <= chunk_start || end_off > content.size()) {
+      chunk_start = end_off;
+      has_token = false;
+      return;
     }
-    if (nl == std::string_view::npos)
+    const std::string_view raw = trim_ws(content.substr(chunk_start, end_off - chunk_start));
+    chunk_start = end_off;
+    has_token = false;
+    if (raw.empty())
+      return;
+    if (starts_with_kw(raw, "import")) {
+      std::string imp(raw);
+      if (!imp.ends_with(';'))
+        imp.push_back(';');
+      parts.imports.push_back(std::move(imp));
+    } else if (is_top_decl(raw)) {
+      parts.decls.emplace_back(raw);
+    } else {
+      parts.stmts.emplace_back(raw);
+    }
+  };
+
+  while (true) {
+    const lexer::Token tok = lex.next_token();
+    if (tok.kind == lexer::TokenKind::EndOfFile) {
+      flush_chunk(content.size());
       break;
-    pos = nl + 1;
+    }
+    if (!has_token) {
+      chunk_start = tok.span.start.offset;
+      has_token = true;
+    }
+    const std::size_t tok_end = tok.span.start.offset + tok.span.length;
+    switch (tok.kind) {
+    case lexer::TokenKind::LBrace:
+    case lexer::TokenKind::DotLBrace:
+      ++brace;
+      break;
+    case lexer::TokenKind::RBrace:
+      if (brace > 0)
+        --brace;
+      if (brace == 0 && paren == 0 && bracket == 0) {
+        const std::string_view chunk = trim_ws(content.substr(chunk_start, tok_end - chunk_start));
+        // Keep `type`/`const`/struct declarations closing with `}` as standalone chunks.
+        if (is_top_decl(chunk) || starts_with_kw(chunk, "for") || starts_with_kw(chunk, "region") ||
+            starts_with_kw(chunk, "select") || chunk.starts_with('{') || chunk.starts_with(':')) {
+          flush_chunk(tok_end);
+        }
+      }
+      break;
+    case lexer::TokenKind::LParen:
+      ++paren;
+      break;
+    case lexer::TokenKind::RParen:
+      if (paren > 0)
+        --paren;
+      break;
+    case lexer::TokenKind::LBracket:
+    case lexer::TokenKind::GenericOpen:
+      ++bracket;
+      break;
+    case lexer::TokenKind::RBracket:
+      if (bracket > 0)
+        --bracket;
+      break;
+    case lexer::TokenKind::Semicolon:
+      if (brace == 0 && paren == 0 && bracket == 0)
+        flush_chunk(tok_end);
+      break;
+    default:
+      break;
+    }
   }
+  return parts;
 }
+
+/// @brief Writes @p data to @p path, refusing to overwrite when @p force is `false`.
+/// @param path Destination file path.
+/// @param data Bytes to write.
+/// @param force When `true`, truncates existing files; when `false`, fails with `O_EXCL`.
+/// @return Empty expected on success, or a human-readable error message.
+std::expected<void, std::string> write_save_file(const std::string& path, std::string_view data,
+                                                 bool force) {
+  const int flags = O_WRONLY | O_CREAT | O_CLOEXEC | (force ? O_TRUNC : O_EXCL);
+  const int fd = ::open(path.c_str(), flags, 0644);
+  if (fd < 0) {
+    if (!force && errno == EEXIST) {
+      return std::unexpected(
+          support::format("'{}' already exists; use '@save! {}' to overwrite", path, path));
+    }
+    return std::unexpected(
+        support::format("cannot open '{}' for writing: {}", path, std::strerror(errno)));
+  }
+  const char* ptr = data.data();
+  std::size_t rem = data.size();
+  while (rem > 0) {
+    const ssize_t n = ::write(fd, ptr, rem);
+    if (n > 0) {
+      ptr += n;
+      rem -= static_cast<std::size_t>(n);
+    } else if (n < 0 && errno == EINTR) {
+      continue;
+    } else {
+      const std::string err = std::strerror(errno);
+      ::close(fd);
+      return std::unexpected(support::format("failed writing '{}': {}", path, err));
+    }
+  }
+  if (::close(fd) != 0)
+    return std::unexpected(support::format("failed closing '{}': {}", path, std::strerror(errno)));
+  return {};
+}
+
+/// @brief Tee screen wrapper recording plain-text transcript entries for `@save work.txt`.
+class TranscriptScreen final : public repl::ReplScreen {
+public:
+  TranscriptScreen(repl::ReplScreen& inner, std::string& transcript)
+      : inner_(inner), transcript_(transcript) {}
+
+  [[nodiscard]] std::optional<repl::InputLine> read_line(bool continuation) override {
+    return inner_.read_line(continuation);
+  }
+
+  void emit(const repl::ReplEvent& event) override {
+    std::visit(
+        [this](const auto& ev) {
+          using T = std::decay_t<decltype(ev)>;
+          if constexpr (std::is_same_v<T, repl::ResultEvent>) {
+            append(ev.value + " : " + ev.type + "\n");
+          } else if constexpr (std::is_same_v<T, repl::ProgramOutputEvent>) {
+            append(ev.text);
+          } else if constexpr (std::is_same_v<T, repl::DiagnosticEvent>) {
+            append(ev.rendered);
+          } else if constexpr (std::is_same_v<T, repl::TaskEvent>) {
+            append(ev.summary + "\n");
+          } else if constexpr (std::is_same_v<T, repl::NoticeEvent>) {
+            append(ev.text);
+          }
+        },
+        event);
+    inner_.emit(event);
+  }
+
+private:
+  static constexpr std::size_t kMaxTranscriptBytes = 16ULL * 1024ULL * 1024ULL;
+  repl::ReplScreen& inner_;
+  std::string& transcript_;
+
+  void append(std::string_view text) {
+    if (transcript_.size() >= kMaxTranscriptBytes)
+      return;
+    const std::size_t take = std::min(text.size(), kMaxTranscriptBytes - transcript_.size());
+    transcript_.append(text.substr(0, take));
+  }
+};
+
+/// @brief One accepted REPL statement tracked for `@save work.tul`.
+struct SavedStatement {
+  std::string source;                  ///< Accepted statement source text.
+  std::set<std::size_t> defined_slots; ///< Variable slot IDs exported by this statement.
+  std::set<std::size_t> used_slots;    ///< Variable slot IDs imported by this statement.
+};
 
 /// @brief What to do with diagnostics during compilation.
 enum class Errors : std::uint8_t {
@@ -415,17 +582,22 @@ struct ReplSession::Impl {
   std::string std_path;                     ///< Optional override for the standard library dir.
   std::uintmax_t file_size_limit = support::kDefaultFileSizeLimit; ///< Max bytes for loaded files.
 
-  std::vector<std::string> imports;       ///< Accumulated `import` lines.
-  std::vector<repl::ReplDecl> decls;      ///< Structured top-level declarations & consts.
-  std::set<std::string> const_names;      ///< Names of accumulated compile-time constants.
-  std::vector<ReplVar> vars;              ///< Session variables (live, moved, and shadowed).
+  std::vector<std::string> imports;        ///< Accumulated `import` lines.
+  std::vector<repl::ReplDecl> decls;       ///< Structured top-level declarations & consts.
+  std::set<std::string> const_names;       ///< Names of accumulated compile-time constants.
+  std::vector<ReplVar> vars;               ///< Session variables (live, moved, and shadowed).
+  std::vector<SavedStatement> saved_stmts; ///< Accepted runtime statements for `@save work.tul`.
+  std::set<std::size_t> dropped_slot_ids;  ///< Slot IDs removed by `@forget` or type replacement.
+  std::string transcript;                  ///< Recorded plain-text transcript for `@save work.txt`.
   std::size_t eval_counter = 1;           ///< 1-based input counter for diagnostics and line names.
   std::size_t next_slot_id = 0;           ///< Monotonic slot ID for fixed-address session vars.
   repl::ReplChildProcess child;           ///< Active persistent session child process.
   std::set<std::string> loaded_std_units; ///< `std.*` units already loaded into `child`.
   /// Parent-side cache of compiled `std.*` `.o` bytes so session restarts skip re-emitting std.
   std::map<std::string, std::vector<std::byte>> std_obj_cache;
-  int interrupt_fd = -1; ///< Optional non-blocking pipe fd delivering Ctrl-C bytes.
+  int interrupt_fd = -1;               ///< Optional non-blocking pipe fd delivering Ctrl-C bytes.
+  int exec_poll_fd = -1;               ///< Optional extra poll fd for responsive full-screen exec.
+  repl::ExecPollCallback exec_poll_cb; ///< Optional callback run during `run_line`.
 
   /// @brief Returns `true` if an active variable or compile-time constant named @p name exists.
   /// @param name Identifier to check.
@@ -504,6 +676,7 @@ struct ReplSession::Impl {
       if (!pred(vars[i]))
         continue;
       to_remove.push_back(i);
+      dropped_slot_ids.insert(vars[i].slot_id);
       if (!vars[i].shadowed && !vars[i].moved)
         cleared.push_back(vars[i].name);
       if (child.is_running() && !vars[i].moved) {
@@ -774,7 +947,55 @@ struct ReplSession::Impl {
     };
     (void)child.set_line(eval_counter);
     const std::string entry_sym = capture_str ? (fn_name + "$run_str") : (fn_name + "$run");
-    return child.run_line(entry_sym, capture_str, on_output, dylib_name, interrupt_fd, on_notice);
+    return child.run_line(entry_sym, capture_str, on_output, dylib_name, interrupt_fd, on_notice,
+                          exec_poll_fd, exec_poll_cb);
+  }
+
+  /// @brief Reconstructs a clean reloadable `.tul` script from active imports, valid declarations,
+  ///        and surviving accepted statements (omitting forgotten/superseded items).
+  /// @return Reloadable Tulia script text.
+  [[nodiscard]] std::string reconstruct_tul_script() const {
+    std::string out;
+    for (const std::string& imp : imports) {
+      out += imp;
+      out.push_back('\n');
+    }
+    if (!imports.empty() && (!decls.empty() || !saved_stmts.empty()))
+      out.push_back('\n');
+    for (const repl::ReplDecl& d : decls) {
+      if (!d.valid)
+        continue;
+      out += d.source;
+      if (!d.source.ends_with('\n'))
+        out.push_back('\n');
+    }
+    bool any_stmt = false;
+    for (const SavedStatement& st : saved_stmts) {
+      bool dropped = false;
+      for (const std::size_t sid : st.defined_slots) {
+        if (dropped_slot_ids.contains(sid)) {
+          dropped = true;
+          break;
+        }
+      }
+      if (!dropped) {
+        for (const std::size_t sid : st.used_slots) {
+          if (dropped_slot_ids.contains(sid)) {
+            dropped = true;
+            break;
+          }
+        }
+      }
+      if (dropped)
+        continue;
+      if (!any_stmt && !out.empty() && !out.ends_with("\n\n"))
+        out.push_back('\n');
+      any_stmt = true;
+      out += st.source;
+      if (!st.source.ends_with('\n'))
+        out.push_back('\n');
+    }
+    return out;
   }
 
   /// @brief Commits newly exported variables and moved-out states from a successfully executed
@@ -782,8 +1003,9 @@ struct ReplSession::Impl {
   /// @param hir_mod Lowered HIR module.
   /// @param fn_name Line wrapper function name.
   /// @param new_next_slot_id Updated monotonic slot counter from semantic analysis.
+  /// @param stmt_src Original statement text when recording for `@save work.tul`, else empty.
   void commit_line_vars(const hir::HirModule& hir_mod, std::string_view fn_name,
-                        std::size_t new_next_slot_id) {
+                        std::size_t new_next_slot_id, std::string_view stmt_src = {}) {
     const hir::HirFunction* line_fn = nullptr;
     for (const auto& fn : hir_mod.functions) {
       if (fn.name == fn_name) {
@@ -794,6 +1016,10 @@ struct ReplSession::Impl {
     if (line_fn == nullptr)
       return;
 
+    constexpr std::string_view kPrefix = "__repl_var_";
+    std::set<std::size_t> used_slots;
+    std::set<std::size_t> defined_slots;
+
     // Update moved state on existing imported variables.
     for (const hir::HirLocal& loc : line_fn->locals) {
       if (!loc.is_repl_import)
@@ -801,6 +1027,7 @@ struct ReplSession::Impl {
       for (ReplVar& v : vars) {
         if (v.external_symbol == loc.external_symbol) {
           v.moved = loc.repl_moved_out;
+          used_slots.insert(v.slot_id);
           break;
         }
       }
@@ -816,9 +1043,9 @@ struct ReplSession::Impl {
       }
       // Parse slot_id from `__repl_var_<id>`.
       std::size_t slot_id = next_slot_id;
-      constexpr std::string_view kPrefix = "__repl_var_";
       if (loc.external_symbol.starts_with(kPrefix))
         slot_id = std::stoull(loc.external_symbol.substr(kPrefix.size()));
+      defined_slots.insert(slot_id);
       vars.push_back(ReplVar{
           .slot_id = slot_id,
           .name = loc.name,
@@ -829,6 +1056,13 @@ struct ReplSession::Impl {
           .moved = loc.repl_moved_out,
           .shadowed = false,
           .needs_drop = hir::type_needs_drop(hir_mod, loc.type),
+      });
+    }
+    if (!stmt_src.empty()) {
+      saved_stmts.push_back(SavedStatement{
+          .source = std::string(stmt_src),
+          .defined_slots = std::move(defined_slots),
+          .used_slots = std::move(used_slots),
       });
     }
     next_slot_id = new_next_slot_id;
@@ -1325,7 +1559,7 @@ struct ReplSession::Impl {
         ++eval_counter;
         return 1;
       }
-      commit_line_vars(hir_mod->mod, fn_name, ctx.next_slot_id);
+      commit_line_vars(hir_mod->mod, fn_name, ctx.next_slot_id, stmt);
       ++eval_counter;
       return 0;
     }
@@ -1530,8 +1764,19 @@ struct ReplSession::Impl {
       return 1;
     }
 
+    // Record input lines in the transcript for `@save work.txt` (skip `@save` itself).
+    const bool is_save_cmd = !parsed->commands.empty() &&
+                             (parsed->commands.front().kind == repl::CommandKind::Save ||
+                              parsed->commands.front().kind == repl::CommandKind::SaveForce);
+    if (!is_save_cmd && transcript.size() < 16ULL * 1024ULL * 1024ULL) {
+      transcript += "> ";
+      transcript += trimmed;
+      transcript.push_back('\n');
+    }
+    TranscriptScreen tscreen(screen, transcript);
+
     if (parsed->commands.empty())
-      return eval_tulia_code(parsed->trailing_code, screen);
+      return eval_tulia_code(parsed->trailing_code, tscreen);
 
     // If a chained Tulia statement follows commands, validate it against staged state so that a
     // compile error rolls back the preceding commands cleanly.
@@ -1540,6 +1785,8 @@ struct ReplSession::Impl {
     const auto saved_decls = decls;
     const auto saved_consts = const_names;
     const auto saved_vars = vars;
+    const auto saved_stmts_copy = saved_stmts;
+    const auto saved_dropped_copy = dropped_slot_ids;
     const std::size_t saved_eval_counter = eval_counter;
     const std::size_t saved_slot_id = next_slot_id;
     bool staged_reset = false;
@@ -1551,6 +1798,8 @@ struct ReplSession::Impl {
       decls = saved_decls;
       const_names = saved_consts;
       vars = saved_vars;
+      saved_stmts = saved_stmts_copy;
+      dropped_slot_ids = saved_dropped_copy;
       eval_counter = saved_eval_counter;
       next_slot_id = saved_slot_id;
     };
@@ -1711,69 +1960,86 @@ struct ReplSession::Impl {
         auto content = support::read_file_bounded(cmd.arg, file_size_limit);
         if (!content) {
           rollback();
-          screen.emit(repl::DiagnosticEvent{
+          tscreen.emit(repl::DiagnosticEvent{
               .is_error = true,
               .rendered = support::format("error: {}\n", content.error()),
           });
           return 1;
         }
-        std::vector<std::string> file_imports;
-        std::string file_decls;
-        split_imports_and_decls(*content, file_imports, file_decls);
+        const LoadedScriptParts parts = split_repl_script(*content);
 
+        // Validate imports and declarations together first.
         const std::size_t prev_imp_size = imports.size();
-        for (const auto& imp : file_imports) {
+        for (const auto& imp : parts.imports) {
           if (!std::ranges::contains(imports, imp))
             imports.push_back(imp);
         }
-        const source::SourceBuffer file_buf(cmd.arg, *content);
-        sema::ReplSemaContext ctx;
-        ctx.line_fn_name = "__repl_load_check";
-        std::string test_src = build_preamble(&ctx);
-        const std::size_t off = test_src.size();
-        test_src += file_decls;
-        test_src += "\nfun __repl_load_check() -> i64 { return 0; }\n";
-        if (!compile_to_hir(file_buf, test_src, off, screen, &ctx, Errors::Show)) {
-          imports.resize(prev_imp_size);
-          rollback();
-          return 1;
+        std::string combined_decls;
+        for (const auto& d : parts.decls) {
+          combined_decls += d;
+          combined_decls.push_back('\n');
         }
-        // Split loaded file into individual declarations so `@forget` and replacement work on
-        // loaded items too.
-        const source::SourceBuffer decl_buf(cmd.arg, file_decls);
-        diag::DiagnosticEngine split_diags;
-        parser::Parser split_p(decl_buf, split_diags);
-        const auto split_parsed = split_p.parse_program();
-        if (!split_diags.has_errors() && !split_parsed.program.items.empty()) {
-          const auto& items = split_parsed.program.items;
-          for (std::size_t i = 0; i < items.size(); ++i) {
-            if (items[i] == nullptr)
-              continue;
-            const std::size_t start = items[i]->span.start.offset;
-            const std::size_t end = (i + 1 < items.size() && items[i + 1] != nullptr)
-                                        ? items[i + 1]->span.start.offset
-                                        : file_decls.size();
-            if (start < end && end <= file_decls.size()) {
-              const std::string_view piece =
-                  trim_ws(std::string_view(file_decls).substr(start, end - start));
-              if (!piece.empty()) {
-                auto parsed_d = repl::inspect_repl_decl(piece);
-                if (parsed_d) {
-                  decls.push_back(std::move(*parsed_d));
-                } else {
-                  repl::ReplDecl raw;
-                  raw.source = std::string(piece);
-                  decls.push_back(std::move(raw));
-                }
-              }
+        if (!combined_decls.empty()) {
+          const source::SourceBuffer file_buf(cmd.arg, *content);
+          sema::ReplSemaContext ctx;
+          ctx.line_fn_name = "__repl_load_check";
+          std::string test_src = build_preamble(&ctx);
+          const std::size_t off = test_src.size();
+          test_src += combined_decls;
+          test_src += "\nfun __repl_load_check() -> i64 { return 0; }\n";
+          if (!compile_to_hir(file_buf, test_src, off, tscreen, &ctx, Errors::Show)) {
+            imports.resize(prev_imp_size);
+            rollback();
+            return 1;
+          }
+          for (const auto& d : parts.decls) {
+            auto parsed_d = repl::inspect_repl_decl(d);
+            if (parsed_d) {
+              decls.push_back(std::move(*parsed_d));
+            } else {
+              repl::ReplDecl raw;
+              raw.source = d;
+              decls.push_back(std::move(raw));
             }
           }
-        } else {
-          repl::ReplDecl raw;
-          raw.source = std::move(file_decls);
-          decls.push_back(std::move(raw));
+        } else if (!parts.imports.empty()) {
+          // Validate newly added imports even when the file has no declarations.
+          const source::SourceBuffer file_buf(cmd.arg, *content);
+          sema::ReplSemaContext ctx;
+          ctx.line_fn_name = "__repl_load_check";
+          std::string test_src = build_preamble(&ctx);
+          test_src += "\nfun __repl_load_check() -> i64 { return 0; }\n";
+          if (!compile_to_hir(file_buf, test_src, 0, tscreen, &ctx, Errors::Show)) {
+            imports.resize(prev_imp_size);
+            rollback();
+            return 1;
+          }
+        }
+
+        // Execute any top-level statements in order.
+        for (const auto& st : parts.stmts) {
+          if (eval_tulia_code(st, tscreen, /*dry_run_only=*/false) != 0) {
+            rollback();
+            return 1;
+          }
         }
         load_notices.push_back(support::format("loaded '{}'\n", cmd.arg));
+        break;
+      }
+      case repl::CommandKind::Save:
+      case repl::CommandKind::SaveForce: {
+        const bool force = (cmd.kind == repl::CommandKind::SaveForce);
+        const bool as_tul = cmd.arg.ends_with(".tul");
+        const std::string payload = as_tul ? reconstruct_tul_script() : transcript;
+        if (auto saved = write_save_file(cmd.arg, payload, force); !saved) {
+          rollback();
+          screen.emit(repl::DiagnosticEvent{
+              .is_error = true,
+              .rendered = support::format("error: {}\n", saved.error()),
+          });
+          return 1;
+        }
+        load_notices.push_back(support::format("saved '{}'\n", cmd.arg));
         break;
       }
       case repl::CommandKind::Forget: {
@@ -1814,6 +2080,10 @@ struct ReplSession::Impl {
           std::erase_if(decls, [&](const repl::ReplDecl& d) { return root_set.contains(d.name); });
           for (const std::string& target : root_set)
             const_names.erase(target);
+          for (const ReplVar& v : vars) {
+            if (root_set.contains(v.name))
+              dropped_slot_ids.insert(v.slot_id);
+          }
           std::erase_if(vars, [&](const ReplVar& v) { return root_set.contains(v.name); });
         } else {
           const std::set<std::string> root_set(names->begin(), names->end());
@@ -1894,6 +2164,8 @@ struct ReplSession::Impl {
           decls.clear();
           const_names.clear();
           vars.clear();
+          saved_stmts.clear();
+          dropped_slot_ids.clear();
           eval_counter = 1;
           next_slot_id = 0;
         } else {
@@ -1908,6 +2180,8 @@ struct ReplSession::Impl {
           decls.clear();
           const_names.clear();
           vars.clear();
+          saved_stmts.clear();
+          dropped_slot_ids.clear();
           loaded_std_units.clear();
           eval_counter = 1;
           next_slot_id = 0;
@@ -1979,6 +2253,9 @@ void ReplSession::reset() {
   impl_->decls.clear();
   impl_->const_names.clear();
   impl_->vars.clear();
+  impl_->saved_stmts.clear();
+  impl_->dropped_slot_ids.clear();
+  impl_->transcript.clear();
   impl_->loaded_std_units.clear();
   impl_->eval_counter = 1;
   impl_->next_slot_id = 0;
@@ -2011,30 +2288,122 @@ int ReplSession::eval_line(std::string_view input, std::ostream& out, std::ostre
   return impl_->eval_with_screen(input, screen);
 }
 
-int ReplSession::run(std::istream& in, std::ostream& out, std::ostream& err, bool interactive) {
-  repl::PlainReplScreen screen(in, out, err, interactive);
+int ReplSession::run(std::istream& in, std::ostream& out, std::ostream& err, bool interactive,
+                     bool plain, bool no_history) {
+  std::optional<std::string_view> term_env;
+  if (const char* t = std::getenv("TERM"); t != nullptr)
+    term_env = t;
+  const bool use_fullscreen =
+      (&in == &std::cin) && (&out == &std::cout) &&
+      support::should_use_fullscreen(interactive, support::is_terminal_fd(STDOUT_FILENO), plain,
+                                     term_env);
+
+  std::filesystem::path hist_path;
+  std::string hist_fallback_notice;
+  if (!no_history && interactive) {
+    if (auto p = repl::default_history_path())
+      hist_path = std::move(*p);
+    else
+      hist_fallback_notice = "history disabled (neither XDG_STATE_HOME nor HOME is set)\n";
+  }
+  repl::ReplHistory history(hist_path);
+  if (!no_history && interactive)
+    (void)history.load();
+
   std::optional<ScopedSigintPipe> sigint_pipe;
   const int prev_interrupt_fd = impl_->interrupt_fd;
+  const int prev_exec_poll_fd = impl_->exec_poll_fd;
+  const auto prev_exec_poll_cb = impl_->exec_poll_cb;
   const bool use_stdin_poll = interactive && (&in == &std::cin);
   if (use_stdin_poll) {
     sigint_pipe.emplace();
     impl_->interrupt_fd = sigint_pipe->read_fd();
   }
 
-  struct RestoreInterruptFd {
-    int& slot;
-    int prev;
+  struct RestoreState {
+    int& int_slot;
+    int prev_int;
+    int& poll_slot;
+    int prev_poll;
+    repl::ExecPollCallback& cb_slot;
+    repl::ExecPollCallback prev_cb;
 
-    RestoreInterruptFd(int& s, int p) noexcept : slot(s), prev(p) {}
+    RestoreState(int& is, int pi, int& ps, int pp, repl::ExecPollCallback& cs,
+                 repl::ExecPollCallback pc)
+        : int_slot(is), prev_int(pi), poll_slot(ps), prev_poll(pp), cb_slot(cs),
+          prev_cb(std::move(pc)) {}
 
-    RestoreInterruptFd(const RestoreInterruptFd&) = delete;
-    RestoreInterruptFd& operator=(const RestoreInterruptFd&) = delete;
+    RestoreState(const RestoreState&) = delete;
+    RestoreState& operator=(const RestoreState&) = delete;
 
-    ~RestoreInterruptFd() {
-      slot = prev;
+    ~RestoreState() {
+      int_slot = prev_int;
+      poll_slot = prev_poll;
+      cb_slot = std::move(prev_cb);
     }
-  } restore_fd(impl_->interrupt_fd, prev_interrupt_fd);
+  } restore_state(impl_->interrupt_fd, prev_interrupt_fd, impl_->exec_poll_fd, prev_exec_poll_fd,
+                  impl_->exec_poll_cb, prev_exec_poll_cb);
 
+  if (use_fullscreen) {
+    const bool allow_color = support::should_use_color(STDOUT_FILENO);
+    repl::FullscreenReplScreen screen(STDIN_FILENO, STDOUT_FILENO, history, allow_color,
+                                      &ReplSession::is_input_complete);
+    if (screen.is_active()) {
+      if (!hist_fallback_notice.empty())
+        screen.emit(repl::DiagnosticEvent{.is_error = false, .rendered = hist_fallback_notice});
+      const auto on_output = [&screen](bool is_stderr, std::string_view chunk) {
+        screen.emit(repl::ProgramOutputEvent{.is_stderr = is_stderr, .text = std::string(chunk)});
+      };
+      screen.set_interrupt_handler([] {
+        const int fd = g_sigint_write_fd.load(std::memory_order_relaxed);
+        if (fd >= 0) {
+          const char byte = 1;
+          const ssize_t ignored = ::write(fd, &byte, 1);
+          (void)ignored;
+        }
+      });
+      screen.set_live_hooks(
+          [&] {
+            if (!impl_->child.is_running())
+              return;
+            impl_->child.drain_output(on_output);
+            if (const auto died = impl_->child.poll_exit(on_output);
+                died.kind != repl::ChildExitKind::None) {
+              impl_->handle_child_exit(died, screen);
+            }
+          },
+          [&]() -> std::vector<repl::TaskSnapshot> {
+            if (!impl_->child.is_running())
+              return {};
+            auto tasks = impl_->child.list_tasks();
+            return tasks ? std::move(*tasks) : std::vector<repl::TaskSnapshot>{};
+          },
+          {});
+
+      impl_->exec_poll_fd = STDIN_FILENO;
+      impl_->exec_poll_cb = [&screen](bool readable, bool hup) {
+        screen.poll_input_during_exec(readable, hup);
+      };
+
+      while (true) {
+        screen.set_child_fds(
+            {impl_->child.stdout_fd(), impl_->child.stderr_fd(), impl_->child.proto_read_fd()});
+        auto line = screen.read_line(/*continuation=*/false);
+        if (!line) {
+          const std::string summary = impl_->child.shutdown(on_output);
+          if (!summary.empty())
+            screen.emit(repl::NoticeEvent{.text = summary});
+          break;
+        }
+        const int rc = impl_->eval_with_screen(line->text, screen);
+        if (rc < 0)
+          break;
+      }
+      return 0;
+    }
+  }
+
+  repl::PlainReplScreen screen(in, out, err, interactive);
   const auto on_output = [&screen](bool is_stderr, std::string_view chunk) {
     screen.emit(repl::ProgramOutputEvent{.is_stderr = is_stderr, .text = std::string(chunk)});
   };

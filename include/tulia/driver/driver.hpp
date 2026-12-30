@@ -83,6 +83,8 @@ struct DriverOptions {
   std::string cache_limit;           ///< `--cache-limit`, such as `2G`, or empty.
   bool cache_clean = false;          ///< `cache --clean`: empty the cache.
   bool cache_trim = false;           ///< `cache --trim`: trim it to its limit now.
+  bool repl_plain = false;           ///< `repl --plain`: force plain line mode.
+  bool repl_no_history = false;      ///< `repl --no-history`: disable history file I/O.
   bool version_verbose = false;      ///< `--version --verbose` or `-vV`: print build details.
   bool fail_fast = false;            ///< `--fail-fast`: stop at the first failed test.
   std::string test_filter;           ///< `--filter`: part of the names of the tests to run.

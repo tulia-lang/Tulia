@@ -53,6 +53,11 @@ TEST_CASE("The command line names a command and its files", "[driver]") {
   CHECK(parse({"check", "a.tul", "b.tul"}).has_value());
   CHECK(parse({"check", "-"}).has_value());
   CHECK(parse({"repl"})->command == Command::Repl);
+  CHECK_FALSE(parse({"repl"})->repl_plain);
+  CHECK_FALSE(parse({"repl"})->repl_no_history);
+  CHECK(parse({"repl", "--plain"})->repl_plain);
+  CHECK(parse({"repl", "--no-history"})->repl_no_history);
+  CHECK(parse({"repl", "--plain", "--no-history"}).has_value());
   CHECK(parse({"build", "--emit", "ast", "-"})->emit == Emit::Ast);
   CHECK(parse({"build", "--emit=hir", "-"})->emit == Emit::Hir);
   CHECK(parse({"build", "--emit=obj", "-"})->emit == Emit::Obj);
@@ -101,6 +106,10 @@ TEST_CASE("Wrong command lines are rejected", "[driver]") {
       {"dump", "ast"},
       {"dump", "ast", "a.tul", "b.tul"},
       {"repl", "a.tul"},
+      {"run", "--plain", "a.tul"},
+      {"build", "--plain", "a.tul"},
+      {"check", "--no-history", "a.tul"},
+      {"test", "--no-history"},
       {"explain"},
       {"build", "--emit=bogus", "a.tul"},
       {"build", "--emit-obj", "a.tul"},
