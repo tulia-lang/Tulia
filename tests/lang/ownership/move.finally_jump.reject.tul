@@ -1,4 +1,4 @@
-//@ rule: own.move
+//@ rule: move.use_after
 //@ rule: flow.finally
 // Every way out of a loop runs its `finally`, and what that moves is gone afterwards.
 fun by_break() {
