@@ -1,0 +1,31 @@
+//@ rule: move.use_after
+//@ rule: flow.finally
+// A variable that a `finally` gives a new value can be used after the jump that ran it.
+fun by_break() {
+    var a = String("first");
+    var b = String("b");
+    :outer for { for { b = move a; break :outer; } finally { a = String("second"); } }
+    println(f"{a} {b}");
+}
+fun through_two() {
+    var a = String("first");
+    var b = String("b");
+    :outer for {
+        for { for { break :outer; } finally { b = move a; } } finally { a = String("third"); }
+    }
+    println(f"{a} {b}");
+}
+// A `return` moves `a` in the `finally`; the way past the loop does not leave the function.
+fun by_return(early: bool) {
+    var a = String("kept");
+    for _ <- 0..1 {
+        for { if early { return; } break; } finally { println(a[..]); }
+    }
+    println(f"after {a}");
+}
+fun main() {
+    by_break();
+    through_two();
+    by_return(true);
+    by_return(false);
+}
