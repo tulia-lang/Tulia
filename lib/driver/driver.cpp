@@ -37,6 +37,7 @@
 #include "tulia/source/source_buffer.hpp"
 #include "tulia/support/file_read.hpp"
 #include "tulia/support/format.hpp"
+#include "tulia/support/terminal.hpp"
 
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/Module.h>
@@ -276,8 +277,8 @@ int Driver::run(std::istream& in, std::ostream& out, std::ostream& err, std::ost
     return cache_command(*cache, options_.cache_clean, options_.cache_trim, out, err);
   if (options_.command == Command::Repl) {
     ReplSession repl(&logger, {}, options_.std_path, options_.file_size_limit);
-    const bool interactive = (&in == &std::cin) && (::isatty(STDIN_FILENO) != 0);
-    return repl.run(in, out, err, interactive);
+    const bool interactive = (&in == &std::cin) && support::is_terminal_fd(STDIN_FILENO);
+    return repl.run(in, out, err, interactive, options_.repl_plain, options_.repl_no_history);
   }
 
   if (options_.command == Command::Test) {

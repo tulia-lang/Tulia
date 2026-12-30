@@ -564,7 +564,8 @@ ChildExitInfo ReplChildProcess::kill_and_reap(const OutputCallback& on_output) {
 std::expected<RunLineOutcome, std::string>
 ReplChildProcess::run_line(std::string_view entry_sym, bool capture_str,
                            const OutputCallback& on_output, std::string_view dylib_name,
-                           int interrupt_fd, const NoticeCallback& on_notice) {
+                           int interrupt_fd, const NoticeCallback& on_notice, int extra_poll_fd,
+                           const ExecPollCallback& on_extra_poll) {
   Writer w;
   w.write_str(entry_sym);
   w.write_str(dylib_name);
@@ -582,7 +583,7 @@ ReplChildProcess::run_line(std::string_view entry_sym, bool capture_str,
   std::chrono::steady_clock::time_point cancel_sent_at{};
 
   while (true) {
-    struct pollfd pfds[4]{};
+    struct pollfd pfds[5]{};
     pfds[0].fd = proto_read_fd_;
     pfds[0].events = POLLIN;
     pfds[1].fd = stdout_fd_;
@@ -590,24 +591,37 @@ ReplChildProcess::run_line(std::string_view entry_sym, bool capture_str,
     pfds[2].fd = stderr_fd_;
     pfds[2].events = POLLIN;
     nfds_t nfds = 3;
+    nfds_t int_idx = 0;
     if (interrupt_fd >= 0) {
-      pfds[3].fd = interrupt_fd;
-      pfds[3].events = POLLIN;
-      nfds = 4;
+      int_idx = nfds;
+      pfds[nfds].fd = interrupt_fd;
+      pfds[nfds].events = POLLIN;
+      ++nfds;
+    }
+    nfds_t extra_idx = 0;
+    if (extra_poll_fd >= 0) {
+      extra_idx = nfds;
+      pfds[nfds].fd = extra_poll_fd;
+      pfds[nfds].events = POLLIN;
+      ++nfds;
     }
 
-    int timeout_ms = -1;
+    int timeout_ms = (extra_poll_fd >= 0 && on_extra_poll) ? 16 : -1;
     if (cancel_sent && !warned_non_yielding) {
       const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
                                std::chrono::steady_clock::now() - cancel_sent_at)
                                .count();
-      timeout_ms = elapsed >= 200 ? 0 : static_cast<int>(200 - elapsed);
+      const int cancel_wait = elapsed >= 200 ? 0 : static_cast<int>(200 - elapsed);
+      timeout_ms = timeout_ms < 0 ? cancel_wait : std::min(timeout_ms, cancel_wait);
     }
 
     const int pr = ::poll(pfds, nfds, timeout_ms);
     if (pr < 0) {
-      if (errno == EINTR)
+      if (errno == EINTR) {
+        if (extra_poll_fd >= 0 && on_extra_poll)
+          on_extra_poll(false, false);
         continue;
+      }
       return std::unexpected(support::format("poll failed: {}", std::strerror(errno)));
     }
 
@@ -616,7 +630,14 @@ ReplChildProcess::run_line(std::string_view entry_sym, bool capture_str,
     if ((pfds[2].revents & (POLLIN | POLLHUP)) != 0)
       (void)drain_one_nonblock(stderr_fd_, true, on_output, &stderr_capture);
 
-    if (nfds == 4 && (pfds[3].revents & POLLIN) != 0) {
+    if (extra_poll_fd >= 0 && on_extra_poll) {
+      const bool ex_read = (pfds[extra_idx].revents & POLLIN) != 0;
+      const bool ex_hup = (pfds[extra_idx].revents & POLLHUP) != 0;
+      if (pr == 0 || ex_read || ex_hup)
+        on_extra_poll(ex_read, ex_hup);
+    }
+
+    if (interrupt_fd >= 0 && (pfds[int_idx].revents & POLLIN) != 0) {
       char buf[64];
       std::size_t sigs = 0;
       while (true) {

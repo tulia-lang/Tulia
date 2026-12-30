@@ -22,6 +22,8 @@ enum class CommandKind {
   Hir,
   Ir,
   Load,
+  Save,
+  SaveForce,
   Reset,
   Forget,
   Tasks,
@@ -32,7 +34,7 @@ enum class CommandKind {
 struct ParsedCommand {
   CommandKind kind = CommandKind::Help; ///< Command kind.
   std::string name;                     ///< Command name without `@`.
-  std::string arg;                      ///< Trimmed argument text (unquoted for `@load`).
+  std::string arg;                      ///< Trimmed argument text (unquoted for `@load`/`@save`).
 };
 
 /// @brief Result of splitting a REPL input line into leading `@` commands and optional trailing
