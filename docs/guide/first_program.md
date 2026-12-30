@@ -144,7 +144,7 @@ The codes of warnings begin with `W`, and `tulia run` runs the program anyway. `
 
 The compiler finds most mistakes before the program runs: wrong types, forgotten cases, errors that nobody looked at, and memory that is used after it was given back. Some it cannot know in advance, such as which element of a list a user asks for. When a running program comes to a point where going on would be wrong, it [stops with a message](errors.md#stopping-the-program-assert-and-panic) and a code that begins with `RT`.
 
-In `tulia repl`, a trap does not end your session: the REPL shows the trace, clears live runtime variables, and starts a fresh session with your imports, functions, types, and compile-time constants intact. You can also fix a function or type by entering a new definition with the same name, or remove a name with `@forget`.
+In `tulia repl`, a trap does not end your session: the REPL shows the trace, clears live runtime variables, and starts a fresh session with your imports, functions, types, and compile-time constants intact. You can also fix a function or type by entering a new definition with the same name, or remove a name with `@forget`. On an interactive terminal, the REPL opens a full-screen view with output, input, and background task panes, multi-line editing, and saved history; pass `--plain` or `--no-history` when you want the simple line prompt or no saved history.
 
 ## The commands of `tulia`
 

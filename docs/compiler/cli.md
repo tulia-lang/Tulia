@@ -27,12 +27,41 @@ Commands begin with `@` at the start of a line (without parentheses). A trailing
 | `@ast <code>` | Print the parsed AST of `<code>` |
 | `@hir <code>` | Print the typed HIR of `<code>` |
 | `@ir <code>` | Print the emitted LLVM IR of `<code>` |
-| `@load <file.tul>` | Load declarations from a file (quotes optional for paths with spaces) |
+| `@load <file.tul>` | Load declarations and top-level statements from a file (quotes optional for paths with spaces) |
+| `@save <file>` | Save session to a reloadable `.tul` script (or `.txt` transcript); refuses to overwrite existing files |
+| `@save! <file>` | Like `@save`, overwriting `<file>` if it already exists |
 | `@tasks [id]` | List live background tasks (ID, function, state, wait reason, line) or inspect task `<id>` |
 | `@cancel <id>` | Request cancellation of live background task `<id>` |
 | `@forget <a, b>` | Remove variables, functions, or types (running destructors immediately) |
 | `@reset` | Run destructors in reverse order, clear all state, and restart the session |
 | `@quit` | Run destructors and exit (Ctrl-D and bare `exit` when no variable is named `exit` also quit) |
+
+### Options and Modes
+
+- `--plain`: Force plain line-oriented mode even when running on an interactive terminal.
+- `--no-history`: Disable reading and writing the persistent history file.
+- `NO_COLOR` / `TERM=dumb`: Any non-empty `NO_COLOR` disables ANSI color escapes. `TERM=dumb`, piped standard input, or piped standard output automatically fall back to plain line-oriented mode without colors.
+- **History**: Stored in `$XDG_STATE_HOME/tulia/repl_history` (else `~/.local/state/tulia/repl_history`) with permissions `0600` and capped at 10,000 entries. Multi-line entries are framed cleanly on disk, concurrent sessions synchronize via a companion `repl_history.lock` file, and inputs starting with a space are not saved.
+
+### Full-Screen Keybindings and Mouse
+
+| Input | Action |
+| --- | --- |
+| `Enter` | Execute when input is syntactically complete; insert newline otherwise |
+| `Alt+Enter` / `Shift+Enter` | Always insert a newline (`Shift+Enter` requires CSI u / Kitty keyboard protocol) |
+| `Up` / `Down` | Move across lines in input, or browse history at the first/last line |
+| `Left` / `Right`, `Home` / `End`, `Ctrl-A` / `Ctrl-E` | Move cursor by character or to start/end of line |
+| `Ctrl-Left` / `Ctrl-Right`, `Alt-B` / `Alt-F` | Move cursor by word |
+| `Ctrl-W` / `Alt-Backspace`, `Alt-D` | Delete word left or right |
+| `Ctrl-K` / `Ctrl-U` / `Ctrl-Y` | Kill to end/start of line, or yank killed text |
+| `Ctrl-_` / `Alt-Z` | Undo / redo edits |
+| `Ctrl-R` | Incremental reverse history search (`Enter` accepts, `Esc`/`Ctrl-C` cancels) |
+| `PageUp` / `PageDown` / Mouse wheel | Scroll output pane (or tasks pane when pointer is over it) |
+| Click in input / Drag in output | Position cursor in input, or select and copy plain text via OSC 52 (`Shift+drag` uses terminal native selection) |
+| `Ctrl-L` | Force full screen redraw |
+| `Ctrl-Z` | Suspend cleanly (`fg` restores the full-screen interface) |
+| `Ctrl-C` | Cancel running line (twice restarts if stuck), or clear input at prompt |
+| `Ctrl-D` | Quit on empty input, or forward-delete when non-empty |
 
 ### Standard Input and Session Restarts
 
