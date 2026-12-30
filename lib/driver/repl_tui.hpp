@@ -366,7 +366,7 @@ private:
   SelectionRange active_sel_;
   std::chrono::steady_clock::time_point last_render_{};
   std::chrono::steady_clock::time_point last_task_poll_{};
-  std::optional<InputLine> pending_submit_;
+  std::deque<InputLine> pending_submits_;
   bool eof_requested_ = false;
 
   bool handle_event(const TermEvent& ev, bool& submitted, std::string& submitted_text);

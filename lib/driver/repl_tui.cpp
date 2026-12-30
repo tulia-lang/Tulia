@@ -782,13 +782,8 @@ bool FullscreenReplScreen::handle_key(const KeyEvent& ev, bool& submitted,
     tui_.set_status_message({});
 
   switch (ev.key) {
-  case TermKey::Enter:
+  case TermKey::Enter: {
     if (ev.alt || ev.shift) {
-      editor_.insert_newline();
-      dirty_ = true;
-      return true;
-    }
-    if (in_exec_) {
       editor_.insert_newline();
       dirty_ = true;
       return true;
@@ -800,20 +795,26 @@ bool FullscreenReplScreen::handle_key(const KeyEvent& ev, bool& submitted,
       dirty_ = true;
       return true;
     }
-    submitted_text = editor_.text();
-    submitted = true;
-    (void)history_.append(submitted_text);
+    std::string line_text = editor_.text();
+    (void)history_.append(line_text);
     if (std::string notice = history_.take_notice(); !notice.empty())
       tui_.append_output(notice, OutputLineKind::Warning);
-    tui_.append_input_echo(submitted_text);
+    tui_.append_input_echo(line_text);
     tui_.scroll_output_to_bottom();
     active_sel_.active = false;
     tui_.clear_selection();
     editor_.clear();
     history_idx_.reset();
     history_draft_.clear();
+    if (in_exec_ || submitted) {
+      pending_submits_.push_back(InputLine{.text = std::move(line_text)});
+    } else {
+      submitted_text = std::move(line_text);
+      submitted = true;
+    }
     dirty_ = true;
     return true;
+  }
   case TermKey::Backspace:
     editor_.backspace();
     dirty_ = true;
@@ -925,6 +926,7 @@ bool FullscreenReplScreen::handle_key(const KeyEvent& ev, bool& submitted,
     return true;
   case TermKey::CtrlC:
     if (in_exec_) {
+      pending_submits_.clear();
       if (on_interrupt_)
         on_interrupt_();
       return true;
@@ -1078,7 +1080,7 @@ void FullscreenReplScreen::read_and_process_input(bool& submitted, std::string& 
   const auto events = decoder_.feed(std::string_view(raw, static_cast<std::size_t>(n)));
   for (const TermEvent& ev : events) {
     (void)handle_event(ev, submitted, submitted_text);
-    if (submitted || eof_requested_)
+    if (eof_requested_)
       break;
   }
 }
@@ -1100,9 +1102,9 @@ void FullscreenReplScreen::poll_input_during_exec(bool input_readable, bool inpu
 std::optional<InputLine> FullscreenReplScreen::read_line(bool /*continuation*/) {
   if (!guard_.is_active())
     return std::nullopt;
-  if (pending_submit_) {
-    auto out = std::move(*pending_submit_);
-    pending_submit_.reset();
+  if (!pending_submits_.empty()) {
+    InputLine out = std::move(pending_submits_.front());
+    pending_submits_.pop_front();
     return out;
   }
   if (eof_requested_)
