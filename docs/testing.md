@@ -127,6 +127,10 @@ What to keep in mind for a new test:
 
 `tulia test std` runs the tests of the standard library: functions marked `@[test]` in files named `*_test.tul`. `@[traps("RT0010")]` says that a test must stop with this code. Each test runs in its own process, so one that traps does not end the others. `check` records a failure and goes on, `--fail-fast` stops at the first failed test, and `std.testing` has a directory for files that a test makes. The [guide](guide/modules.md#tests) shows how to write such tests, with tables of cases, preparation, and cleaning up.
 
+## Signatures that others made
+
+`tests/crypto` checks the RSA and ECDSA verification of `std.crypto` against other implementations. `crypto.wycheproof` judges the [Wycheproof](https://github.com/C2SP/wycheproof) signatures in `tests/data/wycheproof`, most of which are malformed on purpose. `crypto.openssl` makes new keys and signatures with the program `openssl`, and is skipped without it. Both print each line that is judged wrongly, which is a complete test: `tulia run tests/crypto/verify_vectors.tul -- <file>` repeats it.
+
 ## Freed memory and data races
 
 Ordinary code cannot use freed memory or race, because the compiler rejects it. Mistakes are possible in `@[unsafe]` functions, in `std`, in the runtime, and in the compiler's own checks. `tulia build` and `tulia test` therefore take `--asan` (freed memory and bounds) and `--race` (data races). `tulia_lang_tests` takes the same flags, and `mise run verify` uses both on the language tests, the examples, and `std`.
@@ -157,6 +161,8 @@ To inspect which compiler and runtime branches the test suite reaches, run `mise
 - `frontend`: the tokens of programs from `tests/lang` are changed. The compiler may reject the result, but must not crash, hang, take memory without end, or make invalid IR. An error that comes first after sema is a failure. The replay also counts which stage rejected how many.
 
 The ordinary suite checks the stored inputs and a few random ones in parallel shards with `tulia_fuzz_replay` (`--seed`, `--random`, `--shard=K/N`), which needs no fuzzer and names the `--seed` that fails. The key of a run (see "What changes from run to run" above) is added to the seeds, so that each run checks new programs, which can be repeated. `mise run fuzz frontend 300` searches with libFuzzer, guided by the code that each input reaches. The reduced input of a bug found this way becomes a test in `tests/lang`, or in `tests/fuzz/corpus` when it shows no rule.
+
+Parsers and verifiers written in Tulia have fuzz targets of their own in `tests/fuzz/network`, with inputs to start from in `tests/fuzz/corpus/network`. `mise run fuzz net_crypto_ecdsa_verify 300` searches with one of them, and the ordinary suite replays it as `fuzz.net.crypto_ecdsa_verify`.
 
 Functions with few possible inputs are tested with all of them, such as arithmetic on every pair of `i8` values and decoding of short UTF-8 sequences.
 
