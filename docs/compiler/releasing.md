@@ -4,11 +4,12 @@ Tulia uses one version number (`MAJOR.MINOR.PATCH`) for the compiler, the langua
 
 ## Release Archives
 
-The `.github/workflows/release.yml` workflow builds relocatable Linux archives for `x86_64-linux-gnu` (`ubuntu-26.04`) and `aarch64-linux-gnu` (`ubuntu-26.04-arm`), runs a clean-environment smoke test (`libLLVM` must not resolve from `/usr/`), generates SHA-256 checksums, and uploads everything to a **draft** GitHub Release.
+The `.github/workflows/release.yml` workflow builds relocatable Linux archives for `x86_64-linux-gnu` (`ubuntu-26.04`) and `aarch64-linux-gnu` (`ubuntu-26.04-arm`), tests each one in a clean container with `scripts/check_release.sh`, generates SHA-256 checksums, and uploads everything to a **draft** GitHub Release.
 
-- **Bundled `libLLVM.so` vs static LLVM**: on Ubuntu 26.04, `libLLVM.so.21.1` is 133 MiB uncompressed (41.1 MiB gzipped). The static LLVM component archives total 170.7 MiB raw for `native` (72 archives) and 306.5 MiB raw for `all-targets` (180 archives), and `llvm-config-21 --link-static` also pulls in `libPolly.a`/`libPollyISL.a` (`libpolly-21-dev`) and `libzstd-dev`. Release archives therefore default to `TULIA_BUNDLE_LLVM=ON` with `INSTALL_RPATH "$ORIGIN/../lib/tulia"`. `TULIA_STATIC_LLVM=ON` remains available for builds against a static LLVM toolchain.
+- **Everything included**: with `TULIA_BUNDLE_LIBRARIES=ON`, `cmake --install` puts `libLLVM` and every library that it needs (`libedit`, `libffi`, `libxml2`, `libzstd`, and others) into `lib/tulia`, and sets their search paths with `patchelf`. Only glibc, `libstdc++`, and `libgcc_s` come from the system: glibc cannot be moved, and the other two belong to the C++ compiler that links programs. `scripts/check_release.sh <archive>` fails when anything else does.
+- **Bundled `libLLVM.so` vs static LLVM**: on Ubuntu 26.04, `libLLVM.so.21.1` is 133 MiB uncompressed (41.1 MiB gzipped). The static LLVM component archives total 170.7 MiB raw for `native` (72 archives) and 306.5 MiB raw for `all-targets` (180 archives), and `llvm-config-21 --link-static` also pulls in `libPolly.a`/`libPollyISL.a` (`libpolly-21-dev`) and `libzstd-dev`. Release archives therefore bundle the shared library. `TULIA_STATIC_LLVM=ON` remains available for builds against a static LLVM toolchain.
 - **Minimum glibc**: archives inherit the glibc of the runner that built them (currently Ubuntu 26.04 / glibc `2.43`). Moving the workflow to an older supported base image lowers the minimum glibc. Update `README.md` whenever the runner base changes.
-- **Licences**: `scripts/package_release.sh` copies Tulia's `LICENSE`, LLVM's copyright notice, and the Debian/Ubuntu licence files of the bundled runtime dependencies into `share/doc/tulia/licenses/`.
+- **Licences**: `scripts/package_release.sh` copies Tulia's `LICENSE` and the licence of the package of every bundled library into `share/doc/tulia/licenses/`.
 - **System linker**: `tulia build` and `tulia run` still require a system C++ linker (`clang++` or `g++`). Document this anywhere downloads are listed.
 
 ## Checklist
@@ -35,7 +36,7 @@ Run these steps in order for each release (for example `0.1.0`):
 
 4. **Verify the draft GitHub Release**:
    - Wait for `.github/workflows/release.yml` to finish uploading both archives (`x86_64-linux-gnu` and `aarch64-linux-gnu`) and `SHA256SUMS.txt` into the draft release.
-   - Unpack each archive in a clean environment without LLVM installed (with only `clang++` or `g++` for linking), verify `sha256sum -c SHA256SUMS.txt`, verify `tulia --version` prints `tulia X.Y.Z`, and build and run a hello-world program.
+   - Download the archives, verify `sha256sum -c SHA256SUMS.txt`, run `scripts/check_release.sh` on the one for your processor (the workflow has done so for both), verify `tulia --version` prints `tulia X.Y.Z`, and read the draft page as a user would.
    - Paste the release highlights from `CHANGELOG.md` and the exact minimum glibc into the release notes, then publish the draft release.
 5. **Close the milestone**: close the corresponding `X.Y` milestone on GitHub once all milestone issues are closed.
 6. **Update sibling repositories**:

@@ -61,7 +61,7 @@ What comes next is on the [milestones](https://github.com/tulia-lang/Tulia/miles
 
 ### Ready-made archives (Linux)
 
-Release archives for Linux on x86-64 and ARM64 are attached to [GitHub Releases](https://github.com/tulia-lang/Tulia/releases) with SHA-256 checksums and bundled `libLLVM` and licence texts. Current archives are built on Ubuntu 26.04 (minimum glibc `2.43`). `tulia build` and `tulia run` still need a system C++ linker (`clang++` or `g++`) to link executables.
+Release archives for Linux on x86-64 and ARM64 are attached to [GitHub Releases](https://github.com/tulia-lang/Tulia/releases) with SHA-256 checksums. They include LLVM and the other libraries that `tulia` needs, so there is nothing to install for them. The system provides two things: glibc `2.43` or newer (Ubuntu 26.04 has it), and a C++ compiler (`clang++` or `g++`), which `tulia build` and `tulia run` use to link programs. Unpack the archive anywhere and add its `bin` to your `PATH`.
 
 ### Build from source
 
