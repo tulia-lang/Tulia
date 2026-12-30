@@ -400,6 +400,7 @@ if(TULIA_ENABLE_TESTING)
     tulia_add_test(test_process SOURCES support/test_process.cpp LIBRARIES tulia_support)
     tulia_add_test(test_spelling SOURCES support/test_spelling.cpp LIBRARIES tulia_support)
     add_subdirectory(lang)
+    add_subdirectory(crypto)
     target_compile_definitions(
         test_driver
         PRIVATE
