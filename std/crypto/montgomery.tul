@@ -1,0 +1,225 @@
+/// @file std/crypto/montgomery.tul
+/// @brief Arithmetic modulo a large odd number for the verification of public signatures.
+///
+/// A number is a slice of `u64` words, least significant word first. Every function takes its
+/// size from the slices, so P-256 (4 words), P-384 (6 words) and RSA (32 to 128 words) share it.
+///
+/// Montgomery's method replaces the division by the modulus `n` with a division by `R = 2^(64 * k)`,
+/// where `k` is the number of words. A number `a` is in Montgomery form when it is stored as
+/// `a * R mod n`. The product `mont_mul_vartime(a, b)` is `a * b / R mod n`, so it keeps that form.
+///
+/// @warning The time and the memory accesses of the `_vartime` functions depend on their inputs.
+///          Use them for public data only: to verify a signature, never to sign or to agree on a key.
+
+/// The most words that a modulus can have: 8192 bits.
+const MONT_MAX_WORDS: usize = 128;
+
+/// Reads the big-endian number `bytes` into `out` and fills the upper words with zeros.
+/// Traps if `bytes` is longer than `out`.
+fun words_from_be_vartime(out: []mut u64, bytes: []u8) {
+    assert(bytes.len() <= out.len() * 8);
+    for i <- 0..out.len() {
+        out[i] = 0;
+    }
+    for i <- 0..bytes.len() {
+        const byte = bytes[bytes.len() - 1 - i];
+        out[i / 8] |= (byte as u64) << (((i % 8) * 8) as u64);
+    }
+}
+
+/// Writes `words` into `out` as a big-endian number with leading zeros.
+/// The number must fit: bytes beyond the length of `out` are dropped.
+fun words_to_be_vartime(out: []mut u8, words: []u64) {
+    for i <- 0..out.len() {
+        const word = if i / 8 < words.len() { yield words[i / 8]; } else { yield 0; };
+        out[out.len() - 1 - i] = (word >> (((i % 8) * 8) as u64)) as u8;
+    }
+}
+
+/// Tells whether `a` is zero.
+fun words_is_zero_vartime(a: []u64) -> bool {
+    for word <- a {
+        if word != 0 {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// Tells whether bit `index` of `a` is set. Bit 0 is the lowest.
+@[inline]
+fun words_bit_vartime(a: []u64, index: usize) -> bool {
+    return ((a[index / 64] >> ((index % 64) as u64)) & 1) != 0;
+}
+
+/// Tells whether `a < b`. Both have the same number of words.
+fun words_less_vartime(a: []u64, b: []u64) -> bool {
+    var i = a.len();
+    for i > 0 {
+        i -= 1;
+        if a[i] != b[i] {
+            return a[i] < b[i];
+        }
+    }
+    return false;
+}
+
+/// Adds `b` to `a` and returns the carry, 0 or 1.
+fun words_add_vartime(a: []mut u64, b: []u64) -> u64 {
+    var carry: u128 = 0;
+    for i <- 0..a.len() {
+        const sum = (a[i] as u128) + (b[i] as u128) + carry;
+        a[i] = sum as u64;
+        carry = sum >> 64;
+    }
+    return carry as u64;
+}
+
+/// Subtracts `b` from `a` and returns the borrow, 0 or 1.
+fun words_sub_vartime(a: []mut u64, b: []u64) -> u64 {
+    var borrow: u64 = 0;
+    for i <- 0..a.len() {
+        // 2^64 is lent to every word. It is still there (bit 64) unless the word needed it.
+        const diff = ((1 as u128) << 64) + (a[i] as u128) - (b[i] as u128) - (borrow as u128);
+        a[i] = diff as u64;
+        borrow = 1 - ((diff >> 64) as u64);
+    }
+    return borrow;
+}
+
+/// Sets `a` to `a + b mod n`, for `a` and `b` below `n`.
+fun mod_add_vartime(a: []mut u64, b: []u64, n: []u64) {
+    const carry = words_add_vartime(a, b);
+    if carry != 0 or not words_less_vartime(a as []u64, n) {
+        _ = words_sub_vartime(a, n);
+    }
+}
+
+/// Sets `a` to `a - b mod n`, for `a` and `b` below `n`.
+fun mod_sub_vartime(a: []mut u64, b: []u64, n: []u64) {
+    if words_sub_vartime(a, b) != 0 {
+        _ = words_add_vartime(a, n);
+    }
+}
+
+/// Sets `a` to `2 * a mod n`, for `a` below `n`.
+fun mod_double_vartime(a: []mut u64, n: []u64) {
+    var carry: u64 = 0;
+    for i <- 0..a.len() {
+        const word = a[i];
+        a[i] = (word << 1) | carry;
+        carry = word >> 63;
+    }
+    if carry != 0 or not words_less_vartime(a as []u64, n) {
+        _ = words_sub_vartime(a, n);
+    }
+}
+
+/// Returns `-1 / n mod 2^64` for the lowest word `n` of an odd modulus.
+fun mont_inverse_vartime(n: u64) -> u64 {
+    // n * n = 1 mod 8 for every odd n, so n is its own inverse in the lowest 3 bits. Each of
+    // Newton's steps doubles the number of right bits: 3, 6, 12, 24, 48, 96.
+    var inverse = n;
+    for _ <- 0..5 {
+        inverse = inverse.wrapping_mul((2 as u64).wrapping_sub(n.wrapping_mul(inverse)));
+    }
+    return (0 as u64).wrapping_sub(inverse);
+}
+
+/// Sets `out` to `a * b / R mod n`, for `a` and `b` below the odd modulus `n`.
+/// All four have the same number of words, and `n0` is `mont_inverse_vartime(n[0])`.
+fun mont_mul_vartime(out: []mut u64, a: []u64, b: []u64, n: []u64, n0: u64) {
+    const k = n.len();
+    assert(k > 0 and out.len() == k and a.len() == k and b.len() == k);
+    for i <- 0..k {
+        out[i] = 0;
+    }
+    // Each round adds a * b[i] and the multiple of n that clears the lowest word, then drops that
+    // word. The sum stays below 2 * n, so one bit above the k words of `out` is enough.
+    var top: u64 = 0;
+    for i <- 0..k {
+        const factor = b[i] as u128;
+        const first = (a[0] as u128) * factor + (out[0] as u128);
+        const m = (first as u64).wrapping_mul(n0) as u128;
+        var product_carry = first >> 64;
+        var reduce_carry = (m * (n[0] as u128) + ((first as u64) as u128)) >> 64;
+        for j <- 1..k {
+            const product = (a[j] as u128) * factor + (out[j] as u128) + product_carry;
+            product_carry = product >> 64;
+            const reduced = m * (n[j] as u128) + ((product as u64) as u128) + reduce_carry;
+            reduce_carry = reduced >> 64;
+            out[j - 1] = reduced as u64;
+        }
+        const last = (top as u128) + product_carry + reduce_carry;
+        out[k - 1] = last as u64;
+        top = (last >> 64) as u64;
+    }
+    if top != 0 or not words_less_vartime(out as []u64, n) {
+        _ = words_sub_vartime(out, n);
+    }
+}
+
+/// Sets `one` to `R mod n` (the number 1 in Montgomery form) and `square` to `R^2 mod n`, which
+/// brings a number into Montgomery form: `mont_mul_vartime(a, square) = a * R mod n`.
+/// `n` is odd, above 1, and its highest word is not zero.
+fun mont_setup_vartime(one: []mut u64, square: []mut u64, n: []u64, n0: u64) {
+    const k = n.len();
+    assert(k > 0 and k <= MONT_MAX_WORDS and n[k - 1] != 0);
+
+    // Start with the highest bit of n, which is below n, and double it until it is R.
+    var bit: u64 = 63;
+    for (n[k - 1] >> bit) == 0 {
+        bit -= 1;
+    }
+    for i <- 0..k {
+        one[i] = 0;
+    }
+    one[k - 1] = (1 as u64) << bit;
+    for _ <- bit..64 {
+        mod_double_vartime(one, n);
+    }
+
+    // R^2 is 2^(64 * k) in Montgomery form. Doubling k times gives 2^k in that form, and squaring
+    // doubles the exponent: k, 2k, 4k, ..., 64k.
+    for i <- 0..k {
+        square[i] = one[i];
+    }
+    for _ <- 0..k {
+        mod_double_vartime(square, n);
+    }
+    var copy: [MONT_MAX_WORDS]u64 = [0; MONT_MAX_WORDS];
+    for _ <- 0..6 {
+        for i <- 0..k {
+            copy[i] = square[i];
+        }
+        mont_mul_vartime(square, copy[0..k], copy[0..k], n, n0);
+    }
+}
+
+/// Sets `out` to `base^exponent mod n`. `base` and `out` are in Montgomery form, `exponent` is
+/// an ordinary number above zero.
+fun mont_pow_vartime(out: []mut u64, base: []u64, exponent: []u64, n: []u64, n0: u64) {
+    const k = n.len();
+    assert(k <= MONT_MAX_WORDS and not words_is_zero_vartime(exponent));
+    var bit = exponent.len() * 64 - 1;
+    for not words_bit_vartime(exponent, bit) {
+        bit -= 1;
+    }
+    var copy: [MONT_MAX_WORDS]u64 = [0; MONT_MAX_WORDS];
+    for i <- 0..k {
+        out[i] = base[i];
+    }
+    for bit > 0 {
+        bit -= 1;
+        for i <- 0..k {
+            copy[i] = out[i];
+        }
+        mont_mul_vartime(out, copy[0..k], copy[0..k], n, n0);
+        if words_bit_vartime(exponent, bit) {
+            for i <- 0..k {
+                copy[i] = out[i];
+            }
+            mont_mul_vartime(out, copy[0..k], base, n, n0);
+        }
+    }
+}
