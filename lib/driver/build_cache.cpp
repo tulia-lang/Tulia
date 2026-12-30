@@ -47,8 +47,13 @@ void feed(llvm::SHA256& hash, std::string_view text) {
 
 } // namespace
 
+std::string format_compiler_identity(std::string_view version, std::string_view commit,
+                                     bool dirty) {
+  return support::format("{} {} {}", version, commit, dirty ? "dirty" : "clean");
+}
+
 std::string compiler_identity() {
-  std::string id = TULIA_VERSION;
+  std::string id = format_compiler_identity(TULIA_VERSION, TULIA_GIT_COMMIT, TULIA_GIT_DIRTY != 0);
   const auto add = [&id](const std::string& file) {
     struct stat info{};
     if (::stat(file.c_str(), &info) == 0)

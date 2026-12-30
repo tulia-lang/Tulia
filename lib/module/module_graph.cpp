@@ -259,4 +259,60 @@ resolve_import_directory(std::string_view import_path, const ModuleSearchConfig&
   return std::unexpected(support::format("unresolved module import '{}'", import_path));
 }
 
+std::optional<std::filesystem::path>
+find_dependency_manifest(const LockPackage& pkg, const std::filesystem::path& project_root) {
+  std::filesystem::path root = pkg.root;
+  if (root.is_relative() && !project_root.empty())
+    root = project_root / root;
+  std::error_code ec;
+  auto direct = root / "tulia.toml";
+  if (std::filesystem::exists(direct, ec))
+    return direct;
+  if (root.filename() == "src" && root.has_parent_path()) {
+    auto parent = root.parent_path() / "tulia.toml";
+    if (std::filesystem::exists(parent, ec))
+      return parent;
+  }
+  return std::nullopt;
+}
+
+std::expected<std::vector<OlderManifestNotice>, std::string>
+check_manifest_versions(const ModuleSearchConfig& cfg, const TuliaVersion& compiler_version) {
+  std::vector<OlderManifestNotice> older;
+  if (cfg.manifest.tulia_version) {
+    const TuliaVersion& req = *cfg.manifest.tulia_version;
+    if (is_compiler_older(compiler_version, req)) {
+      return std::unexpected(
+          support::format("this project requires Tulia {}, but this compiler is {}",
+                          req.to_string(), compiler_version.to_string()));
+    }
+    if (is_newer_breaking_release(compiler_version, req)) {
+      older.push_back(OlderManifestNotice{.package_name = {}, .required = req});
+    }
+  }
+
+  for (const LockPackage& pkg : cfg.lockfile.packages) {
+    const auto dep_toml = find_dependency_manifest(pkg, cfg.project_root);
+    if (!dep_toml)
+      continue;
+    auto dep_manifest = load_manifest_file(*dep_toml);
+    if (!dep_manifest) {
+      return std::unexpected(
+          support::format("dependency '{}': {}", pkg.name, dep_manifest.error()));
+    }
+    if (!dep_manifest->tulia_version)
+      continue;
+    const TuliaVersion& req = *dep_manifest->tulia_version;
+    if (is_compiler_older(compiler_version, req)) {
+      return std::unexpected(
+          support::format("dependency '{}' requires Tulia {}, but this compiler is {}", pkg.name,
+                          req.to_string(), compiler_version.to_string()));
+    }
+    if (is_newer_breaking_release(compiler_version, req)) {
+      older.push_back(OlderManifestNotice{.package_name = pkg.name, .required = req});
+    }
+  }
+  return older;
+}
+
 } // namespace tulia::module

@@ -227,7 +227,7 @@ pub fun sum_pair(p: Pair) -> i64 {
 
   auto loaded = read_tulia_mod_file(tulia_mod_path);
   REQUIRE(loaded.has_value());
-  CHECK(loaded->format_version == 6);
+  CHECK(loaded->format_version == 1);
   CHECK(loaded->module_name == "demo.math");
   CHECK(loaded->source_hash == hash);
   REQUIRE(loaded->structs.size() == 1);
@@ -266,11 +266,42 @@ pub fun sum_pair(p: Pair) -> i64 {
   CHECK(loaded_v2->functions[0].hides_destructor);
   CHECK(loaded_v2->functions[0].no_capture_params == 0b101ULL);
 
-  TuliaModArtifact v1 = v2;
-  v1.format_version = 1;
-  const auto v1_path = tmp_dir / "tulia_test_v1.tulia.mod";
-  REQUIRE(write_tulia_mod_file(v1, v1_path).has_value());
-  CHECK_FALSE(read_tulia_mod_file(v1_path).has_value());
+  TuliaModArtifact v_bad = v2;
+  v_bad.format_version = 6;
+  const auto v_bad_path = tmp_dir / "tulia_test_v_bad.tulia.mod";
+  REQUIRE(write_tulia_mod_file(v_bad, v_bad_path).has_value());
+  const auto bad_ver = read_tulia_mod_file(v_bad_path);
+  REQUIRE_FALSE(bad_ver.has_value());
+  CHECK(bad_ver.error().contains("unsupported .tulia.mod version 6"));
+
+  // Legacy pre-0.1 magic with formats 1 through 6 reports an explicit old-format rebuild error.
+  for (std::uint32_t old_ver = 1; old_ver <= 6; ++old_ver) {
+    const auto old_path = tmp_dir / ("tulia_test_old_v" + std::to_string(old_ver) + ".tulia.mod");
+    std::ofstream out(old_path, std::ios::binary | std::ios::trunc);
+    const char old_magic[8] = {'T', 'U', 'L', 'I', 'A', '\0', '\1', '\0'};
+    out.write(old_magic, sizeof(old_magic));
+    out.write(reinterpret_cast<const char*>(&old_ver), sizeof(old_ver));
+    out.close();
+    const auto old_res = read_tulia_mod_file(old_path);
+    REQUIRE_FALSE(old_res.has_value());
+    CHECK(old_res.error().contains("old .tulia.mod format"));
+    CHECK(old_res.error().contains("rebuilding"));
+    std::filesystem::remove(old_path);
+  }
+
+  // Truncated file with legacy magic still reports old format.
+  {
+    const auto old_trunc = tmp_dir / "tulia_test_old_trunc.tulia.mod";
+    std::ofstream out(old_trunc, std::ios::binary | std::ios::trunc);
+    const char old_magic[8] = {'T', 'U', 'L', 'I', 'A', '\0', '\1', '\0'};
+    out.write(old_magic, sizeof(old_magic));
+    out.close();
+    const auto old_res = read_tulia_mod_file(old_trunc);
+    REQUIRE_FALSE(old_res.has_value());
+    CHECK(old_res.error().contains("old .tulia.mod format"));
+    CHECK(old_res.error().contains("rebuilding"));
+    std::filesystem::remove(old_trunc);
+  }
 
   // A damaged file that promises billions of functions is refused, without memory for them.
   std::fstream damaged(v2_path, std::ios::in | std::ios::out | std::ios::binary);
@@ -286,7 +317,7 @@ pub fun sum_pair(p: Pair) -> i64 {
   CHECK_FALSE(read_tulia_mod_file(v2_path).has_value());
 
   std::filesystem::remove(v2_path);
-  std::filesystem::remove(v1_path);
+  std::filesystem::remove(v_bad_path);
 
   // Emit native `.o` object file via LLVM 21 TargetMachine.
   LlvmBackendContext backend;

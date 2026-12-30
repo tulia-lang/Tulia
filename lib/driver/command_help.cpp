@@ -3,6 +3,7 @@
 
 #include "command_table.hpp"
 
+#include "tulia/codegen/target_cpu.hpp"
 #include "tulia/driver/driver.hpp"
 #include "tulia/support/format.hpp"
 
@@ -96,12 +97,48 @@ void print_usage(std::ostream& out, std::optional<Command> topic) {
     print_entry(out, support::format("{} {}", c.name, c.args), c.summary);
   out << "\nOptions of every command:\n";
   print_options(out, kAll);
-  print_entry(out, "--version", "Show the version of tulia");
+  print_entry(out, "--version, -vV",
+              "Show the version of tulia (--verbose or -vV for commit and host)");
   out << "\n'tulia help <command>' shows the options of a command.\n";
 }
 
-std::string version_text() {
-  return support::format("tulia {}", TULIA_VERSION);
+VersionInfo build_version_info() {
+  static const std::string kHost = codegen::target_triple();
+  return VersionInfo{
+      .version = TULIA_VERSION,
+      .commit = TULIA_GIT_COMMIT,
+      .commit_date = TULIA_GIT_DATE,
+      .host = kHost,
+      .dirty = TULIA_GIT_DIRTY != 0,
+      .tagged_release = TULIA_GIT_IS_TAGGED_RELEASE != 0,
+  };
+}
+
+std::string format_version_text(const VersionInfo& info, bool verbose) {
+  std::string summary;
+  const bool known_commit = !info.commit.empty() && info.commit != "unknown";
+  if (info.tagged_release && !info.dirty) {
+    summary = support::format("tulia {}", info.version);
+  } else {
+    const std::string_view short_sha =
+        known_commit ? info.commit.substr(0, std::min<std::size_t>(8, info.commit.size()))
+                     : std::string_view("unknown");
+    summary =
+        support::format("tulia {} ({}{})", info.version, short_sha, info.dirty ? "+modified" : "");
+  }
+  if (!verbose)
+    return summary;
+  std::string out = support::format(
+      "{}\nrelease: {}\ncommit-hash: {}\ncommit-date: {}\nhost: {}", summary, info.version,
+      known_commit ? info.commit : std::string_view("unknown"),
+      info.commit_date.empty() ? std::string_view("unknown") : info.commit_date, info.host);
+  if (info.dirty)
+    out += "\nmodified: true";
+  return out;
+}
+
+std::string version_text(bool verbose) {
+  return format_version_text(build_version_info(), verbose);
 }
 
 } // namespace tulia::driver

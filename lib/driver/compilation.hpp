@@ -15,6 +15,7 @@
 #include "tulia/diag/diagnostic.hpp"
 #include "tulia/driver/driver.hpp"
 #include "tulia/hir/fwd.hpp"
+#include "tulia/module/module_graph.hpp"
 #include "tulia/source/source_buffer.hpp"
 #include "tulia/support/logger.hpp"
 
@@ -43,8 +44,11 @@ public:
   /// @param err Receives errors and warnings.
   /// @param logger Receives trace messages.
   /// @param cache Where compiled modules are kept, and how many.
+  /// @param older_manifests Manifests written for an older pre-1.0 Tulia release, noted only on
+  ///        errors.
   Compilation(const DriverOptions& options, const source::SourceBuffer& buffer, std::ostream& out,
-              std::ostream& err, support::Logger& logger, CacheSettings cache);
+              std::ostream& err, support::Logger& logger, CacheSettings cache,
+              std::vector<module::OlderManifestNotice> older_manifests = {});
 
   /// @brief Runs every stage that the command needs.
   /// @return Exit status, as for Driver::run().
@@ -235,9 +239,11 @@ private:
   std::ostream& err_;                  ///< Errors and warnings.
   support::Logger& logger_;            ///< Trace messages.
   CacheSettings cache_;                ///< Where compiled modules are kept.
-  std::ofstream file_out_;             ///< The file of `-o` for text, once opened.
-  diag::DiagnosticEngine diags_;       ///< Errors and warnings found so far.
-  LoadedModules modules_;              ///< Imported modules, once loaded.
+  std::vector<module::OlderManifestNotice>
+      older_manifests_;          ///< Older pre-1.0 manifests noted on errors.
+  std::ofstream file_out_;       ///< The file of `-o` for text, once opened.
+  diag::DiagnosticEngine diags_; ///< Errors and warnings found so far.
+  LoadedModules modules_;        ///< Imported modules, once loaded.
 };
 
 } // namespace tulia::driver::detail

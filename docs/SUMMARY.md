@@ -181,4 +181,5 @@
     - [The Concurrency Runtime](compiler/concurrency_runtime.md)
     - [The borrow check](compiler/borrow_check.md)
     - [The Live REPL](compiler/repl.md)
+    - [Releasing Tulia](compiler/releasing.md)
 - [How it is tested](testing.md)

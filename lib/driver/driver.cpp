@@ -27,8 +27,10 @@
 #include "tulia/driver/repl.hpp"
 #include "tulia/hir/hir_printer.hpp"
 #include "tulia/lexer/lexer.hpp"
+#include "tulia/module/manifest.hpp"
 #include "tulia/module/module_graph.hpp"
 #include "tulia/module/tulia_mod_io.hpp"
+#include "tulia/module/version.hpp"
 #include "tulia/parser/parser.hpp"
 #include "tulia/runtime/runtime_abi.h"
 #include "tulia/sema/sema.hpp"
@@ -108,6 +110,37 @@ std::expected<std::vector<std::string>, std::string> find_programs(const DriverO
   return found;
 }
 
+/// @brief Validates project and dependency manifests against the running compiler version and
+///        applies `[build]` / `[profile]` settings.
+/// @param options Command-line options, updated with manifest build settings.
+/// @param[out] older Receives manifests written for an older pre-1.0 Tulia release.
+/// @return Empty expected on success, or a manifest/version/profile error.
+std::expected<void, std::string>
+apply_project_settings(DriverOptions& options, std::vector<module::OlderManifestNotice>& older) {
+  const std::filesystem::path dir =
+      options.input_files.empty() || options.command == Command::Test
+          ? std::filesystem::path()
+          : std::filesystem::path(options.input_files.front()).parent_path();
+  auto cfg = build_search_config(dir, options.std_path);
+  std::error_code ec;
+  const auto toml = cfg.project_root / "tulia.toml";
+  if (cfg.project_root.empty() || !std::filesystem::exists(toml, ec))
+    return apply_build_settings(options, nullptr);
+  // Read again here, so that a mistake in it is reported.
+  auto manifest = module::load_manifest_file(toml);
+  if (!manifest)
+    return std::unexpected(manifest.error());
+  cfg.manifest = *manifest;
+  const auto ver = module::parse_tulia_version(TULIA_VERSION);
+  if (ver) {
+    auto checked = module::check_manifest_versions(cfg, *ver);
+    if (!checked)
+      return std::unexpected(checked.error());
+    older = std::move(*checked);
+  }
+  return apply_build_settings(options, &*manifest);
+}
+
 } // namespace
 
 using detail::Compilation;
@@ -115,20 +148,8 @@ using detail::Compilation;
 Driver::Driver(DriverOptions options) : options_(std::move(options)) {}
 
 std::expected<void, std::string> Driver::settings_from_project() {
-  const std::filesystem::path dir =
-      options_.input_files.empty() || options_.command == Command::Test
-          ? std::filesystem::path()
-          : std::filesystem::path(options_.input_files.front()).parent_path();
-  const auto cfg = build_search_config(dir, options_.std_path);
-  std::error_code ec;
-  const auto toml = cfg.project_root / "tulia.toml";
-  if (cfg.project_root.empty() || !std::filesystem::exists(toml, ec))
-    return apply_build_settings(options_, nullptr);
-  // Read again here, so that a mistake in it is reported.
-  auto manifest = module::load_manifest_file(toml);
-  if (!manifest)
-    return std::unexpected(manifest.error());
-  return apply_build_settings(options_, &*manifest);
+  std::vector<module::OlderManifestNotice> older;
+  return apply_project_settings(options_, older);
 }
 
 int Driver::run(std::istream& in, std::ostream& out, std::ostream& err, std::ostream* log_sink) {
@@ -218,12 +239,13 @@ int Driver::run(std::istream& in, std::ostream& out, std::ostream& err, std::ost
     return 0;
   }
   if (options_.command == Command::Version) {
-    out << version_text() << '\n';
+    out << version_text(options_.version_verbose) << '\n';
     return 0;
   }
   if (options_.command == Command::Explain)
     return diag::explain_codes(options_.input_files, out, err);
-  if (auto applied = settings_from_project(); !applied) {
+  std::vector<module::OlderManifestNotice> older_manifests;
+  if (auto applied = apply_project_settings(options_, older_manifests); !applied) {
     err << "error: " << applied.error() << '\n';
     return 2;
   }
@@ -260,7 +282,7 @@ int Driver::run(std::istream& in, std::ostream& out, std::ostream& err, std::ost
 
   if (options_.command == Command::Test) {
     const source::SourceBuffer none("", "");
-    return Compilation(options_, none, out, err, logger, *cache).run();
+    return Compilation(options_, none, out, err, logger, *cache, older_manifests).run();
   }
 
   const auto files = find_programs(options_);
@@ -284,7 +306,8 @@ int Driver::run(std::istream& in, std::ostream& out, std::ostream& err, std::ost
       continue;
     }
     const source::SourceBuffer buffer(path == "-" ? "<stdin>" : path, std::move(*content));
-    const int result = Compilation(options_, buffer, out, err, logger, *cache).run();
+    const int result =
+        Compilation(options_, buffer, out, err, logger, *cache, older_manifests).run();
     if (result != 0)
       status = result;
   }

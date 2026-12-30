@@ -4,7 +4,9 @@
 
 Tulia uses Go-style **Directory = Module** compilation without header files:
 
-- A `tulia.toml` manifest at the workspace root defines package name, toolchain edition, module search paths, and dependencies.
+- A `tulia.toml` manifest at the workspace root defines package name, optional minimum `tulia` version, entry point, module search paths, and dependencies.
+  - **`[package]` keys**: `name` (required), `tulia` (optional, e.g. `"0.1"` or `"0.1.2"`), and `entry` (optional). Unknown keys under `[package]` are errors; the old `edition` key is rejected with a hint to use `tulia`.
+  - **Compiler version check**: the compiler, language, and `std` share one version number. If the running compiler is older than `[package] tulia` in the root project or in any dependency listed in `tulia.lock`, compilation stops before building and names both versions (and the dependency name, when applicable). If the running compiler is a newer pre-1.0 `0.x` release, compilation proceeds as usual and adds a note linking to `CHANGELOG.md` only when errors are reported. Single files without a `tulia.toml` need no version setting.
 - Every `.tul` file in a directory shares the same module namespace; symbols are indexed across a **two-pass frontend** so functions, structs, and constants may reference each other regardless of declaration order inside the module. <!-- rule: module.order accept-only -->
 - **A program** is a file with a `fun main`, together with the files of its directory that have none. Several programs may share a directory: each uses the files without a `main`, and none sees what the others declare. <!-- rule: module.program -->
   - `tulia run`, `build` and `check` take the file of a program or its directory, which `run` and `build` accept only if it has one program. Without an argument, they take what `entry` in the `[package]` table of `tulia.toml` names, a file or a directory; without `entry`, that is the directory `src` beside `tulia.toml` if there is one, else that of `tulia.toml`.

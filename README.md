@@ -43,18 +43,27 @@ fun main() {
 
 ## Where it stands
 
-Tulia is young. It is good for trying out, for learning and for small tools, and not yet for programs that others depend on. There are no releases so far, and any change can still alter the language.
+Tulia is at `0.1.0` and is young. It is good for trying out, for learning and for small tools, and not yet for programs that others depend on.
+
+- **Pre-1.0 version policy**: the compiler, language, and standard library share one version number. Before `1.0.0`, any `0.x` release may change the language or `std`; [CHANGELOG.md](CHANGELOG.md) explains how to adapt. `.tulia.mod` files and build caches are valid only for the exact `tulia` version and commit that built them.
+- **Project compatibility**: declare `tulia = "0.1"` under `[package]` in `tulia.toml` so older compilers stop early with both versions.
 
 | Works | Not yet |
 | --- | --- |
-| The language as [the guide](docs/guide/first_program.md) teaches it | A promise that today's programs will compile next year |
+| The language as [the guide](docs/guide/first_program.md) teaches it | A `1.0` stability promise |
 | Collections, text, files, processes, time, JSON, cryptography, TCP and UDP | HTTP and TLS |
-| Linux on x86-64 and 64-bit ARM | macOS, Windows, ready-made programs for download |
+| Linux on x86-64 and 64-bit ARM | macOS, Windows |
 | Tasks, channels and locks; [benchmarks beside Go and Rust](benchmarks/results/report.md) | A package registry |
 
 What comes next is on the [milestones](https://github.com/tulia-lang/Tulia/milestones).
 
 ## Install
+
+### Ready-made archives (Linux)
+
+Release archives for Linux on x86-64 and ARM64 are attached to [GitHub Releases](https://github.com/tulia-lang/Tulia/releases) with SHA-256 checksums and bundled `libLLVM` and licence texts. Current archives are built on Ubuntu 26.04 (minimum glibc `2.43`). `tulia build` and `tulia run` still need a system C++ linker (`clang++` or `g++`) to link executables.
+
+### Build from source
 
 Tulia is built from source on Linux. You need LLVM 21 with its development files, Clang 21 (or GCC 15), CMake 3.27 or newer, and Ninja. On Ubuntu 26.04 and other systems with these packages:
 

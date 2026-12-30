@@ -6,6 +6,7 @@
 
 #include "tulia/module/lockfile.hpp"
 #include "tulia/module/manifest.hpp"
+#include "tulia/module/version.hpp"
 
 #include <expected>
 #include <filesystem>
@@ -78,6 +79,31 @@ struct ModuleSearchConfig {
 /// @return Existing module directory path on success, or a diagnostic error string.
 [[nodiscard]] std::expected<std::filesystem::path, std::string>
 resolve_import_directory(std::string_view import_path, const ModuleSearchConfig& cfg);
+
+/// @brief A project or dependency written for an older pre-1.0 Tulia release.
+struct OlderManifestNotice {
+  std::string package_name; ///< Empty for the root project; dependency name otherwise.
+  TuliaVersion required;    ///< Declared `[package] tulia` version.
+};
+
+/// @brief Locates the `tulia.toml` manifest of a dependency recorded in `tulia.lock`.
+///
+/// Checks `<root>/tulia.toml`, and when `<root>` ends in `src`, also checks `<root>/../tulia.toml`
+/// so lockfiles pointing at a package's source directory still find its manifest.
+/// @param pkg Lockfile package entry.
+/// @param project_root Root directory of the consuming project.
+/// @return Path to the manifest if found, or `std::nullopt`.
+[[nodiscard]] std::optional<std::filesystem::path>
+find_dependency_manifest(const LockPackage& pkg, const std::filesystem::path& project_root);
+
+/// @brief Validates the running compiler version against the root manifest and all dependency
+///        manifests referenced in `tulia.lock`.
+/// @param cfg Loaded project configuration (root, manifest, lockfile).
+/// @param compiler_version Version of the running `tulia` compiler.
+/// @return List of manifests written for an older pre-1.0 release (used only if compilation fails),
+///         or an error message if any manifest requires a newer compiler or fails to parse.
+[[nodiscard]] std::expected<std::vector<OlderManifestNotice>, std::string>
+check_manifest_versions(const ModuleSearchConfig& cfg, const TuliaVersion& compiler_version);
 
 /// @brief Returns the name under which other modules import a directory.
 /// @param dir Existing directory.

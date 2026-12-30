@@ -307,25 +307,39 @@ TEST_CASE("REPL Ctrl-C cancels running line without killing background tasks, an
   eval_ok(repl, "var keep_me = 123;", out, err);
 
   std::atomic<bool> block_started{false};
+  std::atomic<bool> warn_seen{false};
+  std::atomic<bool> block_done{false};
   TriggerBuf block_buf("BLOCK_READY", block_started);
   std::ostream block_out(&block_buf);
+  TriggerBuf warn_buf("not yielding to cancel", warn_seen);
+  std::ostream warn_err(&warn_buf);
   std::thread double_ctrl_c([&] {
-    for (int i = 0; i < 400 && !block_started.load(std::memory_order_acquire); ++i)
+    for (int i = 0; i < 400 && !block_started.load(std::memory_order_acquire) &&
+                    !block_done.load(std::memory_order_acquire);
+         ++i)
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    if (block_done.load(std::memory_order_acquire))
+      return;
     std::this_thread::sleep_for(std::chrono::milliseconds(30));
     sig_pipe.send_ctrl_c();
-    std::this_thread::sleep_for(std::chrono::milliseconds(350));
-    sig_pipe.send_ctrl_c();
+    // Wait until the non-yielding warning is actually emitted before sending the second Ctrl-C,
+    // so heavy CPU load cannot collapse both interrupts into a rapid kill that skips the warning.
+    for (int i = 0; i < 800 && !warn_seen.load(std::memory_order_acquire) &&
+                    !block_done.load(std::memory_order_acquire);
+         ++i)
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    if (!block_done.load(std::memory_order_acquire))
+      sig_pipe.send_ctrl_c();
   });
-  err.str("");
-  CHECK(repl.eval_line("block_c()", block_out, err) == 1);
+  CHECK(repl.eval_line("block_c()", block_out, warn_err) == 1);
+  block_done.store(true, std::memory_order_release);
   double_ctrl_c.join();
   INFO("block_out: " << block_buf.str());
-  INFO("block_err: " << err.str());
-  CHECK(err.str().contains("not yielding to cancel"));
-  CHECK(err.str().contains("session interrupted; restarting"));
-  CHECK(err.str().contains("cleared variables:"));
-  CHECK(err.str().contains("keep_me"));
+  INFO("block_err: " << warn_buf.str());
+  CHECK(warn_buf.str().contains("not yielding to cancel"));
+  CHECK(warn_buf.str().contains("session interrupted; restarting"));
+  CHECK(warn_buf.str().contains("cleared variables:"));
+  CHECK(warn_buf.str().contains("keep_me"));
   CHECK(repl.session_pid() != pid_before);
 
   // Definitions survive the forced restart.

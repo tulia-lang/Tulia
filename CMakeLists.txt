@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.27)
 
 project(
     tulia
-    VERSION 0.2.0
+    VERSION 0.1.0
     DESCRIPTION
         "Simple compiled programming language with arbitrary-precision math and LLVM backend"
     LANGUAGES CXX
@@ -12,6 +12,7 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+include(cmake/git_version.cmake)
 include(cmake/job_pools.cmake)
 
 option(TULIA_ENABLE_TESTING "Enable Catch2 test suites for Tulia" ${PROJECT_IS_TOP_LEVEL})

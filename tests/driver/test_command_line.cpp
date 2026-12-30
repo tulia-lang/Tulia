@@ -1,6 +1,7 @@
 /// @file
 /// @brief The commands and options of `tulia`, its help, and errors for wrong ones.
 
+#include "build_cache.hpp"
 #include "parsed_options.hpp"
 
 #include "tulia/driver/driver.hpp"
@@ -58,6 +59,13 @@ TEST_CASE("The command line names a command and its files", "[driver]") {
   CHECK(parse({})->command == Command::Help);
   CHECK(parse({"--help"})->command == Command::Help);
   CHECK(parse({"--version"})->command == Command::Version);
+  CHECK_FALSE(parse({"--version"})->version_verbose);
+  CHECK(parse({"--version", "--verbose"})->version_verbose);
+  CHECK(parse({"--version", "-vV"})->version_verbose);
+  CHECK(parse({"-vV"})->command == Command::Version);
+  CHECK(parse({"-vV"})->version_verbose);
+  CHECK_FALSE(parse({"--version", "--bogus"}).has_value());
+  CHECK_FALSE(parse({"-vV", "a.tul"}).has_value());
   const auto run_help = parse({"run", "--help"});
   CHECK(run_help->command == Command::Help);
   CHECK(run_help->help_topic == Command::Run);
@@ -161,7 +169,13 @@ TEST_CASE("Every command has its own help, and misspelt words a suggestion", "[d
   CHECK(run({"build", "--help"}).contains("--emit="));
   CHECK_FALSE(run({"check", "--help"}).contains("--emit="));
   CHECK(run({"help"}).contains("'tulia help <command>'"));
-  CHECK(run({"--version"}).starts_with("tulia "));
+  CHECK(run({"--version"}).starts_with("tulia 0.1.0"));
+  const std::string verbose = run({"--version", "--verbose"});
+  CHECK(verbose.contains("release: 0.1.0\n"));
+  CHECK(verbose.contains("commit-hash: "));
+  CHECK(verbose.contains("commit-date: "));
+  CHECK(verbose.contains("host: "));
+  CHECK(run({"-vV"}) == verbose);
 
   CHECK(parse({"biuld", "a.tul"}).error().contains("did you mean 'build'?"));
   CHECK(parse({"build", "--emti=ir", "a.tul"}).error().contains("did you mean '--emit'?"));
@@ -227,4 +241,49 @@ TEST_CASE("Limit options validate values and keep the last repeated value", "[dr
   CHECK_FALSE(parse({"cache", "--error-limit=10"}).has_value());
   CHECK_FALSE(parse({"cache", "--warning-limit=10"}).has_value());
   CHECK(parse({"repl", "--file-size-limit=8M"}).has_value());
+}
+
+TEST_CASE("Version formatting and cache identity reflect commit and dirty state",
+          "[driver][version]") {
+  const VersionInfo tagged{
+      .version = "0.1.0",
+      .commit = "1234567890abcdef1234567890abcdef12345678",
+      .commit_date = "2026-12-30",
+      .host = "x86_64-pc-linux-gnu",
+      .dirty = false,
+      .tagged_release = true,
+  };
+  CHECK(format_version_text(tagged, false) == "tulia 0.1.0");
+  CHECK(format_version_text(tagged, true) ==
+        "tulia 0.1.0\n"
+        "release: 0.1.0\n"
+        "commit-hash: 1234567890abcdef1234567890abcdef12345678\n"
+        "commit-date: 2026-12-30\n"
+        "host: x86_64-pc-linux-gnu");
+
+  VersionInfo dev = tagged;
+  dev.tagged_release = false;
+  CHECK(format_version_text(dev, false) == "tulia 0.1.0 (12345678)");
+  CHECK_FALSE(format_version_text(dev, true).contains("modified:"));
+
+  VersionInfo dirty = dev;
+  dirty.dirty = true;
+  CHECK(format_version_text(dirty, false) == "tulia 0.1.0 (12345678+modified)");
+  CHECK(format_version_text(dirty, true).contains("\nmodified: true"));
+
+  const VersionInfo tarball{
+      .version = "0.1.0",
+      .commit = "unknown",
+      .commit_date = "unknown",
+      .host = "aarch64-unknown-linux-gnu",
+      .dirty = false,
+      .tagged_release = false,
+  };
+  CHECK(format_version_text(tarball, false) == "tulia 0.1.0 (unknown)");
+  CHECK(format_version_text(tarball, true).contains("commit-hash: unknown"));
+
+  CHECK(format_compiler_identity("0.1.0", "aaaa", false) !=
+        format_compiler_identity("0.1.0", "bbbb", false));
+  CHECK(format_compiler_identity("0.1.0", "aaaa", false) !=
+        format_compiler_identity("0.1.0", "aaaa", true));
 }

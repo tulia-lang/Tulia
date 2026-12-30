@@ -1,0 +1,139 @@
+# Builds relocatable Linux release archives (x86-64 and ARM64) with SHA-256
+# checksums and uploads them to a draft GitHub Release for a maintainer to review
+# and publish.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Draft release tag name (for trial builds)"
+        required: true
+        default: "v0.1.0-draft"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-linux-gnu
+            runner: ubuntu-26.04
+          - target: aarch64-linux-gnu
+            runner: ubuntu-26.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang-21 llvm-21-dev llvm-21-tools zlib1g-dev libxml2-dev mold git
+
+      - name: Install mise tools
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+
+      - name: Determine release version
+        id: version
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag="$INPUT_TAG"
+          fi
+          ver="${tag#v}"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "version=${ver}" >> "$GITHUB_OUTPUT"
+
+      - name: Configure and build Release
+        run: |
+          CXX=clang++-21 cmake --preset release \
+            -DTULIA_ENABLE_TESTING=OFF \
+            -DTULIA_BUNDLE_LLVM=ON
+          cmake --build --preset release
+
+      - name: Package archive and checksum
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          scripts/package_release.sh release "$VERSION" "$TARGET" dist
+
+      - name: Smoke-test unpacked archive without LLVM in environment
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          tar -C "$tmp" -xzf "dist/tulia-${VERSION}-${TARGET}.tar.gz"
+          prefix="${tmp}/tulia-${VERSION}-${TARGET}"
+          ldd "${prefix}/bin/tulia" | tee "${tmp}/ldd.txt"
+          if grep -q 'not found' "${tmp}/ldd.txt"; then
+            echo "missing shared library in release archive" >&2
+            exit 1
+          fi
+          if grep -qE 'libLLVM.*=> /usr/' "${tmp}/ldd.txt"; then
+            echo "release binary still points to system libLLVM" >&2
+            exit 1
+          fi
+          printf 'fun main() { println("ok"); }\n' > "${tmp}/hello.tul"
+          env -i PATH=/usr/bin:/bin HOME="$tmp" "${prefix}/bin/tulia" --version
+          env -i PATH=/usr/bin:/bin HOME="$tmp" "${prefix}/bin/tulia" build "${tmp}/hello.tul" -o "${tmp}/hello"
+          test "$("${tmp}/hello")" = "ok"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.sha256
+          if-no-files-found: error
+
+  draft-release:
+    name: Create draft release
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Combine checksums
+        run: |
+          cd dist
+          cat ./*.sha256 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.tar.gz dist/SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" dist/*.tar.gz dist/SHA256SUMS.txt \
+              --draft \
+              --title "Tulia ${TAG#v}" \
+              --notes "Draft release built by GitHub Actions. Review checksums, glibc minimum, and smoke-test results before publishing." \
+              --repo "$GITHUB_REPOSITORY"
+          fi

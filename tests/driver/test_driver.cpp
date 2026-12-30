@@ -2,12 +2,16 @@
 /// @brief The REPL, output of `--emit`, and the exit status of programs.
 
 #include "../support/temp_dir.hpp"
+#include "compilation.hpp"
 #include "parsed_options.hpp"
 #include "std_program.hpp"
 
 #include "tulia/diag/codes.hpp"
 #include "tulia/driver/driver.hpp"
 #include "tulia/driver/repl.hpp"
+#include "tulia/module/module_graph.hpp"
+#include "tulia/module/tulia_mod_io.hpp"
+#include "tulia/source/source_buffer.hpp"
 #include "tulia/support/logger.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -530,4 +534,95 @@ TEST_CASE("Names that the compiler makes never meet those of a program", "[drive
   )SL");
   CHECK(o.status == 0);
   CHECK_FALSE(o.err.contains("error"));
+}
+
+TEST_CASE("Driver enforces manifest tulia version and notes older manifests only on errors",
+          "[driver][module][version]") {
+  namespace fs = std::filesystem;
+  const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_driver_version_test");
+  std::error_code ec;
+  fs::remove_all(tmp, ec);
+  fs::create_directories(tmp / "deps/future_pkg/src", ec);
+  const auto write = [&tmp](const fs::path& rel, std::string_view text) {
+    std::ofstream(tmp / rel) << text;
+  };
+  write("main.tul", "fun main() {}\n");
+
+  const auto run_check = [&tmp](const std::string& file = "main.tul") {
+    DriverOptions opts;
+    opts.command = Command::Check;
+    opts.input_files = {(tmp / file).string()};
+    std::istringstream in;
+    std::ostringstream out;
+    std::ostringstream err;
+    const int status = Driver(opts).run(in, out, err);
+    return Outcome{.status = status, .out = out.str(), .err = err.str()};
+  };
+
+  // Root project requiring a newer compiler fails before compiling.
+  write("tulia.toml", "[package]\nname = \"demo\"\ntulia = \"99.0\"\n");
+  const Outcome too_new_root = run_check();
+  CHECK(too_new_root.status == 2);
+  CHECK(too_new_root.err.contains("99.0"));
+  CHECK(too_new_root.err.contains("0.1.0"));
+
+  // Dependency requiring a newer compiler fails and names the dependency.
+  write("tulia.toml", "[package]\nname = \"demo\"\ntulia = \"0.1\"\n"
+                      "[dependencies]\nfuture_pkg = \"0.1.0\"\n");
+  write("tulia.lock", "version = 1\n\n[[package]]\nname = \"future_pkg\"\n"
+                      "version = \"0.1.0\"\nroot = \"deps/future_pkg/src\"\ndeps = []\n");
+  write("deps/future_pkg/tulia.toml", "[package]\nname = \"future_pkg\"\ntulia = \"99.0\"\n");
+  const Outcome too_new_dep = run_check();
+  CHECK(too_new_dep.status == 2);
+  CHECK(too_new_dep.err.contains("future_pkg"));
+  CHECK(too_new_dep.err.contains("99.0"));
+  CHECK(too_new_dep.err.contains("0.1.0"));
+
+  // Removed `edition` and unknown keys are refused.
+  fs::remove(tmp / "tulia.lock", ec);
+  write("tulia.toml", "[package]\nname = \"demo\"\nedition = \"2026\"\n");
+  const Outcome with_edition = run_check();
+  CHECK(with_edition.status == 2);
+  CHECK(with_edition.err.contains("edition"));
+  CHECK(with_edition.err.contains("tulia"));
+
+  write("tulia.toml", "[package]\nname = \"demo\"\nextra = \"x\"\n");
+  const Outcome with_unknown = run_check();
+  CHECK(with_unknown.status == 2);
+  CHECK(with_unknown.err.contains("extra"));
+
+  // Matching `tulia = "0.1"` succeeds.
+  write("tulia.toml", "[package]\nname = \"demo\"\ntulia = \"0.1\"\n");
+  CHECK(run_check().status == 0);
+
+  // Older-manifest notice appears only when compilation reports errors.
+  const std::vector<tulia::module::OlderManifestNotice> older{
+      {.package_name = {}, .required = *tulia::module::parse_tulia_version("0.1")},
+      {.package_name = "legacy_dep", .required = *tulia::module::parse_tulia_version("0.1")},
+  };
+  const auto compile_with_notice = [&](std::string_view src) {
+    DriverOptions opts;
+    opts.command = Command::Check;
+    opts.error_format = tulia::diag::ErrorFormat::Full;
+    const tulia::source::SourceBuffer buf("notice.tul", std::string(src));
+    std::ostringstream out;
+    std::ostringstream err;
+    Logger logger(LoggerConfig{}, &err);
+    CacheSettings cache;
+    const int status =
+        detail::Compilation(opts, buf, out, err, logger, std::move(cache), older).run();
+    return Outcome{.status = status, .out = out.str(), .err = err.str()};
+  };
+
+  const Outcome ok = compile_with_notice("fun main() {}\n");
+  CHECK(ok.status == 0);
+  CHECK_FALSE(ok.err.contains("was written for Tulia"));
+
+  const Outcome bad = compile_with_notice("fun main() { const x: i64 = \"no\"; }\n");
+  CHECK(bad.status == 1);
+  CHECK(bad.err.contains("this project was written for Tulia 0.1"));
+  CHECK(bad.err.contains("dependency 'legacy_dep' was written for Tulia 0.1"));
+  CHECK(bad.err.contains("CHANGELOG.md"));
+
+  fs::remove_all(tmp, ec);
 }

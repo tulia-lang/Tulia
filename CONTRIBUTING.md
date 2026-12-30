@@ -112,6 +112,7 @@ Without mise, `ctest --preset debug -j "$(nproc)"` is the most important part, a
 - Work on a branch of your fork, made from the newest `main`. There is no other branch for development.
 - Commit messages start with a kind and a part, such as `fix(sema): refuse a hash that waits`, and then say why. Kinds are `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `build` and `chore`.
 - The description says what changes for a user, how you tested it, and `Closes #` with the number of the issue.
+- User-visible changes add a short entry under `## Unreleased` in [CHANGELOG.md](CHANGELOG.md) (`New`, `Changed`, or `Fixed`).
 - A draft is welcome when you want an opinion early.
 - If you are new here, open **one pull request at a time**. The next one is easier after the first review.
 

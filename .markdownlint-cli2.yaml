@@ -2,6 +2,9 @@
 config:
   # A paragraph is one line, however long, so that a change shows only what changed
   MD013: false
+  # CHANGELOG.md repeats New/Changed/Fixed under each release heading
+  MD024:
+    siblings_only: true
 ignores:
   # The contents of the book, in the form that mdBook reads
   - docs/SUMMARY.md

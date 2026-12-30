@@ -7,6 +7,7 @@ option(
     "Use the local LLVM build with assertions enabled (mise run llvm:assertions)"
     OFF
 )
+option(TULIA_STATIC_LLVM "Link LLVM component archives statically instead of shared libLLVM" OFF)
 
 # Locate LLVM 21 portably via CMake config or llvm-config
 if(TULIA_LLVM_ASSERTIONS AND NOT DEFINED LLVM_DIR)
@@ -54,7 +55,7 @@ if(_tulia_llvm_defs)
     target_compile_definitions(tulia_llvm INTERFACE ${_tulia_llvm_defs})
 endif()
 
-if(TARGET LLVM)
+if(TARGET LLVM AND NOT TULIA_STATIC_LLVM)
     target_link_libraries(tulia_llvm INTERFACE LLVM)
 else()
     llvm_map_components_to_libnames(
@@ -67,6 +68,8 @@ else()
         coroutines
         target
         mc
+        lto
+        asmparser
     )
     target_link_libraries(tulia_llvm INTERFACE ${_tulia_llvm_libs})
 endif()

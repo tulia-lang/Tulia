@@ -13,7 +13,11 @@ namespace tulia::module {
 
 namespace {
 
-constexpr char kTuliaModMagic[8] = {'T', 'U', 'L', 'I', 'A', '\0', '\1', '\0'};
+/// Magic signature of legacy pre-0.1 `.tulia.mod` files (formats 1 through 6).
+constexpr char kOldTuliaModMagic[8] = {'T', 'U', 'L', 'I', 'A', '\0', '\1', '\0'};
+
+/// Magic signature of `.tulia.mod` files starting at format 1 (Tulia 0.1.0).
+constexpr char kTuliaModMagic[8] = {'T', 'U', 'L', 'I', 'A', '\0', '\2', '\0'};
 
 /// @brief Writes a trivially copyable scalar value in the byte order of this machine:
 /// the files stay in its own cache.
@@ -186,7 +190,19 @@ read_tulia_mod_file(const std::filesystem::path& path) {
   }
 
   char magic[sizeof(kTuliaModMagic)]{};
-  if (!is.read(magic, sizeof(magic)) || std::memcmp(magic, kTuliaModMagic, sizeof(magic)) != 0) {
+  if (!is.read(magic, sizeof(magic))) {
+    return std::unexpected(support::format("'{}' is not a valid .tulia.mod file", path.string()));
+  }
+  if (std::memcmp(magic, kOldTuliaModMagic, sizeof(magic)) == 0) {
+    std::uint32_t old_version = 0;
+    if (read_scalar(is, old_version)) {
+      return std::unexpected(support::format("old .tulia.mod format (v{}, rebuilding): '{}'",
+                                             old_version, path.string()));
+    }
+    return std::unexpected(
+        support::format("old .tulia.mod format (rebuilding): '{}'", path.string()));
+  }
+  if (std::memcmp(magic, kTuliaModMagic, sizeof(magic)) != 0) {
     return std::unexpected(support::format("'{}' is not a valid .tulia.mod file", path.string()));
   }
 
@@ -195,7 +211,7 @@ read_tulia_mod_file(const std::filesystem::path& path) {
       !read_scalar(is, art.source_hash)) {
     return std::unexpected(support::format("truncated .tulia.mod header in '{}'", path.string()));
   }
-  if (art.format_version != 6) {
+  if (art.format_version != kTuliaModFormatVersion) {
     return std::unexpected(support::format("unsupported .tulia.mod version {} in '{}'",
                                            art.format_version, path.string()));
   }
