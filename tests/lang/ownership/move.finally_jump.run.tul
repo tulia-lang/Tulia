@@ -1,4 +1,4 @@
-//@ rule: own.move
+//@ rule: move.use_after
 //@ rule: flow.finally
 // A variable that a `finally` gives a new value can be used after the jump that ran it.
 fun by_break() {
