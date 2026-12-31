@@ -120,7 +120,7 @@ What happens then:
 
 1. For your first pull request, a maintainer has to start the checks. That can take some days.
 2. A maintainer reads it. Expect questions: they are about the code and not about you. Few people maintain Tulia, so a week without an answer is normal; after two, please remind us.
-3. When the checks pass and the questions are answered, a maintainer merges it, usually as one commit. If `main` has moved on in the same place, you may be asked to merge it into your branch.
+3. When the checks pass and the questions are answered, a maintainer merges it with a merge commit, so your commits stay as you made them. If `main` has moved on in the same place, you may be asked to merge it into your branch.
 
 Sometimes the answer is no, for example because a feature would make the language harder to learn. We say why.
 
