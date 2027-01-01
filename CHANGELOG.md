@@ -12,7 +12,8 @@ The compiler, language, and standard library share a single version number. Befo
 
 ### Changed
 
-- Nothing yet.
+- **Imports are quoted paths**: `import std.io;` is now `import "std/io";`. A module of your own project starts with `@self`: `import prices;` is now `import "@self/prices";`. A package keeps its name, which may now have hyphens and a scope: `import "@acme/my-http" as http;`. `as` is required where the last part of the path is not an identifier. The error for an old import shows the new spelling. Modules in `[paths] roots` are imported with `@self/` too.
+- Messages, traces, and `--emit=layout` name modules by these paths, such as `std/collections.Vec`.
 
 ### Fixed
 

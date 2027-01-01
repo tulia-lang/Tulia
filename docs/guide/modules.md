@@ -7,7 +7,7 @@ A program grows in the same way. Its departments are **modules**: each one is a 
 ## At a glance
 
 - A directory is a module. All of its files belong together and see each other's names.
-- `import prices;` makes the module `prices` known in this file, and its names are used as `prices.total(...)`.
+- `import "@self/prices";` makes the module `prices` known in this file, and its names are used as `prices.total(...)`.
 - Only what is marked `pub` can be used from outside.
 - Tests are functions with `@[test]` in files that end in `_test.tul`. `tulia test` runs them.
 - `tulia.toml` holds the name of the project and its build settings.
@@ -53,7 +53,7 @@ pub fun total(cents: []i64) -> i64 { // `pub`: this one is for customers
 Another module imports it by the name of the directory, and writes that name in front of what it uses:
 
 ```tulia run
-import prices;
+import "@self/prices";
 
 fun main() {
     println(f"{prices.total([100, 250])} cents");
@@ -69,10 +69,11 @@ fun main() {
 `with_tax` has no `pub`, so `prices.with_tax(100)` in `main.tul` would be an error ([`S0051`](../errors/S0051.md)). That is a promise to yourself. You can rename it, change it or remove it, and only the files in `prices` have to follow. Mark as `pub` what others need, and nothing more.
 
 - The files beside `main.tul` need no import either. They belong to the program, unless they have a `fun main` of their own: then they are programs too, and `tulia run other.tul` picks one.
-- A module in a deeper directory, `a/b/c`, is imported with `import a.b.c;` and used as `c`.
-- `import a.b.c as other;` gives it another name in this file.
+- A module in a deeper directory, `a/b/c`, is imported with `import "@self/a/b/c";` and used as `c`.
+- `import "@self/a/b/c" as other;` gives it another name in this file.
 - An import counts for its own file only, so each file shows at its top what it uses.
-- The standard library is imported in the same way, as in `import std.env;`. `Option`, `Result` and `Ordering` need no import.
+- The standard library is imported with `"std/..."`, as in `import "std/env";`, and modules in the current project use `"@self/..."`. `Option`, `Result` and `Ordering` need no import.
+- If the last segment of an import path is not a valid Tulia identifier (for example `import "@self" as app;` or `import "@acme/my-http" as http;`), write an explicit `as` alias.
 
 > [!NOTE]
 > Two modules cannot import each other, neither directly nor through a third one ([`M0002`](../errors/M0002.md)). If both need the same thing, put it into a module of its own that both import.
@@ -162,8 +163,8 @@ fun an_empty_list_has_no_first_price() {
 Many tests need something first, such as a file. Make it in a function that the test calls. If it has to be put away again, let a [destructor](ownership.md#owned-values-and-destructors-drop) do that, the method `drop` that runs when a value ends:
 
 ```tulia test
-import std.fs;
-import std.testing;
+import "std/fs";
+import "std/testing";
 
 struct Receipt {
     path: String;

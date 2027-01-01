@@ -1,7 +1,7 @@
 //@ rule: share.coroutines
 // The guard has to be destroyed by the task that locked, and that task has ended.
-import std.core;
-import std.sync;
+import "std/core";
+import "std/sync";
 fun grab(m: *sync.Mutex![i64]) -> sync.MutexGuard![i64] { return m.lock(); }
 struct Held { guard: sync.MutexGuard![i64]; }
 fun hold(m: *sync.Mutex![i64]) -> Held { return Held.{ guard: m.lock() }; }

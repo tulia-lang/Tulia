@@ -1,7 +1,7 @@
 //@ rule: ref.outlive
 //@ rule: ref.change
-import std.collections;
-import std.sync;
+import "std/collections";
+import "std/sync";
 struct Note { text: str; fun drop(self: *mut Self) { println(self.text); } }
 struct Pointer { p: *i64; fun drop(self: *mut Self) { println(self.p.*); } }
 fun work(s: *String) { println(s.*); }

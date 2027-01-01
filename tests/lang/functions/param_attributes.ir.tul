@@ -1,4 +1,4 @@
-import std.core;
+import "std/core";
 // A `*mut T` is the only way to its target, and a `*T` without a cell cannot
 // change while the call runs; LLVM is told so.
 struct P { x: i64; y: i64; }

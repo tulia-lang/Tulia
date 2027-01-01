@@ -1,8 +1,8 @@
 //@ rule: op.waits
 // Calling a function that somebody gave is not waiting, and neither is an operator beside one that
 // waits.
-import std.collections;
-import std.sync;
+import "std/collections";
+import "std/sync";
 
 struct Ranked {
     n: i64;

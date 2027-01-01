@@ -1,7 +1,7 @@
 /// @file std/crypto/gcm.tul
 /// @brief AES-128-GCM AEAD (NIST SP 800-38D): constant-time software GHASH + PCLMULQDQ fast path.
 
-import std.collections;
+import "std/collections";
 
 @[intrinsic("llvm.x86.pclmulqdq")]
 fun __pclmulqdq(a: Simd![u64, 2], b: Simd![u64, 2], imm: u8) -> Simd![u64, 2];

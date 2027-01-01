@@ -154,14 +154,14 @@ std::unique_ptr<HirExpr> Channels::lower_select(const ast::SelectExpr& select, T
       const TypeId tty = arm.send_val->type;
       if (tty != a_.mod_.types.error_ty()) {
         const auto* st = std::get_if<StructType>(&a_.mod_.types.get(tty).kind);
-        if (st != nullptr && st->name == "std.time.Duration") {
+        if (st != nullptr && st->name == "std/time.Duration") {
           arm.timeout_is_instant = false;
-        } else if (st != nullptr && st->name == "std.time.Instant") {
+        } else if (st != nullptr && st->name == "std/time.Instant") {
           arm.timeout_is_instant = true;
         } else {
           a_.report_once(diag::Code::S0010,
-                         support::format("a 'select' timeout must be 'std.time.Duration' or "
-                                         "'std.time.Instant', not '{}'",
+                         support::format("a 'select' timeout must be 'time.Duration' or "
+                                         "'time.Instant', not '{}'",
                                          a_.mod_.types.to_string(tty)),
                          arm.send_val->span, "use e.g. 'time.millis(100)' or 'deadline'");
         }

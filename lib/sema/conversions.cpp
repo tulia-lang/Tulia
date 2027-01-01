@@ -142,9 +142,9 @@ std::unique_ptr<HirExpr> ModuleAnalyzer::wrap_implicit_conversion(std::unique_pt
   }
   // `Owned![I + Send]` -> `Owned![I]`.
   if (const auto go = generic_origins_.find(res->type);
-      go != generic_origins_.end() && go->second.base == "std.core.OwnedObject") {
+      go != generic_origins_.end() && go->second.base == "std/core.OwnedObject") {
     if (const auto eo = generic_origins_.find(expected);
-        eo != generic_origins_.end() && eo->second.base == "std.core.OwnedObject") {
+        eo != generic_origins_.end() && eo->second.base == "std/core.OwnedObject") {
       const auto* gi = std::get_if<InterfaceType>(&mod_.types.get(go->second.args.front()).kind);
       const auto* ei = std::get_if<InterfaceType>(&mod_.types.get(eo->second.args.front()).kind);
       if (gi != nullptr && ei != nullptr && gi->is_send && !ei->is_send &&

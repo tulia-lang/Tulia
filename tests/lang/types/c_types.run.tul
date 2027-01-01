@@ -1,6 +1,6 @@
 //@ rule: type.c_types
 //@ matrix: level=0,2
-import std.c;
+import "std/c";
 
 extern "C" fun labs(number: c.Long) -> c.Long;
 extern "C" fun abs(number: c.Int) -> c.Int;

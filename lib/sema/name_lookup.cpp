@@ -37,7 +37,7 @@ std::string NameLookup::resolve_local_or_qualified(std::string_view name) const 
   if (declared(own))
     return own;
   if (ast::is_prelude_name(name)) {
-    if (std::string core = support::format("std.core.{}", name); declared(core))
+    if (std::string core = support::format("std/core.{}", name); declared(core))
       return core;
   }
   // Names without a prefix belong to the program, whose modules do not see them. `extern` functions

@@ -1,6 +1,6 @@
 // Sema rejections for `select` `after` arm: mutually exclusive with `_`, at most one `after`,
 // and timeout must be `Duration` or `Instant`.
-import std.time;
+import "std/time";
 
 fun bad(ch: Chan![i64]) {
     select {

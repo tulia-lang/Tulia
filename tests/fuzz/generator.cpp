@@ -44,9 +44,9 @@ namespace {
 
 /// Parts of every program.
 constexpr std::string_view kPrelude =
-    R"(import std.core;
-import std.collections;
-import std.sync;
+    R"(import "std/core";
+import "std/collections";
+import "std/sync";
 fun pick![T](first: bool, a: T, b: T) -> T { if first { return a; } return b; }
 fun larger![T: Numeric + Ord](a: T, b: T) -> T { if a > b { return a; } return b; }
 struct Both![A: Copy, B: Copy] { a: A; b: B; fun swap(self: *Self) -> Both![B, A] { return Both![B, A].{ a: self.b, b: self.a }; } }
@@ -894,7 +894,7 @@ pub fun run_generic![T: Numeric + Copy](start: T, n: i64) -> i64 {{
 )",
       delta);
   const std::string main = std::format(
-      R"(import lib;
+      R"(import "@self/lib";
 fun main() {{
     const b = lib.Boxed![i64].{{ value: {} }};
     const sum = lib.run_generic![i64](b.get(), {});

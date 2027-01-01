@@ -1,5 +1,5 @@
 /// @file
-/// @brief `std.sync.RwLock`: several readers, or one writer.
+/// @brief `std/sync.RwLock`: several readers, or one writer.
 ///
 /// Writer-starvation freedom holds: a waiting or woken writer blocks new readers.
 /// - Readers are admitted in batches by direct handoff whenever no writer holds or waits.

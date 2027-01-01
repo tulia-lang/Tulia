@@ -1,7 +1,7 @@
 //@ rule: warn.import
 //@ flags: --deny-warnings
-import std.collections;
-import std.io as out;
+import "std/collections";
+import "std/io" as out;
 // A use in a generic function that nothing calls counts too.
 pub fun later![T](x: T) -> collections.Vec![T] {
     var v = collections.Vec![T]();

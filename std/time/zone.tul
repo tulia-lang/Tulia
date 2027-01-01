@@ -3,10 +3,10 @@
 ///        zone files, with the rules that their last line gives for later
 ///        years.
 
-import std.collections;
-import std.core;
-import std.env;
-import std.fs;
+import "std/collections";
+import "std/core";
+import "std/env";
+import "std/fs";
 
 /// Why a zone cannot be loaded.
 @[derive(Ord)]

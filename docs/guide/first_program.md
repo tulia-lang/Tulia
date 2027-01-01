@@ -62,7 +62,7 @@ Goodbye, Ada. And by the way, 2 + 3 is 5.
 So far, greeting somebody else means changing the program. It is nicer to name them when the program is started:
 
 ```tulia run
-import std.env;
+import "std/env";
 
 /// Greets whoever is named on the command line.
 fun main() {
@@ -83,7 +83,7 @@ tulia run hello.tul -- Ada
 
 Now it prints `Hello, Ada!`. Three things in this program are new:
 
-- `import std.env;` makes the module `env` of the standard library known in this file. Its functions are then called with its name in front, as in `env.arg(1)`.
+- `import "std/env";` makes the module `env` of the standard library known in this file. Its functions are then called with its name in front, as in `env.arg(1)`.
 - There may be no argument at all, and Tulia does not let you forget that. `env.arg(1)` does not give a text but an `Option`, which holds a text or nothing. `unwrap_or` says what to take when there is nothing. The chapter on [missing values](errors.md) is about this type.
 - `///` starts a comment that documents what comes after it, here the function `main`.
 

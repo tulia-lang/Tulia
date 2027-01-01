@@ -1,5 +1,5 @@
 //@ rule: const.value
-import sizes;
+import "@self/sizes";
 const LIMIT = sizes.limit(); //~ S0003
 const MISSING = sizes.MISSING; //~ S0003
 fun main() {

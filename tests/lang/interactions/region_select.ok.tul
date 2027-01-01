@@ -1,5 +1,5 @@
 //@ pair: region select
-import std.collections;
+import "std/collections";
 fun main() {
     const ch = Chan![i64](cap: 1);
     ch <- 5;

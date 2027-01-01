@@ -1,5 +1,5 @@
 //@ rule: trap.region
-import std.collections;
+import "std/collections";
 fun main() {
     var outer: collections.Vec![collections.Vec![i64]];
     region {

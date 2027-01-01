@@ -2,7 +2,7 @@
 //@ flags: -O0
 // Loops that add to a list or read it ask after a stretch of turns, not after each one:
 // the functions of `Vec` are short, although `push` sometimes needs more memory.
-import std.collections;
+import "std/collections";
 
 @[noinline]
 fun fill(n: i64) -> i64 {

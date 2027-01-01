@@ -16,7 +16,7 @@ In this chapter we let a program make breakfast, first one step after the other,
 `time.sleep` waits. Here it stands for any work that takes a while:
 
 ```tulia run
-import std.time;
+import "std/time";
 
 fun cook(what: str, how_long: time.Duration) {
     println(f"{what}: started");
@@ -44,7 +44,7 @@ The toast has to wait for the eggs, although nobody is using the toaster.
 Put `cor` in front of a call, and it runs on its own while the program goes on:
 
 ```tulia run
-import std.time;
+import "std/time";
 
 fun cook(what: str, how_long: time.Duration) {
     time.sleep(how_long);
@@ -110,8 +110,8 @@ A result can be waited for once. `wait` takes the task over, so after `wait smal
 Tasks are values. They fit into a `Vec`, and `Task.all` waits for all of them:
 
 ```tulia run
-import std.collections;
-import std.time;
+import "std/collections";
+import "std/time";
 
 fun price_of(item: str) -> usize {
     time.sleep(time.millis(10)); // asking the shop takes a moment
@@ -140,8 +140,8 @@ The prices come back in the order of the tasks, whichever was done first. All fo
 `Task.race` is for the opposite wish. It returns the first result to finish and cancels the rest:
 
 ```tulia run
-import std.collections;
-import std.time;
+import "std/collections";
+import "std/time";
 
 fun ask(shop: str, answers_after: time.Duration) -> String {
     time.sleep(answers_after);
@@ -264,7 +264,7 @@ What goes through a channel has to stand on its own. `"a brown egg"` does: it is
 `select` waits for several channels and does what goes with the first that is ready:
 
 ```tulia run
-import std.time;
+import "std/time";
 
 fun ring_after(bell: Chan![String], delay: time.Duration, who: str) {
     time.sleep(delay);
@@ -316,7 +316,7 @@ no orders, wiping the table
 Sometimes several coroutines really have to change one value. `sync.Mutex` keeps it and lets one of them in at a time:
 
 ```tulia run
-import std.sync;
+import "std/sync";
 
 fun add_eggs(basket: *sync.Mutex![i64], times: i64) {
     for _ <- 0..times {
@@ -349,7 +349,7 @@ fun main() {
 In the example above, both tasks borrow the basket, and `main` waits for them before the basket ends. A detached task promises nothing of that kind. It might still be running when the basket is gone, so the compiler does not let it borrow anything. Give each task a share of the ownership instead, with an [`Arc`](memory.md#between-coroutines-arc) around the `Mutex`:
 
 ```tulia run
-import std.sync;
+import "std/sync";
 
 fun add_eggs(basket: sync.Arc![sync.Mutex![i64]], done: Chan![bool]) {
     {
@@ -380,7 +380,7 @@ The basket ends with its last owner, whether that is `main` or one of the tasks.
 For a single number, a lock is more than you need. The operations of a `sync.Atomic` happen as a whole, so none of them can get lost between the reading and the writing of another:
 
 ```tulia run
-import std.sync;
+import "std/sync";
 
 fun wash(clean: *sync.Atomic![i64], plates: i64) {
     for _ <- 0..plates { _ = clean.fetch_add(1); } // returns the number before
@@ -407,7 +407,7 @@ An `Atomic` protects one number, not two that belong together. As soon as one va
 A task that is no longer needed can be stopped:
 
 ```tulia run
-import std.time;
+import "std/time";
 
 struct Stove {
     name: str;
@@ -443,7 +443,7 @@ The same happens when a task goes out of scope without `wait`, for example becau
 To stop waiting after some time, use `wait_timeout`. It gives a `Result`: `Ok` with what the task returned, or `Err` with the task itself, which is still running:
 
 ```tulia run
-import std.time;
+import "std/time";
 
 fun bake() -> str {
     time.sleep(time.hours(1));
@@ -534,7 +534,7 @@ Not everything gets faster. Starting a coroutine costs little, but not nothing: 
 You can also experiment with tasks and channels interactively in `tulia repl`. Background tasks started with `cor` keep running while you type the next line, and you can collect their results later with `wait`:
 
 ```text
-> import std.time;
+> import "std/time";
 > fun work() -> i64 { time.sleep(time.millis(200)); return 42; }
 > const t = cor work();
 > @tasks
@@ -548,5 +548,5 @@ Use `@tasks <id>` to inspect what a background task is waiting on, `@cancel <id>
 ## Going on
 
 - How coroutines run, and the settings of a program: [Memory and coroutines](../memory_and_coroutines.md#5-coroutines).
-- All methods of the locks: [`std.sync`](../library/packages.md#34-stdsync).
+- All methods of the locks: [`std/sync`](../library/packages.md#34-stdsync).
 - What may be shared, exactly: [References](../reference/control_flow_and_ownership.md#references-t-mut-t-t-str).

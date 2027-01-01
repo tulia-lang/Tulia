@@ -1,10 +1,10 @@
 /// Writes records as JSON, reads them back inside a region, summarises and
 /// sorts them, and writes a checkpoint file.
-import std.collections as col;
-import std.env;
-import std.fs;
-import std.io;
-import std.json;
+import "std/collections" as col;
+import "std/env";
+import "std/fs";
+import "std/io";
+import "std/json";
 
 struct RecordSummary {
     id: u64;

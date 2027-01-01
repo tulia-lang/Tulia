@@ -1,5 +1,5 @@
 /// Makes short texts with two numbers in them.
-import std.env;
+import "std/env";
 
 /// The size on the command line, or `usual`.
 fun size(usual: i64) -> i64 {

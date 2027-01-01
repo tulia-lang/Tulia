@@ -188,7 +188,7 @@ TEST_CASE("C's integer types are those of Clang on every system", "[codegen][tar
   if (std::string_view(TULIA_CLANG).empty())
     SKIP("Clang was not found when the build was configured");
 
-  /// A type of C and its name in `std.c`.
+  /// A type of C and its name in `std/c`.
   struct Named {
     const char* in_c;
     const char* name;

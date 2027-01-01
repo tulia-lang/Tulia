@@ -1,7 +1,7 @@
 //@ rule: coroutine.wait
 //@ matrix: workers=1,2,4,64 monitor=on,off
 //@ matrix: workers=1 seed=1,2,3
-import std.sync;
+import "std/sync";
 
 struct LogDrop {
     count: *sync.Atomic![i64];

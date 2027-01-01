@@ -6,7 +6,7 @@
 /// compiled for (`--target`):
 ///
 /// ```tulia
-/// import std.c;
+/// import "std/c";
 ///
 /// extern "C" fun labs(number: c.Long) -> c.Long;
 ///

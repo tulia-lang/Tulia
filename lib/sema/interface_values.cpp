@@ -38,7 +38,7 @@ using namespace tulia::hir;
 namespace {
 
 /// Struct that stands for `Owned![T]` when `T` is an interface.
-constexpr std::string_view kOwner = "std.core.OwnedObject";
+constexpr std::string_view kOwner = "std/core.OwnedObject";
 
 } // namespace
 
@@ -251,7 +251,7 @@ std::unique_ptr<HirExpr> InterfaceValues::convert(std::unique_ptr<HirExpr> value
         return reject("can only upcast an interface value to a subset of its interfaces");
       }
     }
-    if (origin == sema_.generic_origins_.end() || origin->second.base != "std.core.Owned")
+    if (origin == sema_.generic_origins_.end() || origin->second.base != "std/core.Owned")
       return reject("only an 'Owned' becomes an 'Owned' of an interface");
     source = origin->second.args.front();
   }

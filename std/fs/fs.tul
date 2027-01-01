@@ -1,8 +1,8 @@
 /// @file std/fs/fs.tul
 /// @brief File system operations: File, OpenOptions, Permissions, Metadata, and whole-file helpers.
 
-import std.collections;
-import std.io;
+import "std/collections";
+import "std/io";
 
 extern "C" fun tulia_rt_os_open(path: RawPtr, path_len: i64, flags: i32, mode: u32) -> i32;
 extern "C" fun tulia_rt_os_close(fd: i32) -> i32;

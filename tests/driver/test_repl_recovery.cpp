@@ -47,8 +47,8 @@ TEST_CASE("REPL recovers cleanly from traps, destructors, mutexes, stack overflo
   std::ostringstream out;
   std::ostringstream err;
 
-  eval_ok(repl, "import std.collections;", out, err);
-  eval_ok(repl, "import std.sync;", out, err);
+  eval_ok(repl, "import \"std/collections\";", out, err);
+  eval_ok(repl, "import \"std/sync\";", out, err);
   eval_ok(repl, "const LIMIT = 10;", out, err);
   eval_ok(repl, "fun make_secret() -> i64 { println(\"SECRET_EFFECT\"); return 123; }", out, err);
   eval_ok(repl, "fun helper_boom() -> i64 { panic(\"from helper\"); }", out, err);
@@ -213,7 +213,7 @@ TEST_CASE("REPL replaces functions with ABI/summary checks, generics, and interf
   CHECK(out.str() == "16 : i64\n");
 
   // 3. Same signature, changed FunctionSummary: pure -> suspending (`time.sleep`).
-  eval_ok(repl, "import std.time;", out, err);
+  eval_ok(repl, "import \"std/time\";", out, err);
   eval_ok(repl, "fun tick(x: i64) -> i64 { return x; }", out, err);
   eval_ok(repl, "fun call_tick(x: i64) -> i64 { return tick(x) + 1; }", out, err);
   out.str("");
@@ -288,7 +288,7 @@ TEST_CASE("REPL handles transitive type replacement and @forget with clean destr
   std::ostringstream out;
   std::ostringstream err;
 
-  eval_ok(repl, "import std.collections;", out, err);
+  eval_ok(repl, "import \"std/collections\";", out, err);
   eval_ok(repl,
           "struct A { id: i64; fun drop(self: *mut Self) { println(f\"drop A {self.id}\"); } }",
           out, err);

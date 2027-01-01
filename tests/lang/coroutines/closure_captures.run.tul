@@ -3,7 +3,7 @@
 //@ matrix: workers=1,4 level=0,2,3
 // A closure sees the same captured values whether it is called or started. One that loops or waits
 // has a coroutine of its own, which once took them from the wrong place.
-import std.sync;
+import "std/sync";
 
 struct Point { x: i64; y: i64; }
 

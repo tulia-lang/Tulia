@@ -1,7 +1,7 @@
 //@ rule: op.deref
-import std.collections;
-import std.core;
-import std.sync;
+import "std/collections";
+import "std/core";
+import "std/sync";
 struct Node { value: i64; next: Option![core.Owned![Node]]; fun twice(self: *Self) -> i64 { return self.value * 2; } fun add(self: *mut Self, n: i64) { self.value += n; } }
 struct Box {
     inner: Node;

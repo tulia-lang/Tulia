@@ -533,7 +533,7 @@ public:
   [[nodiscard]] std::string mangle(std::string_view base, const std::vector<TypeId>& args) const;
 
   /// @brief Formats @p id as a program writes it that imports its modules, such as
-  ///        `collections.Vec![i64]` for `std.collections.Vec![i64]`.
+  ///        `collections.Vec![i64]` for `std/collections.Vec![i64]`.
   /// @param id TypeId to format.
   /// @return Type name.
   [[nodiscard]] std::string to_code(TypeId id) const;

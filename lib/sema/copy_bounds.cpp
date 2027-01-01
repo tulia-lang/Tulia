@@ -79,7 +79,7 @@ bool Bounds::is_copy_type(TypeId type) const {
 
 bool Bounds::is_dup_interface(TypeId iface) const {
   const auto* it = std::get_if<InterfaceType>(&a_.mod_.types.get(iface).kind);
-  return it != nullptr && a_.mod_.interfaces[it->iface_id].name == "std.core.Dup";
+  return it != nullptr && a_.mod_.interfaces[it->iface_id].name == "std/core.Dup";
 }
 
 std::vector<std::string> Bounds::dup_problems(TypeId concrete, const Bound& bound) {

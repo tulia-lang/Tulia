@@ -1,5 +1,5 @@
 //@ rule: region.move_out
-import std.collections;
+import "std/collections";
 fun main() {
     const v = region { var w = collections.Vec![String](); w.push(f"{1 + 1}"); yield w; };
     var s = String();

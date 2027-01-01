@@ -230,15 +230,15 @@ JsonDerivation derive_json(ast::BumpArena& arena, const HirModule& mod,
 
   const std::string_view base = queries.generic_base(type);
   std::string_view helper;
-  if (name == "std.json.JsonValue")
+  if (name == "std/json.JsonValue")
     helper = "write_value";
-  else if (base == "std.core.Option")
+  else if (base == "std/core.Option")
     helper = "write_option";
-  else if (base == "std.collections.Vec")
+  else if (base == "std/collections.Vec")
     helper = "write_vec";
-  else if (base == "std.collections.HashMap" && queries.first_arg(type) == mod.types.str_ty())
+  else if (base == "std/collections.HashMap" && queries.first_arg(type) == mod.types.str_ty())
     helper = "write_map";
-  else if (base == "std.collections.HashMap" && queries.first_arg(type) == mod.types.string_ty())
+  else if (base == "std/collections.HashMap" && queries.first_arg(type) == mod.types.string_ty())
     helper = "write_string_map";
   if (!helper.empty()) {
     steps.push_back(b.try_call(b.ident(helper), {writer, b.address(place)}));
@@ -246,7 +246,7 @@ JsonDerivation derive_json(ast::BumpArena& arena, const HirModule& mod,
   }
 
   // Fields of other std types are internals such as raw buffers.
-  if (name.starts_with("std."))
+  if (name.starts_with("std/"))
     return out;
   if (st == nullptr) {
     // `{"type": "Variant", "value": ...}`: the value is left out for a variant that holds nothing,

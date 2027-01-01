@@ -77,7 +77,7 @@ TEST_CASE("REPL runs each line once and persists loop mutations and random const
   const TempDir dir("side_effect");
   const fs::path log_file = dir.path / "log.txt";
   out.str("");
-  eval_ok(repl, "import std.fs;", out, err);
+  eval_ok(repl, "import \"std/fs\";", out, err);
   eval_ok(repl, "var counter = 0;", out, err);
   eval_ok(repl, "fun bump() -> i64 { return 1; }", out, err);
   eval_ok(repl,
@@ -96,7 +96,7 @@ TEST_CASE("REPL runs each line once and persists loop mutations and random const
 
   // Runtime const computed from random bytes stays constant across subsequent lines.
   out.str("");
-  REQUIRE(repl.eval_line("import std.crypto;", out, err) == 0);
+  REQUIRE(repl.eval_line("import \"std/crypto\";", out, err) == 0);
   REQUIRE(repl.eval_line("fun rand_u64() -> u64 { var b: [8]u8; crypto.random_bytes(b[..]); "
                          "return b[0] as u64 + b[1] as u64 * 256; }",
                          out, err) == 0);
@@ -118,7 +118,7 @@ TEST_CASE("REPL tracks moves, bare String/Vec borrows, shadowing, and reverse-or
   std::ostringstream err;
 
   // Bare String and Vec display borrows without consuming.
-  eval_ok(repl, "import std.collections;", out, err);
+  eval_ok(repl, "import \"std/collections\";", out, err);
   eval_ok(repl, "var s = String(\"hello\");", out, err);
   eval_ok(repl, "s", out, err);
   CHECK(err.str().empty());
@@ -204,7 +204,7 @@ TEST_CASE("REPL supports closures, generic functions, and opaque non-formattable
   REQUIRE(repl.eval_line("id(42)", out, err) == 0);
   CHECK(out.str() == "42 : i64\n");
 
-  // Opaque / non-formattable type (`std.fs.File`) displays cleanly without moving it.
+  // Opaque / non-formattable type (`std/fs.File`) displays cleanly without moving it.
   const TempDir dir("opaque");
   const fs::path fpath = dir.path / "data.txt";
   {
@@ -213,7 +213,7 @@ TEST_CASE("REPL supports closures, generic functions, and opaque non-formattable
   }
   out.str("");
   err.str("");
-  eval_ok(repl, "import std.fs;", out, err);
+  eval_ok(repl, "import \"std/fs\";", out, err);
   eval_ok(repl,
           std::string(R"(const f = fs.File.open(")") + fpath.string() + R"(").expect("open");)",
           out, err);
@@ -369,7 +369,7 @@ TEST_CASE("REPL recovers from SIGKILL, process.exit, and traps while preserving 
   std::ostringstream out;
   std::ostringstream err;
 
-  REQUIRE(repl.eval_line("import std.process;", out, err) == 0);
+  REQUIRE(repl.eval_line("import \"std/process\";", out, err) == 0);
   REQUIRE(repl.eval_line("const LIMIT = 10;", out, err) == 0);
   REQUIRE(repl.eval_line("fun add_limit(x: i64) -> i64 { return x + LIMIT; }", out, err) == 0);
   REQUIRE(repl.eval_line("var live_x = 42;", out, err) == 0);
@@ -430,9 +430,76 @@ TEST_CASE("REPL piped stdin has no prompt and session stdin reads EOF immediatel
   out.str("");
   err.str("");
   ReplSession repl2;
-  eval_ok(repl2, "import std.io;", out, err);
+  eval_ok(repl2, "import \"std/io\";", out, err);
   eval_ok(repl2, "var si = io.stdin(); var buf: [8]u8;", out, err);
   eval_ok(repl2, "si.read(buf[..]).expect(\"read\")", out, err);
   CHECK(err.str().empty());
   CHECK(out.str() == "0 : usize\n");
+}
+
+TEST_CASE("REPL imports std/math and local @self modules", "[driver][repl]") {
+  using tulia::driver::ReplSession;
+  namespace fs = std::filesystem;
+
+  const fs::path tmp = fs::temp_directory_path() / "tulia_repl_self_import_test";
+  std::error_code ec;
+  fs::remove_all(tmp, ec);
+  fs::create_directories(tmp / "helper", ec);
+  {
+    std::ofstream f(tmp / "helper/helper.tul");
+    f << "pub fun triple(x: i64) -> i64 { return x * 3; }\n";
+  }
+
+  const fs::path saved_cwd = fs::current_path(ec);
+  fs::current_path(tmp, ec);
+
+  struct CwdGuard {
+    fs::path saved;
+    fs::path dir;
+
+    ~CwdGuard() {
+      std::error_code g_ec;
+      fs::current_path(saved, g_ec);
+      fs::remove_all(dir, g_ec);
+    }
+  } guard{.saved = saved_cwd, .dir = tmp};
+
+  ReplSession repl;
+  std::ostringstream out;
+  std::ostringstream err;
+
+  eval_ok(repl, "import \"std/math\";", out, err);
+  eval_ok(repl, "import \"@self/helper\";", out, err);
+  out.str("");
+  err.str("");
+  REQUIRE(repl.eval_line("helper.triple(math.PI as i64)", out, err) == 0);
+  CHECK(err.str().empty());
+  CHECK(out.str() == "9 : i64\n");
+
+  // The type of a session variable names its module.
+  std::ofstream(tmp / "helper/pair.tul") << "pub struct Pair { pub a: i64; pub b: i64; }\n";
+  REQUIRE(repl.eval_line("@reset", out, err) == 0);
+  eval_ok(repl, "import \"@self/helper\";", out, err);
+  eval_ok(repl, "import \"std/collections\";", out, err);
+  eval_ok(repl, "var pairs = collections.Vec![helper.Pair]();", out, err);
+  eval_ok(repl, "pairs.push(helper.Pair.{ a: 1, b: 2 });", out, err);
+  out.str("");
+  eval_ok(repl, "pairs[0].b", out, err);
+  CHECK(out.str() == "2 : i64\n");
+
+  // The session keeps the code that it loaded, so a changed module needs a new one.
+  std::ofstream(tmp / "helper/helper.tul")
+      << "pub fun triple(x: i64, y: i64) -> i64 { return x * 3 + y; }\n";
+  CHECK(repl.eval_line("helper.triple(1, 2)", out, err) != 0);
+  CHECK(err.str().contains("'@self/helper' has changed"));
+  REQUIRE(repl.eval_line("@reset", out, err) == 0);
+  eval_ok(repl, "import \"@self/helper\";", out, err);
+  out.str("");
+  REQUIRE(repl.eval_line("helper.triple(1, 2)", out, err) == 0);
+  CHECK(out.str() == "5 : i64\n");
+
+  // Legacy dot syntax is rejected in the REPL too.
+  out.str("");
+  err.str("");
+  CHECK(repl.eval_line("import std.math;", out, err) != 0);
 }

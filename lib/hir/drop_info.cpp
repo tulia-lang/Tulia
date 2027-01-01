@@ -228,7 +228,7 @@ bool dropping_may_wait(const HirModule& mod, TypeId id, const FunctionMayWait& m
     const auto* st = std::get_if<StructType>(&kind);
     if (include_erased &&
         (std::holds_alternative<AnyType>(kind) || std::holds_alternative<FunctionType>(kind) ||
-         (st != nullptr && st->name.starts_with("std.core.OwnedObject!")))) {
+         (st != nullptr && st->name.starts_with("std/core.OwnedObject!")))) {
       return true;
     }
     return std::holds_alternative<TaskType>(kind) ||

@@ -1,7 +1,7 @@
 // Tests integer built-in methods (abs, min, max, clamp, checked_pow, saturating_add/sub)
 // and generic core.min / core.max / core.clamp.
 
-import std.core;
+import "std/core";
 
 fun main() {
     // abs on signed integers

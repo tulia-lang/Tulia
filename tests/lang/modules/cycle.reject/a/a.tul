@@ -1,2 +1,2 @@
-import b;
+import "@self/b";
 pub fun f() -> i64 { return b.f(); }

@@ -113,7 +113,7 @@ compute_foreign_module_hash(const LoadedModules& modules, const std::string& mod
   };
   mix(compiler_identity());
   mix(mod_name);
-  // `target_has` and `std.target` decide what a body does.
+  // `target_has` and `std/target` decide what a body does.
   mix(codegen::target_triple());
   mix(codegen::target_cpu().name);
   mix(codegen::target_cpu().features);

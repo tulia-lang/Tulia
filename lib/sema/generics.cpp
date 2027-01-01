@@ -72,12 +72,12 @@ TypeId Generics::instantiate_generic_struct(const std::string& base_name,
   }
   std::vector<TypeId> args;
   for (const ast::TypeNode* a : ast_args) {
-    if (base_name == "std.core.Owned")
+    if (base_name == "std/core.Owned")
       a_.interface_use_ = InterfaceUse::Value;
     args.push_back(Lengths(a_).argument(a, type_env, self_struct));
   }
-  if (base_name == "std.core.Owned" && InterfaceValues(a_).is_interface(args[0])) {
-    const std::string owner = "std.core.OwnedObject";
+  if (base_name == "std/core.Owned" && InterfaceValues(a_).is_interface(args[0])) {
+    const std::string owner = "std/core.OwnedObject";
     return instantiate_generic_struct(owner, a_.struct_decls_.at(owner), args, span);
   }
   return instantiate_generic_struct(base_name, decl, args, span);
@@ -87,7 +87,7 @@ TypeId Generics::instantiate_generic_struct(const std::string& base_name,
                                             const ast::StructDecl* decl,
                                             const std::vector<TypeId>& args,
                                             source::SourceSpan span) {
-  const bool owns_object = base_name == "std.core.OwnedObject";
+  const bool owns_object = base_name == "std/core.OwnedObject";
   if (std::ranges::contains(args, a_.mod_.types.error_ty()) ||
       (!owns_object &&
        !Bounds(a_).check_generic_bounds(decl->generics, args, module_prefix_of(base_name), span)))
@@ -114,7 +114,7 @@ TypeId Generics::instantiate_generic_struct(const std::string& base_name,
   a_.struct_name_to_id_[mangled] = sid;
   // Programs only know `Owned`.
   const TypeId tid =
-      a_.mod_.types.intern_struct(sid, mangled, {owns_object ? "std.core.Owned" : base_name, args});
+      a_.mod_.types.intern_struct(sid, mangled, {owns_object ? "std/core.Owned" : base_name, args});
   a_.struct_name_to_type_[mangled] = tid;
   a_.generic_origins_[tid] = GenericOrigin{base_name, args};
   a_.mod_.structs[sid].type_args = args;

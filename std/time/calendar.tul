@@ -2,7 +2,7 @@
 /// @brief What a calendar and a clock show, without a zone: `Date`,
 ///        `DateTime`, and `Weekday`.
 
-import std.core;
+import "std/core";
 
 /// A day of the week.
 @[derive(Ord)]

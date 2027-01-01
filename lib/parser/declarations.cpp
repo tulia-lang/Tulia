@@ -6,9 +6,11 @@
 #include "parser_internal.hpp"
 
 #include "tulia/ast/expressions.hpp"
+#include "tulia/ast/import_path.hpp"
 #include "tulia/ast/statements.hpp"
 #include "tulia/ast/types.hpp"
 #include "tulia/diag/codes.hpp"
+#include "tulia/lexer/lexer.hpp"
 #include "tulia/parser/parser.hpp"
 #include "tulia/support/format.hpp"
 
@@ -23,36 +25,129 @@ namespace tulia::parser {
 
 using diag::Code;
 
+namespace {
+
+/// @brief Reports whether @p seg is a valid non-keyword ASCII Tulia identifier for an import name.
+/// @param seg Candidate local binding identifier derived from an import path.
+/// @return `true` if @p seg matches `[a-zA-Z_][a-zA-Z0-9_]*` and is not a reserved keyword.
+bool is_valid_import_ident(std::string_view seg) noexcept {
+  if (seg.empty())
+    return false;
+  const auto is_start = [](char c) noexcept {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+  };
+  const auto is_cont = [](char c) noexcept {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+  };
+  if (!is_start(seg.front()))
+    return false;
+  for (std::size_t i = 1; i < seg.size(); ++i) {
+    if (!is_cont(seg[i]))
+      return false;
+  }
+  return !std::ranges::binary_search(lexer::keywords(), seg);
+}
+
+/// @brief Suggests a valid Tulia identifier alias for an import segment that cannot be derived.
+/// @param seg Invalid trailing import path segment (e.g. `"my-http"`, `"@self"`, `"2d"`,
+/// `"match"`).
+/// @return Suggested identifier suitable for `as <suggested>`.
+std::string suggest_import_alias(std::string_view seg) {
+  if (seg == "@self")
+    return "app";
+  std::string out;
+  out.reserve(seg.size() + 4);
+  for (const char c : seg) {
+    if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_')
+      out.push_back(c);
+    else if (c == '-')
+      out.push_back('_');
+  }
+  if (out.empty())
+    return "mod";
+  if (out.front() >= '0' && out.front() <= '9')
+    out.insert(0, "mod_");
+  if (std::ranges::binary_search(lexer::keywords(), std::string_view(out)))
+    out += "_mod";
+  return out;
+}
+
+} // namespace
+
 ast::ImportDecl Parser::parse_import(ast::BumpArena& arena) {
   const auto start = advance().span.start; // 'import'
-  std::vector<std::string_view> path;
+  std::string_view path;
+  source::SourceSpan path_span{};
 
-  if (check(lexer::TokenKind::Identifier)) {
-    path.push_back(arena.intern(advance().lexeme));
+  if (check(lexer::TokenKind::String)) {
+    const auto tok = advance();
+    path_span = tok.span;
+    const bool is_raw =
+        tok.span.start.offset < source_.size() && source_[tok.span.start.offset] != '"';
+    if (is_raw) {
+      diag_.report(Code::P0001, "import path cannot use a raw string literal", tok.span,
+                   "write a standard quoted string, e.g. 'import \"std/io\";'");
+    } else if (const auto problem = ast::find_import_path_problem(tok.lexeme)) {
+      diag_.report(Code::P0001, problem->message, tok.span, problem->hint);
+    } else {
+      path = arena.intern(tok.lexeme);
+    }
+  } else if (check(lexer::TokenKind::Identifier)) {
+    const auto first_tok = advance();
+    std::string suggested(first_tok.lexeme);
+    const bool is_std = first_tok.lexeme == "std";
     while (match(lexer::TokenKind::Dot)) {
       if (check(lexer::TokenKind::Identifier)) {
-        path.push_back(arena.intern(advance().lexeme));
+        suggested.push_back('/');
+        suggested += advance().lexeme;
       } else {
-        expect(lexer::TokenKind::Identifier, "module path segment");
         break;
       }
     }
+    path_span = merge_span(first_tok.span.start, previous().span);
+    const std::string hint =
+        is_std ? support::format("imports use quoted strings with '/': write 'import \"{}\";'",
+                                 suggested)
+               : support::format("imports use quoted strings with '/': write 'import \"@self/{}\";'"
+                                 " for a local module or 'import \"{}\";' for a package",
+                                 suggested, suggested);
+    diag_.report(Code::P0001, "imports use quoted string paths", path_span, hint);
+  } else if (check(lexer::TokenKind::LParen)) {
+    diag_.report(Code::P0001, "grouped import blocks are not supported", peek().span,
+                 "write one 'import \"...\";' declaration per line");
+    failed_ = true;
+    failed_at_ = pos_;
   } else {
-    expect(lexer::TokenKind::Identifier, "module path");
+    expect(lexer::TokenKind::String, "quoted import path (e.g. \"std/io\")");
   }
 
   std::string_view alias;
+  source::SourceSpan alias_span{};
   if (match(lexer::TokenKind::KwAs)) {
-    if (check(lexer::TokenKind::Identifier))
-      alias = arena.intern(advance().lexeme);
-    else
+    if (check(lexer::TokenKind::Identifier)) {
+      const auto tok = advance();
+      alias = arena.intern(tok.lexeme);
+      alias_span = tok.span;
+    } else {
       expect(lexer::TokenKind::Identifier, "import alias");
+    }
+  } else if (!path.empty()) {
+    const std::string_view derived = ast::last_import_segment(path);
+    if (!is_valid_import_ident(derived)) {
+      diag_.report(
+          Code::P0001,
+          support::format("cannot derive a local name from '{}' ('{}' is not a valid identifier)",
+                          path, derived),
+          path_span, support::format("add 'as {}'", suggest_import_alias(derived)));
+    }
   }
 
   expect(lexer::TokenKind::Semicolon, "';' after import declaration");
   return ast::ImportDecl{
-      .path = arena.alloc_span(path),
+      .path = path,
       .alias = alias,
+      .path_span = path_span,
+      .alias_span = alias_span,
       .span = merge_span(start, previous().span),
   };
 }

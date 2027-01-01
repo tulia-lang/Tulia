@@ -55,7 +55,7 @@ std::optional<Bound> Bounds::resolve_bound(const ast::TypeNode* node,
         a_.mod_.types.is_fixed_int(type) ? "only 'usize' can stand here, for an array length" : "");
     return std::nullopt;
   }
-  if (iface->name.starts_with("std.core.")) {
+  if (iface->name.starts_with("std/core.")) {
     if (const auto built_in = builtin_bound(iface->name))
       return Bound{.kind = *built_in};
   }

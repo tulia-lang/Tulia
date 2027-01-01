@@ -48,7 +48,7 @@ typedef struct TuliaRegionHeader {
 /// @brief Opaque runtime handle to a `Region` arena.
 typedef TuliaRegionHeader TuliaRegion;
 
-/// @brief Memory of the struct `std.core.String`.
+/// @brief Memory of the struct `std/core.String`.
 typedef struct TuliaString {
   char* data;          ///< UTF-8 bytes; may be null when there are none.
   size_t length;       ///< Number of bytes.

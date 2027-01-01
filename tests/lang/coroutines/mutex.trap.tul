@@ -1,6 +1,6 @@
 //@ rule: coroutine.lock
 //@ trap: RT0023
-import std.sync;
+import "std/sync";
 fun count(m: *sync.Mutex![i64]) { m.lock().* += 1; }
 fun work(m: *sync.Mutex![i64]) {
     const _guard = m.lock();

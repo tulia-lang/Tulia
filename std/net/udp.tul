@@ -1,8 +1,8 @@
 /// @file std/net/udp.tul
 /// @brief Non-blocking UDP sockets integrating with the coroutine runtime.
 
-import std.io;
-import std.time;
+import "std/io";
+import "std/time";
 
 extern "C" fun tulia_rt_net_udp_bind(addr: *RawSockAddr, out_io: *mut RawPtr) -> i32;
 extern "C" fun tulia_rt_net_udp_connect(io: RawPtr, addr: *RawSockAddr) -> i32;

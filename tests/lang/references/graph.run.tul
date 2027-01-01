@@ -1,5 +1,5 @@
 //@ rule: region.graph
-import std.core;
+import "std/core";
 struct Node { id: i64; next: core.Cell![Option![*Node]]; }
 fun main() {
     region r {

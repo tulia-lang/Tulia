@@ -1,5 +1,5 @@
 //@ rule: interface.methods
-import std.core;
+import "std/core";
 interface Same { fun same(self: *Self, other: *Self) -> bool; }
 interface Made { fun made() -> i64; }
 interface Taken { fun take(self: Self); }

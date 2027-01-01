@@ -3,9 +3,9 @@
 // A `Simd![u64, 8]` is 64 bytes large and aligned to as many on this system, more than `malloc`
 // gives. So whatever gives out memory has to know what goes in. Several of each: one alone may be
 // aligned by luck.
-import std.collections;
-import std.core;
-import std.sync;
+import "std/collections";
+import "std/core";
+import "std/sync";
 
 type Wide = Simd![u64, 8];
 

@@ -1,7 +1,7 @@
 /// @file
 /// @brief Growth of `String`, text of values, and output.
 ///
-/// The functions that append take the `String` behind a format buffer: the struct `std.core.FmtBuf`
+/// The functions that append take the `String` behind a format buffer: the struct `std/core.FmtBuf`
 /// has no other field.
 
 #ifndef TULIA_RUNTIME_RT_STRING_H

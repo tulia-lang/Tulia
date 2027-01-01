@@ -1,7 +1,7 @@
 //@ rule: ref.coroutine
 //@ rule: share.coroutines
-import std.collections;
-import std.sync;
+import "std/collections";
+import "std/sync";
 @[coroutines(any)]
 struct Raw { at: RawPtr; n: i64; @[unsafe] fun new() -> Self { return Raw.{ at: 0 as RawPtr, n: 1 }; } }
 fun adder(a: i64) -> fun() -> i64 { return fun[a]() -> i64 { return a + 1; }; }

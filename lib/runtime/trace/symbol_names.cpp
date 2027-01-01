@@ -81,6 +81,10 @@ std::string source_name(std::string_view symbol) {
     }
     start = dot + 1;
   }
+  // A module of the program is `@self/...`, but `@` in a symbol would begin its version.
+  constexpr std::string_view kAt = "$at$";
+  for (auto at = out.find(kAt); at != std::string::npos; at = out.find(kAt, at + 1))
+    out.replace(at, kAt.size(), "@");
   return out;
 }
 

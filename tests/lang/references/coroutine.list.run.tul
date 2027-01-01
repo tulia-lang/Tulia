@@ -1,7 +1,7 @@
 //@ rule: ref.coroutine
 
 // Tasks that borrow a parameter can be collected in a list.
-import std.collections;
+import "std/collections";
 
 fun plus(base: *i64, x: i64) -> i64 { return base.* + x; }
 

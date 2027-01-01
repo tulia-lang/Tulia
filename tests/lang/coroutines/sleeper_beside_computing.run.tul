@@ -1,7 +1,7 @@
 //@ rule: coroutine.fair
 //@ matrix: workers=1,4 level=0,2
-import std.collections;
-import std.time;
+import "std/collections";
+import "std/time";
 
 /// Goes on until it is cancelled, for all that matters here.
 fun compute(rounds: i64) -> i64 {

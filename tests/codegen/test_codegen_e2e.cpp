@@ -227,7 +227,7 @@ pub fun sum_pair(p: Pair) -> i64 {
 
   auto loaded = read_tulia_mod_file(tulia_mod_path);
   REQUIRE(loaded.has_value());
-  CHECK(loaded->format_version == 1);
+  CHECK(loaded->format_version == kTuliaModFormatVersion);
   CHECK(loaded->module_name == "demo.math");
   CHECK(loaded->source_hash == hash);
   REQUIRE(loaded->structs.size() == 1);
@@ -238,10 +238,10 @@ pub fun sum_pair(p: Pair) -> i64 {
   // Verify `.tulia.mod` summary round-trips has_loop/hides_region/hides_one_coroutine and rejects
   // v1.
   TuliaModArtifact v2;
-  v2.module_name = "std.demo";
+  v2.module_name = "std/demo";
   v2.source_hash = 42;
   v2.functions.push_back(TuliaModFunction{
-      .name = "std.demo.make",
+      .name = "std/demo.make",
       .ret_type = "String",
       .allocates = true,
       .is_suspending = true,
@@ -305,7 +305,7 @@ pub fun sum_pair(p: Pair) -> i64 {
 
   // A damaged file that promises billions of functions is refused, without memory for them.
   std::fstream damaged(v2_path, std::ios::in | std::ios::out | std::ios::binary);
-  const std::string name = "std.demo.make";
+  const std::string name = "std/demo.make";
   const std::string bytes((std::istreambuf_iterator<char>(damaged)), {});
   const std::size_t name_at = bytes.find(name);
   REQUIRE(name_at != std::string::npos);

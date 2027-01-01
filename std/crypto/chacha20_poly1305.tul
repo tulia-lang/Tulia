@@ -1,7 +1,7 @@
 /// @file std/crypto/chacha20_poly1305.tul
 /// @brief ChaCha20-Poly1305 AEAD (RFC 8439).
 
-import std.collections;
+import "std/collections";
 
 /// ChaCha20-Poly1305 authenticated encryption with associated data.
 pub struct ChaCha20Poly1305 {

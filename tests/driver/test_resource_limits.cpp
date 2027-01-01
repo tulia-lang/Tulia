@@ -365,7 +365,7 @@ TEST_CASE("Memory exhaustion traps cleanly at every allocation point", "[runtime
   // Exercise String growth, formatting, Vec, HashMap, and Box/Any.
   {
     const TempDir dir("tulia_fault_mem_collections");
-    const fs::path exe = build_fault_program(dir.path, R"SL(import std.collections;
+    const fs::path exe = build_fault_program(dir.path, R"SL(import "std/collections";
 fun main() {
     var s = String("hello");
     s.extend(", ", "world", "!");
@@ -390,7 +390,7 @@ fun main() {
   // Exercise Region slabs + descriptors + deferred drops (non-ASan exercises slab pool & mmap).
   {
     const TempDir dir("tulia_fault_mem_region");
-    const fs::path exe = build_fault_program(dir.path, R"SL(import std.collections;
+    const fs::path exe = build_fault_program(dir.path, R"SL(import "std/collections";
 struct Tracked {
     n: i64;
     fun drop(self: *mut Self) { self.n = 0; }
@@ -418,7 +418,7 @@ fun main() {
   // Exercise Region heap blocks under ASan.
   {
     const TempDir dir("tulia_fault_mem_region_asan");
-    const fs::path exe = build_fault_program(dir.path, R"SL(import std.collections;
+    const fs::path exe = build_fault_program(dir.path, R"SL(import "std/collections";
 fun main() {
     region r {
         var v = collections.Vec![i64]@(region: r)();
@@ -440,7 +440,7 @@ fun main() {
   // Exercise coroutines, channels, and Mutex.
   {
     const TempDir dir("tulia_fault_mem_coro");
-    const fs::path exe = build_fault_program(dir.path, R"SL(import std.sync;
+    const fs::path exe = build_fault_program(dir.path, R"SL(import "std/sync";
 fun worker(ch: Chan![i64], m: sync.Arc![sync.Mutex![i64]]) {
     const v = <- ch;
     var g = m.lock();
@@ -493,7 +493,7 @@ fun main() {
 
 TEST_CASE("Thread creation failure traps cleanly with RT0003", "[runtime][limits]") {
   const TempDir dir("tulia_fault_thread");
-  const fs::path exe = build_fault_program(dir.path, R"SL(import std.fs;
+  const fs::path exe = build_fault_program(dir.path, R"SL(import "std/fs";
 fun touch(i: i64) {
     match fs.File.create(f"t{i}.tmp" as str) {
         Ok(f) => { var file = move f; _ = file.write_str("ok"); },
@@ -517,8 +517,8 @@ fun main() {
 
 TEST_CASE("File descriptor exhaustion returns Err or traps cleanly", "[runtime][limits]") {
   const TempDir dir("tulia_fault_fd");
-  const fs::path exe = build_fault_program(dir.path, R"SL(import std.fs;
-import std.process;
+  const fs::path exe = build_fault_program(dir.path, R"SL(import "std/fs";
+import "std/process";
 fun main() {
     match fs.File.create("sample.txt") {
         Ok(f) => {
@@ -560,7 +560,7 @@ fun main() {
 
 TEST_CASE("Process spawn failure returns Err cleanly without leaks", "[runtime][limits]") {
   const TempDir dir("tulia_fault_process");
-  const fs::path exe = build_fault_program(dir.path, R"SL(import std.process;
+  const fs::path exe = build_fault_program(dir.path, R"SL(import "std/process";
 fun main() -> i32 {
     match process.start(["true"]) {
         Ok(child) => {
@@ -596,7 +596,7 @@ TEST_CASE("Write and partial-write failures report Err on files and RT0018 on st
   // File writes (including mid-write partial write followed by ENOSPC) return Err cleanly.
   {
     const TempDir dir("tulia_fault_write_file");
-    const fs::path exe = build_fault_program(dir.path, R"SL(import std.fs;
+    const fs::path exe = build_fault_program(dir.path, R"SL(import "std/fs";
 fun main() {
     match fs.File.create("out.dat") {
         Ok(f) => {
@@ -642,8 +642,8 @@ TEST_CASE("Real OS setrlimit bounds are handled cleanly", "[runtime][limits]") {
   // RLIMIT_NOFILE: opening files past the limit returns Err and never crashes or leaks.
   {
     const TempDir dir("tulia_rlimit_nofile");
-    const fs::path exe = build_fault_program(dir.path, R"SL(import std.collections;
-import std.fs;
+    const fs::path exe = build_fault_program(dir.path, R"SL(import "std/collections";
+import "std/fs";
 fun main() -> i32 {
     var files = collections.Vec![fs.File]();
     var saw_err = false;
@@ -674,7 +674,7 @@ fun main() -> i32 {
   // RLIMIT_FSIZE: writing past the file size limit returns Err(EFBIG) instead of dying on SIGXFSZ.
   {
     const TempDir dir("tulia_rlimit_fsize");
-    const fs::path exe = build_fault_program(dir.path, R"SL(import std.fs;
+    const fs::path exe = build_fault_program(dir.path, R"SL(import "std/fs";
 fun main() -> i32 {
     var file = match fs.File.create("small.bin") {
         Ok(f) => move f,
@@ -707,8 +707,8 @@ fun main() -> i32 {
     const TempDir dir("tulia_limit_threads");
     const fs::path fifo = dir.path / "block_fifo";
     REQUIRE(::mkfifo(fifo.c_str(), 0600) == 0);
-    const fs::path exe = build_fault_program(dir.path, R"SL(import std.collections;
-import std.fs;
+    const fs::path exe = build_fault_program(dir.path, R"SL(import "std/collections";
+import "std/fs";
 fun open_fifo() {
     _ = fs.File.open("block_fifo");
 }

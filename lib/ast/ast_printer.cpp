@@ -119,8 +119,7 @@ void AstPrinter::write_program(const Program& prog) {
   out_ << "(program";
   for (const auto& imp : prog.imports) {
     newline(1);
-    out_ << "(import ";
-    write_path(imp.path);
+    out_ << "(import \"" << imp.path << '"';
     if (!imp.alias.empty())
       out_ << " as " << imp.alias;
     out_ << ')';

@@ -127,7 +127,8 @@ public:
   ///
   /// They are visible in that file only, so two files can give one module different names.
   /// @param prog Parsed file; may be null.
-  void index_imports(const ast::Program* prog);
+  /// @param importer Canonical name of the file's module; empty for the program's own files.
+  void index_imports(const ast::Program* prog, std::string_view importer);
 
   /// @brief Reports fields of packed structs that are not plain bits.
   void check_packed_structs();

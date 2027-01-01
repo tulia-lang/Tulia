@@ -41,7 +41,7 @@ public:
   /// @param emitter Owning IR emitter.
   explicit Formatting(IrEmitter& emitter) : e_(emitter) {}
 
-  /// @brief Calls a method of `std.core.FmtBuf`.
+  /// @brief Calls a method of `std/core.FmtBuf`.
   /// @param method Its name.
   /// @param args The buffer and what is written.
   void emit_buf_call(std::string_view method, std::initializer_list<llvm::Value*> args);

@@ -1,5 +1,5 @@
 //@ rule: coroutine.cancel
-import std.time;
+import "std/time";
 
 /// Counted loops near integer bounds must clamp their per-turn budget without wrapping.
 fun count_up_i64(start: i64, limit: i64) -> i64 {

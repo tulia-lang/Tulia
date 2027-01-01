@@ -1,5 +1,5 @@
 //@ pair: container channel
-import std.collections;
+import "std/collections";
 fun main() {
     // Also exercises capacity-3 channel ring-buffer wrap-around with owned containers.
     const ch = Chan![collections.Vec![String]](cap: 3);

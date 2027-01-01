@@ -48,7 +48,7 @@ void Formatting::end_print(llvm::Value* buf, bool newline, bool to_stderr) {
 
 bool Formatting::uses_buffer(const HirFormatExpr& f) const {
   bool found = false;
-  const TypeId buffer = e_.fn_meta_.at("std.core.FmtBuf.write_str")->locals[0].type;
+  const TypeId buffer = e_.fn_meta_.at("std/core.FmtBuf.write_str")->locals[0].type;
   for (const auto& part : f.parts) {
     for_each_expression(part.expr.get(),
                         [&](const HirExpr& e) { found = found || e.type == buffer; });
@@ -59,7 +59,7 @@ bool Formatting::uses_buffer(const HirFormatExpr& f) const {
 std::optional<llvm::Value*> Formatting::emit_print_call(const HirCall& call) {
   // `buf.write_str(f"...")` needs no String, unless a value of the text writes to the buffer as
   // well.
-  if (call.callee_name == "std.core.FmtBuf.write_str") {
+  if (call.callee_name == "std/core.FmtBuf.write_str") {
     const auto* view = std::get_if<HirCall>(&call.args[1]->kind);
     const auto* text = view != nullptr && view->callee_name == "$tulia_string_view"
                            ? std::get_if<HirFormatExpr>(&view->args[0]->kind)

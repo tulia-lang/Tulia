@@ -1,5 +1,5 @@
 /// @file
-/// @brief Analysis of test programs that need `std.core`, as all programs do.
+/// @brief Analysis of test programs that need `std/core`, as all programs do.
 
 #ifndef TULIA_TESTS_SUPPORT_CORE_MODULE_HPP
 #define TULIA_TESTS_SUPPORT_CORE_MODULE_HPP
@@ -11,7 +11,7 @@
 
 #include <string_view>
 
-/// @brief Analyzes a program as the compiler does, with `std.core` beside it.
+/// @brief Analyzes a program as the compiler does, with `std/core` beside it.
 /// @param name Name of the module.
 /// @param program Parsed source, without imports.
 /// @param diag Receives the errors.

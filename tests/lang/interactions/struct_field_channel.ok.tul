@@ -1,5 +1,5 @@
 //@ pair: struct_field channel
-import std.collections;
+import "std/collections";
 struct Packet { tag: String; nums: collections.Vec![i64]; }
 fun main() {
     const ch = Chan![Packet](cap: 1);

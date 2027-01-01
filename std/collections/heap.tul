@@ -1,6 +1,6 @@
 /// BinaryHeap: gives back its elements in order.
 
-import std.core;
+import "std/core";
 
 pub struct BinaryHeap![T: Ord] {
     data: Vec![T];

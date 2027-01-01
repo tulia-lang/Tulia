@@ -1,7 +1,7 @@
 //@ rule: generic.bounds
 // The accepted twins: `Copy` allows copies, everything else moves or lends.
-import std.collections;
-import std.core;
+import "std/collections";
+import "std/core";
 fun twice![T: Copy](a: T) -> (T, T) { return (a, a); }
 fun taken![T: Copy](p: *T) -> T { return p.*; }
 fun word_twice![T: Word](a: T) -> (T, T) { return (a, a); }

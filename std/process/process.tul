@@ -2,8 +2,8 @@
 /// @brief Running other programs, and the running program itself: its number, its end,
 /// requests to stop, and how much processor time it used.
 
-import std.io;
-import std.time;
+import "std/io";
+import "std/time";
 
 extern "C" fun tulia_rt_os_cpu_time(user: *mut i64, system: *mut i64);
 extern "C" fun tulia_rt_os_raise_open_file_limit(to: u64, out_limit: *mut u64) -> i32;

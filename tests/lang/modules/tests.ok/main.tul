@@ -1,2 +1,2 @@
-import shapes;
+import "@self/shapes";
 fun main() { println(f"{shapes.area(2, 3)}"); }

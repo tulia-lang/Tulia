@@ -297,7 +297,7 @@ std::unique_ptr<HirExpr> ModuleAnalyzer::lower_binary_expr(const ast::BinaryExpr
     });
   }
   const TypeId out_ty = b.op == ast::BinaryOp::Order && is_defined
-                            ? enum_name_to_type_.at("std.core.Ordering")
+                            ? enum_name_to_type_.at("std/core.Ordering")
                         : is_logic || is_cmp ? mod_.types.bool_ty()
                         : is_defined         ? lhs->type
                                              : mod_.types.error_ty();

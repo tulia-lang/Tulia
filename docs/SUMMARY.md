@@ -33,7 +33,7 @@
 - [Standard library](stdlib_design.md)
     - [Ergonomics & package map](library/ergonomics.md)
     - [Core package signatures](library/packages.md)
-    - [Networking (`std.net`)](library/net.md)
+    - [Networking (`std/net`)](library/net.md)
 - [Errors](errors/index.md)
     - [L0001: block comment without an end](errors/L0001.md)
     - [L0002: malformed number](errors/L0002.md)

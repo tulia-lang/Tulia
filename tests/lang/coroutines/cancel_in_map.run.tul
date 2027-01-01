@@ -4,10 +4,10 @@
 // A task cancelled while it adds to a map or clears it. The destructor of the keys can wait, so
 // each call that destroys one is a place where the task can end. Every key is destroyed once, and a
 // map that belongs to somebody else has whole entries only.
-import std.collections;
-import std.core;
-import std.sync;
-import std.time;
+import "std/collections";
+import "std/core";
+import "std/sync";
+import "std/time";
 
 /// Counts calls. In call `at` it says so on `news`, and waits for something on `go`.
 struct Stop {

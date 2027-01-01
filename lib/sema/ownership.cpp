@@ -645,7 +645,7 @@ void OwnershipPass::visit_kind(std::unique_ptr<HirExpr>& expr, HirCast& c, Use) 
   // `+ Send` on a function type or `Owned![I + Send] -> Owned![I]`.
   const auto is_owned_iface = [this](TypeId ty) {
     const auto* st = std::get_if<StructType>(&mod_.types.get(ty).kind);
-    return st != nullptr && st->name.starts_with("std.core.OwnedObject!");
+    return st != nullptr && st->name.starts_with("std/core.OwnedObject!");
   };
   const bool is_noop = c.operand != nullptr &&
                        (c.operand->type == expr->type ||

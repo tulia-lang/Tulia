@@ -97,7 +97,8 @@ Outcome run_in(Command command, const fs::path& where, std::vector<std::string> 
 
 TEST_CASE("A program is a file with a function main outside of any type", "[driver][program]") {
   CHECK(declares_main("fun main() {}"));
-  CHECK(declares_main("import std.io;\nstruct S { x: i64; }\n@[inline]\npub fun main() -> i32 {"));
+  CHECK(declares_main(
+      "import \"std/io\";\nstruct S { x: i64; }\n@[inline]\npub fun main() -> i32 {"));
   CHECK_FALSE(declares_main(""));
   CHECK_FALSE(declares_main("// fun main() {}\nconst S = \"fun main() {}\";"));
   CHECK_FALSE(declares_main("fun main_loop() {}"));
@@ -205,7 +206,8 @@ TEST_CASE("A name that another program of the folder uses is not unused", "[driv
 TEST_CASE("An entry that names a file still finds the modules beside it", "[driver][program]") {
   const Folder folder("tulia_program_entry");
   folder.write("tulia.toml", "[package]\nname = \"demo\"\nentry = \"app/start.tul\"\n");
-  folder.write("app/start.tul", "import util;\nfun main() -> i32 { return util.seven(); }\n");
+  folder.write("app/start.tul",
+               "import \"@self/util\";\nfun main() -> i32 { return util.seven(); }\n");
   folder.write("app/util/util.tul", "pub fun seven() -> i32 { return 7; }\n");
   CHECK(run_in(Command::Run, folder.path(), {}).status == 7);
 
@@ -213,5 +215,6 @@ TEST_CASE("An entry that names a file still finds the modules beside it", "[driv
   cfg.project_root = folder.path();
   cfg.manifest.entry = "app/start.tul";
   CHECK(tulia::module::entry_of(cfg) == folder.path() / "app/start.tul");
-  CHECK(tulia::module::resolve_import_directory("util", cfg).value() == folder.path() / "app/util");
+  CHECK(tulia::module::resolve_import_directory("@self/util", cfg).value() ==
+        folder.path() / "app/util");
 }

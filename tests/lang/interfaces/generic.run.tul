@@ -1,5 +1,5 @@
 //@ rule: interface.value
-import std.collections;
+import "std/collections";
 interface Sink![T] { fun put(self: *mut Self, x: T); fun count(self: *Self) -> usize; }
 struct List { all: collections.Vec![String]; fun put(self: *mut Self, x: String) { self.all.push(move x); } fun count(self: *Self) -> usize { return self.all.len(); } }
 struct Sum { n: i64; fun put(self: *mut Self, x: i64) { self.n += x; } fun count(self: *Self) -> usize { return self.n as usize; } }

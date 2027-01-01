@@ -43,7 +43,7 @@ true false
 Whether a queen beats a ten depends on the game, so the compiler does not guess. `@[derive(Ord)]` says that the usual order is right. For a struct, that is to compare the first field, then the second if the first ones are equal, and so on. For an enum it is the order in which the variants are written:
 
 ```tulia run
-import std.collections;
+import "std/collections";
 
 @[derive(Ord)]
 enum Suit { Clubs, Diamonds, Hearts, Spades }
@@ -74,8 +74,8 @@ Behind all four comparisons stands one operator, `<=>`. It gives an `Ordering`, 
 For any other order there is `sort_by`, which takes a function that compares two elements:
 
 ```tulia run
-import std.collections;
-import std.core;
+import "std/collections";
+import "std/core";
 
 fun main() {
     var players = ["Grace", "Bo", "Ada"];
@@ -216,7 +216,7 @@ This is how `HashMap`, `HashSet` and `Deque` work with loops. A `Vec` has `op [.
 A struct or an enum can be the key of a `HashMap`, or an element of a `HashSet`, without any help. All its parts have to be able to, which excludes floats and references other than `str`:
 
 ```tulia run
-import std.collections;
+import "std/collections";
 
 enum Suit { Clubs, Diamonds, Hearts, Spades }
 struct Card { suit: Suit; rank: i64; }
@@ -244,7 +244,7 @@ Inserting gives the key to the map. Looking something up only needs to compare, 
 A map finds its entries through a **hash**, a number that is computed from the key. Equal keys must have the same hash, or the map would look in the wrong place. If you define `==` yourself, say with `op hash` what counts:
 
 ```tulia run
-import std.core;
+import "std/core";
 
 struct Player {
     name: str;

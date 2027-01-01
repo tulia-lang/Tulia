@@ -40,7 +40,7 @@ struct TuliaModStruct {
 };
 
 /// @brief Current binary schema version for `.tulia.mod` artifacts.
-inline constexpr std::uint32_t kTuliaModFormatVersion = 1;
+inline constexpr std::uint32_t kTuliaModFormatVersion = 2;
 
 /// @brief Compact binary interface artifact (`.tulia.mod`) for partial and incremental builds.
 struct TuliaModArtifact {
@@ -67,7 +67,7 @@ struct TuliaModArtifact {
 /// @brief Extracts a per-module sema summary (all non-generic functions of @p module_name) for
 ///        caching foreign (`std`/package) module effects across compilations.
 /// @param mod Verified HirModule containing @p module_name.
-/// @param module_name Canonical module name (e.g. `"std.core"`).
+/// @param module_name Canonical module name (e.g. `"std/core"`).
 /// @param source_hash 64-bit source digest of @p module_name and its direct imports.
 /// @return Populated TuliaModArtifact.
 [[nodiscard]] TuliaModArtifact extract_tulia_mod_summary(const hir::HirModule& mod,

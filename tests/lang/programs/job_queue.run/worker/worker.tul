@@ -1,5 +1,5 @@
-import std.sync;
-import jobs;
+import "std/sync";
+import "@self/jobs";
 
 pub fun run_worker(
     work_ch: Chan![jobs.Job],

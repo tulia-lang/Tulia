@@ -1,5 +1,5 @@
 //@ rule: unsafe.call
-import std.fs;
+import "std/fs";
 
 @[unsafe]
 fun size_of_file(path: str) -> usize {

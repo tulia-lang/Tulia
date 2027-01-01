@@ -1,5 +1,5 @@
 //@ pair: container loop
-import std.collections;
+import "std/collections";
 fun main() {
     var v = collections.Vec.from([String("a"), String("bb"), String("ccc")]);
     var q = collections.Deque.from([String("d"), String("ee")]);

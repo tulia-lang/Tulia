@@ -1,6 +1,6 @@
 //@ rule: fun.capture
-import std.core;
-import std.collections as col;
+import "std/core";
+import "std/collections" as col;
 struct Counter {
     n: i64;
     fun bump(self: *mut Self) -> i64 { const step = fun[self](by: i64) { self.n += by; }; step(1); step(2); return self.n; }

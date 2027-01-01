@@ -1,6 +1,6 @@
 //@ rule: flow.finally
 //@ matrix: workers=1,4
-import std.sync;
+import "std/sync";
 
 fun waiter(m: *sync.Mutex![i64], started: Chan![i64], cleaned: *sync.Atomic![i64]) {
     var local_tag: i64 = 1;

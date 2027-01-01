@@ -1,6 +1,6 @@
 //@ rule: type.function_coroutines
-import std.collections;
-import std.core;
+import "std/collections";
+import "std/core";
 fun unmarked(f: fun(i64) -> i64) -> i64 { const t = cor f(1); return wait t; } //~ S0043
 fun both(f: (fun(i64) -> i64) + Send) -> i64 {
     const a = cor f(1);

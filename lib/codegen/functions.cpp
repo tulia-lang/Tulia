@@ -35,9 +35,16 @@ namespace tulia::codegen {
 using namespace tulia::hir;
 
 std::string IrEmitter::symbol_name(const HirFunction& fn) {
-  if (fn.is_extern || fn.name == "main" || fn.name.contains('.'))
+  if (fn.is_extern || fn.name == "main")
     return fn.name;
-  return "_." + fn.name;
+  std::string sym = fn.name.contains('.') ? fn.name : ("_." + fn.name);
+  // ELF linkers interpret '@' in symbol names as a symbol-version separator.
+  std::size_t at = 0;
+  while ((at = sym.find('@', at)) != std::string::npos) {
+    sym.replace(at, 1, "$at$");
+    at += 4;
+  }
+  return sym;
 }
 
 void IrEmitter::declare_function(const HirFunction& fn) {

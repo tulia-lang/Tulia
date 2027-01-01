@@ -1,5 +1,5 @@
 //@ rule: type.lend
-import std.collections;
+import "std/collections";
 fun length(s: str) -> usize { return s.len(); }
 fun sum(xs: []i64) -> i64 { var t = 0; for x <- xs { t += x; } return t; }
 fun clear(xs: []mut i64) { xs[0] = 0; }

@@ -1,6 +1,6 @@
 //@ rule: ref.change
 //@ rule: ref.coroutine
-import std.collections;
+import "std/collections";
 fun look(all: *[1]*mut i64) -> i64 { return all.*[0].*; }
 fun look_in(all: *collections.Vec![*mut i64]) -> i64 { return all[0].*; }
 fun array() {

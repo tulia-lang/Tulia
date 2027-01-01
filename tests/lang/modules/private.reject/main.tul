@@ -1,5 +1,5 @@
 //@ rule: module.private
-import bank;
+import "@self/bank";
 const HALF = bank.RATE / 2; //~ S0051
 struct Holder { entry: bank.Entry; } //~ S0051
 fun audit![T: bank.Audited](x: *T) -> i64 { return x.audit(); } //~ S0051

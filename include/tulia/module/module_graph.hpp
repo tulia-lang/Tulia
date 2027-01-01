@@ -19,7 +19,7 @@ namespace tulia::module {
 
 /// @brief Single module node representing a directory of `.tul` files sharing one namespace.
 struct ModuleNode {
-  std::string name = {}; ///< Dot-separated canonical module path (e.g. `"app.math"`).
+  std::string name = {}; ///< Slash-separated canonical module path (e.g. `"@self/math"`).
   std::filesystem::path directory = {}; ///< Directory containing the module's `.tul` files.
   std::vector<std::filesystem::path> files =
       {};                                ///< Sorted list of `.tul` source files in `directory`.
@@ -71,10 +71,12 @@ struct ModuleSearchConfig {
 /// @return What `entry` names; without it `src` if there is one, else the root. Need not exist.
 [[nodiscard]] std::filesystem::path entry_of(const ModuleSearchConfig& cfg);
 
-/// @brief Resolves a dot-separated import path (`std.fs`, `app.math`, `acme_crypto.hash`) to its
-///        module directory on disk in deterministic priority order:
-///        `std.*` -> local project paths -> `tulia.lock` third-party packages.
-/// @param import_path Dot-separated import path.
+/// @brief Resolves a slash-separated import path (`std/fs`, `@self/math`, `acme-crypto/hash`,
+///        `@acme/my-http`) to its module directory on disk by explicit namespace:
+///        `std/...` -> `<std_root>`, `@self` / `@self/...` -> current package root,
+///        everything else -> packages of `tulia.lock`. `[paths] roots` hold more modules of
+///        `@self`.
+/// @param import_path Slash-separated import path.
 /// @param cfg Search roots, manifest, and lockfile configuration.
 /// @return Existing module directory path on success, or a diagnostic error string.
 [[nodiscard]] std::expected<std::filesystem::path, std::string>
@@ -108,8 +110,8 @@ check_manifest_versions(const ModuleSearchConfig& cfg, const TuliaVersion& compi
 /// @brief Returns the name under which other modules import a directory.
 /// @param dir Existing directory.
 /// @param cfg Search roots and manifest.
-/// @return Dot-separated name; for the root of a project, or a directory outside all roots, the
-///         name of the directory itself.
+/// @return Such as `std/io` or `@self/math`; `@self` for the directory that it stands for. Another
+///         root, or a directory outside all roots, is `@self/` and its own name.
 [[nodiscard]] std::string module_name_of(const std::filesystem::path& dir,
                                          const ModuleSearchConfig& cfg);
 

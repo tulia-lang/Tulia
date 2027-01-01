@@ -96,7 +96,7 @@ TEST_CASE("The standard library declares runtime functions as they are", "[codeg
   for (const auto& module : std::filesystem::directory_iterator(TULIA_SOURCE_STD_DIR)) {
     if (!module.is_directory())
       continue;
-    program += "import std." + module.path().filename().string() + ";\n";
+    program += "import \"std/" + module.path().filename().string() + "\";\n";
     ++count;
   }
   CHECK(count > 5);

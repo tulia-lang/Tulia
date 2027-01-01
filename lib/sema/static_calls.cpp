@@ -248,19 +248,19 @@ std::unique_ptr<HirExpr> StaticCalls::parse_number(TypeId type, CallSite& site) 
   if (std::holds_alternative<SignedIntType>(types.get(type).kind) ||
       std::holds_alternative<UnsignedIntType>(types.get(type).kind)) {
     // One generic body serves every width.
-    target = Generics(sema_).instantiate_generic_fun("std.core.int_from_str", {type}, site.span);
+    target = Generics(sema_).instantiate_generic_fun("std/core.int_from_str", {type}, site.span);
     if (target.empty())
       return sema_.error_expr(site.span);
   } else if (type == types.f64_ty()) {
-    target = "std.core.f64_from_str";
+    target = "std/core.f64_from_str";
   } else if (type == types.f32_ty()) {
-    target = "std.core.f32_from_str";
+    target = "std/core.f32_from_str";
   } else if (type == types.bigint_ty()) {
-    target = "std.core.bigint_from_str";
+    target = "std/core.bigint_from_str";
   } else if (type == types.bigrat_ty()) {
-    target = "std.core.bigrat_from_str";
+    target = "std/core.bigrat_from_str";
   } else {
-    target = "std.core.bigfloat_from_str";
+    target = "std/core.bigfloat_from_str";
   }
   site.is_chosen = true;
   return Calls(sema_).build_direct_call(target, nullptr, std::move(site));

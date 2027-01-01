@@ -1,5 +1,5 @@
 //@ rule: fun.c_variadic
-import std.c;
+import "std/c";
 
 @[layout(C)]
 struct Point { x: i64; y: f64; }

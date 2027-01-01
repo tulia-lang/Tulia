@@ -134,7 +134,7 @@ TEST_CASE("A build never replaces its own sources", "[driver]") {
     return (dir / name).string();
   };
   const std::string helper_text = "pub fun one() -> i64 { return 1; }\n";
-  const std::string main_text = "import helper;\nfun main() { println(helper.one()); }\n";
+  const std::string main_text = "import \"@self/helper\";\nfun main() { println(helper.one()); }\n";
   write("tulia.toml", "[package]\nname = \"demo\"\n");
   const std::string helper = write("helper/helper.tul", helper_text);
   const std::string main = write("main.tul", main_text);
@@ -237,7 +237,7 @@ TEST_CASE("build --emit=layout shows sizes, unused bytes and stack frames", "[dr
   CHECK(res.out.contains("     8  count: i64 (8 bytes)\n"));
   CHECK(res.out.contains("fun main: frame "));
   // What the standard library declares stays out of the way.
-  CHECK_FALSE(res.out.contains("std."));
+  CHECK_FALSE(res.out.contains("std/"));
 }
 
 TEST_CASE(
@@ -277,10 +277,10 @@ TEST_CASE(
   CHECK(out.str().contains("define"));
 
   out.str("");
-  REQUIRE(repl.eval_line("import std.collections;", out, err) == 0);
+  REQUIRE(repl.eval_line("import \"std/collections\";", out, err) == 0);
   REQUIRE(repl.eval_line("collections.Vec![i64]().len()", out, err) == 0);
   CHECK(out.str() == "0 : usize\n");
-  CHECK(repl.eval_line("import std.no_such_module;", out, err) == 1);
+  CHECK(repl.eval_line("import \"std/no_such_module\";", out, err) == 1);
   CHECK(err.str().contains("M0001"));
 
   out.str("");
@@ -291,12 +291,12 @@ TEST_CASE(
 }
 
 TEST_CASE("The result of main becomes the exit status", "[driver][codegen]") {
-  const std::string err_main = R"SL(import std.core;
-import std.io;
+  const std::string err_main = R"SL(import "std/core";
+import "std/io";
 fun main() -> core.Result![(), io.IoError] { return core.Result.Err(io.IoError.NotFound); }
 )SL";
   CHECK(run_std_program("tulia_main_err_test", err_main) == 1);
-  CHECK(run_std_program("tulia_main_ok_test", R"SL(import std.core;
+  CHECK(run_std_program("tulia_main_ok_test", R"SL(import "std/core";
 fun main() -> core.Result![(), str] { return core.Result.Ok(()); }
 )SL") == 0);
   CHECK(run_std_program("tulia_main_void_test", "fun main() { }") == 0);
@@ -332,7 +332,7 @@ TEST_CASE("Warnings concern only the code that the author wrote", "[driver][modu
   write(".tulia/vendor/extpkg/src/ext.tul",
         "pub fun bonus() -> i64 { const unused = 1; return 100; }\n");
   write("app/util/util.tul", "pub fun two() -> i64 { const unused = 2; return 2; }\n");
-  write("main.tul", "import app.util;\nimport extpkg;\n"
+  write("main.tul", "import \"@self/app/util\";\nimport \"extpkg\";\n"
                     "fun main() -> i64 { return util.two() + extpkg.bonus(); }\n");
 
   const auto check = [&tmp](bool deny) {
@@ -451,7 +451,7 @@ TEST_CASE("in-memory std AST cache reuses unchanged files and invalidates on edi
     std::ostringstream err;
     return std::pair{Driver(opts).run(in, out, err), err.str()};
   };
-  const std::string prog = "import std.core;\nfun main() { const x = core.helper(); _ = x; }\n";
+  const std::string prog = "import \"std/core\";\nfun main() { const x = core.helper(); _ = x; }\n";
   CHECK(check_src(prog).first == 0);
   // Second run hits the in-memory cache and gives the same result.
   CHECK(check_src(prog).first == 0);

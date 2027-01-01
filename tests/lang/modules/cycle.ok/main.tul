@@ -1,4 +1,4 @@
 //@ rule: module.cycle
-import a;
-import b;
+import "@self/a";
+import "@self/b";
 fun main() -> i64 { return a.f() - b.f(); }

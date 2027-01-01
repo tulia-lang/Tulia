@@ -1,7 +1,7 @@
 //@ rule: coroutine.group
 //@ matrix: workers=1,2,4 monitor=on,off
-import std.collections;
-import std.time;
+import "std/collections";
+import "std/time";
 
 fun after(delay: i64, value: i64) -> i64 { time.sleep(time.millis(delay)); return value; }
 fun text(delay: i64) -> String { time.sleep(time.millis(delay)); return f"after {delay}"; }

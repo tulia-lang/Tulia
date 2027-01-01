@@ -89,14 +89,14 @@ public:
   ///         or a destructor.
   [[nodiscard]] bool is_copy_type(TypeId type) const;
 
-  /// @brief Returns whether @p iface is `std.core.Dup`.
+  /// @brief Returns whether @p iface is `std/core.Dup`.
   /// @param iface Interface type to check.
-  /// @return `true` for `std.core.Dup`.
+  /// @return `true` for `std/core.Dup`.
   [[nodiscard]] bool is_dup_interface(TypeId iface) const;
 
-  /// @brief Lists what @p concrete lacks to satisfy `std.core.Dup`.
+  /// @brief Lists what @p concrete lacks to satisfy `std/core.Dup`.
   /// @param concrete Concrete type to check.
-  /// @param bound The `std.core.Dup` bound.
+  /// @param bound The `std/core.Dup` bound.
   /// @return Missing requirements, or empty when @p concrete fits `Dup`.
   std::vector<std::string> dup_problems(TypeId concrete, const Bound& bound);
 

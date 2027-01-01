@@ -1,7 +1,7 @@
 //@ rule: ref.change
 // A loop uses what it goes through until it ends.
-import std.collections;
-import std.io;
+import "std/collections";
+import "std/io";
 
 fun two() -> collections.Vec![str] {
     var all = collections.Vec![str]();

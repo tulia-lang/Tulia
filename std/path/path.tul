@@ -5,8 +5,8 @@
 /// `PathBuf` implements `op borrow -> Path`, so every `Path` inspection method can be called
 /// directly on a `PathBuf`.
 
-import std.core;
-import std.collections;
+import "std/core";
+import "std/collections";
 
 const SEP: u8 = 47; // '/'
 const DOT: u8 = 46; // '.'

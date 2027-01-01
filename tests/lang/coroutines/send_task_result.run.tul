@@ -1,5 +1,5 @@
 //@ rule: ref.coroutine
-import std.core;
+import "std/core";
 
 interface Work {
     fun run(self: *Self) -> i64;

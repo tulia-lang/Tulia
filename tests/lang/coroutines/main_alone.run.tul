@@ -1,8 +1,8 @@
 //@ rule: coroutine.deadlock
 //@ matrix: workers=1,4 monitor=on,off
-import std.io;
-import std.sync;
-import std.time;
+import "std/io";
+import "std/sync";
+import "std/time";
 
 // No coroutine here either, but nobody waits for one.
 fun main() -> Result![(), io.IoError] {

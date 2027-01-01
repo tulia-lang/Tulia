@@ -120,7 +120,7 @@ TEST_CASE("Tests of generated code go through FileCheck", "[lang-runner]") {
 TEST_CASE("A directory with a tulia.toml is one test", "[lang-runner]") {
   const TestDir dir("tulia_runner_project");
   dir.write("p.reject/tulia.toml", "[package]\nname = \"p\"\n");
-  dir.write("p.reject/main.tul", "import util;\nfun main() {}\n");
+  dir.write("p.reject/main.tul", "import \"@self/util\";\nfun main() {}\n");
   dir.write("p.reject/util/util.tul", "\npub fun f() -> i64 { return no; } //~ S0006\n");
   dir.write("p.ok.tul", "fun main() {}\n");
   const TestList found = find_tests(dir.path());
@@ -195,7 +195,7 @@ TEST_CASE("Examples in documents are tests", "[lang]") {
   CHECK(report(print + "\n```text output\n2\n```\n").contains("line 1 of the"));
   const std::string file = "```tulia file=a/b.tul\npub fun one() -> i64 { return "
                            "1; }\n```\n";
-  const std::string uses = "import a;\nfun main() { println(f\"{a.one()}\"); }\n```\n";
+  const std::string uses = "import \"@self/a\";\nfun main() { println(f\"{a.one()}\"); }\n```\n";
   std::string used = file;
   used += "Then:\n```tulia run\n";
   used += uses;

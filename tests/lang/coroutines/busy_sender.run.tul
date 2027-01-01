@@ -1,7 +1,7 @@
 //@ rule: coroutine.fair
 //@ matrix: workers=1
 //@ matrix: workers=2,4,64 monitor=on,off
-import std.sync;
+import "std/sync";
 
 /// Wakes `main`, then keeps its thread until `main` has started another task.
 fun send_then_spin(ch: Chan![i64], stop: *sync.Atomic![bool]) {

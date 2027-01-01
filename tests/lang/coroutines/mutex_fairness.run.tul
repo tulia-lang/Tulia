@@ -2,8 +2,8 @@
 //@ matrix: workers=1,2,4
 // A coroutine that takes the lock again and again, and keeps it nearly all the time, does not shut
 // out one that waits.
-import std.sync;
-import std.time;
+import "std/sync";
+import "std/time";
 
 struct Shared { lock: sync.Mutex![i64]; is_done: sync.Atomic![bool]; }
 

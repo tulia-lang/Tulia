@@ -1,6 +1,6 @@
 //@ rule: coroutine.cancel
 //@ matrix: workers=1,2,4,64 monitor=on,off
-import std.sync;
+import "std/sync";
 
 struct CountDrop {
     count: *sync.Atomic![i64];

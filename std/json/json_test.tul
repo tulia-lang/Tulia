@@ -1,7 +1,7 @@
 /// @file std/json/json_test.tul
 /// @brief Tests of reading, writing, and deriving JSON.
 
-import std.collections;
+import "std/collections";
 
 fun again(src: str) -> String {
     return match parse(src) {

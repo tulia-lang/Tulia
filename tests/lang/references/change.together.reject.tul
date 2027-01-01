@@ -1,8 +1,8 @@
 //@ rule: ref.change
 // Values that are made one after the other and used together: the later ones
 // may not change what the earlier ones refer to.
-import std.collections;
-import std.io;
+import "std/collections";
+import "std/io";
 
 struct Seen { view: str; all: *mut collections.Vec![String]; }
 struct Late { all: *mut collections.Vec![String]; view: str; }

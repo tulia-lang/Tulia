@@ -2,8 +2,8 @@
 //@ matrix: workers=1,2,4
 // Hogging a Semaphore or a RwLock write lock does not starve a waiting coroutine, and a waiting
 // RwLock writer blocks new readers from starving it.
-import std.sync;
-import std.time;
+import "std/sync";
+import "std/time";
 
 struct SemShared { sem: sync.Semaphore; is_done: sync.Atomic![bool]; }
 

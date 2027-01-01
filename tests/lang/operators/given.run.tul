@@ -1,5 +1,5 @@
 //@ rule: op.iter_move
-import std.collections;
+import "std/collections";
 
 struct Noisy { name: i64; pub fun drop(self: *mut Self) { print(f"-{self.name} "); } }
 fun noisy(n: i64) -> Noisy { return Noisy.{ name: n }; }

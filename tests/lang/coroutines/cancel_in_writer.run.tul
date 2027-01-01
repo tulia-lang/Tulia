@@ -2,9 +2,9 @@
 //@ matrix: workers=1,4 level=0,2
 // A task cancelled while its BufWriter waits at a full pipe: the destructor writes what is left,
 // and nothing a second time.
-import std.io;
-import std.sync;
-import std.time;
+import "std/io";
+import "std/sync";
+import "std/time";
 
 const LINES = 40_000; // more than a pipe holds
 

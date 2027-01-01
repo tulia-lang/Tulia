@@ -1,7 +1,7 @@
 /// @file std/fs/fs_test.tul
 /// @brief Tests of memory-mapped files.
 
-import std.io;
+import "std/io";
 
 /// The bytes of the file at `path`, read through a mapping.
 @[unsafe]

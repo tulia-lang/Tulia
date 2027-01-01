@@ -1,6 +1,6 @@
 //@ rule: ref.coroutine
 //@ rule: share.cell
-import std.core;
+import "std/core";
 fun set(p: *mut i64) { p.* = 1; }
 fun read(p: *i64) -> i64 { return p.*; }
 fun cell(c: core.Rc![i64]) {}

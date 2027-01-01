@@ -16,7 +16,7 @@ The primary headline must be **self-contained** so `--error-format=short` makes 
 | --- | --- | --- |
 | Semantic and module errors (`S*`, `M*`) | Uniform action-first (`cannot <verb> ...`) naming both sides where applicable | ``cannot initialize `b` of type `i64` with `{ x: i64 }` ``, ``cannot assign `a` of type `{ x: i64 }` to `b` (expected `i64`)``, ``cannot return `str` from `foo` (expected `i64`)``, ``cannot call `sync.Atomic` with 1 positional argument (expected 0)``, ``cannot find `Vec` in this scope`` |
 | Lexer and parser (`L*`, `P*`) | Token-focused (`expected ...`, `unexpected ...`, `unterminated ...`) | ``expected `;`, found `}` ``, ``unterminated string literal``, ``unexpected token `else` at top level`` |
-| Warnings (`W*`) | Factual state | ``unused variable `x` ``, ``unused import `std.io` ``, ``unreachable code`` |
+| Warnings (`W*`) | Factual state | ``unused variable `x` ``, ``unused import `std/io` ``, ``unreachable code`` |
 | Runtime traps (`RT*`) | Failed operation with runtime values, plus variable or expression names when available | ``index `i` (5) is out of range for `items` (length 3)``, ``cannot divide `10` by zero``, ``reference into a region that was reset`` |
 
 Because a runtime trap prints `file:line:col` without a highlighted source snippet, include the variable or expression name alongside the runtime values whenever the compiler can pass it down.

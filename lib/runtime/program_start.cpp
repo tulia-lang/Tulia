@@ -36,7 +36,7 @@ void prepare_process() noexcept {
   open_standard_streams();
   (void)std::signal(SIGPIPE, SIG_IGN);
 #if defined(SIGXFSZ)
-  // Hitting RLIMIT_FSIZE should return EFBIG to write() so std.fs reports Err and stdout reports
+  // Hitting RLIMIT_FSIZE should return EFBIG to write() so std/fs reports Err and stdout reports
   // RT0018, rather than killing the process with SIGXFSZ.
   (void)std::signal(SIGXFSZ, SIG_IGN);
 #endif

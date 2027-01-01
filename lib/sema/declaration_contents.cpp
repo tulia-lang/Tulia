@@ -111,8 +111,8 @@ void ModuleAnalyzer::populate_concrete_struct(const std::string& canonical_name,
     hs.drop_fn_name = support::format("{}.drop", canonical_name);
   }
   // Only std containers name a method `relocate` for the compiler.
-  if ((canonical_name.starts_with("std.collections.") ||
-       canonical_name.starts_with("std.core.Owned") || canonical_name == "std.core.String") &&
+  if ((canonical_name.starts_with("std/collections.") ||
+       canonical_name.starts_with("std/core.Owned") || canonical_name == "std/core.String") &&
       std::ranges::any_of(decl->methods,
                           [](const ast::FunDecl* m) { return m->name == "relocate"; })) {
     hs.relocate_fn_name = support::format("{}.relocate", canonical_name);

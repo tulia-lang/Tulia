@@ -1,6 +1,6 @@
-import std.collections;
-import std.core;
-import contracts;
+import "std/collections";
+import "std/core";
+import "@self/contracts";
 
 pub fun render_generic![T: contracts.Drawable + contracts.Measurable](item: *T) -> String {
     return f"{item.describe()} area={item.area()}";

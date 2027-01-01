@@ -1,7 +1,7 @@
 //@ rule: coroutine.lock
 //@ rule: share.cell
-import std.core;
-import std.sync;
+import "std/core";
+import "std/sync";
 fun bump(l: *sync.RwLock![core.Cell![i64]]) { l.read().set(1); }
 fun main() {
     const lock = sync.RwLock(core.Cell(0));

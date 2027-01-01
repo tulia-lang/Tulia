@@ -53,7 +53,7 @@ void warn_once(diag::DiagnosticEngine& diag, std::set<ReportedKey>& reported, Co
 /// @param callee_name Canonical callee name.
 /// @return `true` for `panic` and `process.exit`.
 bool is_abort_callee(std::string_view callee_name) noexcept {
-  return callee_name == "panic" || callee_name == "std.process.exit" ||
+  return callee_name == "panic" || callee_name == "std/process.exit" ||
          callee_name == "tulia_rt_process_exit";
 }
 
@@ -253,15 +253,15 @@ bool is_pure_value_type(const HirModule& mod, TypeId type, std::set<TypeId>& see
                                      [&](TypeId m) { return is_pure_value_type(mod, m, seen); });
         } else if constexpr (std::is_same_v<K, StructType>) {
           const HirStruct& hs = mod.structs[k.struct_id];
-          if (hs.is_cell || (hs.name.starts_with("std.") && hs.name != "std.core.String"))
+          if (hs.is_cell || (hs.name.starts_with("std/") && hs.name != "std/core.String"))
             return false;
           return std::ranges::all_of(hs.fields, [&](const HirStructField& f) {
             return is_pure_value_type(mod, f.type, seen);
           });
         } else if constexpr (std::is_same_v<K, EnumType>) {
           const HirEnum& he = mod.enums[k.enum_id];
-          if (he.name.starts_with("std.") && !he.name.starts_with("std.core.Option!") &&
-              !he.name.starts_with("std.core.Result!"))
+          if (he.name.starts_with("std/") && !he.name.starts_with("std/core.Option!") &&
+              !he.name.starts_with("std/core.Result!"))
             return false;
           return std::ranges::all_of(he.variants, [&](const HirEnumVariant& v) {
             return std::ranges::all_of(v.payload,

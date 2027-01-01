@@ -1,6 +1,6 @@
 //@ rule: generic.zero
 // The caller hears of a type without a zero value, at the call.
-import std.sync;
+import "std/sync";
 
 fun make![T]() -> T { return T(); }
 fun through![T]() -> T { return make![T](); }

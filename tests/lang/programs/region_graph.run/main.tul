@@ -1,6 +1,6 @@
 //@ kind: program
-import graph;
-import algo;
+import "@self/graph";
+import "@self/algo";
 
 fun main() {
     const dag = [

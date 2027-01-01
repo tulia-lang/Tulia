@@ -1,6 +1,6 @@
 //@ rule: interface.value
-import std.collections;
-import std.core;
+import "std/collections";
+import "std/core";
 interface Shape {
     fun area(self: *Self) -> f64;
     fun grow(self: *mut Self, by: f64);

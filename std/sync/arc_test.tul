@@ -1,7 +1,7 @@
 /// @file std/sync/arc_test.tul
 /// @brief Tests of `Arc`.
 
-import std.core;
+import "std/core";
 
 struct Count {
     cell: *core.Cell![i64];

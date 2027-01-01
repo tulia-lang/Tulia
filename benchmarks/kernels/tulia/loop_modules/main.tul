@@ -1,7 +1,7 @@
 /// The kernel `loop`, split over modules. The function that every step calls lies in
 /// another module, so it takes longer than `loop` if calls between modules cost more.
-import arguments;
-import numbers.mixing;
+import "@self/arguments";
+import "@self/numbers/mixing";
 
 fun mix(rounds: i64) -> u64 {
     var acc: u64 = 88172645463325252;

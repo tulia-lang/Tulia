@@ -1,6 +1,6 @@
 //@ rule: op.compare
-import std.collections;
-import std.core;
+import "std/collections";
+import "std/core";
 struct Score { name: String; points: i64; op <=>(self: *Self, other: *Self) -> Ordering { return other.points <=> self.points; } }
 fun main() {
     var scores = collections.Vec![Score]();

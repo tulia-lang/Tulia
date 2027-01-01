@@ -1,5 +1,5 @@
 //@ rule: op.iter
-import std.collections;
+import "std/collections";
 
 /// Counts up to `end`.
 struct Count {

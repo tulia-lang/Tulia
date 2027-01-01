@@ -1,7 +1,7 @@
 //@ rule: module.own
 //@ rule: generic.interface
-import shapes;
-import shapes.flat;
+import "@self/shapes";
+import "@self/shapes/flat";
 struct Dot { x: i64; }
 struct Square { side: i64; }
 fun main() {

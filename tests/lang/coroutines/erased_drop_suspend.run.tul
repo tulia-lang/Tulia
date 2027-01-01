@@ -1,5 +1,5 @@
-import std.core;
-import std.sync;
+import "std/core";
+import "std/sync";
 
 interface Handle {
     fun tag(self: *Self) -> i64;

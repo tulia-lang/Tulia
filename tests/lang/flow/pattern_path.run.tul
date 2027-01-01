@@ -1,6 +1,6 @@
 //@ rule: match.pattern
 //@ rule: match.type
-import std.core;
+import "std/core";
 enum Light { Red, Green }
 type Lamp = Light;
 type Read![T] = Result![T, str];

@@ -1,5 +1,5 @@
 /// @file
-/// @brief Implementation of the analysis with `std.core`.
+/// @brief Implementation of the analysis with `std/core`.
 
 #include "core_module.hpp"
 
@@ -22,7 +22,7 @@ using namespace tulia;
 
 namespace {
 
-/// @brief One parsed file of `std.core`.
+/// @brief One parsed file of `std/core`.
 struct CoreFile {
   explicit CoreFile(const std::filesystem::path& path)
       : buffer(path.string(), read(path), 1), tree(parser::Parser(buffer, diag).parse_program()) {}
@@ -37,7 +37,7 @@ struct CoreFile {
   parser::ParseResult tree;
 };
 
-/// @brief The parsed files of `std.core`, without its tests, in name order.
+/// @brief The parsed files of `std/core`, without its tests, in name order.
 struct Core {
   Core() {
     std::vector<std::filesystem::path> paths;
@@ -64,7 +64,7 @@ hir::HirModule analyze_with_core(std::string_view name, const ast::Program& prog
   static const Core kCore;
   const std::array programs{&program};
   const std::array imports{sema::ImportedModule{
-      .canonical_name = "std.core", .programs = kCore.programs, .test_names = {}}};
+      .canonical_name = "std/core", .programs = kCore.programs, .test_names = {}}};
   return sema::SemanticAnalyzer(diag, nullptr, target)
       .analyze_with_imports(name, programs, imports);
 }

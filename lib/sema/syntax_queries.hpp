@@ -35,7 +35,7 @@ namespace tulia::sema {
 [[nodiscard]] hir::CoroutineUse coroutine_use(const ast::StructDecl& decl);
 
 /// @brief Returns the built-in bound that @p name stands for.
-/// @param name Name of a bound, with or without `std.core.`.
+/// @param name Name of a bound, with or without `std/core.`.
 /// @return The bound, or `std::nullopt` when @p name is not built in.
 [[nodiscard]] std::optional<Bound::Kind> builtin_bound(std::string_view name);
 

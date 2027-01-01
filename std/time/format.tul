@@ -2,7 +2,7 @@
 /// @brief Moments as text and back, in a few fixed formats. Other layouts
 ///        are written from the parts: `f"{d.day():02}.{d.month():02}."`.
 
-import std.core;
+import "std/core";
 
 /// A way to write a moment as text.
 @[derive(Ord)]

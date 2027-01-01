@@ -1,4 +1,4 @@
-import contracts;
+import "@self/contracts";
 
 pub struct Rect {
     pub w: i64;

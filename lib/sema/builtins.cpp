@@ -169,7 +169,7 @@ std::unique_ptr<HirExpr> Builtins::lower_static_builtin_call(const ast::IdentExp
   const std::string ename = a_.resolve_local_or_qualified(id.name);
   if (ename == "str" && method == "from_utf8")
     return Calls(a_).build_direct_call(
-        "std.core.text_of", nullptr,
+        "std/core.text_of", nullptr,
         CallSite{.args = call.args, .options = call.options, .span = span});
   if (ename == "Task" && (method == "all" || method == "race"))
     return lower_task_group_call(method, call, span);

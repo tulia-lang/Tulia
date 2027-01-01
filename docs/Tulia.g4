@@ -15,11 +15,7 @@ program
     ;
 
 importDecl
-    : 'import' modulePath ('as' ident)? ';'
-    ;
-
-modulePath
-    : ident ('.' ident)*
+    : 'import' STRING_LITERAL ('as' ident)? ';'
     ;
 
 topItem

@@ -1,7 +1,7 @@
 //@ rule: fmt.container
 //@ rule: format.code
 // A container of a program prints like those of `std`.
-import std.collections;
+import "std/collections";
 
 struct Two![T] {
     first: T;

@@ -1,5 +1,5 @@
 //@ rule: op.place
-import std.collections;
+import "std/collections";
 struct Grid {
     cells: collections.Vec![i64];
     width: usize;

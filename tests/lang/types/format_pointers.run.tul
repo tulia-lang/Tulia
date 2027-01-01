@@ -1,8 +1,8 @@
 //@ rule: format.pointer
 //@ matrix: level=0,2
-import std.collections;
-import std.core;
-import std.sync;
+import "std/collections";
+import "std/core";
+import "std/sync";
 
 struct Point { x: i64; y: i64; }
 struct Line { from: *Point; to: *Point; }

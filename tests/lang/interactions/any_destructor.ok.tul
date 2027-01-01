@@ -1,5 +1,5 @@
 //@ pair: any destructor
-import std.sync;
+import "std/sync";
 struct Holder {
     drops: *sync.Atomic![i64];
     tag: Any;

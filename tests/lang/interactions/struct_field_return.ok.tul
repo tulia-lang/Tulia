@@ -1,5 +1,5 @@
 //@ pair: struct_field return
-import std.collections;
+import "std/collections";
 struct Bundle { name: String; items: collections.Vec![String]; }
 fun make_bundle() -> Bundle {
     var v = collections.Vec![String]();

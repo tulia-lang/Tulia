@@ -2,7 +2,7 @@
 //@ flags: -O2
 // Yield-free memory-writing loops inside coroutines are outlined into noinline helpers with
 // noalias parameters so coroutine frame allocation does not force reloading Vec headers.
-import std.collections;
+import "std/collections";
 
 @[noinline]
 fun mark_local(n: i64) -> i64 {

@@ -1,5 +1,5 @@
 //@ pair: region channel
-import std.collections;
+import "std/collections";
 fun main() {
     const ch = Chan![String](cap: 1);
     const summary = region r {

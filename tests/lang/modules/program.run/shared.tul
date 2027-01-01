@@ -1,4 +1,4 @@
-import std.collections;
+import "std/collections";
 
 struct Point {
     x: i64;

@@ -1,6 +1,6 @@
 //@ rule: module.alias
-import a;
-import b as a; //~ S0001
+import "@self/a";
+import "@self/b" as a; //~ S0001
 fun main() {
     println(f"{a.one()}");
     println(f"{b.two()}"); //~ S0006

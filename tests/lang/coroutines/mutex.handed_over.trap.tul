@@ -1,7 +1,7 @@
 //@ rule: coroutine.lock
 //@ trap: RT0023
 //@ matrix: workers=1
-import std.sync;
+import "std/sync";
 fun work(m: *sync.Mutex![i64]) {
     const _guard = m.lock(); // waits, and gets the lock from `main`
     m.lock().* += 1;

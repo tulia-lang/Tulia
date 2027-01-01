@@ -43,7 +43,7 @@ struct EmitOptions {
   /// When non-empty, emit a coroutine-backed `<repl_entry>$run` entry point and slot destructors.
   std::string repl_entry = {};
   /// Force coroutine (`$coro`) copies for all suspending functions even when `uses_coroutines()`
-  /// is false (used when pre-compiling cached `std.*` units for the REPL session).
+  /// is false (used when pre-compiling cached `std/*` units for the REPL session).
   bool force_coro = false;
   /// Optional output vector receiving layout/dtor metadata for `is_repl_export` slots.
   std::vector<ReplSlotLayout>* repl_slots_out = nullptr;
@@ -64,7 +64,7 @@ struct EmitOptions {
   /// of traps name them, and a failed `assert` quotes them. May be empty; they must live as long as
   /// the emission.
   std::vector<const source::SourceBuffer*> sources = {};
-  /// When set, only the code of this module (`std.core`; empty for the program's own) is emitted,
+  /// When set, only the code of this module (`std/core`; empty for the program's own) is emitted,
   /// and the functions of other modules are only declared. Instances of generic functions and
   /// closures, which any module can need, are emitted where they are used, as `linkonce_odr`. A
   /// library module gets all its functions, so that its object serves every program.

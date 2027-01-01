@@ -1,6 +1,6 @@
 //@ rule: target.constants
 // What it prints must not depend on the system, so it compares.
-import std.target;
+import "std/target";
 
 const LANES: usize = target.VECTOR_BYTES / 4;
 

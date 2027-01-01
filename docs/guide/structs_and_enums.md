@@ -329,8 +329,8 @@ looks at you
 `announce` is made once for each type that it is called with. That does not help with a list of performers, in which each one has another type. For this, an interface can stand behind a pointer. A `*Performer` lends a value of any type that fits, and an `Owned![Performer]` owns one. Both are made with `as`:
 
 ```tulia run
-import std.collections;
-import std.core;
+import "std/collections";
+import "std/core";
 
 interface Performer { fun trick(self: *Self) -> str; }
 

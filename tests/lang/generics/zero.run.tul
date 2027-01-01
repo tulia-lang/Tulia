@@ -1,7 +1,7 @@
 //@ rule: generic.zero
 // Generic code that starts with a zero value, without a bound that says so.
-import std.collections;
-import std.sync;
+import "std/collections";
+import "std/sync";
 
 struct Point { x: i64; y: i64; }
 

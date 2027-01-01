@@ -1,5 +1,5 @@
 //@ pair: container task
-import std.collections;
+import "std/collections";
 fun extend_and_count(move xs: collections.Vec![String]) -> usize {
     var v = move xs;
     v.push(String("c"));

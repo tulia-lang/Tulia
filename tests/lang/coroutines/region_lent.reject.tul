@@ -1,6 +1,6 @@
 //@ rule: ref.coroutine_region
 // Two coroutines must not take memory from one region at the same time.
-import std.collections;
+import "std/collections";
 struct Holder { r: *mut Region; }
 fun make(n: i64) -> collections.Vec![i64] { return collections.Vec.from([n]); }
 fun use(r: *mut Region) { _ = r.alloc(1); }

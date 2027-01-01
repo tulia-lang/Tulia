@@ -1,5 +1,5 @@
 /// @file
-/// @brief `std.time.sleep`: waiting for the time alone.
+/// @brief `std/time.sleep`: waiting for the time alone.
 #ifndef TULIA_RUNTIME_CORO_SLEEP_HPP
 #define TULIA_RUNTIME_CORO_SLEEP_HPP
 

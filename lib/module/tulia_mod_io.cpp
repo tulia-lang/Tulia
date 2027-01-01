@@ -77,7 +77,7 @@ TuliaModArtifact extract_tulia_mod(const hir::HirModule& mod, std::uint64_t sour
   art.source_hash = source_hash;
 
   for (const auto& s : mod.structs) {
-    if (!s.is_pub || s.name.starts_with("std."))
+    if (!s.is_pub || s.name.starts_with("std/"))
       continue;
     TuliaModStruct ss{
         .name = s.name,
@@ -90,7 +90,7 @@ TuliaModArtifact extract_tulia_mod(const hir::HirModule& mod, std::uint64_t sour
   }
 
   for (const auto& fn : mod.functions) {
-    if (!fn.is_pub || fn.name.starts_with("std."))
+    if (!fn.is_pub || fn.name.starts_with("std/"))
       continue;
     TuliaModFunction sf{
         .name = fn.name,

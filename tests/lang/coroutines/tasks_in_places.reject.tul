@@ -1,5 +1,5 @@
 //@ rule: ref.coroutine
-import std.collections;
+import "std/collections";
 fun read(at: *i64) -> i64 { return at.*; }
 fun count(pool: *Pool) -> i64 { return pool.tasks.len() as i64; }
 struct Pool {

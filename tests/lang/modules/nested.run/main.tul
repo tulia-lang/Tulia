@@ -3,10 +3,10 @@
 //@ rule: generic.interface
 // A program over nested directories. Types, interfaces, generic code, closures and
 // constants of one module are used from others, whose names may be the same.
-import shapes;
-import shapes.flat;
-import shapes.solid as body;
-import store.memory.cache;
+import "@self/shapes";
+import "@self/shapes/flat";
+import "@self/shapes/solid" as body;
+import "@self/store/memory/cache";
 
 /// Has the name of a type in `shapes.flat`, which must not mix them up.
 struct Square { label: str; }

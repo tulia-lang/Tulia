@@ -1,5 +1,5 @@
 //@ rule: fun.c_repeated
-import a;
+import "@self/a";
 extern "C" fun labs(n: i32) -> i64; //~ S0001
 extern "C" fun abs(n: i32) -> i32;
 extern "C" fun abs(n: i32) -> i32;

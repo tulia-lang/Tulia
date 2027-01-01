@@ -1,0 +1,15 @@
+//@ rule: module.path
+import std.io; //~ P0001
+import "std.io"; //~ P0001
+import ""; //~ P0001
+import "std/io/"; //~ P0001
+import "/std/io"; //~ P0001
+import "std//io"; //~ P0001
+import "std/ io"; //~ P0001
+import "std/io!"; //~ P0001
+import r"std/io"; //~ P0001
+import "@self/../secret"; //~ P0001
+import "@std/io"; //~ P0001
+import "@core"; //~ P0001
+import "self/math"; //~ P0001
+fun main() {}

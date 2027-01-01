@@ -42,7 +42,7 @@ struct TargetInfo {
   bool is_c_char_signed = true;        ///< Whether plain `char` has a sign in C.
 };
 
-/// @brief Finds a number about the target that a program may use, through `std.target`.
+/// @brief Finds a number about the target that a program may use, through `std/target`.
 /// @param target The target.
 /// @param name `pointer_bits`, `vector_bytes`, `cache_line_bytes` or `is_little_endian`.
 /// @return Its value, 0 or 1 for a yes or no; nothing for another name.
@@ -55,7 +55,7 @@ struct CInteger {
   bool is_signed = false; ///< Whether it has a sign.
 };
 
-/// @brief Finds an integer type of C whose width or sign differs between systems, for `std.c`.
+/// @brief Finds an integer type of C whose width or sign differs between systems, for `std/c`.
 /// @param target The target.
 /// @param name `__c_char`, `__c_int`, `__c_uint`, `__c_long` or `__c_ulong`.
 /// @return The type; nothing for another name.

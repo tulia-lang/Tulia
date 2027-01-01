@@ -81,7 +81,7 @@ struct ReplDecl {
                                                              const std::set<std::string>& roots);
 
 /// @brief Returns `true` if @p type_str mentions any identifier in @p names as a whole token.
-/// @param type_str Canonical type spelling (e.g. `std.collections.Vec![A]`).
+/// @param type_str Canonical type spelling (e.g. `std/collections.Vec![A]`).
 /// @param names Set of invalidated type names.
 /// @return `true` when @p type_str references at least one name in @p names.
 [[nodiscard]] bool type_mentions_any(std::string_view type_str, const std::set<std::string>& names);

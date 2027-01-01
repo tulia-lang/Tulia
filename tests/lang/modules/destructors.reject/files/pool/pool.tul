@@ -1,5 +1,5 @@
-import files;
-import std.collections;
+import "@self/files";
+import "std/collections";
 
 /// Owns files that another module opened.
 pub struct Pool {

@@ -56,7 +56,7 @@ TEST_CASE(
     "Parser handles full top-level items, structs, enums, interfaces, generics, and doc comments",
     "[parser]") {
   const std::string src = R"(
-import std.io as io;
+import "std/io" as io;
 
 /// 2D vector
 pub packed struct Vec2![T: Numeric] {
@@ -85,6 +85,7 @@ const MAX_N: usize = 64;
   auto parsed = parse_src(src, diag);
   CHECK_FALSE(diag.has_errors());
   REQUIRE(parsed.program.imports.size() == 1);
+  CHECK(parsed.program.imports[0].path == "std/io");
   CHECK(parsed.program.imports[0].alias == "io");
   REQUIRE(parsed.program.items.size() == 5);
 
@@ -260,19 +261,112 @@ deps = ["acme_crypto"]
   cfg.manifest.deps["acme_crypto"] = "0.4.1";
   cfg.lockfile = *lf;
 
-  auto r_std = resolve_import_directory("std.io", cfg);
+  auto r_std = resolve_import_directory("std/io", cfg);
   REQUIRE(r_std.has_value());
   CHECK(fs::equivalent(*r_std, tmp / "std/io"));
 
-  auto r_loc = resolve_import_directory("app.math", cfg);
+  auto r_loc = resolve_import_directory("@self/app/math", cfg);
   REQUIRE(r_loc.has_value());
   CHECK(fs::equivalent(*r_loc, tmp / "proj/app/math"));
+
+  // Bare local module path must not resolve as local without `@self/`.
+  CHECK_FALSE(resolve_import_directory("app/math", cfg).has_value());
 
   auto r_pkg = resolve_import_directory("acme_crypto", cfg);
   REQUIRE(r_pkg.has_value());
   CHECK(fs::equivalent(*r_pkg, tmp / "proj/.tulia/vendor/acme_crypto-0.4.1/src"));
 
+  // `@self` never falls through to external packages.
+  CHECK_FALSE(resolve_import_directory("@self/acme_crypto", cfg).has_value());
+
+  // Reserved prefixes are rejected.
+  CHECK_FALSE(resolve_import_directory("self/app/math", cfg).has_value());
+  CHECK_FALSE(resolve_import_directory("@std/io", cfg).has_value());
+  CHECK_FALSE(resolve_import_directory("@core", cfg).has_value());
+
+  // Scoped package `@acme/my-http` in lockfile.
+  fs::create_directories(tmp / "proj/.tulia/vendor/my-http/client", ec);
+  touch(tmp / "proj/.tulia/vendor/my-http/http.tul");
+  touch(tmp / "proj/.tulia/vendor/my-http/client/client.tul");
+  cfg.manifest.deps["@acme/my-http"] = "1.0.0";
+  cfg.lockfile.packages.push_back(LockPackage{
+      .name = "@acme/my-http",
+      .version = "1.0.0",
+      .root = ".tulia/vendor/my-http",
+      .deps = {},
+  });
+  auto r_scoped_root = resolve_import_directory("@acme/my-http", cfg);
+  REQUIRE(r_scoped_root.has_value());
+  CHECK(fs::equivalent(*r_scoped_root, tmp / "proj/.tulia/vendor/my-http"));
+  auto r_scoped_sub = resolve_import_directory("@acme/my-http/client", cfg);
+  REQUIRE(r_scoped_sub.has_value());
+  CHECK(fs::equivalent(*r_scoped_sub, tmp / "proj/.tulia/vendor/my-http/client"));
+
+  // `@self` resolves to the package root when it contains `.tul` files.
+  touch(tmp / "proj/root.tul");
+  auto r_self_root = resolve_import_directory("@self", cfg);
+  REQUIRE(r_self_root.has_value());
+  CHECK(fs::equivalent(*r_self_root, tmp / "proj"));
+
   fs::remove_all(tmp, ec);
+}
+
+TEST_CASE("Parser validates Go-style string imports and rejects malformed paths", "[parser]") {
+  // Valid imports: std, @self, @self root with alias, hyphenated & scoped packages with alias.
+  {
+    DiagnosticEngine diag;
+    auto parsed = parse_src(R"(
+import "std/io";
+import "std/io" as my_io;
+import "@self/math/vec";
+import "@self" as app;
+import "acme-crypto/hash";
+import "@acme/my-http" as http;
+fun main() {}
+)",
+                            diag);
+    CHECK_FALSE(diag.has_errors());
+    REQUIRE(parsed.program.imports.size() == 6);
+    CHECK(parsed.program.imports[0].path == "std/io");
+    CHECK(parsed.program.imports[0].alias.empty());
+    CHECK(parsed.program.imports[1].alias == "my_io");
+    CHECK(parsed.program.imports[3].path == "@self");
+    CHECK(parsed.program.imports[3].alias == "app");
+    CHECK(parsed.program.imports[5].path == "@acme/my-http");
+    CHECK(parsed.program.imports[5].alias == "http");
+  }
+
+  // Invalid imports must fail with P0001 and actionable hints.
+  const std::vector<std::string> bad_imports = {
+      R"(import std.io;)",
+      R"(import app.math as m;)",
+      R"(import "";)",
+      R"(import "std/io/";)",
+      R"(import "/std/io";)",
+      R"(import "std//io";)",
+      R"(import "@self/../secret";)",
+      R"(import "@self/./math";)",
+      R"(import "std/ io";)",
+      R"(import "std/io\0";)",
+      R"(import "@self/a!b" as c;)",
+      R"(import r"std/io";)",
+      R"(import "@std/io";)",
+      R"(import "@core";)",
+      R"(import "self/math";)",
+      R"(import "@acme/my-http";)",
+      R"(import "@self";)",
+      R"(import "pkg/2d";)",
+      R"(import "pkg/match";)",
+      R"(import ( "std/io" );)",
+  };
+  for (const std::string& line : bad_imports) {
+    DiagnosticEngine diag;
+    (void)parse_src(line + "\nfun main() {}\n", diag);
+    INFO("input: " << line);
+    CHECK(diag.has_errors());
+    REQUIRE_FALSE(diag.diagnostics().empty());
+    CHECK(diag.diagnostics().front().code == Code::P0001);
+  }
 }
 
 TEST_CASE("Tulia version parsing, manifest keys, and dependency version checks",

@@ -3,6 +3,7 @@
 
 #include "tulia/hir/types.hpp"
 
+#include "tulia/ast/import_path.hpp"
 #include "tulia/ast/prelude.hpp"
 #include "tulia/ast/types.hpp"
 #include "tulia/hir/items.hpp"
@@ -16,7 +17,7 @@ namespace tulia::hir {
 namespace {
 
 /// The struct of the standard library that format strings make.
-constexpr std::string_view kStringName = "std.core.String";
+constexpr std::string_view kStringName = "std/core.String";
 
 /// Index of that struct until it is declared.
 constexpr std::uint32_t kUndeclared = ~std::uint32_t{0};
@@ -483,22 +484,15 @@ std::string TypeTable::nominal_name(const std::string& name, const Origin& origi
 }
 
 std::string TypeTable::to_code(TypeId id) const {
-  const auto in_path = [](char c) {
-    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' ||
-           c == '.';
-  };
   const std::string full = to_string(id);
   std::string out;
   for (std::size_t i = 0; i < full.size();) {
     std::size_t end = i;
-    while (end < full.size() && in_path(full[end]))
+    while (end < full.size() && ast::is_import_path_char(full[end]))
       ++end;
     // A module is known by the last part of its path.
     std::string_view path = std::string_view(full).substr(i, end - i);
-    if (const auto name = path.rfind('.'); name != std::string_view::npos && name > 0) {
-      if (const auto module = path.rfind('.', name - 1); module != std::string_view::npos)
-        path.remove_prefix(module + 1);
-    }
+    path.remove_prefix(path.rfind('/') + 1); // `npos + 1` is 0
     if (path.starts_with("core.") && ast::is_prelude_name(path.substr(5)))
       path.remove_prefix(5);
     out += path;

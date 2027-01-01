@@ -32,7 +32,7 @@
 namespace tulia::codegen {
 namespace {
 
-/// @brief Lists the programs of `tests/lang` that need no other module than `std.core`.
+/// @brief Lists the programs of `tests/lang` that need no other module than `std/core`.
 /// @return Their paths.
 std::vector<std::filesystem::path> programs_without_imports() {
   std::vector<std::filesystem::path> found;

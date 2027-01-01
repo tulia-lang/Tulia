@@ -164,7 +164,7 @@ the label is empty
 A function that needs two labels does not know what to do about a bad one. Its caller does. So it hands the error on, and `?` is the short way to say that:
 
 ```tulia run
-import std.core;
+import "std/core";
 
 fun read_label(text: str) -> Result![i64, str] {
     if text.len() == 0 { return Result.Err("the label is empty"); }
@@ -220,7 +220,7 @@ fun main() {
 `main` may return a `Result` as well. An error that arrives there is printed, and the program ends with status 1, which tells the system that it failed:
 
 ```tulia exit=1
-import std.env;
+import "std/env";
 
 fun main() -> Result![(), str] {
     const address = env.arg(1).ok_or("usage: send <address>")?;

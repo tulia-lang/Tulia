@@ -1,5 +1,5 @@
 //@ rule: ref.signature
-import std.collections as col;
+import "std/collections" as col;
 fun each![T](all: *mut col.Vec![T], keep: fun(*T) -> bool) { if keep(all[0].&) { all.clear(); } }
 fun fill![T](all: *mut col.Vec![T], make: fun() -> T) { all.push(make()); }
 fun main() {

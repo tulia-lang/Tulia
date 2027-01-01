@@ -12,6 +12,7 @@
 #include "repl_tui.hpp"
 
 #include "tulia/ast/ast_printer.hpp"
+#include "tulia/ast/import_path.hpp"
 #include "tulia/codegen/ir_emitter.hpp"
 #include "tulia/codegen/llvm_context.hpp"
 #include "tulia/codegen/object_emitter.hpp"
@@ -23,6 +24,7 @@
 #include "tulia/hir/module.hpp"
 #include "tulia/lexer/lexer.hpp"
 #include "tulia/lexer/token.hpp"
+#include "tulia/module/tulia_mod_io.hpp"
 #include "tulia/parser/parser.hpp"
 #include "tulia/sema/sema.hpp"
 #include "tulia/source/source_buffer.hpp"
@@ -577,6 +579,12 @@ struct ReplVar {
 
 /// @brief Private state and implementation of ReplSession.
 struct ReplSession::Impl {
+  /// @brief An imported module as machine code.
+  struct CompiledUnit {
+    std::uint64_t source_hash = 0; ///< Hash of the source it was made from.
+    std::vector<std::byte> object; ///< Bytes of the object file.
+  };
+
   support::Logger* logger = nullptr;        ///< Optional compiler logger.
   std::filesystem::path session_executable; ///< Optional override path to the `tulia` binary.
   std::string std_path;                     ///< Optional override for the standard library dir.
@@ -589,12 +597,13 @@ struct ReplSession::Impl {
   std::vector<SavedStatement> saved_stmts; ///< Accepted runtime statements for `@save work.tul`.
   std::set<std::size_t> dropped_slot_ids;  ///< Slot IDs removed by `@forget` or type replacement.
   std::string transcript;                  ///< Recorded plain-text transcript for `@save work.txt`.
-  std::size_t eval_counter = 1;           ///< 1-based input counter for diagnostics and line names.
-  std::size_t next_slot_id = 0;           ///< Monotonic slot ID for fixed-address session vars.
-  repl::ReplChildProcess child;           ///< Active persistent session child process.
-  std::set<std::string> loaded_std_units; ///< `std.*` units already loaded into `child`.
-  /// Parent-side cache of compiled `std.*` `.o` bytes so session restarts skip re-emitting std.
-  std::map<std::string, std::vector<std::byte>> std_obj_cache;
+  std::size_t eval_counter = 1; ///< 1-based input counter for diagnostics and line names.
+  std::size_t next_slot_id = 0; ///< Monotonic slot ID for fixed-address session vars.
+  repl::ReplChildProcess child; ///< Active persistent session child process.
+  /// Imported modules already loaded into `child`, each with the hash of its source.
+  std::map<std::string, std::uint64_t> loaded_units;
+  /// Objects of imported modules, kept here so that a session restart does not emit them again.
+  std::map<std::string, CompiledUnit> unit_cache;
   int interrupt_fd = -1;               ///< Optional non-blocking pipe fd delivering Ctrl-C bytes.
   int exec_poll_fd = -1;               ///< Optional extra poll fd for responsive full-screen exec.
   repl::ExecPollCallback exec_poll_cb; ///< Optional callback run during `run_line`.
@@ -610,6 +619,35 @@ struct ReplSession::Impl {
         return true;
     }
     return false;
+  }
+
+  /// @brief Writes a canonical type so that it can be parsed.
+  /// @param type Canonical spelling, such as `std/collections.Vec![i64]`.
+  /// @param names Receives an identifier for each module with a `/` in its name.
+  /// @return The type with these identifiers, such as `__ReplMod0.Vec![i64]`.
+  static std::string writable_type(std::string_view type,
+                                   std::map<std::string, std::string, std::less<>>& names) {
+    std::string out;
+    while (!type.empty()) {
+      const auto end = std::ranges::find_if_not(type, ast::is_import_path_char);
+      std::string_view name = type.substr(0, static_cast<std::size_t>(end - type.begin()));
+      type.remove_prefix(name.size());
+      if (const auto slash = name.rfind('/'); slash != std::string_view::npos) {
+        const std::string_view module = name.substr(0, name.find('.', slash));
+        name.remove_prefix(module.size());
+        auto known = std::ranges::find(
+            names, module, [](const auto& entry) -> std::string_view { return entry.second; });
+        if (known == names.end())
+          known = names.emplace(support::format("__ReplMod{}", names.size()), module).first;
+        out += known->first;
+      }
+      out += name;
+      if (!type.empty()) {
+        out += type.front();
+        type.remove_prefix(1);
+      }
+    }
+    return out;
   }
 
   /// @brief Builds the preamble containing imports, valid declarations (except those in @p skip),
@@ -632,12 +670,14 @@ struct ReplSession::Impl {
     }
     if (sema_ctx != nullptr) {
       sema_ctx->existing_vars.clear();
+      sema_ctx->module_names.clear();
       sema_ctx->next_slot_id = next_slot_id;
       for (const ReplVar& v : vars) {
         if (v.shadowed)
           continue;
         const std::string alias = support::format("__ReplTy{}", v.slot_id);
-        out += support::format("type {} = {};\n", alias, v.type_str);
+        out += support::format("type {} = {};\n", alias,
+                               writable_type(v.type_str, sema_ctx->module_names));
         sema_ctx->existing_vars.push_back(sema::ReplExternalVar{
             .name = v.name,
             .type_alias = alias,
@@ -700,7 +740,7 @@ struct ReplSession::Impl {
   [[nodiscard]] std::expected<void, std::string> ensure_child() {
     if (child.is_running())
       return {};
-    loaded_std_units.clear();
+    loaded_units.clear();
     return child.start(resolve_session_executable(session_executable));
   }
 
@@ -749,7 +789,7 @@ struct ReplSession::Impl {
     }
 
     vars.clear();
-    loaded_std_units.clear();
+    loaded_units.clear();
     screen.emit(repl::DiagnosticEvent{.is_error = true, .rendered = notice});
     if (auto restarted = ensure_child(); !restarted) {
       screen.emit(repl::DiagnosticEvent{
@@ -764,7 +804,24 @@ struct ReplSession::Impl {
   struct CompiledHir {
     hir::HirModule mod;                                             ///< Lowered HIR module.
     std::vector<std::shared_ptr<const source::SourceBuffer>> files; ///< Imported buffers (1..N).
+    std::map<std::string, std::uint64_t> module_hashes; ///< Source hash of each imported module.
   };
+
+  /// @brief Hashes the source of every imported module.
+  /// @param modules The loaded modules.
+  /// @return Hashes by canonical name.
+  static std::map<std::string, std::uint64_t> hash_modules(const LoadedModules& modules) {
+    std::map<std::string, std::uint64_t> hashes;
+    for (const auto& [name, files] : modules.module_files) {
+      std::string text;
+      for (const std::uint32_t file : files) {
+        text += modules.buffers.at(file - 1)->content();
+        text += '\0';
+      }
+      hashes[name] = module::compute_source_hash(text);
+    }
+    return hashes;
+  }
 
   /// @brief Compiles @p wrapper_src with clean diagnostic remapping back to @p user_buf.
   /// @param user_buf Buffer holding only the user's input.
@@ -822,7 +879,7 @@ struct ReplSession::Impl {
     parser::Parser p(buf, diags, logger);
     const auto parsed = p.parse_program();
     if (!diags.has_errors())
-      load_imported_modules(parsed.program, {}, std_path, {}, logger, diags, modules);
+      load_imported_modules(parsed.program, {}, {}, std_path, logger, diags, modules);
     if (diags.has_errors()) {
       (void)emit_diags();
       return std::nullopt;
@@ -833,10 +890,74 @@ struct ReplSession::Impl {
     auto hir_mod = sa.analyze_with_imports("repl", programs, modules.imports, {}, repl_ctx);
     if (emit_diags())
       return std::nullopt;
-    return CompiledHir{.mod = std::move(hir_mod), .files = std::move(modules.buffers)};
+    auto hashes = hash_modules(modules);
+    return CompiledHir{.mod = std::move(hir_mod),
+                       .files = std::move(modules.buffers),
+                       .module_hashes = std::move(hashes)};
   }
 
-  /// @brief Emits and loads any uncached `std.*` modules into the child's `MainJITDylib`, then
+  /// @brief Loads the imported modules that the session does not have yet.
+  /// @param compiled Lowered HIR module with the imported modules.
+  /// @return Nothing, or why a module cannot be loaded. The session keeps the code it has loaded,
+  /// so
+  ///         a module whose files changed since is an error: lines checked against the new source
+  ///         must not call the old code.
+  [[nodiscard]] std::expected<void, std::string> load_units(const CompiledHir& compiled) {
+    std::set<std::string> units;
+    for (const auto& fn : compiled.mod.functions) {
+      if (!fn.module.empty() && fn.body != nullptr)
+        units.insert(fn.module);
+    }
+    for (const std::string& name : units) {
+      const auto known = compiled.module_hashes.find(name);
+      const std::uint64_t hash = known != compiled.module_hashes.end() ? known->second : 0;
+      if (const auto loaded = loaded_units.find(name); loaded != loaded_units.end()) {
+        if (loaded->second != hash)
+          return std::unexpected(support::format(
+              "the module '{}' has changed since it was imported; '@reset' starts anew", name));
+        continue;
+      }
+      auto cached = unit_cache.find(name);
+      if (cached == unit_cache.end() || cached->second.source_hash != hash) {
+        auto object = emit_unit(compiled.mod, name);
+        if (!object)
+          return std::unexpected(std::move(object.error()));
+        cached = unit_cache
+                     .insert_or_assign(
+                         name, CompiledUnit{.source_hash = hash, .object = *std::move(object)})
+                     .first;
+      }
+      if (auto loaded = child.load_object(name, cached->second.object, ""); !loaded)
+        return std::unexpected(loaded.error());
+      loaded_units.emplace(name, hash);
+    }
+    return {};
+  }
+
+  /// @brief Compiles one imported module to an object.
+  /// @param mod Lowered HIR module that has it.
+  /// @param name Canonical name of the imported module.
+  /// @return The bytes of the object, or an error message.
+  [[nodiscard]] std::expected<std::vector<std::byte>, std::string>
+  emit_unit(const hir::HirModule& mod, const std::string& name) {
+    codegen::LlvmBackendContext backend(logger);
+    codegen::EmitOptions options;
+    options.unit = name;
+    // Any line can then call functions that wait directly from its coroutine.
+    options.force_coro = true;
+    auto ir = codegen::emit_llvm_ir(backend, mod, options, logger);
+    if (!ir)
+      return std::unexpected(support::format("codegen({}): {}", name, ir.error()));
+    if (auto opt = codegen::run_optimization_pipeline(**ir, codegen::OptLevel::O0, logger); !opt)
+      return std::unexpected(support::format("opt({}): {}", name, opt.error()));
+    auto object = codegen::emit_object_buffer(**ir, codegen::OptLevel::O0, logger);
+    if (!object)
+      return std::unexpected(support::format("obj({}): {}", name, object.error()));
+    return std::move(*object);
+  }
+
+  /// @brief Emits and loads any imported modules that are not yet in the child's `MainJITDylib`,
+  /// then
   ///        emits, loads, and runs the REPL line object in a per-line `JITDylib`.
   /// @param compiled Lowered HIR module and imported source buffers.
   /// @param fn_name Line wrapper function name.
@@ -862,38 +983,8 @@ struct ReplSession::Impl {
         return std::unexpected("session process is not running");
     }
 
-    // Cache `std.*` module objects once per session (with `$coro` copies enabled so any REPL line
-    // can call suspending stdlib functions directly from its coroutine).
-    std::set<std::string> std_mods;
-    for (const auto& fn : hir_mod.functions) {
-      if (fn.module.starts_with("std."))
-        std_mods.insert(fn.module);
-    }
-    for (const std::string& mod_name : std_mods) {
-      if (loaded_std_units.contains(mod_name))
-        continue;
-      auto cached = std_obj_cache.find(mod_name);
-      if (cached == std_obj_cache.end()) {
-        codegen::LlvmBackendContext std_backend(logger);
-        codegen::EmitOptions std_opts;
-        std_opts.unit = mod_name;
-        std_opts.force_coro = true;
-        auto std_ir = codegen::emit_llvm_ir(std_backend, hir_mod, std_opts, logger);
-        if (!std_ir)
-          return std::unexpected(support::format("codegen({}): {}", mod_name, std_ir.error()));
-        if (auto opt = codegen::run_optimization_pipeline(**std_ir, codegen::OptLevel::O0, logger);
-            !opt) {
-          return std::unexpected(support::format("opt({}): {}", mod_name, opt.error()));
-        }
-        auto obj = codegen::emit_object_buffer(**std_ir, codegen::OptLevel::O0, logger);
-        if (!obj)
-          return std::unexpected(support::format("obj({}): {}", mod_name, obj.error()));
-        cached = std_obj_cache.emplace(mod_name, std::move(*obj)).first;
-      }
-      if (auto loaded = child.load_object(mod_name, cached->second, ""); !loaded)
-        return std::unexpected(loaded.error());
-      loaded_std_units.insert(mod_name);
-    }
+    if (auto ok = load_units(compiled); !ok)
+      return std::unexpected(ok.error());
 
     // Emit the REPL line unit itself.
     std::vector<codegen::ReplSlotLayout> new_slots;
@@ -1221,7 +1312,7 @@ struct ReplSession::Impl {
       parser::Parser p(buf, diags, logger);
       const auto parsed = p.parse_program();
       if (!diags.has_errors())
-        load_imported_modules(parsed.program, {}, std_path, {}, logger, diags, modules);
+        load_imported_modules(parsed.program, {}, {}, std_path, logger, diags, modules);
       std::optional<hir::HirModule> hir_mod;
       if (!diags.has_errors()) {
         sema::SemanticAnalyzer sa(diags, logger);
@@ -2182,7 +2273,7 @@ struct ReplSession::Impl {
           vars.clear();
           saved_stmts.clear();
           dropped_slot_ids.clear();
-          loaded_std_units.clear();
+          loaded_units.clear();
           eval_counter = 1;
           next_slot_id = 0;
           screen.emit(repl::NoticeEvent{.text = "session reset.\n"});
@@ -2204,7 +2295,7 @@ struct ReplSession::Impl {
         const std::string summary = child.shutdown(on_output);
         if (!summary.empty())
           screen.emit(repl::NoticeEvent{.text = summary});
-        loaded_std_units.clear();
+        loaded_units.clear();
         screen.emit(repl::NoticeEvent{.text = "session reset.\n"});
       }
       if (!staged_forget_names.empty()) {
@@ -2256,7 +2347,7 @@ void ReplSession::reset() {
   impl_->saved_stmts.clear();
   impl_->dropped_slot_ids.clear();
   impl_->transcript.clear();
-  impl_->loaded_std_units.clear();
+  impl_->loaded_units.clear();
   impl_->eval_counter = 1;
   impl_->next_slot_id = 0;
 }

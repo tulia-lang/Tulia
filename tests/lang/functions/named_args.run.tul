@@ -1,5 +1,5 @@
 //@ rule: fun.names
-import std.collections;
+import "std/collections";
 
 struct Log {
     lines: i64;

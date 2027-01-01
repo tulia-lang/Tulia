@@ -21,11 +21,13 @@ struct GenericParam {
   source::SourceSpan span;           ///< Source span.
 };
 
-/// @brief Module import declaration (`import std.io as io;`).
+/// @brief Module import declaration (`import "std/io";`, `import "@acme/my-http" as http;`).
 struct ImportDecl {
-  std::span<std::string_view> path; ///< Dot-separated module path segments.
-  std::string_view alias;           ///< Optional `as alias` identifier.
-  source::SourceSpan span;          ///< Source span.
+  std::string_view path;         ///< Decoded `/`-separated import path string.
+  std::string_view alias;        ///< Optional `as alias` identifier.
+  source::SourceSpan path_span;  ///< Source span of the quoted import path literal.
+  source::SourceSpan alias_span; ///< Source span of the alias identifier (empty when omitted).
+  source::SourceSpan span;       ///< Full declaration source span.
 };
 
 /// @brief Compiler directive attribute (`@[inline]`, `@[intrinsic("name")]`, `@[repr(C)]`).

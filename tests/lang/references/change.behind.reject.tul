@@ -1,7 +1,7 @@
 //@ rule: ref.change
 //@ rule: ref.coroutine
 // What `self` leads to is checked like a variable: field by field.
-import std.collections;
+import "std/collections";
 struct Page { title: String; lines: collections.Vec![i64]; }
 struct Book {
     pages: collections.Vec![Page];

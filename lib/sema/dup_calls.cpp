@@ -332,7 +332,7 @@ std::unique_ptr<HirExpr> Calls::lower_dup_call(std::unique_ptr<HirExpr> recv, Ty
   if (recv_ty == types.error_ty())
     return a_.error_expr(site.span);
 
-  if (const auto it = a_.interface_name_to_type_.find("std.core.Dup");
+  if (const auto it = a_.interface_name_to_type_.find("std/core.Dup");
       it != a_.interface_name_to_type_.end()) {
     const Bound dup_bound{.kind = Bound::Interface, .iface = it->second};
     const auto problems = Bounds(a_).dup_problems(recv_ty, dup_bound);

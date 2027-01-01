@@ -1,0 +1,3 @@
+pub fun dot(ax: i64, ay: i64, bx: i64, by: i64) -> i64 {
+    return ax * bx + ay * by;
+}

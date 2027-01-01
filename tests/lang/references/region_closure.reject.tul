@@ -1,5 +1,5 @@
 //@ rule: ref.region_closure
-import std.collections;
+import "std/collections";
 fun make() -> fun() -> usize {
     var v = collections.Vec![i64]();
     v.push(1);

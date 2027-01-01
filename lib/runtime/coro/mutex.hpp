@@ -1,5 +1,5 @@
 /// @file
-/// @brief `std.sync.Mutex`: one coroutine at a time.
+/// @brief `std/sync.Mutex`: one coroutine at a time.
 ///
 /// Uncontended locks and barging acquisitions use a single bit-packed pointer-sized atomic state
 /// word (`state_`) with zero spinlock overhead:

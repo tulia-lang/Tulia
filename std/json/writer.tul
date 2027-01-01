@@ -1,7 +1,7 @@
 /// Writing JSON: JsonWriter, and encoding of any value.
 
-import std.collections;
-import std.io;
+import "std/collections";
+import "std/io";
 
 // Where JsonWriter is.
 const WRITE_ROOT: u8 = 0;

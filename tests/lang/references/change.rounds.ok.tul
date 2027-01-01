@@ -1,5 +1,5 @@
 //@ rule: ref.change
-import std.collections;
+import "std/collections";
 fun main() {
     const first = String("first");
     var text = String("second");

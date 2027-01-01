@@ -1,9 +1,9 @@
 //@ rule: warn.endless_loop
 //@ flags: --deny-warnings
-import std.core;
-import std.process;
-import std.sync;
-import std.time;
+import "std/core";
+import "std/process";
+import "std/sync";
+import "std/time";
 
 const RUN = false;
 

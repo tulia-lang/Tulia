@@ -1,6 +1,6 @@
 //@ rule: share.atomic
-import std.core;
-import std.sync;
+import "std/core";
+import "std/sync";
 struct P { x: i64; }
 fun main() {
     const a = sync.Atomic![u128]();        //~ S0008

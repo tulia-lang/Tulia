@@ -1,5 +1,5 @@
-import std.collections;
-import graph;
+import "std/collections";
+import "@self/graph";
 
 pub fun topo_sort(edges: []graph.Edge, nodes: usize) -> Result![collections.Vec![usize], String] {
     return region r {

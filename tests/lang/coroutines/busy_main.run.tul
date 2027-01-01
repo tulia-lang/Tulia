@@ -1,7 +1,7 @@
 //@ rule: coroutine.fair
 //@ matrix: workers=1
 //@ matrix: workers=2,4,64 monitor=on,off
-import std.sync;
+import "std/sync";
 
 fun set(flag: *sync.Atomic![bool]) { flag.store(true); }
 
