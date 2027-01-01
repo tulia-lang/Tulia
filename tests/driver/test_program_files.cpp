@@ -218,3 +218,36 @@ TEST_CASE("An entry that names a file still finds the modules beside it", "[driv
   CHECK(tulia::module::resolve_import_directory("@self/util", cfg).value() ==
         folder.path() / "app/util");
 }
+
+TEST_CASE("A program that imports itself is told that it need not", "[driver][modules][diag]") {
+  const Folder folder("tulia_import_itself");
+  folder.write("tulia.toml", "[package]\nname = \"demo\"\n");
+  folder.write("main.tul", "import \"@self\" as app;\nfun main() { app.f(); }\n");
+  folder.write("other.tul", "pub fun f() {}\n");
+  const Outcome outcome = run_in(Command::Check, folder.path(), {"main.tul"});
+  CHECK(outcome.status == 1);
+  CHECK(outcome.err.contains("M0002"));
+  CHECK_FALSE(outcome.err.contains("third module"));
+}
+
+TEST_CASE("A module has one name, also in a whole program", "[driver][modules][diag]") {
+  const Folder folder("tulia_second_name");
+  folder.write("tulia.toml",
+               "[package]\nname = \"demo\"\n[paths]\nroots = [\"src/libs\", \"tools\"]\n");
+  folder.write("src/libs/util/util.tul", "pub struct P { pub x: i32; }\n");
+  folder.write("src/area/area.tul",
+               "import \"@self/util\";\npub fun take(p: util.P) -> i32 { return p.x; }\n");
+  folder.write("tools/seven/seven.tul", "pub const SEVEN: i32 = 7;\n");
+  const auto run_with = [&folder](const std::string& util) {
+    folder.write("src/main.tul", "import \"@self/area\";\nimport \"@self/seven\";\nimport \"" +
+                                     util +
+                                     "\";\nfun main() -> i32 { return area.take(util.P.{ x: "
+                                     "seven.SEVEN }); }\n");
+    return run_in(Command::Run, folder.path(), {});
+  };
+  CHECK(run_with("@self/util").status == 7);
+  const Outcome second = run_with("@self/libs/util");
+  CHECK(second.status == 1);
+  CHECK(second.err.contains("M0001"));
+  CHECK(second.err.contains("write '@self/util'"));
+}

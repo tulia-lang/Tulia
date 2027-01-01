@@ -189,9 +189,18 @@ public:
   /// @param prefix Name of its module; empty for the program.
   void register_fun_decl(const ast::FunDecl* decl, std::string_view prefix = {});
 
-  /// @brief Refuses a type with the full name of a module, as `a.b.c` could then mean both.
+  /// @brief Refuses an import with the name of a declaration in the same module (S0001): of a type
+  ///        `util` and a module `util`, `util.f()` would silently mean one.
+  /// @param prog A file of the module.
+  /// @param importer Canonical name of the module; empty for the program.
+  /// @note Every file must be indexed: the declaration may stand in another one.
+  void check_import_names(const ast::Program* prog, std::string_view importer);
+
+  /// @brief Refuses a type of the program with the name of a package in use (S0001). Both the
+  ///        function `f` of the package `acme` and the method `f` of such a type are `acme.f`.
+  ///        Every other module has a `/` or `@` in its name, which no type has.
   /// @param imports The modules, whose types are already known.
-  void check_types_named_like_modules(std::span<const ImportedModule> imports);
+  void check_types_named_like_packages(std::span<const ImportedModule> imports);
 
   /// @brief Reports declarations of an `extern` function that disagree about its types (S0001).
   ///        There is only one function of the name, so one of them must be wrong.

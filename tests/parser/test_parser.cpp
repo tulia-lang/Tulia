@@ -336,28 +336,34 @@ fun main() {}
     CHECK(parsed.program.imports[5].alias == "http");
   }
 
-  // Invalid imports must fail with P0001 and actionable hints.
+  // Each path of the first list has a name, so that nothing but the path is wrong.
   const std::vector<std::string> bad_imports = {
       R"(import std.io;)",
       R"(import app.math as m;)",
-      R"(import "";)",
-      R"(import "std/io/";)",
-      R"(import "/std/io";)",
-      R"(import "std//io";)",
-      R"(import "@self/../secret";)",
-      R"(import "@self/./math";)",
-      R"(import "std/ io";)",
-      R"(import "std/io\0";)",
-      R"(import "@self/a!b" as c;)",
-      R"(import r"std/io";)",
-      R"(import "@std/io";)",
-      R"(import "@core";)",
-      R"(import "self/math";)",
+      R"(import "" as x;)",
+      R"(import "std/io/" as x;)",
+      R"(import "/std/io" as x;)",
+      R"(import "std//io" as x;)",
+      R"(import "@self/../secret" as x;)",
+      R"(import "@self/./math" as x;)",
+      R"(import "std/ io" as x;)",
+      R"(import "std/io\0" as x;)",
+      R"(import "@self/a!b" as x;)",
+      R"(import r"std/io" as x;)",
+      R"(import "@std/io" as x;)",
+      R"(import "@core" as x;)",
+      R"(import "self/math" as x;)",
+      R"(import "std.io" as x;)",
+      R"(import "@self/my.mod" as x;)",
+      R"(import "acme.lib" as x;)",
+      R"(import "@acme" as x;)",
+      R"(import "@/http" as x;)",
+      R"(import ( "std/io" );)",
+      // These have none, and need one.
       R"(import "@acme/my-http";)",
       R"(import "@self";)",
       R"(import "pkg/2d";)",
       R"(import "pkg/match";)",
-      R"(import ( "std/io" );)",
   };
   for (const std::string& line : bad_imports) {
     DiagnosticEngine diag;
@@ -367,6 +373,80 @@ fun main() {}
     REQUIRE_FALSE(diag.diagnostics().empty());
     CHECK(diag.diagnostics().front().code == Code::P0001);
   }
+}
+
+TEST_CASE("The hint for an old import keeps its name", "[parser][diag]") {
+  const auto hint_for = [](const std::string& line) {
+    DiagnosticEngine diag;
+    (void)parse_src(line + "\nfun main() {}\n", diag);
+    REQUIRE(diag.diagnostics().size() == 1);
+    return diag.diagnostics().front().hint;
+  };
+  CHECK(hint_for("import std.io;").contains("import \"std/io\";"));
+  CHECK(hint_for("import std.io as x;").contains("import \"std/io\" as x;"));
+  CHECK(hint_for("import app.math as m;").contains("import \"@self/app/math\" as m;"));
+}
+
+TEST_CASE("Each directory of a project is imported by one name", "[module]") {
+  namespace fs = std::filesystem;
+  const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_one_name_test");
+  const auto touch = [&tmp](const fs::path& file) {
+    fs::create_directories((tmp / file).parent_path());
+    std::ofstream(tmp / file) << "pub fun noop() {}\n";
+  };
+  for (const char* file :
+       {"src/app.tul", "src/util/util.tul", "src/libs/inner/inner.tul", "src/inner/inner.tul",
+        "src/libs/deep/deep.tul", "tools/tools.tul", "extra/more/more.tul",
+        "src/vendor/acme/hash/hash.tul", "src/vendor/acme/acme.tul"})
+    touch(file);
+  ModuleSearchConfig cfg;
+  cfg.project_root = tmp;
+  cfg.manifest.package_name = "demo";
+  cfg.lockfile.packages.push_back(
+      LockPackage{.name = "acme", .version = "1", .root = "src/vendor/acme", .deps = {}});
+  // The error is the right name, if there is one.
+  const auto finds = [&cfg](std::string_view path) {
+    return resolve_import_directory(path, cfg).has_value();
+  };
+  const auto hints = [&cfg](std::string_view path, const std::string& name) {
+    const auto dir = resolve_import_directory(path, cfg);
+    return !dir && dir.error().contains("write '" + name + "'");
+  };
+
+  // Only the root of the package is searched, not the directory of `tulia.toml` around it.
+  CHECK(finds("@self"));
+  CHECK(finds("@self/util"));
+  CHECK_FALSE(finds("@self/src/util"));
+  CHECK_FALSE(finds("@self/src"));
+  CHECK_FALSE(finds("@self/tools"));
+  CHECK_FALSE(finds("@self/more"));
+  // A package inside the project is no part of it.
+  CHECK(finds("acme/hash"));
+  CHECK(hints("@self/vendor/acme/hash", "acme/hash"));
+  CHECK(hints("@self/vendor/acme", "acme"));
+
+  // `[paths] roots` adds places. Where they overlap, the shortest name is the right one.
+  cfg.manifest.search_paths = {"extra", "src/libs", "."};
+  CHECK(finds("@self/more"));
+  CHECK(finds("@self/tools"));
+  CHECK(finds("@self/deep"));
+  CHECK(hints("@self/libs/deep", "@self/deep"));
+  CHECK(hints("@self/src/util", "@self/util"));
+  CHECK(hints("@self/src", "@self"));
+  // `@self/inner` is the one of the first root, so the other keeps its longer name.
+  CHECK(fs::equivalent(resolve_import_directory("@self/inner", cfg).value(), tmp / "src/inner"));
+  CHECK(finds("@self/libs/inner"));
+  CHECK(module_name_of(tmp / "src/libs/inner", cfg) == "@self/libs/inner");
+  CHECK(module_name_of(tmp / "src/libs/deep", cfg) == "@self/deep");
+  CHECK(module_name_of(tmp / "src/vendor/acme/hash", cfg) == "acme/hash");
+  CHECK(module_name_of(tmp / "src", cfg) == "@self");
+
+  // `@self` is the root of the package, never another root.
+  std::error_code ec;
+  fs::remove(tmp / "src/app.tul", ec);
+  touch("extra/extra.tul");
+  CHECK_FALSE(finds("@self"));
+  fs::remove_all(tmp, ec);
 }
 
 TEST_CASE("Tulia version parsing, manifest keys, and dependency version checks",

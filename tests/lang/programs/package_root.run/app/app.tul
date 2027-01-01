@@ -1,0 +1,18 @@
+import "@self/prices";
+
+pub const LIMIT: i64 = 5;
+
+pub enum Size { Small, Large }
+
+pub struct Order {
+    pub name: str;
+    pub count: i64;
+
+    pub fun new(name: str, count: i64) -> Self { return Order.{ name: name, count: count }; }
+
+    pub fun cost(self: *Self) -> i64 { return prices.of(self.name) * self.count; }
+}
+
+pub fun describe(order: *Order) -> String { return f"{order.count} x {order.name}"; }
+
+pub fun largest![T: Ord](a: T, b: T) -> T { return if a < b { yield b; } else { yield a; }; }

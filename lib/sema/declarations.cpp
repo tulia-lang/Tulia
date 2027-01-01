@@ -89,6 +89,29 @@ void ModuleAnalyzer::index_imports(const ast::Program* prog, std::string_view im
   }
 }
 
+void ModuleAnalyzer::check_import_names(const ast::Program* prog, std::string_view importer) {
+  if (prog == nullptr)
+    return;
+  for (const auto& import : prog->imports) {
+    if (import.path.empty())
+      continue;
+    const std::string_view name =
+        import.alias.empty() ? ast::last_import_segment(import.path) : import.alias;
+    const std::string own = qualify_name(importer, name);
+    if (!top_symbols_.contains(own))
+      continue;
+    // A C function has no module: another one may have declared it.
+    const auto fn = fn_sigs_.find(own);
+    if (fn != fn_sigs_.end() && fn->second.module_prefix != importer)
+      continue;
+    report_once(
+        Code::S0001,
+        support::format("'{}' names both an import and a declaration of this module", name),
+        import.span,
+        support::format("give the import another name: 'import \"{}\" as ...;'", import.path));
+  }
+}
+
 void ModuleAnalyzer::pass1_index_symbols(std::span<const ast::Program* const> programs,
                                          std::span<const ImportedModule> imports) {
   for (const auto& imp : imports) {
@@ -101,7 +124,13 @@ void ModuleAnalyzer::pass1_index_symbols(std::span<const ast::Program* const> pr
     index_imports(prog, {});
     index_program_items(prog, {});
   }
-  check_types_named_like_modules(imports);
+  for (const auto& imp : imports) {
+    for (const ast::Program* prog : imp.programs)
+      check_import_names(prog, imp.canonical_name);
+  }
+  for (const ast::Program* prog : programs)
+    check_import_names(prog, {});
+  check_types_named_like_packages(imports);
 
   for (const auto& imp : imports) {
     for (const ast::Program* prog : imp.programs)
@@ -151,21 +180,15 @@ void ModuleAnalyzer::pass1_index_symbols(std::span<const ast::Program* const> pr
   check_repeated_externs();
 }
 
-void ModuleAnalyzer::check_types_named_like_modules(std::span<const ImportedModule> imports) {
+void ModuleAnalyzer::check_types_named_like_packages(std::span<const ImportedModule> imports) {
   for (const auto& imp : imports) {
-    std::string key = imp.canonical_name;
-    if (const std::size_t slash = key.rfind('/'); slash != std::string::npos)
-      key[slash] = '.';
     const auto report = [&](const auto& declarations) {
-      const auto found = declarations.find(key);
+      const auto found = declarations.find(imp.canonical_name);
       if (found == declarations.end())
         return;
       report_once(Code::S0001,
-                  support::format("'{}' is also the name of a module", found->second->name),
-                  found->second->span,
-                  support::format("'{}.x' would mean something in the module and in the type; "
-                                  "types are usually written like 'ShapeArea'",
-                                  imp.canonical_name));
+                  support::format("'{}' is also the name of a package", found->second->name),
+                  found->second->span, "give the type another name");
     };
     report(struct_decls_);
     report(enum_decls_);

@@ -1,5 +1,5 @@
 /// @file
-/// @brief Runtime side of `std.sync`: locks on which a coroutine waits without holding a thread.
+/// @brief Runtime side of `std/sync`: locks on which a coroutine waits without holding a thread.
 ///
 /// Operations that may wait come as three functions, see `rt_coro.h`.
 #ifndef TULIA_RUNTIME_RT_SYNC_H
@@ -12,13 +12,13 @@
 extern "C" {
 #endif
 
-/// Lock of `std.sync.Mutex`.
+/// Lock of `std/sync.Mutex`.
 typedef struct TuliaMutex TuliaMutex;
 /// Lock for several readers or one writer.
 typedef struct TuliaRwLock TuliaRwLock;
-/// Permits of `std.sync.Semaphore`.
+/// Permits of `std/sync.Semaphore`.
 typedef struct TuliaSemaphore TuliaSemaphore;
-/// Count of `std.sync.WaitGroup`.
+/// Count of `std/sync.WaitGroup`.
 typedef struct TuliaWaitGroup TuliaWaitGroup;
 
 /// @brief Makes a free mutex.

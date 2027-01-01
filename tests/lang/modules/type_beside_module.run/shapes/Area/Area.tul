@@ -1,0 +1,3 @@
+pub fun calc() -> i64 { return 1000; }
+
+pub fun grow() -> i64 { return 2000; }

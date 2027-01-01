@@ -34,7 +34,7 @@ struct Manifest {
   std::optional<TuliaVersion> tulia_version;
   /// `[package] entry`: the program or its directory, relative to the manifest; empty for none.
   std::string entry;
-  std::vector<std::string> search_paths;   ///< `[paths] roots = [...]` module search roots.
+  std::vector<std::string> search_paths; ///< `[paths] roots = [...]`: more places for `@self/...`.
   std::map<std::string, std::string> deps; ///< `[dependencies] name = "path_or_ver"`.
   std::string cache_dir;   ///< `[cache] dir`, relative to the manifest; empty for none.
   std::string cache_limit; ///< `[cache] limit`, such as `2G`; empty for none.

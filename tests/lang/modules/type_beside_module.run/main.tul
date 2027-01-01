@@ -1,0 +1,8 @@
+//@ rule: module.path
+// The type `Area` of the module `shapes`, and the module `shapes/Area`.
+import "@self/shapes";
+import "@self/shapes/Area" as areas;
+
+fun main() {
+    println(f"{shapes.Area.calc()} {areas.calc()} {shapes.Area.{ size: 5 }.grow()} {areas.grow()}");
+}

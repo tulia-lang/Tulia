@@ -47,6 +47,12 @@ std::expected<void, ImportError> dfs_visit(const std::string& name,
   for (const std::string& dep : mod_it->second.imports) {
     const auto dep_state = state.contains(dep) ? state[dep] : VisitState::Unvisited;
     if (dep_state == VisitState::Visiting) {
+      if (dep == name)
+        return std::unexpected(ImportError{
+            .message = support::format("the module '{}' imports itself", name),
+            .from = name,
+            .to = dep,
+        });
       std::string cycle;
       const auto start_it = std::ranges::find(stack, dep);
       for (auto it = start_it; it != stack.end(); ++it) {
@@ -87,8 +93,8 @@ std::filesystem::path self_root(const ModuleSearchConfig& cfg) {
 
 /// @brief Lists the directories that hold a project's own modules.
 /// @param cfg Project root and manifest.
-/// @return Roots in the order in which they are searched: that of `@self`, the search paths of the
-///         manifest, and the project root.
+/// @return Roots in the order in which they are searched: that of `@self`, then the search paths of
+///         the manifest.
 std::vector<std::filesystem::path> local_roots(const ModuleSearchConfig& cfg) {
   std::vector<std::filesystem::path> roots;
   if (!cfg.project_root.empty())
@@ -99,9 +105,99 @@ std::vector<std::filesystem::path> local_roots(const ModuleSearchConfig& cfg) {
       root = cfg.project_root / root;
     roots.push_back(std::move(root));
   }
-  if (!cfg.project_root.empty())
-    roots.push_back(cfg.project_root);
   return roots;
+}
+
+/// @brief Tells whether a directory is a module that can be imported.
+/// @param dir The directory, which may be missing.
+/// @return `true` if it holds a `.tul` file that is not a test.
+bool has_tul_files(const std::filesystem::path& dir) {
+  std::error_code ec;
+  if (!std::filesystem::is_directory(dir, ec))
+    return false;
+  for (std::filesystem::directory_iterator it(dir, ec);
+       !ec && it != std::filesystem::directory_iterator{}; it.increment(ec)) {
+    if (it->is_regular_file(ec) && it->path().extension() == ".tul" && !is_test_file(it->path()))
+      return true;
+  }
+  return false;
+}
+
+/// @brief Looks a module of the project up, root by root.
+/// @param below_root Path of its directory below a root; empty for `@self`, which is only the root
+///        of the package.
+/// @param cfg Project root and manifest.
+/// @return The first directory that is a module.
+std::optional<std::filesystem::path> find_local(const std::filesystem::path& below_root,
+                                                const ModuleSearchConfig& cfg) {
+  for (const auto& root : local_roots(cfg)) {
+    if (below_root.empty())
+      return has_tul_files(root) ? std::optional(root) : std::nullopt;
+    if (auto dir = root / below_root; has_tul_files(dir))
+      return dir;
+  }
+  return std::nullopt;
+}
+
+/// @brief Writes a path relative to a root.
+/// @param dir A canonical path.
+/// @param root The root, which need not exist.
+/// @return The path, `.` for the root itself, or empty when it is not below the root.
+std::filesystem::path path_below(const std::filesystem::path& dir,
+                                 const std::filesystem::path& root) {
+  std::error_code ec;
+  auto rel = dir.lexically_relative(std::filesystem::weakly_canonical(root, ec));
+  return rel.empty() || *rel.begin() == ".." ? std::filesystem::path{} : rel;
+}
+
+/// @brief Finds the one name by which a directory is imported.
+///
+/// A directory may be reached from several roots, or lie in a package or in `std` as well. Loaded
+/// under two names, it would be two modules with different types.
+/// @param dir An existing directory.
+/// @param cfg Search roots, manifest, and lockfile.
+/// @return Its name; nothing when no import reaches it, or only one through a symbolic link.
+std::optional<std::string> name_by_import(const std::filesystem::path& dir,
+                                          const ModuleSearchConfig& cfg) {
+  std::error_code ec;
+  const auto path = std::filesystem::canonical(dir, ec);
+  if (ec)
+    return std::nullopt;
+  if (!cfg.std_root.empty()) {
+    if (const auto rel = path_below(path, cfg.std_root); !rel.empty() && rel != ".")
+      return "std/" + rel.generic_string();
+  }
+  // Of packages inside each other, the inner one has the shorter path. One around the whole project
+  // does not own its modules.
+  std::optional<std::string> name;
+  std::size_t fewest = 0;
+  const auto offer = [&](const std::filesystem::path& rel, std::string_view package) {
+    const auto parts =
+        rel == "." ? std::size_t{0} : static_cast<std::size_t>(std::ranges::distance(rel));
+    if (name && parts >= fewest)
+      return;
+    fewest = parts;
+    name =
+        parts == 0 ? std::string(package) : support::format("{}/{}", package, rel.generic_string());
+  };
+  const auto project = std::filesystem::weakly_canonical(cfg.project_root, ec);
+  for (const LockPackage& package : cfg.lockfile.packages) {
+    const auto root = cfg.project_root / package.root; // an absolute one stays as it is
+    if (const auto rel = path_below(path, root); !rel.empty() && path_below(project, root).empty())
+      offer(rel, package.name);
+  }
+  if (name)
+    return name;
+  for (const auto& root : local_roots(cfg)) {
+    const auto rel = path_below(path, root);
+    if (rel.empty())
+      continue;
+    // A root before this one may have another directory of that name, which then hides this one.
+    const auto found = find_local(rel == "." ? std::filesystem::path{} : rel, cfg);
+    if (found && std::filesystem::equivalent(*found, path, ec))
+      offer(rel, ast::kSelfPackage);
+  }
+  return name;
 }
 
 } // namespace
@@ -159,39 +255,23 @@ bool is_test_file(const std::filesystem::path& file) {
 }
 
 std::string module_name_of(const std::filesystem::path& dir, const ModuleSearchConfig& cfg) {
+  if (auto name = name_by_import(dir, cfg))
+    return *std::move(name);
   std::error_code ec;
   const auto path = std::filesystem::canonical(dir, ec);
-  // Path below a root, or empty when the directory is not below it.
-  const auto below = [&](const std::filesystem::path& root) {
-    const auto base = std::filesystem::weakly_canonical(root, ec);
-    const auto rel = path.lexically_relative(base);
-    return rel.empty() || rel == "." || *rel.begin() == ".." ? std::filesystem::path{} : rel;
-  };
-  const auto slashed = [](const std::filesystem::path& rel) {
-    std::string name;
-    for (const auto& part : rel) {
-      if (!name.empty())
-        name += '/';
-      name += part.string();
-    }
-    return name;
-  };
-  if (!cfg.std_root.empty()) {
-    if (const auto rel = below(cfg.std_root); !rel.empty())
-      return "std/" + slashed(rel);
-  }
-  // Only one directory can have this name: the other roots are named like any module.
+  // Without files that can be imported, the root of the package is still `@self`.
   if (!cfg.project_root.empty() && path == std::filesystem::weakly_canonical(self_root(cfg), ec))
     return std::string(ast::kSelfPackage);
-  // The innermost root gives the shortest name.
   std::filesystem::path shortest;
-  for (const auto& root : local_roots(cfg)) {
-    const auto rel = below(root);
-    if (!rel.empty() &&
+  auto roots = local_roots(cfg);
+  roots.push_back(cfg.project_root);
+  for (const auto& root : roots) {
+    const auto rel = path_below(path, root);
+    if (!rel.empty() && rel != "." &&
         (shortest.empty() || std::ranges::distance(rel) < std::ranges::distance(shortest)))
       shortest = rel;
   }
-  return "@self/" + (shortest.empty() ? path.filename().string() : slashed(shortest));
+  return "@self/" + (shortest.empty() ? path.filename() : shortest).generic_string();
 }
 
 std::expected<std::filesystem::path, std::string>
@@ -204,19 +284,6 @@ resolve_import_directory(std::string_view import_path, const ModuleSearchConfig&
   const std::filesystem::path below_root(
       import_path.substr(std::min(import_path.size(), pkg_name.size() + 1)));
 
-  auto has_tul_files = [](const std::filesystem::path& dir) -> bool {
-    std::error_code ec;
-    if (!std::filesystem::exists(dir, ec) || !std::filesystem::is_directory(dir, ec)) {
-      return false;
-    }
-    for (std::filesystem::directory_iterator it(dir, ec);
-         !ec && it != std::filesystem::directory_iterator{}; it.increment(ec)) {
-      if (it->is_regular_file(ec) && it->path().extension() == ".tul" && !is_test_file(it->path()))
-        return true;
-    }
-    return false;
-  };
-
   // 1. `std/...`: the standard library
   if (pkg_name == "std") {
     if (cfg.std_root.empty()) {
@@ -225,7 +292,7 @@ resolve_import_directory(std::string_view import_path, const ModuleSearchConfig&
     }
     if (below_root.empty())
       return std::unexpected(std::string("'std' is not a module itself: name one, e.g. 'std/io'"));
-    const auto dir = cfg.std_root / below_root;
+    auto dir = cfg.std_root / below_root;
     if (has_tul_files(dir))
       return dir;
     return std::unexpected(
@@ -234,12 +301,22 @@ resolve_import_directory(std::string_view import_path, const ModuleSearchConfig&
 
   // 2. `@self` and `@self/...`: this package, never an external one
   if (pkg_name == ast::kSelfPackage) {
-    for (const auto& root : local_roots(cfg)) {
-      const auto dir = below_root.empty() ? root : root / below_root;
-      if (has_tul_files(dir))
-        return dir;
+    const auto dir = find_local(below_root, cfg);
+    if (!dir) {
+      const auto beside = cfg.project_root / below_root;
+      if (!below_root.empty() && has_tul_files(beside))
+        return std::unexpected(support::format(
+            "local module '{}' not found in project: '{}' is outside of the package root '{}'; "
+            "move it there, or name the directory that holds it in '[paths] roots' of tulia.toml",
+            import_path, beside.lexically_relative(cfg.project_root).generic_string(),
+            self_root(cfg).lexically_relative(cfg.project_root).generic_string()));
+      return std::unexpected(
+          support::format("local module '{}' not found in project", import_path));
     }
-    return std::unexpected(support::format("local module '{}' not found in project", import_path));
+    if (const auto name = name_by_import(*dir, cfg); name && *name != import_path)
+      return std::unexpected(support::format("'{}' is another name for the module '{}'; write '{}'",
+                                             import_path, *name, *name));
+    return *dir;
   }
 
   // 3. Packages in `tulia.lock`
@@ -262,11 +339,11 @@ resolve_import_directory(std::string_view import_path, const ModuleSearchConfig&
 
   // A module of this package without its `@self/` is not found, but the message can say so. It is
   // not loaded, as it would then exist twice, under two names.
-  for (const auto& root : local_roots(cfg)) {
-    if (has_tul_files(root / import_path))
-      return std::unexpected(support::format("no package '{}' for '{}'; for the module of this "
-                                             "project, write 'import \"@self/{}\";'",
-                                             pkg_name, import_path, import_path));
+  if (const auto dir = find_local(import_path, cfg)) {
+    const auto name = name_by_import(*dir, cfg);
+    return std::unexpected(support::format(
+        "no package '{}' for '{}'; for the module of this project, write 'import \"{}\";'",
+        pkg_name, import_path, name ? *name : support::format("@self/{}", import_path)));
   }
   return std::unexpected(support::format("unresolved module import '{}'", import_path));
 }

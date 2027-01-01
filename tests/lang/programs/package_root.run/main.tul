@@ -1,0 +1,20 @@
+//@ kind: program
+// A program beside the package, whose root it imports.
+import "std/collections";
+import "@self" as app;
+import "@self/prices";
+
+fun total(orders: []app.Order) -> i64 {
+    var sum = 0;
+    for order <- orders { sum += order.cost(); }
+    return sum;
+}
+
+fun main() {
+    var orders = collections.Vec![app.Order]();
+    orders.push(app.Order("tea", 3));
+    orders.push(app.Order.{ name: "cake", count: app.LIMIT });
+    const tea = prices.of("tea");
+    println(f"{total(orders[..])} {tea} {app.describe(orders[1].&)}");
+    println(f"{app.Size.Large} {app.largest(4, 9)}");
+}

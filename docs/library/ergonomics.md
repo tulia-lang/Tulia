@@ -179,7 +179,7 @@ fun main() {
 The first part of an import path decides where the module is looked up, and nowhere else is tried:
 
 1. **`"std/..."`** — the standard library, resolved from `--std-path`, `TULIA_STD_PATH`, or the `std` that belongs to `tulia`: `lib/tulia/std` beside the `bin` of an installed one.
-2. **`"@self/..."`** — the package of the importing file. For a project, that is the directory of `[package] entry` in `tulia.toml`, then each of `[paths] roots`, then the directory of `tulia.toml`. Inside a third-party package, it is that package.
+2. **`"@self/..."`** — the package of the importing file. For a project, that is the directory of `[package] entry` in `tulia.toml` (without it `src`, else the directory of `tulia.toml`), then each of `[paths] roots`. Inside a third-party package, it is that package.
 3. **Everything else** — a third-party package, matched by its name (`acme_crypto`, or `@acme/my-http` with a scope) in `tulia.lock` (TOML) after verifying presence in `tulia.toml` `[dependencies]`:
 
 ```toml

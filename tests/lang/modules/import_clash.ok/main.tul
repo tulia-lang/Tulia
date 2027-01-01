@@ -1,0 +1,9 @@
+//@ rule: module.import_clash
+import "@self/util" as util;
+import "@self/more" as others;
+
+struct Util {
+    pub fun f() -> i64 { return 2; }
+}
+
+fun main() { println(Util.f() + util.f() + others.g() + more()); }

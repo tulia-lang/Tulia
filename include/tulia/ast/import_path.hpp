@@ -19,7 +19,8 @@ struct ImportPathProblem {
   std::string hint;    ///< How to repair it.
 };
 
-/// @brief Tells whether a character may stand in an import path.
+/// @brief Tells whether a character may stand in the full name of a declaration, which is an import
+///        path, a `.`, and a name, as in `std/collections.Vec`.
 ///
 /// Those that may not also separate the parts of a printed type, so that the longest run of others
 /// in `*mut std/collections.Vec![i64]` is the whole name of a declaration.

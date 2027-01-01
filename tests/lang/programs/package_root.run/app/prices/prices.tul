@@ -1,0 +1,1 @@
+pub fun of(name: str) -> i64 { return if name == "tea" { yield 2; } else { yield 4; }; }

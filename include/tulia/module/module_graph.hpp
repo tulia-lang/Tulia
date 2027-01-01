@@ -75,7 +75,7 @@ struct ModuleSearchConfig {
 ///        `@acme/my-http`) to its module directory on disk by explicit namespace:
 ///        `std/...` -> `<std_root>`, `@self` / `@self/...` -> current package root,
 ///        everything else -> packages of `tulia.lock`. `[paths] roots` hold more modules of
-///        `@self`.
+///        `@self`, and no other directory does. A second name for a module is an error.
 /// @param import_path Slash-separated import path.
 /// @param cfg Search roots, manifest, and lockfile configuration.
 /// @return Existing module directory path on success, or a diagnostic error string.
@@ -109,9 +109,9 @@ check_manifest_versions(const ModuleSearchConfig& cfg, const TuliaVersion& compi
 
 /// @brief Returns the name under which other modules import a directory.
 /// @param dir Existing directory.
-/// @param cfg Search roots and manifest.
-/// @return Such as `std/io` or `@self/math`; `@self` for the directory that it stands for. Another
-///         root, or a directory outside all roots, is `@self/` and its own name.
+/// @param cfg Search roots, manifest, and lockfile.
+/// @return Such as `std/io`, `@self/math` or `acme/hash`; `@self` for the directory that it stands
+///         for. A directory that no import reaches is `@self/` and its path in the project.
 [[nodiscard]] std::string module_name_of(const std::filesystem::path& dir,
                                          const ModuleSearchConfig& cfg);
 

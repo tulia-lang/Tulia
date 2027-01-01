@@ -105,12 +105,16 @@ ast::ImportDecl Parser::parse_import(ast::BumpArena& arena) {
       }
     }
     path_span = merge_span(first_tok.span.start, previous().span);
+    const std::string as = check(lexer::TokenKind::KwAs) && check(lexer::TokenKind::Identifier, 1)
+                               ? support::format(" as {}", peek(1).lexeme)
+                               : std::string{};
     const std::string hint =
-        is_std ? support::format("imports use quoted strings with '/': write 'import \"{}\";'",
-                                 suggested)
-               : support::format("imports use quoted strings with '/': write 'import \"@self/{}\";'"
-                                 " for a local module or 'import \"{}\";' for a package",
-                                 suggested, suggested);
+        is_std
+            ? support::format("imports use quoted strings with '/': write 'import \"{}\"{};'",
+                              suggested, as)
+            : support::format("imports use quoted strings with '/': write 'import \"@self/{}\"{};'"
+                              " for a local module or 'import \"{}\"{};' for a package",
+                              suggested, as, suggested, as);
     diag_.report(Code::P0001, "imports use quoted string paths", path_span, hint);
   } else if (check(lexer::TokenKind::LParen)) {
     diag_.report(Code::P0001, "grouped import blocks are not supported", peek().span,

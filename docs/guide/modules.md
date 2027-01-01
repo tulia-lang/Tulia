@@ -74,6 +74,7 @@ fun main() {
 - An import counts for its own file only, so each file shows at its top what it uses.
 - The standard library is imported with `"std/..."`, as in `import "std/env";`, and modules in the current project use `"@self/..."`. `Option`, `Result` and `Ordering` need no import.
 - If the last segment of an import path is not a valid Tulia identifier (for example `import "@self" as app;` or `import "@acme/my-http" as http;`), write an explicit `as` alias.
+- `"@self"` is the directory that holds the whole package, usually `src`. Its own files need no import for each other; another program or a test in a deeper directory uses `import "@self" as app;`.
 
 > [!NOTE]
 > Two modules cannot import each other, neither directly nor through a third one ([`M0002`](../errors/M0002.md)). If both need the same thing, put it into a module of its own that both import.

@@ -60,7 +60,7 @@ TEST_CASE("Multi-module imports via tulia.toml/tulia.lock and AOT tulia build wo
   const fs::path entry_tul = tmp / "main.tul";
   {
     std::ofstream f(entry_tul);
-    f << "import \"@self/app/math\" as m;\n"
+    f << "import \"@self/math\" as m;\n"
       << "import \"extpkg\";\n"
       << "fun main() -> i64 {\n"
       << "    const v = m.Vec2(12, 30);\n"

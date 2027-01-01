@@ -11,7 +11,7 @@
 extern "C" {
 #endif
 
-/// @brief Socket address exchanged across the C ABI (`@[layout(C)]` in `std.net`).
+/// @brief Socket address exchanged across the C ABI (`@[layout(C)]` in `std/net`).
 typedef struct TuliaSockAddr {
   uint8_t family;    ///< `4` for IPv4, `6` for IPv6.
   uint8_t reserved;  ///< Padding, always `0`.

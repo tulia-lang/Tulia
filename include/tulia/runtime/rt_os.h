@@ -320,7 +320,7 @@ uint64_t tulia_rt_hash_bytes(uint64_t start, const char* ptr, int64_t len)
 /// @return Negative, zero, or positive as @p a is less than, equal to, or greater than @p b.
 int32_t tulia_rt_str_cmp(const char* a, int64_t a_len, const char* b, int64_t b_len);
 
-/// @brief Records process CLI arguments for `std.env.args()`.
+/// @brief Records process CLI arguments for `std/env`.
 /// @param argc Argument count.
 /// @param argv Null-terminated argument string array.
 void tulia_rt_set_args(int32_t argc, const char* const* argv);

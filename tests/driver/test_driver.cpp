@@ -332,7 +332,7 @@ TEST_CASE("Warnings concern only the code that the author wrote", "[driver][modu
   write(".tulia/vendor/extpkg/src/ext.tul",
         "pub fun bonus() -> i64 { const unused = 1; return 100; }\n");
   write("app/util/util.tul", "pub fun two() -> i64 { const unused = 2; return 2; }\n");
-  write("main.tul", "import \"@self/app/util\";\nimport \"extpkg\";\n"
+  write("main.tul", "import \"@self/util\";\nimport \"extpkg\";\n"
                     "fun main() -> i64 { return util.two() + extpkg.bonus(); }\n");
 
   const auto check = [&tmp](bool deny) {

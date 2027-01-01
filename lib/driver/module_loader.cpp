@@ -219,7 +219,9 @@ private:
           queue_, [&](const Import& i) { return i.from == from && i.to == to; });
       diag_.report(diag::Code::M0002, message,
                    import != queue_.end() ? import->span : source::SourceSpan{},
-                   "move what both need to a third module");
+                   from == to ? "the files of one directory are one module, and use each other's "
+                                "declarations without an import"
+                              : "move what both need to a third module");
       return;
     }
     for (const std::string& name : *order) {

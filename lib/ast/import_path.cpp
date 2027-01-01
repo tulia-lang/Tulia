@@ -13,6 +13,7 @@ namespace {
 
 /// Characters that no path may hold: some mark instances, members, and symbols inside the compiler,
 /// and the others cannot be part of a file name on every system.
+/// A `.` is not allowed either, but has messages of its own.
 constexpr std::string_view kForbidden = "!\"#$%&'()*,:;<=>?[\\]^`{|}";
 
 constexpr std::string_view kExample = "write a quoted module path, e.g. 'import \"std/io\";'";
@@ -107,7 +108,24 @@ std::optional<ImportPathProblem> find_import_path_problem(std::string_view path)
           .hint = "start from the root of the package, as in 'import \"@self/...\";'"};
     rest.remove_prefix(std::min(rest.size(), segment.size() + 1));
   }
-  return find_reserved_prefix(path);
+  if (auto problem = find_reserved_prefix(path))
+    return problem;
+  // In a full name such as `@self/shapes.area`, the first `.` ends the module.
+  if (path.contains('.'))
+    return ImportPathProblem{
+        .message = "import path cannot contain '.'",
+        .hint = "separate the parts of the path with '/'; a directory with a '.' in its name "
+                "cannot be a module"};
+  if (path.starts_with('@') && package_of_import(path) != kSelfPackage) {
+    if (path.starts_with("@/"))
+      return ImportPathProblem{.message = "import path has no scope after '@'",
+                               .hint = "write 'import \"@scope/package\" as name;'"};
+    if (!path.contains('/'))
+      return ImportPathProblem{
+          .message = support::format("'{}' is the scope of packages, not a package", path),
+          .hint = support::format("name the package too: 'import \"{}/package\";'", path)};
+  }
+  return std::nullopt;
 }
 
 std::string_view last_import_segment(std::string_view path) noexcept {

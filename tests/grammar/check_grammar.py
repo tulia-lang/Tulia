@@ -30,6 +30,7 @@ from pathlib import Path
 # non-CFG parser checks (recursion depth limit or numeric range checks in format specs).
 CONTEXT_DEPENDENT_P_REJECTS: set[str] = {
     "tests/lang/syntax/nesting.reject.tul",  # P0019: 1000+ nested `~` operators
+    "tests/lang/modules/import_name.reject.tul",  # P0001: the path is a string, but gives no name
 }
 
 # Lexer-error tests that require Unicode NFC/UTF-8/character-escape checks beyond CFG lexing.
