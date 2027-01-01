@@ -1,0 +1,44 @@
+//@ rule: move.use_after
+//@ rule: flow.finally
+// Every way out of a loop runs its `finally`, and what that moves is gone afterwards.
+fun by_break() {
+    var a = String("a");
+    var b = String("b");
+    :outer for { for { break :outer; } finally { b = move a; } }
+    println(a[..]); //~ S0012
+    println(b[..]);
+}
+fun by_continue() {
+    var a = String("a");
+    var b = String("b");
+    :outer for _ <- 0..1 { for { continue :outer; } finally { b = move a; } } //~ S0012
+    println(a[..]); //~ S0012
+    println(b[..]);
+}
+fun by_yield() {
+    var a = String("a");
+    var b = String("b");
+    const n = :out { for { yield :out 1; } finally { b = move a; } };
+    println(f"{n} {a}"); //~ S0012
+    println(b[..]);
+}
+fun through_two() {
+    var a = String("a");
+    var b = String("b");
+    :outer for {
+        for { for { break :outer; } finally { b = move a; } } finally { println(a[..]); } //~ S0012
+    }
+    println(b[..]);
+}
+fun by_return() {
+    var a = String("a");
+    var b = String("b");
+    for { for { return; } finally { b = move a; } } finally { println(a[..]); } //~ S0012
+}
+fun main() {
+    by_break();
+    by_continue();
+    by_yield();
+    through_two();
+    by_return();
+}

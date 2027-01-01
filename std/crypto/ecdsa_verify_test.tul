@@ -1,0 +1,219 @@
+/// @file std/crypto/ecdsa_verify_test.tul
+/// @brief ECDSA verification: vectors of RFC 6979, numbers out of range, strict DER, points that
+///        are not on the curve, and point addition.
+///
+/// Signatures of Wycheproof and of the program openssl are checked by tests/crypto.
+
+import "std/collections";
+
+const P256_X = "60fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb6";
+const P256_Y = "7903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299";
+const P256_R = "efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716";
+const P256_S = "f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8";
+const P256_ORDER = "ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551";
+
+const P384_X = "ec3a4e415b4e19a4568618029f427fa5da9a8bc4ae92e02e06aae5286b300c64def8f0ea9055866064a254515480bc13";
+const P384_Y = "8015d9b72d7d57244ea8ef9ac0c621896708a59367f9dfb9f54ca84b3f1c9db1288b231c3ae0d4fe7344fd2533264720";
+const P384_R = "94edbb92a5ecb8aad4736e56c691916b3f88140666ce9fa73d64c4ea95ad133c81a648152e44acf96e36dd1e80fabe46";
+const P384_S = "99ef4aeb15f178cea1fe40db2603138f130e740a19624526203b6351d0a3a94fa329c145786e679e7b82c71a38628ac8";
+const P384_ORDER = "ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973";
+
+/// Makes `SEQUENCE { INTEGER r, INTEGER s }` of the bytes given in hexadecimal, as they are.
+fun der_signature(r: str, s: str) -> collections.Vec![u8] {
+    return signature_test_bytes(String.concat(
+        f"30{r.len() / 2 + s.len() / 2 + 4:02x}"[..],
+        f"02{r.len() / 2:02x}"[..], r,
+        f"02{s.len() / 2:02x}"[..], s
+    )[..]);
+}
+
+fun p256_test_key() -> collections.Vec![u8] {
+    return signature_test_bytes(String.concat("04", P256_X, P256_Y)[..]);
+}
+
+/// Verifies `signature` on "sample" with the P-256 key of RFC 6979.
+fun verify_p256_sample(signature: []u8) -> Result![(), CryptoError] {
+    const key = p256_test_key();
+    return ecdsa_p256_verify(key[..], SignatureHash.Sha256, "sample" as []u8, signature);
+}
+
+@[test]
+fun ecdsa_accepts_the_vectors_of_rfc6979() {
+    // A.2.5 and A.2.6, message "sample"
+    const p256 = der_signature(String.concat("00", P256_R)[..], String.concat("00", P256_S)[..]);
+    check(verify_p256_sample(p256[..]).is_ok());
+
+    const key = signature_test_bytes(String.concat("04", P384_X, P384_Y)[..]);
+    const p384 = der_signature(String.concat("00", P384_R)[..], String.concat("00", P384_S)[..]);
+    const hash = SignatureHash.Sha384;
+    check(ecdsa_p384_verify(key[..], hash, "sample" as []u8, p384[..]).is_ok());
+
+    const failed = CryptoError.AuthenticationFailed;
+    check(fails_with(ecdsa_p384_verify(key[..], hash, "simple" as []u8, p384[..]), failed));
+    check(fails_with(
+        ecdsa_p384_verify(key[..], SignatureHash.Sha512, "sample" as []u8, p384[..]),
+        failed
+    ));
+    // The key of one curve is not a key of the other
+    check(fails_with(
+        ecdsa_p256_verify(key[..], hash, "sample" as []u8, p384[..]),
+        CryptoError.InvalidLength
+    ));
+}
+
+@[test]
+fun ecdsa_rejects_numbers_out_of_range() {
+    const encoding = CryptoError.InvalidEncoding;
+    const r256 = String.concat("00", P256_R);
+    const s256 = String.concat("00", P256_S);
+    const n256 = String.concat("00", P256_ORDER);
+    // CVE-2022-21449: with r = s = 0, a verifier without this check accepts every message.
+    const zero = der_signature("00", "00");
+    check(fails_with(verify_p256_sample(zero[..]), encoding));
+    const values = ["00", n256[..], "00ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ff"];
+    for value <- values {
+        const as_r = der_signature(value, s256[..]);
+        check(fails_with(verify_p256_sample(as_r[..]), encoding), msg: value);
+        const as_s = der_signature(r256[..], value);
+        check(fails_with(verify_p256_sample(as_s[..]), encoding), msg: value);
+    }
+    // 1 and the order less 1 are in range
+    const last = "00ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632550";
+    const edge = der_signature("01", last);
+    check(fails_with(verify_p256_sample(edge[..]), CryptoError.AuthenticationFailed));
+
+    const key = signature_test_bytes(String.concat("04", P384_X, P384_Y)[..]);
+    const n384 = String.concat("00", P384_ORDER);
+    const pairs = [("00", "01"), ("01", "00"), (n384[..], "01"), ("01", n384[..])];
+    for pair <- pairs {
+        const signature = der_signature(pair.0, pair.1);
+        check(fails_with(
+            ecdsa_p384_verify(key[..], SignatureHash.Sha384, "sample" as []u8, signature[..]),
+            encoding
+        ));
+    }
+}
+
+@[test]
+fun ecdsa_accepts_only_strict_der() {
+    const r = String.concat("0221", "00", P256_R);
+    const s = String.concat("0221", "00", P256_S);
+    const good = signature_test_bytes(String.concat("3046", r[..], s[..])[..]);
+    check(verify_p256_sample(good[..]).is_ok());
+
+    const long_r = String.concat("028121", "00", P256_R);
+    const zero_r = String.concat("0222", "0000", P256_R);
+    const negative_r = String.concat("0220", P256_R);
+    const other_tag = String.concat("0321", "00", P256_R);
+    const bad = [
+        ("a length in two bytes", String.concat("308146", r[..], s[..])),
+        ("an integer length in two bytes", String.concat("3047", long_r[..], s[..])),
+        ("a needless zero", String.concat("3047", zero_r[..], s[..])),
+        ("a negative number", String.concat("3045", negative_r[..], s[..])),
+        ("not an integer", String.concat("3046", other_tag[..], s[..])),
+        ("not a sequence", String.concat("3146", r[..], s[..])),
+        ("an indefinite length", String.concat("3080", r[..], s[..], "0000")),
+        ("a byte behind the sequence", String.concat("3046", r[..], s[..], "00")),
+        ("a third element", String.concat("3049", r[..], s[..], "020101")),
+        ("one integer", String.concat("3023", r[..])),
+        ("an empty integer", String.concat("3025", "0200", s[..])),
+        ("an empty sequence", String.concat("3000")),
+    ];
+    for row <- bad {
+        const signature = signature_test_bytes(row.1[..]);
+        check(
+            fails_with(verify_p256_sample(signature[..]), CryptoError.InvalidEncoding),
+            msg: row.0
+        );
+    }
+    // Every shorter piece of a valid signature
+    for len <- 0..good.len() {
+        check(verify_p256_sample(good[0..len]).is_err());
+    }
+}
+
+/// Verifies the signature of RFC 6979 on "sample" with another P-256 key.
+fun verify_p256_with(key: []u8) -> Result![(), CryptoError] {
+    const signature = der_signature(String.concat("00", P256_R)[..], String.concat("00", P256_S)[..]);
+    return ecdsa_p256_verify(key, SignatureHash.Sha256, "sample" as []u8, signature[..]);
+}
+
+@[test]
+fun ecdsa_rejects_keys_that_are_no_point() {
+    const encoding = CryptoError.InvalidEncoding;
+    var key = p256_test_key();
+    check(verify_p256_with(key[..]).is_ok());
+    key[64] ^= 1;
+    check(fails_with(verify_p256_with(key[..]), encoding), msg: "not on the curve");
+    key[64] ^= 1;
+    for first <- [0x00 as u8, 0x02, 0x03, 0x06, 0x07] {
+        key[0] = first;
+        check(fails_with(verify_p256_with(key[..]), encoding), msg: "another form");
+    }
+    // The compressed form, the point at infinity, and nothing
+    key[0] = 0x03;
+    check(fails_with(verify_p256_with(key[0..33]), CryptoError.InvalidLength));
+    const infinity: [1]u8 = [0];
+    check(fails_with(verify_p256_with(infinity[..]), CryptoError.InvalidLength));
+    check(fails_with(verify_p256_with(key[0..0]), CryptoError.InvalidLength));
+    var origin: [65]u8 = [0; 65];
+    origin[0] = 0x04;
+    check(fails_with(verify_p256_with(origin[..]), encoding));
+
+    // x = 5 is on the curve, and x = p + 5 is the same number in a form that is not allowed.
+    const y = "459243b9aa581806fe913bce99817ade11ca503c64d9a3c533415c083248fbcc";
+    const five = "0000000000000000000000000000000000000000000000000000000000000005";
+    const five_and_p = "ffffffff00000001000000000000000000000001000000000000000000000004";
+    const reduced = signature_test_bytes(String.concat("04", five, y)[..]);
+    check(fails_with(verify_p256_with(reduced[..]), CryptoError.AuthenticationFailed));
+    const unreduced = signature_test_bytes(String.concat("04", five_and_p, y)[..]);
+    check(fails_with(verify_p256_with(unreduced[..]), encoding));
+}
+
+/// Tells whether two valid points are the same, whatever their z.
+fun same_point(curve: *EcCurve, p: EcPoint, q: EcPoint) -> bool {
+    const f = curve.field.&;
+    // (0, 0, 0) is no point, and would be equal to every other one
+    const none: [6]u64 = [0; 6];
+    assert(p.y.words != none or p.z.words != none);
+    assert(q.y.words != none or q.z.words != none);
+    return f.mul(p.x, q.z).words == f.mul(q.x, p.z).words
+        and f.mul(p.y, q.z).words == f.mul(q.y, p.z).words
+        and words_is_zero_vartime(p.z.words[..]) == words_is_zero_vartime(q.z.words[..]);
+}
+
+@[test]
+fun point_addition_has_no_special_cases() {
+    const curves = [ec_p256(), ec_p384()];
+    for curve <- curves {
+        const c = curve.&;
+        const g = c.base;
+        const zero = c.infinity();
+        const minus = EcPoint.{ x: g.x, y: c.field.sub(zero.x, g.y), z: g.z };
+        check(same_point(c, c.add(g, zero), g));
+        check(same_point(c, c.add(zero, g), g));
+        check(same_point(c, c.add(zero, zero), zero));
+        check(same_point(c, c.add(g, minus), zero));
+
+        // 2g + 2g = g + 3g, which adds equal and different points
+        const two = c.add(g, g);
+        const three = c.add(two, g);
+        check(same_point(c, c.add(two, two), c.add(g, three)));
+        check(not same_point(c, two, three));
+        check(same_point(c, c.double_vartime(g), two));
+        check(same_point(c, c.double_vartime(three), c.add(three, three)));
+        check(same_point(c, c.double_vartime(zero), zero));
+
+        // n * g is infinity, (n - 1) * g is -g, and both products of a sum can cancel out
+        const none = EcNumber.{ words: [0; 6] };
+        var last = c.order.n;
+        last.words[0] -= 1;
+        var seven = none;
+        seven.words[0] = 7;
+        check(same_point(c, c.double_mul_vartime(c.order.n, none, g), zero));
+        check(same_point(c, c.double_mul_vartime(last, none, g), minus));
+        check(same_point(c, c.double_mul_vartime(none, last, g), minus));
+        check(same_point(c, c.double_mul_vartime(seven, seven, minus), zero));
+        check(same_point(c, c.double_mul_vartime(none, none, g), zero));
+    }
+}

@@ -15,7 +15,7 @@ Helpful in a report:
 - A program without `@[unsafe]` that reads or writes memory it does not own, or has a data race
 - A program that behaves differently from what its source says, such as a check that the compiler leaves out
 - Input that makes the standard library read or write outside its memory, or run without end
-- A mistake in `std.crypto`
+- A mistake in `std/crypto`
 - Source text that makes `tulia` run code or change files other than its own output
 
 A compiler that stops with an error or crashes on odd source text is an ordinary bug: please open an issue.

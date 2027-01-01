@@ -8,7 +8,7 @@ The compiler, language, and standard library share a single version number. Befo
 
 ### New
 
-- Nothing yet.
+- **Public signatures in `std/crypto`**: `rsa_pkcs1_verify` and `rsa_pss_verify` (2048 to 8192 bits), `ecdsa_p256_verify` and `ecdsa_p384_verify`, each with SHA-256, SHA-384, or SHA-512. They only verify; there is no RSA or ECDSA signing.
 
 ### Changed
 
@@ -19,7 +19,7 @@ The compiler, language, and standard library share a single version number. Befo
 
 - Nothing yet.
 
-## 0.1.0
+## 0.1.0 (2026-12-30)
 
 First versioned release of Tulia.
 
@@ -29,9 +29,9 @@ First versioned release of Tulia.
 - **Concurrency runtime**: lightweight coroutines (`cor` / `wait`), channels, `select ... after`, locks, timers, child processes, deadlock detection, and a simulated scheduler for deterministic testing.
 - **Standard library (`std`)**: core types (`Option`, `Result`, `Ordering`, `FmtBuf`), collections, text and UTF-8 handling, paths, filesystem, processes, time, JSON, cryptography, and TCP/UDP networking (`std.net`).
 - **Compiler and CLI (`tulia`)**: `run`, `build`, `check`, `test`, `explain`, `cache`, `help`, incremental module caching with ThinLTO for optimized builds, `--asan` and `--race` sanitizers, cross-compilation via `--target`, and `tulia.toml` profiles (`dev`, `release`, custom).
-- **Live REPL (`tulia repl`)**: persistent session process keeping variables across lines, clean trap recovery, live function and type replacement, `@forget`, background tasks with Ctrl-C cancellation, `@tasks`, and `@cancel`.
+- **Live REPL (`tulia repl`)**: persistent session process keeping variables across lines, clean trap recovery, live function and type replacement, `@forget`, background tasks with Ctrl-C cancellation, `@tasks`, and `@cancel`. In a terminal it fills the screen, with panes for output, input, and tasks, editing over several lines, undo, a history file with `Ctrl-R` search, `@save`, and mouse support; `--plain` keeps the line mode, and `--no-history` leaves the history file alone.
 - **Versions and manifests**: `tulia = "0.1"` (or `"0.1.2"`) under `[package]` in `tulia.toml` to declare the release a project or dependency was written for; `--version` and `--version --verbose` (`-vV`) printing version, git commit, commit date, dirty state, and host triple.
-- **Release archives**: Linux x86-64 and ARM64 archive workflow (`.github/workflows/release.yml`) and packaging script (`scripts/package_release.sh`) producing relocatable archives with bundled `libLLVM`, licence texts, and SHA-256 checksums.
+- **Release archives**: Linux x86-64 and ARM64 archive workflow (`.github/workflows/release.yml`) and packaging script (`scripts/package_release.sh`) producing archives that can be unpacked anywhere, with `libLLVM` and all libraries it needs, licence texts, and SHA-256 checksums.
 - **Documentation and contributor guides**: guide chapters, language reference, error reference (`tulia explain`), compiler architecture notes, `README.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, and `docs/compiler/releasing.md`.
 
 ### Changed

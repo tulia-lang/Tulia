@@ -213,7 +213,7 @@ deps = []
 | `std/process` | `run`, `start`, `Child`, `Stream`, `Status`, `Output`, `ProcessError` for other programs; `stop_requests`, `StopRequest`, `exit`, `set_exit_wait`, `ExitDetail`, `id`, `cpu_time` for this one |
 | `std/json` | Region-backed `JsonValue` DOM (`parse`, `parse_reader`, `encode`, `encode_pretty`, `encode_writer`) + streaming `JsonReader![R]` / `JsonWriter![W]` |
 | `std/net` (not yet available) | `SocketAddr`, `TcpListener`, `TcpStream`, `UdpSocket` (non-blocking `epoll`-integrated) |
-| `std/crypto` | SHA-256, SHA-384, SHA-512, HMAC, HKDF, AES-128-GCM, ChaCha20-Poly1305, X25519 and Ed25519, written in Tulia |
+| `std/crypto` | SHA-256, SHA-384, SHA-512, HMAC, HKDF, AES-128-GCM, ChaCha20-Poly1305, X25519, Ed25519, and the verification of RSA and ECDSA (P-256, P-384) signatures, written in Tulia |
 | `std/tls` (not yet available) | Pure Tulia TLS 1.3 record layer + handshake + ALPN (`h2`/`h3`) + pinned/self-signed certs |
 | `std/quic` (not yet available) | Pure Tulia QUIC v1 transport over UDP (`QuicConn`, `QuicStream`, flow control, ACK/loss recovery) |
 | `std/http` (not yet available) | Unified HTTP/2 (`h2` + `h2c`, HPACK) & HTTP/3 (`h3`, QPACK) `Client`, `Server`, `Request`, `Response`, `Headers`, `Status`, `Body` |

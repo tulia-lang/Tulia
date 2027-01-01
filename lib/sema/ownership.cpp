@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <set>
 #include <string>
 #include <string_view>
@@ -83,14 +84,24 @@ struct Flow {
   bool operator==(const Flow&) const = default;
 };
 
+/// @brief Stands for the function itself as the target of a `return` or `?`.
+constexpr std::size_t kLeavesFunction = std::numeric_limits<std::size_t>::max();
+
+/// @brief Paths on their way out of a loop that still have to run its `finally`.
+struct Leaving {
+  std::size_t target = kLeavesFunction; ///< Index of the frame they go to.
+  bool is_continue = false;             ///< They go on with the next round of the target.
+  Flow flow;                            ///< Their joined states in front of the `finally`.
+};
+
 /// @brief Enclosing construct that `yield`, `break`, or `continue` may target.
 struct Frame {
   std::string label;
   bool is_loop = false;
   bool has_finally = false;
-  Flow exits;     ///< Joined states of `yield`/`break` paths.
-  Flow continues; ///< Joined states of `continue` paths.
-  Flow aborts;    ///< Joined states of paths leaving through `finally`.
+  Flow exits;                   ///< Joined states of `yield`/`break` paths.
+  Flow continues;               ///< Joined states of `continue` paths.
+  std::vector<Leaving> leaving; ///< Paths to constructs further out, one entry for each way.
 };
 
 /// @brief Checks and annotates the functions of one module.
@@ -130,9 +141,14 @@ private:
   /// @return Index into `frames_`, or `frames_.size()` when there is none.
   [[nodiscard]] std::size_t find_frame(std::string_view label, bool must_be_loop) const;
 
-  /// @brief Records that the current path runs the `finally` blocks of all loops nested inside
-  ///        frame @p target (exclusive).
-  void leave_loops_above(std::size_t target);
+  /// @brief Sends paths on their way out to the next `finally`, or to their target behind the last.
+  ///
+  /// A `finally` can move variables or give them new values, so the target sees a path only after
+  /// each loop on the way was closed and its block visited.
+  /// @param target Index of the frame they go to, or `kLeavesFunction`.
+  /// @param is_continue `true` when they go on with the next round of the target.
+  /// @param state State of the paths.
+  void leave(std::size_t target, bool is_continue, const Flow& state);
 
   /// @brief Ends the current path with a jump out of @p label's construct.
   void jump(std::string_view label, bool must_be_loop, bool is_continue);
@@ -367,24 +383,37 @@ std::size_t OwnershipPass::find_frame(std::string_view label, bool must_be_loop)
   return frames_.size();
 }
 
-void OwnershipPass::leave_loops_above(std::size_t target) {
-  for (std::size_t i = target; i < frames_.size(); ++i) {
-    if (frames_[i].has_finally)
-      frames_[i].aborts.merge(flow_);
+void OwnershipPass::leave(std::size_t target, bool is_continue, const Flow& state) {
+  if (!state.reachable)
+    return;
+  const std::size_t outermost = target == kLeavesFunction ? 0 : target + 1;
+  for (std::size_t i = frames_.size(); i > outermost; --i) {
+    Frame& frame = frames_[i - 1];
+    if (!frame.has_finally)
+      continue;
+    const auto same_way = std::ranges::find_if(frame.leaving, [&](const Leaving& l) {
+      return l.target == target && l.is_continue == is_continue;
+    });
+    if (same_way != frame.leaving.end())
+      same_way->flow.merge(state);
+    else
+      frame.leaving.push_back({.target = target, .is_continue = is_continue, .flow = state});
+    return;
   }
+  if (target != kLeavesFunction)
+    (is_continue ? frames_[target].continues : frames_[target].exits).merge(state);
 }
 
 void OwnershipPass::jump(std::string_view label, bool must_be_loop, bool is_continue) {
   const std::size_t target = find_frame(label, must_be_loop);
-  if (target < frames_.size()) {
-    leave_loops_above(target + 1);
-    (is_continue ? frames_[target].continues : frames_[target].exits).merge(flow_);
-  }
+  if (target < frames_.size())
+    leave(target, is_continue, flow_);
   flow_.reachable = false;
 }
 
 void OwnershipPass::push_frame(std::string_view label) {
-  frames_.push_back(Frame{.label = std::string(label), .exits = {}, .continues = {}, .aborts = {}});
+  frames_.push_back(
+      Frame{.label = std::string(label), .exits = {}, .continues = {}, .leaving = {}});
 }
 
 void OwnershipPass::pop_frame() {
@@ -435,7 +464,7 @@ void OwnershipPass::visit_stmt_kind(HirChanSend& s) {
 
 void OwnershipPass::visit_stmt_kind(HirReturn& s) {
   visit(s.value, Use::Exit);
-  leave_loops_above(0);
+  leave(kLeavesFunction, false, flow_);
   flow_.reachable = false;
 }
 
@@ -466,7 +495,7 @@ void OwnershipPass::visit_stmt_kind(HirFor& f) {
                           .has_finally = f.finally_block != nullptr,
                           .exits = {},
                           .continues = {},
-                          .aborts = {}});
+                          .leaving = {}});
   const Flow entry = flow_;
   const std::size_t declared_mark = declared_.size();
   Flow back_edge;
@@ -514,20 +543,25 @@ void OwnershipPass::visit_stmt_kind(HirFor& f) {
   flow_.merge(frame.exits);
   retire_item(flow_);
   if (f.finally_block != nullptr) {
-    // Paths that leave the function or an outer loop also run the block, but must not affect the
-    // code after this loop. Walk it once when the abort paths add no new moved state.
+    // Each way out runs the block with a state of its own, and only the paths that stay affect the
+    // code after this loop. Ways with the same state need one visit together.
     const Flow after = flow_;
-    Flow combined = after;
-    combined.merge(frame.aborts);
-    retire_item(combined);
-    if (combined == after) {
+    std::vector<std::pair<Flow, Flow>> visited; // States in front of the block and behind it
+    const auto run_finally = [&](const Flow& before) -> Flow {
+      const auto known = std::ranges::find(visited, before, &std::pair<Flow, Flow>::first);
+      if (known != visited.end())
+        return known->second;
+      flow_ = before;
       visit_block(f.finally_block.get());
-    } else {
-      flow_ = std::move(combined);
-      visit_block(f.finally_block.get());
-      flow_ = after;
-      visit_block(f.finally_block.get());
+      visited.emplace_back(before, flow_);
+      return flow_;
+    };
+    for (const Leaving& way : frame.leaving) {
+      Flow state = way.flow;
+      retire_item(state);
+      leave(way.target, way.is_continue, run_finally(state));
     }
+    flow_ = run_finally(after);
   }
 }
 
@@ -729,7 +763,7 @@ void OwnershipPass::visit_kind(std::unique_ptr<HirExpr>&, HirAddrOf& e, Use) {
 
 void OwnershipPass::visit_kind(std::unique_ptr<HirExpr>&, HirTry& e, Use) {
   visit(e.target, Use::Consume);
-  leave_loops_above(0);
+  leave(kLeavesFunction, false, flow_);
 }
 
 void OwnershipPass::visit_kind(std::unique_ptr<HirExpr>&, HirStructLit& e, Use use) {

@@ -174,7 +174,7 @@ fun main() {
 
 `std/crypto` and `std/net` exist:
 
-- `std/crypto`: hashes (`Sha256`, `Sha384`, `Sha512`), HMAC with each of them, HKDF with SHA-256 and SHA-384, `Aes128Gcm`, `ChaCha20Poly1305`, `x25519`, `ed25519_sign`, `ed25519_verify` and `random_bytes`. Secrets are compared with `ct_eq` and wiped with `ct_zero`.
+- `std/crypto`: hashes (`Sha256`, `Sha384`, `Sha512`), HMAC with each of them, HKDF with SHA-256 and SHA-384, `Aes128Gcm`, `ChaCha20Poly1305`, `x25519`, `ed25519_sign`, `ed25519_verify` and `random_bytes`. `rsa_pkcs1_verify`, `rsa_pss_verify`, `ecdsa_p256_verify` and `ecdsa_p384_verify` check [public signatures](crypto.md), and cannot make them. Secrets are compared with `ct_eq` and wiped with `ct_zero`.
 - `std/net` (see [Networking](net.md)): `SocketAddr` (IPv4 & IPv6 RFC 4291/5952), `TcpListener`, `TcpStream` (with deadlines and `split()` into `(TcpReader, TcpWriter)`), and `UdpSocket` (connected/unconnected, truncation reporting, `share()`).
 
 The other packages do not exist yet. This is their planned shape, and names may still change:
