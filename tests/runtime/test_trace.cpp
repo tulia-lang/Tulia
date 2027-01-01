@@ -15,6 +15,8 @@ TEST_CASE("Symbols are shown as the source spells them", "[runtime][trace]") {
   CHECK(source_name("__tulia_main") == "main");
   CHECK(source_name("std/core.String.len") == "std/core.String.len");
   CHECK(source_name("$at$self/shapes.area") == "@self/shapes.area");
+  CHECK(source_name("$at$coro/my-http.get") == "@coro/my-http.get");
+  CHECK(source_name("$at$coro/my-http.get$coro.resume") == "@coro/my-http.get");
   CHECK(source_name("Pair!i64!str.fmt") == "Pair![i64, str].fmt");
   CHECK(source_name("std/core.Option!_28usize_2c_20char_29.take") ==
         "std/core.Option![(usize, char)].take");
