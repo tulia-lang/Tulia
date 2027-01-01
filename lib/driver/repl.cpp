@@ -581,8 +581,22 @@ struct ReplVar {
 struct ReplSession::Impl {
   /// @brief An imported module as machine code.
   struct CompiledUnit {
-    std::uint64_t source_hash = 0; ///< Hash of the source it was made from.
+    std::uint64_t hash = 0;        ///< See ModuleState::hash.
     std::vector<std::byte> object; ///< Bytes of the object file.
+  };
+
+  /// @brief An imported module as the running session knows it.
+  struct LoadedUnit {
+    std::uint64_t hash = 0; ///< See ModuleState::hash.
+    bool has_code = false;  ///< Whether its object was loaded; one with only types has none.
+  };
+
+  /// @brief An imported module as a line was checked with it.
+  struct ModuleState {
+    std::string name; ///< Canonical name.
+    /// Hash of its source and of all that it imports, however indirectly: its machine code also
+    /// holds the layouts and constants of those.
+    std::uint64_t hash = 0;
   };
 
   support::Logger* logger = nullptr;        ///< Optional compiler logger.
@@ -600,8 +614,8 @@ struct ReplSession::Impl {
   std::size_t eval_counter = 1; ///< 1-based input counter for diagnostics and line names.
   std::size_t next_slot_id = 0; ///< Monotonic slot ID for fixed-address session vars.
   repl::ReplChildProcess child; ///< Active persistent session child process.
-  /// Imported modules already loaded into `child`, each with the hash of its source.
-  std::map<std::string, std::uint64_t> loaded_units;
+  /// Imported modules that lines run by `child` used, by canonical name.
+  std::map<std::string, LoadedUnit> loaded_units;
   /// Objects of imported modules, kept here so that a session restart does not emit them again.
   std::map<std::string, CompiledUnit> unit_cache;
   int interrupt_fd = -1;               ///< Optional non-blocking pipe fd delivering Ctrl-C bytes.
@@ -623,7 +637,8 @@ struct ReplSession::Impl {
 
   /// @brief Writes a canonical type so that it can be parsed.
   /// @param type Canonical spelling, such as `std/collections.Vec![i64]`.
-  /// @param names Receives an identifier for each module with a `/` in its name.
+  /// @param names Receives an identifier for each module. Few canonical names can be written in a
+  ///        type, and one that can, such as `acme`, may name another module in the session.
   /// @return The type with these identifiers, such as `__ReplMod0.Vec![i64]`.
   static std::string writable_type(std::string_view type,
                                    std::map<std::string, std::string, std::less<>>& names) {
@@ -632,8 +647,12 @@ struct ReplSession::Impl {
       const auto end = std::ranges::find_if_not(type, ast::is_import_path_char);
       std::string_view name = type.substr(0, static_cast<std::size_t>(end - type.begin()));
       type.remove_prefix(name.size());
-      if (const auto slash = name.rfind('/'); slash != std::string_view::npos) {
-        const std::string_view module = name.substr(0, name.find('.', slash));
+      // The dots of `...` belong to no name.
+      const std::size_t dots = std::min(name.find_first_not_of('.'), name.size());
+      out += name.substr(0, dots);
+      name.remove_prefix(dots);
+      if (const auto dot = name.find('.'); dot != std::string_view::npos) {
+        const std::string_view module = name.substr(0, dot);
         name.remove_prefix(module.size());
         auto known = std::ranges::find(
             names, module, [](const auto& entry) -> std::string_view { return entry.second; });
@@ -804,23 +823,29 @@ struct ReplSession::Impl {
   struct CompiledHir {
     hir::HirModule mod;                                             ///< Lowered HIR module.
     std::vector<std::shared_ptr<const source::SourceBuffer>> files; ///< Imported buffers (1..N).
-    std::map<std::string, std::uint64_t> module_hashes; ///< Source hash of each imported module.
+    std::vector<ModuleState> modules; ///< Imported modules; one comes after its own imports.
   };
 
-  /// @brief Hashes the source of every imported module.
+  /// @brief Hashes every imported module.
   /// @param modules The loaded modules.
-  /// @return Hashes by canonical name.
-  static std::map<std::string, std::uint64_t> hash_modules(const LoadedModules& modules) {
-    std::map<std::string, std::uint64_t> hashes;
-    for (const auto& [name, files] : modules.module_files) {
+  /// @return The modules in the order in which they were loaded.
+  static std::vector<ModuleState> hash_modules(const LoadedModules& modules) {
+    std::vector<ModuleState> states;
+    std::map<std::string_view, std::uint64_t> hashes;
+    for (const sema::ImportedModule& imported : modules.imports) {
+      const std::string& name = imported.canonical_name;
       std::string text;
-      for (const std::uint32_t file : files) {
+      for (const std::uint32_t file : modules.module_files.at(name)) {
         text += modules.buffers.at(file - 1)->content();
         text += '\0';
       }
-      hashes[name] = module::compute_source_hash(text);
+      for (const std::string& import : modules.direct_imports.at(name))
+        text += support::format("{}={};", import, hashes.at(import));
+      const std::uint64_t hash = module::compute_source_hash(text);
+      hashes.emplace(name, hash);
+      states.push_back(ModuleState{.name = name, .hash = hash});
     }
-    return hashes;
+    return states;
   }
 
   /// @brief Compiles @p wrapper_src with clean diagnostic remapping back to @p user_buf.
@@ -890,46 +915,50 @@ struct ReplSession::Impl {
     auto hir_mod = sa.analyze_with_imports("repl", programs, modules.imports, {}, repl_ctx);
     if (emit_diags())
       return std::nullopt;
-    auto hashes = hash_modules(modules);
+    auto states = hash_modules(modules);
     return CompiledHir{.mod = std::move(hir_mod),
                        .files = std::move(modules.buffers),
-                       .module_hashes = std::move(hashes)};
+                       .modules = std::move(states)};
   }
 
   /// @brief Loads the imported modules that the session does not have yet.
   /// @param compiled Lowered HIR module with the imported modules.
-  /// @return Nothing, or why a module cannot be loaded. The session keeps the code it has loaded,
-  /// so
-  ///         a module whose files changed since is an error: lines checked against the new source
-  ///         must not call the old code.
+  /// @return Nothing, or why a module cannot be loaded. The session keeps the code and the values
+  ///         that it has, so a module whose files changed since is an error, also one without code:
+  ///         lines checked against the new source must not call the old code, nor read old values
+  ///         with new layouts.
   [[nodiscard]] std::expected<void, std::string> load_units(const CompiledHir& compiled) {
-    std::set<std::string> units;
+    std::set<std::string_view> with_code;
     for (const auto& fn : compiled.mod.functions) {
       if (!fn.module.empty() && fn.body != nullptr)
-        units.insert(fn.module);
+        with_code.insert(fn.module);
     }
-    for (const std::string& name : units) {
-      const auto known = compiled.module_hashes.find(name);
-      const std::uint64_t hash = known != compiled.module_hashes.end() ? known->second : 0;
-      if (const auto loaded = loaded_units.find(name); loaded != loaded_units.end()) {
-        if (loaded->second != hash)
-          return std::unexpected(support::format(
-              "the module '{}' has changed since it was imported; '@reset' starts anew", name));
+    // All are compared before any is loaded. The first that differs is the one that was edited, as
+    // what it imports came before it.
+    for (const ModuleState& state : compiled.modules) {
+      const auto loaded = loaded_units.find(state.name);
+      if (loaded != loaded_units.end() && loaded->second.hash != state.hash)
+        return std::unexpected(support::format(
+            "the module '{}' has changed since it was imported; '@reset' starts anew", state.name));
+    }
+    for (const ModuleState& state : compiled.modules) {
+      LoadedUnit& unit =
+          loaded_units.try_emplace(state.name, LoadedUnit{.hash = state.hash}).first->second;
+      if (unit.has_code || !with_code.contains(state.name))
         continue;
-      }
-      auto cached = unit_cache.find(name);
-      if (cached == unit_cache.end() || cached->second.source_hash != hash) {
-        auto object = emit_unit(compiled.mod, name);
+      auto cached = unit_cache.find(state.name);
+      if (cached == unit_cache.end() || cached->second.hash != state.hash) {
+        auto object = emit_unit(compiled.mod, state.name);
         if (!object)
           return std::unexpected(std::move(object.error()));
         cached = unit_cache
                      .insert_or_assign(
-                         name, CompiledUnit{.source_hash = hash, .object = *std::move(object)})
+                         state.name, CompiledUnit{.hash = state.hash, .object = *std::move(object)})
                      .first;
       }
-      if (auto loaded = child.load_object(name, cached->second.object, ""); !loaded)
+      if (auto loaded = child.load_object(state.name, cached->second.object, ""); !loaded)
         return std::unexpected(loaded.error());
-      loaded_units.emplace(name, hash);
+      unit.has_code = true;
     }
     return {};
   }

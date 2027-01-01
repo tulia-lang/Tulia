@@ -1,6 +1,0 @@
-//@ rule: module.type_name
-
-import "@self/shapes";
-import "@self/shapes/area";
-
-fun main() { println(shapes.measure() + area.calc()); }

@@ -67,7 +67,7 @@ struct ReplSemaContext {
   std::vector<ReplExternalVar> existing_vars; ///< Active (unshadowed) session variables.
   std::size_t next_slot_id = 0;               ///< Next slot index for new top-level bindings.
   /// Identifiers that stand for modules in the types of `existing_vars`, by identifier. A canonical
-  /// name such as `std/collections` cannot be written in a type.
+  /// name such as `std/collections` or `@self` cannot be written in a type.
   std::map<std::string, std::string, std::less<>> module_names;
 };
 
