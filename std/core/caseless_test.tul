@@ -1,0 +1,102 @@
+/// @file std/core/caseless_test.tul
+/// @brief Tests for `str.as_ascii_caseless()` and `str.as_caseless()`.
+
+fun hash_of![T: Hash](value: T) -> u64 {
+    var h = Hasher();
+    h.add(value.&);
+    return h.finish();
+}
+
+/// Whether two texts are equal without case, which order and hash must agree with.
+fun same(a: str, b: str) -> bool {
+    const x = a.as_caseless();
+    const y = b.as_caseless();
+    assert((x == y) == (y == x));
+    assert((x == y) == ((x <=> y) == Ordering.Equal));
+    assert(x != y or hash_of(x) == hash_of(y));
+    return x == y;
+}
+
+fun same_ascii(a: str, b: str) -> bool {
+    const x = a.as_ascii_caseless();
+    const y = b.as_ascii_caseless();
+    assert((x == y) == (y == x));
+    assert((x == y) == ((x <=> y) == Ordering.Equal));
+    assert(x != y or hash_of(x) == hash_of(y));
+    return x == y;
+}
+
+@[test]
+fun ascii_letters_only() {
+    assert(same_ascii("Content-Type", "content-tYPE"));
+    assert(same_ascii("", ""));
+    assert(not same_ascii("", "a"));
+    assert(not same_ascii("abc", "abcd"));
+    assert(not same_ascii("abc", "abd"));
+    // The neighbours of the letters have no case: '@' and '`', '[' and '{'.
+    assert(not same_ascii("@", "`"));
+    assert(not same_ascii("[", "{"));
+    assert(not same_ascii("É", "é"));
+    assert(same_ascii("É-A", "É-a"));
+}
+
+@[test]
+fun ascii_order() {
+    assert("apple".as_ascii_caseless() < "Banana".as_ascii_caseless());
+    assert("APPLE".as_ascii_caseless() < "apples".as_ascii_caseless());
+    assert("".as_ascii_caseless() < "a".as_ascii_caseless());
+    // '_' is between the upper and the lower case letters, and letters count as lower case.
+    assert("_".as_ascii_caseless() < "A".as_ascii_caseless());
+}
+
+@[test]
+fun ascii_hash_of_long_texts() {
+    // Around 64 bytes, the size of the parts that are hashed.
+    for count <- [63 as usize, 64, 65, 128, 129] {
+        var upper = String();
+        var lower = String();
+        for _ <- 0..count {
+            upper.extend("Q");
+            lower.extend("q");
+        }
+        assert(same_ascii(upper as str, lower as str));
+        upper.extend("x");
+        lower.extend("y");
+        assert(not same_ascii(upper as str, lower as str));
+    }
+}
+
+@[test]
+fun all_scripts() {
+    assert(same("HÉLLO, ΜΙΛΆΩ, ПРИВЕТ!", "héllo, μιλάω, привет!"));
+    assert(same("", ""));
+    assert(not same("", "a"));
+    assert(not same("é", "e"));
+    // The three sigmas are one letter.
+    assert(same("ΟΔΟΣ", "οδος"));
+    assert(same("σ", "ς"));
+    assert(same("K", "\u{212A}")); // the Kelvin sign
+    assert(same("Ꭰ", "ꭰ")); // Cherokee
+}
+
+@[test]
+fun characters_that_become_several() {
+    assert(same("Straße", "STRASSE"));
+    assert(same("STRAẞE", "straße"));
+    assert(same("ẞ", "ss"));
+    assert(same("ŉ", "ʼN"));
+    assert(same("\u{FB03}", "FFI")); // one character for ffi
+    assert(same("\u{390}", "\u{3B9}\u{308}\u{301}"));
+    // The texts end inside of what a character became.
+    assert(not same("ß", "s"));
+    assert("s".as_caseless() < "ß".as_caseless());
+    assert("ß".as_caseless() < "sst".as_caseless());
+}
+
+@[test]
+fun turkish_i() {
+    assert(same("İ", "i\u{307}"));
+    assert(not same("İ", "i"));
+    assert(not same("ı", "i"));
+    assert(not same("ı", "I"));
+}

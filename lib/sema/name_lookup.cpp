@@ -4,6 +4,7 @@
 #include "name_lookup.hpp"
 
 #include "integer_methods.hpp"
+#include "slice_methods.hpp"
 #include "syntax_queries.hpp"
 
 #include "tulia/ast/prelude.hpp"
@@ -13,6 +14,8 @@
 #include "tulia/support/format.hpp"
 #include "tulia/support/spelling.hpp"
 
+#include <algorithm>
+#include <array>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -20,6 +23,49 @@
 namespace tulia::sema {
 
 using namespace tulia::hir;
+
+namespace {
+
+/// @brief Methods of `str` beside `len`.
+constexpr std::array<std::string_view, 28> kTextMethods{
+    "get",
+    "is_char_boundary",
+    "char_start",
+    "is_empty",
+    "find",
+    "rfind",
+    "contains",
+    "starts_with",
+    "ends_with",
+    "strip_prefix",
+    "strip_suffix",
+    "split_once",
+    "rsplit_once",
+    "trim",
+    "trim_start",
+    "trim_end",
+    "trim_ascii",
+    "trim_ascii_start",
+    "trim_ascii_end",
+    "split",
+    "lines",
+    "replace",
+    "as_ascii_caseless",
+    "as_caseless",
+    "to_ascii_lower",
+    "to_ascii_upper",
+    "to_lower",
+    "to_upper",
+};
+
+/// @brief Offers the names of all methods of `str`.
+/// @param near Collector of similar names.
+void offer_text_methods(support::Closest& near) {
+  for (const std::string_view name : kTextMethods)
+    near.offer(name);
+}
+
+} // namespace
 
 std::string NameLookup::qualify_name(std::string_view prefix, std::string_view name) const {
   if (prefix.empty() && types_named_like_packages_.contains(name))
@@ -213,6 +259,18 @@ std::string NameLookup::near_member(TypeId owner, std::string_view member) const
   support::Closest near(member);
   const auto& kind = mod_.types.get(owner).kind;
   if (const auto* st = std::get_if<StructType>(&kind)) {
+    if (st->name == "std/core.String") {
+      offer_text_methods(near);
+    } else if (st->name.starts_with("std/collections.Vec![") ||
+               st->name == "std/collections.ByteBuf") {
+      SliceMethods::offer_names(near);
+    } else if (const auto lent = fn_sigs_.find(st->name + ".op borrow"); lent != fn_sigs_.end()) {
+      const bool is_text = lent->second.ret_type == mod_.types.str_ty();
+      if (is_text ? std::ranges::contains(kTextMethods, member) : SliceMethods::has(member))
+        return support::format("'op borrow' is for comparisons and lookups only; call '{}' on the "
+                               "{} inside",
+                               member, is_text ? "text" : "slice");
+    }
     if (st->struct_id < mod_.structs.size())
       for (const auto& field : mod_.structs[st->struct_id].fields)
         near.offer(field.name);
@@ -229,37 +287,10 @@ std::string NameLookup::near_member(TypeId owner, std::string_view member) const
   } else if (std::holds_alternative<StrType>(kind) || std::holds_alternative<SliceType>(kind) ||
              std::holds_alternative<ArrayType>(kind)) {
     near.offer("len");
-    if (std::holds_alternative<SliceType>(kind))
-      near.offer("split_at");
+    if (!std::holds_alternative<StrType>(kind))
+      SliceMethods::offer_names(near);
     if (std::holds_alternative<StrType>(kind))
-      for (const std::string_view name : {"get",
-                                          "is_char_boundary",
-                                          "char_start",
-                                          "is_empty",
-                                          "find",
-                                          "rfind",
-                                          "contains",
-                                          "starts_with",
-                                          "ends_with",
-                                          "strip_prefix",
-                                          "strip_suffix",
-                                          "split_once",
-                                          "rsplit_once",
-                                          "trim",
-                                          "trim_start",
-                                          "trim_end",
-                                          "trim_ascii",
-                                          "trim_ascii_start",
-                                          "trim_ascii_end",
-                                          "split",
-                                          "lines",
-                                          "replace",
-                                          "eq_ignore_ascii_case",
-                                          "to_ascii_lower",
-                                          "to_ascii_upper",
-                                          "to_lower",
-                                          "to_upper"})
-        near.offer(name);
+      offer_text_methods(near);
   } else if (mod_.types.is_fixed_int(owner)) {
     IntegerMethods::offer_names(near);
   } else if (std::holds_alternative<FloatType>(kind)) {

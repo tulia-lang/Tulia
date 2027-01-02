@@ -26,7 +26,7 @@ fun main() {
     println(f"lines={sum.lines} words={sum.words} bytes={sum.bytes}");
     var keys = collections.Vec![String]();
     for k, _ <- sum.counts { keys.push(String(k[..])); }
-    collections.sort(keys[..]);
+    keys.sort();
     for k <- keys[..] {
         println(f"{k}:{sum.counts[k[..]]}");
     }

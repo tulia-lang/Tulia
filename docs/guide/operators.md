@@ -43,8 +43,6 @@ true false
 Whether a queen beats a ten depends on the game, so the compiler does not guess. `@[derive(Ord)]` says that the usual order is right. For a struct, that is to compare the first field, then the second if the first ones are equal, and so on. For an enum it is the order in which the variants are written:
 
 ```tulia run
-import "std/collections";
-
 @[derive(Ord)]
 enum Suit { Clubs, Diamonds, Hearts, Spades }
 
@@ -57,7 +55,7 @@ fun main() {
     println(f"{queen > ten} {Suit.Clubs < Suit.Hearts}");
 
     var hand = [queen, ten, Card.{ rank: 10, suit: Suit.Clubs }];
-    collections.sort(hand[..]);
+    hand.sort();
     for card <- hand { println(f"{card.rank} of {card.suit}"); }
 }
 ```
@@ -74,18 +72,17 @@ Behind all four comparisons stands one operator, `<=>`. It gives an `Ordering`, 
 For any other order there is `sort_by`, which takes a function that compares two elements:
 
 ```tulia run
-import "std/collections";
 import "std/core";
 
 fun main() {
     var players = ["Grace", "Bo", "Ada"];
-    collections.sort_by(players[..], fun(a: *str, b: *str) -> Ordering {
+    players.sort_by(fun(a: *str, b: *str) -> Ordering {
         return a.len() <=> b.len(); // the shortest name first
     });
     println(f"{players}");
 
     var points = [2.5, -1.0];
-    collections.sort_by(points[..], core.compare_floats); // floats have no `<=>`
+    points.sort_by(core.compare_floats); // floats have no `<=>`
     println(f"{points}");
 }
 ```
@@ -263,7 +260,7 @@ fun main() {
 true
 ```
 
-If a type is little more than a text or a list, `op borrow(self: *Self) -> str` makes it compare, hash and be looked up like that text.
+If a type is little more than a text or a list, `op borrow(self: *Self) -> str` makes it compare, hash and be looked up like that text. It does not get the methods of the text, because not all of them fit: a `Name` has no use for `split`. Write those that do, such as `fun initial(self: *Self) -> Option![str]`, or call them on the field.
 
 ## Types that lead to another value: `op deref`
 
@@ -286,6 +283,9 @@ fun main() {
 ```text output
 52 false 52
 ```
+
+> [!TIP]
+> Keep `op deref` for types like these, whose purpose is to hold or guard something else. A `Player` *has* a name but is not one, and with `op deref` it would show every method of `String` as its own. Write the methods that a player needs instead.
 
 ## What to use
 

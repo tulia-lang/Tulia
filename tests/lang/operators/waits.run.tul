@@ -24,7 +24,7 @@ struct Counter {
 fun main() {
     const last_digit = fun(n: i64) -> i64 { return n % 10; };
     var all = collections.Vec.from([Ranked.{ n: 19, rank: last_digit }, Ranked.{ n: 32, rank: last_digit }]);
-    collections.sort(all[..]);
+    all.sort();
     println(f"{all[0].n} {all[0] == all[1]}");
     const a = Counter.{ hits: sync.Atomic(initial: 1), total: sync.Mutex(2) };
     const b = Counter.{ hits: sync.Atomic(initial: 1), total: sync.Mutex(3) };

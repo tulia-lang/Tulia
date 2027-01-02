@@ -40,6 +40,7 @@
 - **Compound Prefix Types**:
   - Immutable pointer: `*T`, mutable pointer: `*mut T`
   - Slice: `[]T` (elements can only be read) and `[]mut T`, fixed-size array: `[N]T`. A slice of an array, `a[1..3]`, is `[]mut T` if the array can be changed. <!-- rule: type.slice -->
+  - Methods of a slice: `len`, `is_empty`, `get(i)` and `get_mut(i)` (an `Option`, where `s[i]` stops the program), `get_or(i, fallback)` for a `T` that can be copied, `first`, `first_mut`, `last`, `last_mut`, `contains(x)`, `starts_with(part)`, and `ends_with(part)` for a `T` with `==`, `split_at(n)`, `swap(i, j)` (`RT0010` when one is missing), `reverse`, and [sorting](../library/packages.md). Arrays, `Vec`, and `ByteBuf` have all of these for their whole slice. Those that change elements need a `[]mut T`, or an array or container that can be changed (`S0005`). <!-- rule: type.slice_methods -->
   - Tuple: `(A, B)` (and unit `()`), positional `.0`/`.1`, also one after the other as in `t.0.1` <!-- rule: type.tuple -->
   - Function type: `fun(A, B) -> R`
   - Function that several coroutines may call: `(fun(A, B) -> R) + Send` (or `(fun(A)) + Send` when returning `()`). Whoever has one can start it with `cor`. A function or closure becomes one where such a type is expected, unless it captured something that belongs to one coroutine, such as an `Rc`, or a `*mut` through which it can change a value (`S0043`). It converts implicitly to `fun(A, B) -> R` without `+ Send`. <!-- rule: type.function_coroutines -->

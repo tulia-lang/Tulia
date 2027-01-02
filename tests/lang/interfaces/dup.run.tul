@@ -91,7 +91,7 @@ fun main() {
     words.push(String("z"));
     words.push(String("a"));
     var sorted_words = collections.copy_of(words[..]);
-    collections.sort_by(sorted_words[..], fun(x: *String, y: *String) -> Ordering {
+    sorted_words.sort_by(fun(x: *String, y: *String) -> Ordering {
         return core.compare(x.*[..].&, y.*[..].&);
     });
     println(f"{words[0]} {sorted_words[0]}");

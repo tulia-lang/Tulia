@@ -70,6 +70,20 @@ public:
   /// @return A call of `op borrow`, or @p value itself.
   std::unique_ptr<HirExpr> borrowed(std::unique_ptr<HirExpr> value);
 
+  /// @brief Tells whether a type finds the methods of what its `op borrow` returns.
+  ///
+  /// Only `String`, `Vec`, and `ByteBuf` do: they are their text or slice, and own it. For all
+  /// other types `op borrow` counts in comparisons and lookups only, so that no type gets methods
+  /// that its author did not choose.
+  /// @param type Any type.
+  /// @return `true` for these three.
+  [[nodiscard]] bool lends_methods(TypeId type) const;
+
+  /// @brief Tells whether a type finds the methods of slices.
+  /// @param type Any type.
+  /// @return `true` for `Vec` and `ByteBuf`.
+  [[nodiscard]] bool lends_slice(TypeId type);
+
   /// @brief Returns what `core.Lent![K]` is: how a key is given to a lookup.
   /// @param key Type of the key.
   /// @return @p key when it can be copied, else its borrowed type, else a pointer to it.

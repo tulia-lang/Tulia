@@ -2,8 +2,7 @@
 /// @brief Raw-byte OS paths: borrowed `Path` and owned, mutable `PathBuf`.
 ///
 /// Paths store raw bytes (`[]u8` / `Vec![u8]`) so non-UTF-8 OS paths are preserved losslessly.
-/// `PathBuf` implements `op borrow -> Path`, so every `Path` inspection method can be called
-/// directly on a `PathBuf`.
+/// `PathBuf` has the methods of `Path` that look at a path, and compares by its bytes as `Path` does.
 
 import "std/core";
 import "std/collections";
@@ -400,10 +399,6 @@ pub struct PathBuf {
     /// Empties the path buffer, keeping its allocation.
     pub fun clear(self: *mut Self) {
         self.bytes.clear();
-    }
-
-    op ==(self: *Self, other: *Self) -> bool {
-        return self.as_path() == other.as_path();
     }
 
     pub fun fmt(self: *Self, buf: *mut FmtBuf) {

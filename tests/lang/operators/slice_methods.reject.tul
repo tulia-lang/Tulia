@@ -1,0 +1,29 @@
+//@ rule: type.slice_methods
+import "std/collections";
+struct Plain { x: i64; }
+struct Shelf { items: collections.Vec![i64]; }
+struct Part { items: []mut i64; }
+fun smallest(items: []i64) -> i64 {
+    items.sort(); //~ S0005
+    return items[0];
+}
+fun tidy(shelf: *Shelf) {
+    shelf.items.reverse(); //~ S0005
+}
+fun mix(part: *Part) {
+    part.items.swap(0, 1); //~ S0005
+}
+fun main() {
+    const fixed = [2, 1];
+    fixed.reverse(); //~ S0005
+    const kept = collections.Vec![i64].from([2, 1]);
+    kept.sort(); //~ S0005
+    const plain = [Plain.{ x: 1 }];
+    var list = collections.Vec![i64].from([1]);
+    const first = list.first();
+    list.push(2);
+    println(f"{first} {plain.len()}"); //~ S0042
+    fixed.push(3); //~ S0030
+    _ = fixed.first(1); //~ S0016
+    _ = fixed.contains("a"); //~ S0010
+}

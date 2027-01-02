@@ -73,11 +73,11 @@ import "std/collections";
 
 fun main() {
     var weights = collections.Vec.from([310, 4, 95]);
-    collections.sort(weights[..]);
+    weights.sort();
     println(f"{weights[..]}");
 
     var names = ["Bo", "Rosie", "Sam"];
-    collections.sort_by_key(names[..], fun(name: *str) -> i64 { return -(name.len() as i64); });
+    names.sort_by_key(fun(name: *str) -> i64 { return -(name.len() as i64); });
     println(f"{names}"); // the longest first
 }
 ```

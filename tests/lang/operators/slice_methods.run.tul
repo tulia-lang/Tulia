@@ -1,0 +1,13 @@
+//@ rule: type.slice_methods
+import "std/collections";
+fun widest(items: []i64) -> i64 { return items.last().expect("not empty").*; }
+fun main() {
+    var array = [3, 1, 2];
+    array.sort();
+    println(f"{array} {array.contains(2)} {widest(array[..])}");
+    var list = collections.Vec![i64].from([9, 8, 7]);
+    list[1..].reverse();
+    println(f"{list} {list.starts_with([9, 7])} {list.get(5).is_none()}");
+    list.first_mut().expect("not empty").* = 1;
+    println(list);
+}

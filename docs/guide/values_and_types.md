@@ -335,7 +335,7 @@ An array never grows. For a list that does, there is `Vec`, which comes with the
 
 ## Everyday text and number methods
 
-`str` (and `String` via `op borrow`) has Unicode-aware methods for searching, trimming, splitting, replacing, and changing case. Methods that inspect text return borrowed `str` slices without allocating; methods that build new text (`replace`, `to_lower`, `to_upper`, `to_ascii_lower`, `to_ascii_upper`) return a `String` in the active region.
+`str` (and `String`, which lends its text) has Unicode-aware methods for searching, trimming, splitting, replacing, and changing case. Methods that inspect text return borrowed `str` slices without allocating; methods that build new text (`replace`, `to_lower`, `to_upper`, `to_ascii_lower`, `to_ascii_upper`) return a `String` in the active region.
 
 ```tulia run
 fun main() {
@@ -358,6 +358,23 @@ beta
 gamma
 STRASSE
 hello
+```
+
+`==` between texts tells upper from lower case. To compare without it, say so on both sides. `as_ascii_caseless()` looks past the case of `A` to `Z`, which is what protocols such as HTTP want, and `as_caseless()` past that of every script. Neither copies the text, and the result also has an order and can be the key of a map.
+
+```tulia run
+fun main() {
+    const header = "Content-Type";
+    println(header == "content-type");
+    println(header.as_ascii_caseless() == "content-type".as_ascii_caseless());
+    println("Straße".as_caseless() == "STRASSE".as_caseless());
+}
+```
+
+```text output
+false
+true
+true
 ```
 
 Fixed-width integers have `abs()` (signed only; traps `RT0016` on `T.min()`), `min(y)`, `max(y)`, `clamp(lo, hi)`, `checked_pow(exp)`, `saturating_add(y)`, and `saturating_sub(y)`. `f32` and `f64` have `is_nan`, `is_infinite`, `is_finite`, `abs`, `floor`, `ceil`, `round`, `trunc`, `sqrt`, `min`, `max`, `clamp`, `copysign`, `mul_add`, `to_bits`/`from_bits`, and transcendental methods (`sin`, `cos`, `exp`, `ln`, `log2`, `log10`, `hypot`, `cbrt`, and more); `std/math` provides `PI`, `TAU`, `E`, `SQRT_2`, `INFINITY`, `NEG_INFINITY`, and `NAN`.

@@ -35,7 +35,7 @@ fun pathbuf_mutation_and_normalize() {
     pb.push("app");
     pb.push("server.txt");
     assert(pb.as_str().expect("utf8") == "/var/log/app/server.txt");
-    // op borrow forwards Path methods to PathBuf
+    // PathBuf has the methods of Path
     assert(pb.is_absolute());
     assert(pb.extension().expect("ext").as_str().expect("utf8") == "txt");
 

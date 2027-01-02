@@ -1,0 +1,18 @@
+//@ rule: op.borrow_methods
+import "std/path";
+struct Name {
+    text: String;
+    op borrow(self: *Self) -> str { return self.text as str; }
+}
+struct Row {
+    cells: [2]i64;
+    op borrow(self: *Self) -> []i64 { return self.cells[..]; }
+}
+fun main() {
+    const name = Name.{ text: String(" Ada ") };
+    println(name.trim()); //~ S0030
+    const row = Row.{ cells: [1, 2] };
+    println(row.first()); //~ S0030
+    const place = path.PathBuf.from_str("/a/b");
+    println(place.split_at(1)); //~ S0030
+}
