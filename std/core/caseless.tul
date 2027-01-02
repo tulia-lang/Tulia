@@ -1,0 +1,144 @@
+/// @file std/core/caseless.tul
+/// @brief Texts that are compared, ordered, and hashed without regard to case.
+
+/// A text in which the ASCII letters `A` to `Z` count as `a` to `z`, for the names in protocols
+/// such as HTTP and DNS. All other bytes count as they are. It lends the text and copies nothing:
+/// `name.as_ascii_caseless() == "host".as_ascii_caseless()`.
+pub struct AsciiCaseless {
+    /// The text as it was written.
+    pub text: str;
+
+    op ==(self: *Self, other: *Self) -> bool {
+        const a = self.text as []u8;
+        const b = other.text as []u8;
+        if a.len() != b.len() {
+            return false;
+        }
+        for i, x <- a {
+            if ascii_lower_byte(x) != ascii_lower_byte(b[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    op <=>(self: *Self, other: *Self) -> Ordering {
+        const a = self.text as []u8;
+        const b = other.text as []u8;
+        const shared = a.len().min(b.len());
+        for i, x <- a[0..shared] {
+            const order = ascii_lower_byte(x) <=> ascii_lower_byte(b[i]);
+            if order != Ordering.Equal {
+                return order;
+            }
+        }
+        return a.len() <=> b.len();
+    }
+
+    op hash(self: *Self, h: *mut Hasher) {
+        const bytes = self.text as []u8;
+        // Equal texts have equal lengths, so they are cut into the same parts.
+        var part: [64]u8;
+        var from: usize = 0;
+        for from < bytes.len() {
+            const count = (bytes.len() - from).min(part.len());
+            for i, b <- bytes[from..from + count] {
+                part[i] = ascii_lower_byte(b);
+            }
+            h.write_bytes(part[0..count]);
+            from += count;
+        }
+        h.write_u64(bytes.len() as u64);
+    }
+}
+
+/// A text in which upper and lower case count as the same in every script of Unicode (full case
+/// folding): `"Straße"` equals `"STRASSE"`. It lends the text and copies nothing.
+///
+/// The rules are those of no language in particular, so the Turkish `ı` is not `I`. A letter with
+/// an accent of its own (`é` as one character) differs from the letter and the accent as two.
+pub struct Caseless {
+    /// The text as it was written.
+    pub text: str;
+
+    op ==(self: *Self, other: *Self) -> bool {
+        return (self.* <=> other.*) == Ordering.Equal;
+    }
+
+    op <=>(self: *Self, other: *Self) -> Ordering {
+        var a = FoldedChars.over(self.text);
+        var b = FoldedChars.over(other.text);
+        for {
+            const x = a.next();
+            const y = b.next();
+            match x {
+                Option.None => { return if y.is_none() { yield Ordering.Equal; } else { yield Ordering.Less; }; },
+                Option.Some(c) => match y {
+                    Option.None => { return Ordering.Greater; },
+                    Option.Some(d) => if c != d { return c <=> d; },
+                },
+            }
+        }
+    }
+
+    op hash(self: *Self, h: *mut Hasher) {
+        var count: u64 = 0;
+        var chars = FoldedChars.over(self.text);
+        for c <- chars {
+            h.write_u64(c as u32 as u64);
+            count += 1;
+        }
+        h.write_u64(count);
+    }
+}
+
+@[inline]
+fun ascii_lower_byte(b: u8) -> u8 {
+    return if b >= 65 and b <= 90 { yield b + 32; } else { yield b; };
+}
+
+/// Goes through the characters of a text with their case folded.
+///
+/// Unicode's table for case folding is not needed: the lowercase of the uppercase of a character
+/// tells the same characters apart, with the exceptions in `next`.
+struct FoldedChars {
+    chars: Chars;
+    /// What is left of a character that became several, in uppercase or folded.
+    several: Chars;
+
+    fun over(text: str) -> Self {
+        return FoldedChars.{ chars: Chars.over(text), several: Chars.over("") };
+    }
+
+    fun next(self: *mut Self) -> Option![char] {
+        if const Option.Some(c) = self.several.next() {
+            return Option.Some(simple_lower(c as u32) as char);
+        }
+        const c = self.chars.next()?;
+        const code = c as u32;
+        if code < 0x80 {
+            return Option.Some(simple_lower(code) as char);
+        }
+        const several = match code {
+            0x130 => special_lower(code), // I with a dot, which has no other uppercase
+            0x131 => { return Option.Some(c); }, // i without a dot, whose uppercase is I
+            0x1E9E => "ss", // the capital sharp s, whose lowercase is one character
+            _ => special_upper(code),
+        };
+        if several.len() == 0 {
+            return Option.Some(simple_lower(simple_upper(code)) as char);
+        }
+        self.several = Chars.over(several);
+        return Option.Some(simple_lower(self.several.next()? as u32) as char);
+    }
+}
+
+/// What `s.as_ascii_caseless()` calls.
+fun text_as_ascii_caseless(text: str) -> AsciiCaseless {
+    return AsciiCaseless.{ text: text };
+}
+
+/// What `s.as_caseless()` calls.
+fun text_as_caseless(text: str) -> Caseless {
+    return Caseless.{ text: text };
+}

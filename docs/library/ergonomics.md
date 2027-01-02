@@ -199,7 +199,7 @@ deps = []
 
 | Package | Responsibility |
 | --- | --- |
-| `std/core` | `Option![T]`, `Result![T, E]`, `Any`, `Union![...]`, `Drop`, `ScopeGuard`, `Eq`, `Ord`, `Hash`, `Display`, `Format`, `Repr`, `FromStr` and `ParseError` (`i64.from_str("42")` and the same for every number type), `Owned`, `Cell`, `Rc` |
+| `std/core` | `Option![T]`, `Result![T, E]`, `Any`, `Union![...]`, `Drop`, `ScopeGuard`, `Eq`, `Ord`, `Hash`, `Display`, `Format`, `Repr`, `FromStr` and `ParseError` (`i64.from_str("42")` and the same for every number type), `AsciiCaseless` and `Caseless` (texts compared without case), `Owned`, `Cell`, `Rc` |
 | `std/collections` | `Vec![T]`, `List`, `HashMap![K, V]`, `HashSet![T]`, `Deque![T]`, `BinaryHeap![T]`, `ByteBuf`, `sort`, `sort_by`, `sort_by_key`, `sort_unstable`, `sort_unstable_by`, `sort_unstable_by_key`, `copy_of` |
 | `std/io` | `Reader`, `Writer`, `Seeker`, `Closer`, `SeekFrom`, `IoError`, `BufReader`, `BufWriter`, `MemWriter`, `Cursor`, `write_fully`, `pipe`, `PipeReader`, `PipeWriter`, `stdin`/`stdout`/`stderr` |
 | `std/env` | `arg(i)`, `args_count()`, `get(name)`, `cwd()` |

@@ -35,7 +35,7 @@ constexpr std::array<std::string_view, 6> kImplicitMethods{"new", "drop", "next"
                                                            "fmt", "repr", "relocate"};
 
 /// @brief Items of `std` that the compiler calls by their full name, so that no source writes them.
-constexpr std::array<std::string_view, 53> kCompilerUses{"std/core.text_of",
+constexpr std::array<std::string_view, 54> kCompilerUses{"std/core.text_of",
                                                          "std/core.OwnedObject",
                                                          "std/core.Option.unwrap_next",
                                                          "std/json.write_value",
@@ -76,7 +76,8 @@ constexpr std::array<std::string_view, 53> kCompilerUses{"std/core.text_of",
                                                          "std/core.text_split_many",
                                                          "std/core.text_lines",
                                                          "std/core.text_replace",
-                                                         "std/core.text_eq_ignore_ascii_case",
+                                                         "std/core.text_as_ascii_caseless",
+                                                         "std/core.text_as_caseless",
                                                          "std/core.text_to_ascii_lower",
                                                          "std/core.text_to_ascii_upper",
                                                          "std/core.text_to_lower",

@@ -877,27 +877,6 @@ fun text_replace(text: str, from: str, to: str) -> String {
     return out;
 }
 
-/// What `a.eq_ignore_ascii_case(b)` calls.
-fun text_eq_ignore_ascii_case(a: str, b: str) -> bool {
-    const ab = a as []u8;
-    const bb = b as []u8;
-    if ab.len() != bb.len() {
-        return false;
-    }
-    var i: usize = 0;
-    for i < ab.len() {
-        var x = ab[i];
-        var y = bb[i];
-        if x >= 65 and x <= 90 { x += 32; }
-        if y >= 65 and y <= 90 { y += 32; }
-        if x != y {
-            return false;
-        }
-        i += 1;
-    }
-    return true;
-}
-
 /// What `s.to_ascii_lower()` calls: builds a new `String` in the active region (or `@(region: r)`).
 @[unsafe]
 fun text_to_ascii_lower(text: str) -> String {

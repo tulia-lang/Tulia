@@ -164,8 +164,6 @@ fun text_replace_case_and_string_forwarding() {
     assert(owned.contains("World"));
     assert(owned.starts_with("  He"));
     assert(owned.ends_with("!  "));
-    assert(owned.eq_ignore_ascii_case("  hElLo, wOrLd!  "));
-    assert(not owned.eq_ignore_ascii_case("  Hello, World?  "));
 
     // replace
     assert("foo bar foo".replace("foo", "baz") == "baz bar baz");

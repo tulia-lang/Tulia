@@ -174,119 +174,129 @@ fun lookup_case_run(starts: []u32, ends: []u32, deltas: []i32, steps: []u8, code
     return code;
 }
 
-fun push_special_lower(code: u32, out: *mut String) -> bool {
-    match code {
-        304 => { out.extend("\u{69}\u{307}"); return true; }
-        _ => { return false; }
-    }
+/// The lowercase form of a character that becomes several characters, else an empty text.
+fun special_lower(code: u32) -> str {
+    return match code {
+        304 => "\u{69}\u{307}",
+        _ => "",
+    };
 }
 
-fun push_special_upper(code: u32, out: *mut String) -> bool {
-    match code {
-        223 => { out.extend("\u{53}\u{53}"); return true; }
-        329 => { out.extend("\u{2BC}\u{4E}"); return true; }
-        496 => { out.extend("\u{4A}\u{30C}"); return true; }
-        912 => { out.extend("\u{399}\u{308}\u{301}"); return true; }
-        944 => { out.extend("\u{3A5}\u{308}\u{301}"); return true; }
-        1415 => { out.extend("\u{535}\u{552}"); return true; }
-        7830 => { out.extend("\u{48}\u{331}"); return true; }
-        7831 => { out.extend("\u{54}\u{308}"); return true; }
-        7832 => { out.extend("\u{57}\u{30A}"); return true; }
-        7833 => { out.extend("\u{59}\u{30A}"); return true; }
-        7834 => { out.extend("\u{41}\u{2BE}"); return true; }
-        8016 => { out.extend("\u{3A5}\u{313}"); return true; }
-        8018 => { out.extend("\u{3A5}\u{313}\u{300}"); return true; }
-        8020 => { out.extend("\u{3A5}\u{313}\u{301}"); return true; }
-        8022 => { out.extend("\u{3A5}\u{313}\u{342}"); return true; }
-        8064 => { out.extend("\u{1F08}\u{399}"); return true; }
-        8065 => { out.extend("\u{1F09}\u{399}"); return true; }
-        8066 => { out.extend("\u{1F0A}\u{399}"); return true; }
-        8067 => { out.extend("\u{1F0B}\u{399}"); return true; }
-        8068 => { out.extend("\u{1F0C}\u{399}"); return true; }
-        8069 => { out.extend("\u{1F0D}\u{399}"); return true; }
-        8070 => { out.extend("\u{1F0E}\u{399}"); return true; }
-        8071 => { out.extend("\u{1F0F}\u{399}"); return true; }
-        8072 => { out.extend("\u{1F08}\u{399}"); return true; }
-        8073 => { out.extend("\u{1F09}\u{399}"); return true; }
-        8074 => { out.extend("\u{1F0A}\u{399}"); return true; }
-        8075 => { out.extend("\u{1F0B}\u{399}"); return true; }
-        8076 => { out.extend("\u{1F0C}\u{399}"); return true; }
-        8077 => { out.extend("\u{1F0D}\u{399}"); return true; }
-        8078 => { out.extend("\u{1F0E}\u{399}"); return true; }
-        8079 => { out.extend("\u{1F0F}\u{399}"); return true; }
-        8080 => { out.extend("\u{1F28}\u{399}"); return true; }
-        8081 => { out.extend("\u{1F29}\u{399}"); return true; }
-        8082 => { out.extend("\u{1F2A}\u{399}"); return true; }
-        8083 => { out.extend("\u{1F2B}\u{399}"); return true; }
-        8084 => { out.extend("\u{1F2C}\u{399}"); return true; }
-        8085 => { out.extend("\u{1F2D}\u{399}"); return true; }
-        8086 => { out.extend("\u{1F2E}\u{399}"); return true; }
-        8087 => { out.extend("\u{1F2F}\u{399}"); return true; }
-        8088 => { out.extend("\u{1F28}\u{399}"); return true; }
-        8089 => { out.extend("\u{1F29}\u{399}"); return true; }
-        8090 => { out.extend("\u{1F2A}\u{399}"); return true; }
-        8091 => { out.extend("\u{1F2B}\u{399}"); return true; }
-        8092 => { out.extend("\u{1F2C}\u{399}"); return true; }
-        8093 => { out.extend("\u{1F2D}\u{399}"); return true; }
-        8094 => { out.extend("\u{1F2E}\u{399}"); return true; }
-        8095 => { out.extend("\u{1F2F}\u{399}"); return true; }
-        8096 => { out.extend("\u{1F68}\u{399}"); return true; }
-        8097 => { out.extend("\u{1F69}\u{399}"); return true; }
-        8098 => { out.extend("\u{1F6A}\u{399}"); return true; }
-        8099 => { out.extend("\u{1F6B}\u{399}"); return true; }
-        8100 => { out.extend("\u{1F6C}\u{399}"); return true; }
-        8101 => { out.extend("\u{1F6D}\u{399}"); return true; }
-        8102 => { out.extend("\u{1F6E}\u{399}"); return true; }
-        8103 => { out.extend("\u{1F6F}\u{399}"); return true; }
-        8104 => { out.extend("\u{1F68}\u{399}"); return true; }
-        8105 => { out.extend("\u{1F69}\u{399}"); return true; }
-        8106 => { out.extend("\u{1F6A}\u{399}"); return true; }
-        8107 => { out.extend("\u{1F6B}\u{399}"); return true; }
-        8108 => { out.extend("\u{1F6C}\u{399}"); return true; }
-        8109 => { out.extend("\u{1F6D}\u{399}"); return true; }
-        8110 => { out.extend("\u{1F6E}\u{399}"); return true; }
-        8111 => { out.extend("\u{1F6F}\u{399}"); return true; }
-        8114 => { out.extend("\u{1FBA}\u{399}"); return true; }
-        8115 => { out.extend("\u{391}\u{399}"); return true; }
-        8116 => { out.extend("\u{386}\u{399}"); return true; }
-        8118 => { out.extend("\u{391}\u{342}"); return true; }
-        8119 => { out.extend("\u{391}\u{342}\u{399}"); return true; }
-        8124 => { out.extend("\u{391}\u{399}"); return true; }
-        8130 => { out.extend("\u{1FCA}\u{399}"); return true; }
-        8131 => { out.extend("\u{397}\u{399}"); return true; }
-        8132 => { out.extend("\u{389}\u{399}"); return true; }
-        8134 => { out.extend("\u{397}\u{342}"); return true; }
-        8135 => { out.extend("\u{397}\u{342}\u{399}"); return true; }
-        8140 => { out.extend("\u{397}\u{399}"); return true; }
-        8146 => { out.extend("\u{399}\u{308}\u{300}"); return true; }
-        8147 => { out.extend("\u{399}\u{308}\u{301}"); return true; }
-        8150 => { out.extend("\u{399}\u{342}"); return true; }
-        8151 => { out.extend("\u{399}\u{308}\u{342}"); return true; }
-        8162 => { out.extend("\u{3A5}\u{308}\u{300}"); return true; }
-        8163 => { out.extend("\u{3A5}\u{308}\u{301}"); return true; }
-        8164 => { out.extend("\u{3A1}\u{313}"); return true; }
-        8166 => { out.extend("\u{3A5}\u{342}"); return true; }
-        8167 => { out.extend("\u{3A5}\u{308}\u{342}"); return true; }
-        8178 => { out.extend("\u{1FFA}\u{399}"); return true; }
-        8179 => { out.extend("\u{3A9}\u{399}"); return true; }
-        8180 => { out.extend("\u{38F}\u{399}"); return true; }
-        8182 => { out.extend("\u{3A9}\u{342}"); return true; }
-        8183 => { out.extend("\u{3A9}\u{342}\u{399}"); return true; }
-        8188 => { out.extend("\u{3A9}\u{399}"); return true; }
-        64256 => { out.extend("\u{46}\u{46}"); return true; }
-        64257 => { out.extend("\u{46}\u{49}"); return true; }
-        64258 => { out.extend("\u{46}\u{4C}"); return true; }
-        64259 => { out.extend("\u{46}\u{46}\u{49}"); return true; }
-        64260 => { out.extend("\u{46}\u{46}\u{4C}"); return true; }
-        64261 => { out.extend("\u{53}\u{54}"); return true; }
-        64262 => { out.extend("\u{53}\u{54}"); return true; }
-        64275 => { out.extend("\u{544}\u{546}"); return true; }
-        64276 => { out.extend("\u{544}\u{535}"); return true; }
-        64277 => { out.extend("\u{544}\u{53B}"); return true; }
-        64278 => { out.extend("\u{54E}\u{546}"); return true; }
-        64279 => { out.extend("\u{544}\u{53D}"); return true; }
-        _ => { return false; }
+/// The uppercase form of a character that becomes several characters, else an empty text.
+fun special_upper(code: u32) -> str {
+    return match code {
+        223 => "\u{53}\u{53}",
+        329 => "\u{2BC}\u{4E}",
+        496 => "\u{4A}\u{30C}",
+        912 => "\u{399}\u{308}\u{301}",
+        944 => "\u{3A5}\u{308}\u{301}",
+        1415 => "\u{535}\u{552}",
+        7830 => "\u{48}\u{331}",
+        7831 => "\u{54}\u{308}",
+        7832 => "\u{57}\u{30A}",
+        7833 => "\u{59}\u{30A}",
+        7834 => "\u{41}\u{2BE}",
+        8016 => "\u{3A5}\u{313}",
+        8018 => "\u{3A5}\u{313}\u{300}",
+        8020 => "\u{3A5}\u{313}\u{301}",
+        8022 => "\u{3A5}\u{313}\u{342}",
+        8064 => "\u{1F08}\u{399}",
+        8065 => "\u{1F09}\u{399}",
+        8066 => "\u{1F0A}\u{399}",
+        8067 => "\u{1F0B}\u{399}",
+        8068 => "\u{1F0C}\u{399}",
+        8069 => "\u{1F0D}\u{399}",
+        8070 => "\u{1F0E}\u{399}",
+        8071 => "\u{1F0F}\u{399}",
+        8072 => "\u{1F08}\u{399}",
+        8073 => "\u{1F09}\u{399}",
+        8074 => "\u{1F0A}\u{399}",
+        8075 => "\u{1F0B}\u{399}",
+        8076 => "\u{1F0C}\u{399}",
+        8077 => "\u{1F0D}\u{399}",
+        8078 => "\u{1F0E}\u{399}",
+        8079 => "\u{1F0F}\u{399}",
+        8080 => "\u{1F28}\u{399}",
+        8081 => "\u{1F29}\u{399}",
+        8082 => "\u{1F2A}\u{399}",
+        8083 => "\u{1F2B}\u{399}",
+        8084 => "\u{1F2C}\u{399}",
+        8085 => "\u{1F2D}\u{399}",
+        8086 => "\u{1F2E}\u{399}",
+        8087 => "\u{1F2F}\u{399}",
+        8088 => "\u{1F28}\u{399}",
+        8089 => "\u{1F29}\u{399}",
+        8090 => "\u{1F2A}\u{399}",
+        8091 => "\u{1F2B}\u{399}",
+        8092 => "\u{1F2C}\u{399}",
+        8093 => "\u{1F2D}\u{399}",
+        8094 => "\u{1F2E}\u{399}",
+        8095 => "\u{1F2F}\u{399}",
+        8096 => "\u{1F68}\u{399}",
+        8097 => "\u{1F69}\u{399}",
+        8098 => "\u{1F6A}\u{399}",
+        8099 => "\u{1F6B}\u{399}",
+        8100 => "\u{1F6C}\u{399}",
+        8101 => "\u{1F6D}\u{399}",
+        8102 => "\u{1F6E}\u{399}",
+        8103 => "\u{1F6F}\u{399}",
+        8104 => "\u{1F68}\u{399}",
+        8105 => "\u{1F69}\u{399}",
+        8106 => "\u{1F6A}\u{399}",
+        8107 => "\u{1F6B}\u{399}",
+        8108 => "\u{1F6C}\u{399}",
+        8109 => "\u{1F6D}\u{399}",
+        8110 => "\u{1F6E}\u{399}",
+        8111 => "\u{1F6F}\u{399}",
+        8114 => "\u{1FBA}\u{399}",
+        8115 => "\u{391}\u{399}",
+        8116 => "\u{386}\u{399}",
+        8118 => "\u{391}\u{342}",
+        8119 => "\u{391}\u{342}\u{399}",
+        8124 => "\u{391}\u{399}",
+        8130 => "\u{1FCA}\u{399}",
+        8131 => "\u{397}\u{399}",
+        8132 => "\u{389}\u{399}",
+        8134 => "\u{397}\u{342}",
+        8135 => "\u{397}\u{342}\u{399}",
+        8140 => "\u{397}\u{399}",
+        8146 => "\u{399}\u{308}\u{300}",
+        8147 => "\u{399}\u{308}\u{301}",
+        8150 => "\u{399}\u{342}",
+        8151 => "\u{399}\u{308}\u{342}",
+        8162 => "\u{3A5}\u{308}\u{300}",
+        8163 => "\u{3A5}\u{308}\u{301}",
+        8164 => "\u{3A1}\u{313}",
+        8166 => "\u{3A5}\u{342}",
+        8167 => "\u{3A5}\u{308}\u{342}",
+        8178 => "\u{1FFA}\u{399}",
+        8179 => "\u{3A9}\u{399}",
+        8180 => "\u{38F}\u{399}",
+        8182 => "\u{3A9}\u{342}",
+        8183 => "\u{3A9}\u{342}\u{399}",
+        8188 => "\u{3A9}\u{399}",
+        64256 => "\u{46}\u{46}",
+        64257 => "\u{46}\u{49}",
+        64258 => "\u{46}\u{4C}",
+        64259 => "\u{46}\u{46}\u{49}",
+        64260 => "\u{46}\u{46}\u{4C}",
+        64261 => "\u{53}\u{54}",
+        64262 => "\u{53}\u{54}",
+        64275 => "\u{544}\u{546}",
+        64276 => "\u{544}\u{535}",
+        64277 => "\u{544}\u{53B}",
+        64278 => "\u{54E}\u{546}",
+        64279 => "\u{544}\u{53D}",
+        _ => "",
+    };
+}
+
+/// The lowercase form of a character that becomes one character.
+fun simple_lower(code: u32) -> u32 {
+    if code < 0x80 {
+        return ascii_lower_byte(code as u8) as u32; // the table starts above ASCII
     }
+    return lookup_case_run(LOWER_START[..], LOWER_END[..], LOWER_DELTA[..], LOWER_STEP[..], code);
 }
 
 /// Appends the Unicode lowercase form of `c` to `out`.
@@ -300,10 +310,17 @@ fun push_unicode_lower(c: char, out: *mut String) {
         }
         return;
     }
-    if push_special_lower(code, out) {
+    const several = special_lower(code);
+    if several.len() > 0 {
+        out.extend(several);
         return;
     }
-    out.push_char(lookup_case_run(LOWER_START[..], LOWER_END[..], LOWER_DELTA[..], LOWER_STEP[..], code) as char);
+    out.push_char(simple_lower(code) as char);
+}
+
+/// The uppercase form of a character that becomes one character.
+fun simple_upper(code: u32) -> u32 {
+    return lookup_case_run(UPPER_START[..], UPPER_END[..], UPPER_DELTA[..], UPPER_STEP[..], code);
 }
 
 /// Appends the Unicode uppercase form of `c` to `out`.
@@ -317,8 +334,10 @@ fun push_unicode_upper(c: char, out: *mut String) {
         }
         return;
     }
-    if push_special_upper(code, out) {
+    const several = special_upper(code);
+    if several.len() > 0 {
+        out.extend(several);
         return;
     }
-    out.push_char(lookup_case_run(UPPER_START[..], UPPER_END[..], UPPER_DELTA[..], UPPER_STEP[..], code) as char);
+    out.push_char(simple_upper(code) as char);
 }

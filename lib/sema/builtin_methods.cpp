@@ -169,7 +169,7 @@ std::unique_ptr<HirExpr> Builtins::lower_builtin_method(std::unique_ptr<HirExpr>
                                          std::move(site));
     }
 
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 17> kTextMethods{{
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 18> kTextMethods{{
         {"get", "std/core.text_get"},
         {"is_char_boundary", "std/core.text_is_boundary"},
         {"char_start", "std/core.text_char_start"},
@@ -182,7 +182,8 @@ std::unique_ptr<HirExpr> Builtins::lower_builtin_method(std::unique_ptr<HirExpr>
         {"trim_ascii_end", "std/core.text_trim_ascii_end"},
         {"lines", "std/core.text_lines"},
         {"replace", "std/core.text_replace"},
-        {"eq_ignore_ascii_case", "std/core.text_eq_ignore_ascii_case"},
+        {"as_ascii_caseless", "std/core.text_as_ascii_caseless"},
+        {"as_caseless", "std/core.text_as_caseless"},
         {"to_ascii_lower", "std/core.text_to_ascii_lower"},
         {"to_ascii_upper", "std/core.text_to_ascii_upper"},
         {"to_lower", "std/core.text_to_lower"},
