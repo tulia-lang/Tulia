@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace tulia::ast {
 
@@ -27,6 +28,17 @@ struct ImportPathProblem {
 /// @param c Any byte.
 /// @return `false` for white space, control characters, and most punctuation.
 [[nodiscard]] bool is_import_path_char(char c) noexcept;
+
+/// @brief The full name of a declaration, taken apart.
+struct FullName {
+  std::string_view module;      ///< Such as `std/collections`; empty for the program's own.
+  std::string_view declaration; ///< Such as `Vec`.
+};
+
+/// @brief Finds the names in a printed type.
+/// @param type Such as `*mut std/collections.Vec![Point]`.
+/// @return Each name in it, in order; those of built-in types and words such as `mut` too.
+[[nodiscard]] std::vector<FullName> full_names_in(std::string_view type);
 
 /// @brief Checks the form of an import path; whether the module exists is not looked at.
 /// @param path Text of the string literal, after its escapes were decoded.

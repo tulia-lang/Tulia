@@ -389,6 +389,47 @@ TEST_CASE("Errors in an imported module name its file", "[driver][diag]") {
   fs::remove_all(tmp, ec);
 }
 
+TEST_CASE("One error about two equal names shows both places", "[driver][diag]") {
+  namespace fs = std::filesystem;
+  const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_import_clash_test");
+  fs::create_directories(tmp / "util");
+  fs::create_directories(tmp / "more/util");
+  std::ofstream(tmp / "tulia.toml") << "[package]\nname = \"clash\"\n";
+  std::ofstream(tmp / "util/util.tul") << "pub fun f() -> i64 { return 1; }\n";
+  std::ofstream(tmp / "more/util/util.tul") << "pub fun g() -> i64 { return 2; }\n";
+  std::string second_place;
+  SECTION("an import and a declaration in another file") {
+    std::ofstream(tmp / "main.tul")
+        << "import \"@self/util\";\nfun main() { println(util.f()); }\n";
+    std::ofstream(tmp / "other.tul") << "\nstruct util { x: i64; }\n";
+    second_place = "other.tul:2:8: note: the declaration of 'util'";
+  }
+  SECTION("two imports") {
+    std::ofstream(tmp / "main.tul") << "import \"@self/more/util\";\nimport \"@self/util\";\n"
+                                       "fun main() { println(util.g()); }\n";
+    second_place = "main.tul:1:1: note: the first import named 'util'";
+  }
+
+  DriverOptions opts;
+  opts.command = Command::Check;
+  opts.error_format = tulia::diag::ErrorFormat::Short;
+  opts.input_files = {(tmp / "main.tul").string()};
+  Driver driver(opts);
+  std::istringstream in;
+  std::ostringstream out;
+  std::ostringstream err;
+  CHECK(driver.run(in, out, err) != 0);
+  const std::string text = err.str();
+  INFO(text);
+  CHECK(text.contains("main.tul"));
+  const auto first = text.find("S0001");
+  REQUIRE(first != std::string::npos);
+  CHECK(text.find("S0001", first + 1) == std::string::npos);
+  CHECK(text.contains(second_place));
+  std::error_code ec;
+  fs::remove_all(tmp, ec);
+}
+
 TEST_CASE("An entry file named without a directory finds its modules", "[driver][e2e][modules]") {
   namespace fs = std::filesystem;
   const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_bare_entry_test");

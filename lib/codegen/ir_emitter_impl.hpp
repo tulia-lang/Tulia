@@ -847,6 +847,10 @@ public:
   /// @param s Input parameter.
   /// @return Emitted value or status.
   static std::uint64_t fnv1a64(std::string_view s) noexcept;
+  /// @brief Computes the number by which an `Any` knows the type of its value.
+  /// @param ty The type.
+  /// @return A hash of its name, and of the versions in EmitOptions::type_versions.
+  [[nodiscard]] std::uint64_t type_tag(TypeId ty) const;
   /// @brief `get_type_desc`.
   /// @param ty Input parameter.
   /// @return Emitted value or status.

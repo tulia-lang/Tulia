@@ -39,6 +39,10 @@ TEST_CASE("Rejected programs give the marked codes on their lines", "[lang-runne
   CHECK(dir.run("a.reject.tul", "fun f() -> i64 { return nope; } //~ S0006\n") == "");
   CHECK(dir.run("b.reject.tul", "fun f() -> i64 { return nope; }\n\n//~^^ S0006\n") == "");
 
+  // The note about the other place of an error needs no mark.
+  CHECK(dir.run("g.reject.tul", "import \"std/io\";\nimport \"std/fs\" as io; //~ S0001\n"
+                                "fun f() { _ = io.stdin(); }\n") == "");
+
   const std::string wrong_code =
       dir.run("c.reject.tul", "fun f() -> i64 { return nope; } //~ S0010\n");
   CHECK(wrong_code.contains("missing: c.reject.tul:1: S0010"));

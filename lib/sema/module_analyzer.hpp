@@ -202,6 +202,11 @@ public:
   /// @param imports The modules, whose types are already known.
   void check_types_named_like_packages(std::span<const ImportedModule> imports);
 
+  /// @brief Finds where a name of the top level is declared.
+  /// @param name Qualified name.
+  /// @return Where the name is written, or nothing when it is not declared.
+  [[nodiscard]] std::optional<source::SourceSpan> name_span_of(const std::string& name) const;
+
   /// @brief Reports declarations of an `extern` function that disagree about its types (S0001).
   ///        There is only one function of the name, so one of them must be wrong.
   void check_repeated_externs();

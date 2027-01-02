@@ -31,9 +31,11 @@ public:
   ///        (defaults to `/proc/self/exe` or `TULIA_REPL_BIN`).
   /// @param std_path Optional override for the standard library directory.
   /// @param file_size_limit Maximum file size for `@load` (`0` = unlimited).
+  /// @param root Directory from which the project is looked for; the current one when empty.
   explicit ReplSession(support::Logger* logger = nullptr,
                        std::filesystem::path session_executable = {}, std::string std_path = {},
-                       std::uintmax_t file_size_limit = support::kDefaultFileSizeLimit);
+                       std::uintmax_t file_size_limit = support::kDefaultFileSizeLimit,
+                       std::filesystem::path root = {});
 
   /// @brief Shuts down the session child process cleanly (running reverse-order destructors).
   ~ReplSession();

@@ -60,12 +60,19 @@ public:
   /// @brief Adds an in-memory relocatable native object buffer to the JIT.
   /// @param object Raw object bytes compiled for this host.
   /// @param name Logical buffer name for diagnostics and debug traces.
-  /// @param dylib_name Optional child JITDylib name (created if absent, linking to main); empty
-  ///        loads into the main JITDylib.
+  /// @param dylib_name Optional child JITDylib name (created if absent, linking to all layers and
+  ///        main); empty loads into the newest layer, or into the main JITDylib without one.
   /// @return Empty expected on success, or an LLVM error string.
   [[nodiscard]] std::expected<void, std::string>
   add_object_buffer(std::span<const std::byte> object, std::string_view name = "<repl>",
                     std::string_view dylib_name = {});
+
+  /// @brief Starts a layer for code that takes the place of code loaded before.
+  ///
+  /// What is loaded from now on finds a symbol in the newest layer that has it. Code that is loaded
+  /// already keeps using what it was linked with, so its closures and destructors stay valid.
+  /// @return Empty expected on success, or an LLVM error string.
+  [[nodiscard]] std::expected<void, std::string> begin_layer();
 
   /// @brief Defines a fixed host address as an exported symbol in the main JITDylib.
   /// @param symbol_name Unmangled symbol name.

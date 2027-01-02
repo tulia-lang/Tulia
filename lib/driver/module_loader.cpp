@@ -37,9 +37,10 @@ public:
   /// @param logger Receives trace messages; may be null.
   /// @param diag Receives the errors.
   /// @param out Receives the modules.
+  /// @param kept Modules to take instead of reading them, and to add to; may be null.
   ModuleLoader(const module::ModuleSearchConfig& cfg, support::Logger* logger,
-               diag::DiagnosticEngine& diag, LoadedModules& out)
-      : cfg_(cfg), logger_(logger), diag_(diag), out_(out) {}
+               diag::DiagnosticEngine& diag, LoadedModules& out, ModuleSnapshot* kept = nullptr)
+      : cfg_(cfg), logger_(logger), diag_(diag), out_(out), kept_(kept) {}
 
   /// @brief Loads what the entry file needs, however indirectly.
   /// @param entry Parsed entry file.
@@ -124,6 +125,12 @@ private:
     const auto fail = [&](std::string message) {
       diag_.report(diag::Code::M0001, std::move(message), import.span);
     };
+    if (auto* const module = kept_ == nullptr ? nullptr : kept_->find(import.to)) {
+      add_kept(std::move(node), *module);
+      return;
+    }
+    const std::size_t errors_before = diag_.error_count();
+    std::vector<ParsedFile> parsed;
     const auto tested = test_directories_.find(import.to);
     const bool with_tests = tested != test_directories_.end();
     const std::expected<std::filesystem::path, std::string> dir =
@@ -141,14 +148,36 @@ private:
       const auto file_id = static_cast<std::uint32_t>(out_.buffers.size() + 1);
       auto file = foreign ? parse_foreign_file(path, file_id, diag_, logger_)
                           : parse_file(path, file_id, diag_, logger_);
-      if (file)
-        add_file(node, *std::move(file), foreign);
-      else
+      if (!file) {
         fail(std::move(file.error()));
+        continue;
+      }
+      if (kept_ != nullptr)
+        parsed.push_back(*file);
+      add_file(node, *std::move(file), foreign);
     }
+    if (kept_ != nullptr && dir && diag_.error_count() == errors_before)
+      kept_->keep(import.to, ModuleSnapshot::Module(*dir, parsed, foreign));
     if (!with_tests && !foreign && dir)
       read_test_names(import.to, *dir);
     graph_[import.to] = std::move(node);
+  }
+
+  /// @brief Adds a module that was read before.
+  /// @param node The module, with its name.
+  /// @param module Its files.
+  void add_kept(module::ModuleNode node, ModuleSnapshot::Module& module) {
+    node.directory = module.directory();
+    for (std::size_t i = 0; i < module.file_count(); ++i) {
+      const auto file_id = static_cast<std::uint32_t>(out_.buffers.size() + 1);
+      ParsedFile file = module.file(i, file_id, diag_, logger_);
+      node.files.emplace_back(file.text->name());
+      add_file(node, std::move(file), module.is_foreign());
+    }
+    if (!module.is_foreign())
+      read_test_names(node.name, node.directory);
+    std::string name = node.name;
+    graph_[std::move(name)] = std::move(node);
   }
 
   /// @brief Lists the files of a module.
@@ -245,6 +274,7 @@ private:
   support::Logger* logger_;
   diag::DiagnosticEngine& diag_;
   LoadedModules& out_;
+  ModuleSnapshot* kept_;
   std::vector<Import> queue_; ///< Every import, in the order it was found.
   std::map<std::string, module::ModuleNode> graph_;
   /// Directories of the modules whose test files are compiled too.
@@ -259,9 +289,9 @@ private:
 void load_imported_modules(const ast::Program& entry_prog, ProgramFiles beside,
                            const std::filesystem::path& entry_dir, std::string_view std_override,
                            support::Logger* logger, diag::DiagnosticEngine& diag,
-                           LoadedModules& out) {
+                           LoadedModules& out, ModuleSnapshot* kept) {
   const auto cfg = build_search_config(entry_dir, std_override);
-  ModuleLoader(cfg, logger, diag, out).run(entry_prog, std::move(beside));
+  ModuleLoader(cfg, logger, diag, out, kept).run(entry_prog, std::move(beside));
 }
 
 void load_test_modules(std::span<const TestModule> tests, const module::ModuleSearchConfig& cfg,

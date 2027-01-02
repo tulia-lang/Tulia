@@ -6,6 +6,7 @@
 #include "ir_emitter_impl.hpp"
 #include "relocation.hpp"
 
+#include "tulia/ast/import_path.hpp"
 #include "tulia/hir/drop_info.hpp"
 #include "tulia/hir/expressions.hpp"
 #include "tulia/support/format.hpp"
@@ -33,11 +34,25 @@ std::uint64_t IrEmitter::fnv1a64(std::string_view s) noexcept {
   return h;
 }
 
+std::uint64_t IrEmitter::type_tag(TypeId ty) const {
+  const std::string name = hir_.types.to_string(ty);
+  if (opts_.type_versions.empty())
+    return fnv1a64(name);
+  std::string versioned = name;
+  for (const ast::FullName& part : ast::full_names_in(name)) {
+    const auto found =
+        opts_.type_versions.find(part.module.empty() ? part.declaration : part.module);
+    if (found != opts_.type_versions.end())
+      versioned += support::format("#{}", found->second);
+  }
+  return fnv1a64(versioned);
+}
+
 llvm::Value* IrEmitter::get_type_desc(TypeId ty) {
   const std::string tname = hir_.types.to_string(ty);
   if (auto it = type_desc_cache_.find(tname); it != type_desc_cache_.end())
     return it->second;
-  const std::uint64_t tid = fnv1a64(tname);
+  const std::uint64_t tid = type_tag(ty);
   const auto [size, align] = size_and_align(lower_type(ty));
 
   auto* desc_ty =

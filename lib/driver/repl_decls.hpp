@@ -66,6 +66,18 @@ struct ReplDecl {
 ///         single named declaration.
 [[nodiscard]] std::optional<ReplDecl> inspect_repl_decl(std::string_view src);
 
+/// @brief One import of a session.
+struct ReplImport {
+  std::string source; ///< The whole declaration.
+  std::string path;   ///< Its path, which is the canonical name of the module.
+  std::string name;   ///< The name that the module has in the session.
+};
+
+/// @brief Takes import lines apart.
+/// @param src One or more imports without a mistake.
+/// @return The imports, in order.
+[[nodiscard]] std::vector<ReplImport> inspect_repl_imports(std::string_view src);
+
 /// @brief Extracts a FnAbiSummary for function @p name from a lowered HIR module.
 /// @param mod Lowered HIR module.
 /// @param name Canonical function name (e.g. `"area"` or `"Point.norm"`).

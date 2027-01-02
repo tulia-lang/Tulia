@@ -25,6 +25,7 @@ enum class CommandKind {
   Save,
   SaveForce,
   Reset,
+  Reload,
   Forget,
   Tasks,
   Cancel,

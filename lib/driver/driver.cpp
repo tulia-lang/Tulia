@@ -276,7 +276,12 @@ int Driver::run(std::istream& in, std::ostream& out, std::ostream& err, std::ost
   if (options_.command == Command::Cache)
     return cache_command(*cache, options_.cache_clean, options_.cache_trim, out, err);
   if (options_.command == Command::Repl) {
-    ReplSession repl(&logger, {}, options_.std_path, options_.file_size_limit);
+    if (std::error_code ec;
+        !options_.repl_root.empty() && !std::filesystem::is_directory(options_.repl_root, ec)) {
+      err << "error: '--root' takes a directory, not '" << options_.repl_root << "'\n";
+      return 1;
+    }
+    ReplSession repl(&logger, {}, options_.std_path, options_.file_size_limit, options_.repl_root);
     const bool interactive = (&in == &std::cin) && support::is_terminal_fd(STDIN_FILENO);
     return repl.run(in, out, err, interactive, options_.repl_plain, options_.repl_no_history);
   }

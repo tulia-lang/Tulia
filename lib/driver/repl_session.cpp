@@ -396,6 +396,21 @@ std::expected<void, std::string> ReplChildProcess::load_object(std::string_view 
   return std::unexpected("unexpected IPC response to LoadObject");
 }
 
+std::expected<void, std::string> ReplChildProcess::begin_layer() {
+  if (auto r = send_frame(proto_write_fd_, MsgKind::BeginLayer); !r)
+    return r;
+  auto reply = recv_frame(proto_read_fd_);
+  if (!reply)
+    return std::unexpected(reply.error());
+  if (reply->kind == MsgKind::Ok)
+    return {};
+  if (reply->kind == MsgKind::Err) {
+    Reader rd(reply->payload);
+    return std::unexpected(rd.read_str().value_or("begin_layer failed"));
+  }
+  return std::unexpected("unexpected IPC response to BeginLayer");
+}
+
 std::expected<void, std::string> ReplChildProcess::bind_slot_dtor(std::string_view storage_sym,
                                                                   std::string_view dtor_sym,
                                                                   std::string_view dylib_name) {
@@ -1040,6 +1055,14 @@ int run_repl_session_child(int read_fd, int write_fd, int ctrl_read_fd, int ctrl
         continue;
       }
       if (auto r = (*jit)->add_object_buffer(*obj, *name, *dylib); !r) {
+        send_err(write_fd, r.error());
+        continue;
+      }
+      (void)send_frame(write_fd, MsgKind::Ok);
+      break;
+    }
+    case MsgKind::BeginLayer: {
+      if (auto r = (*jit)->begin_layer(); !r) {
         send_err(write_fd, r.error());
         continue;
       }

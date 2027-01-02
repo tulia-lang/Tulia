@@ -9,18 +9,19 @@ The compiler, language, and standard library share a single version number. Befo
 ### New
 
 - **Public signatures in `std/crypto`**: `rsa_pkcs1_verify` and `rsa_pss_verify` (2048 to 8192 bits), `ecdsa_p256_verify` and `ecdsa_p384_verify`, each with SHA-256, SHA-384, or SHA-512. They only verify; there is no RSA or ECDSA signing.
-- **Your own modules in `tulia repl`**: `import "@self/prices";` works for the project around the current directory, and so do its packages. When a module changes, `@reset` loads it anew.
+- **Your own modules in `tulia repl`**: `import "@self/prices";` works for the project around the current directory, and so do its packages. `@reload` loads the modules that changed on disk and keeps what does not depend on them; until then the session works with the old ones. `--root=<dir>` takes the project of another directory.
 - **Quoted names in `[dependencies]`**: `"@acme/my-http" = "1.0.0"` in `tulia.toml`, for packages with a scope.
 
 ### Changed
 
 - **Imports are quoted paths**: `import std.io;` is now `import "std/io";`. A module of your own project starts with `@self`: `import prices;` is now `import "@self/prices";`. A package keeps its name, which may now have hyphens and a scope: `import "@acme/my-http" as http;`. `as` is required where the last part of the path is not an identifier. The error for an old import shows the new spelling. Modules in `[paths] roots` are imported with `@self/` too. A directory beside `src` is no longer searched unless `roots` names it, and a module that two roots reach has one right name, which the error gives. Directories of modules cannot have a `.` in their names.
-- An import cannot have the name of a declaration in the same module (`S0001`). In return, a type may now have the full name of a module, such as the type `area` in `shapes` beside the module `shapes/area`.
+- An import cannot have the name of a declaration in the same module (`S0001`). A note shows the declaration, and for two imports with one name, the first of them. In return, a type may now have the full name of a module, such as the type `area` in `shapes` beside the module `shapes/area`.
 - Messages, traces, and `--emit=layout` name modules by these paths, such as `std/collections.Vec`.
 
 ### Fixed
 
-- Nothing yet.
+- An imported module whose name has letters beyond ASCII needs no `as` any more.
+- In `tulia repl`, an `Any` that an older closure makes from a replaced type no longer matches the new type of that name. That could crash the session.
 
 ## 0.1.0 (2026-12-30)
 

@@ -3,4 +3,5 @@ import "@acme/my-http"; //~ P0001
 import "@self"; //~ P0001
 import "std/2d"; //~ P0001
 import "std/match"; //~ P0001
+import "@self/2größe"; //~ P0001
 fun main() {}

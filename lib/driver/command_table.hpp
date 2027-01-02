@@ -147,6 +147,7 @@ inline constexpr std::array kOptions{
                "Use the standard library in <dir>"},
     OptionInfo{"--plain", "", bit(Command::Repl),
                "Use plain line-oriented output instead of the full screen"},
+    OptionInfo{"--root", "<dir>", bit(Command::Repl), "Look modules up as if started in <dir>"},
     OptionInfo{"--no-history", "", bit(Command::Repl),
                "Do not read or write the REPL history file"},
     OptionInfo{"--clean", "", bit(Command::Cache), "Empty the cache"},

@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace tulia::sema {
 
@@ -71,7 +72,9 @@ struct NameLookup : AnalyzerState {
   /// @param message What is wrong.
   /// @param span Where.
   /// @param hint What to do about it; may be empty.
-  void report_once(Code code, std::string message, source::SourceSpan span, std::string hint = {});
+  /// @param related Other places that the error is about.
+  void report_once(Code code, std::string message, source::SourceSpan span, std::string hint = {},
+                   std::vector<diag::RelatedSpan> related = {});
 
   /// @brief Finds a name in reach that an unknown one was perhaps meant to be.
   /// @param name The name as written, which names nothing.

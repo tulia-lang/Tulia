@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <array>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -27,25 +28,17 @@ using diag::Code;
 
 namespace {
 
-/// @brief Reports whether @p seg is a valid non-keyword ASCII Tulia identifier for an import name.
-/// @param seg Candidate local binding identifier derived from an import path.
-/// @return `true` if @p seg matches `[a-zA-Z_][a-zA-Z0-9_]*` and is not a reserved keyword.
-bool is_valid_import_ident(std::string_view seg) noexcept {
-  if (seg.empty())
-    return false;
-  const auto is_start = [](char c) noexcept {
-    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
-  };
-  const auto is_cont = [](char c) noexcept {
-    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
-  };
-  if (!is_start(seg.front()))
-    return false;
-  for (std::size_t i = 1; i < seg.size(); ++i) {
-    if (!is_cont(seg[i]))
-      return false;
-  }
-  return !std::ranges::binary_search(lexer::keywords(), seg);
+/// @brief Tells whether the last part of an import path can name the module in the file.
+/// @param seg The part.
+/// @return `true` for a name as the lexer reads it, with letters beyond ASCII too; `false` for a
+///         keyword.
+bool is_valid_import_ident(std::string_view seg) {
+  const source::SourceBuffer text("", std::string(seg));
+  diag::DiagnosticEngine quiet;
+  lexer::Lexer lexer(text, quiet);
+  const auto tokens = lexer.tokenize_all();
+  return !quiet.has_errors() && !tokens.empty() &&
+         tokens.front().kind == lexer::TokenKind::Identifier && tokens.front().lexeme == seg;
 }
 
 /// @brief Suggests a valid Tulia identifier alias for an import segment that cannot be derived.
@@ -58,7 +51,9 @@ std::string suggest_import_alias(std::string_view seg) {
   std::string out;
   out.reserve(seg.size() + 4);
   for (const char c : seg) {
-    if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_')
+    // Bytes from 0x80 on belong to characters beyond ASCII.
+    if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' ||
+        static_cast<unsigned char>(c) >= 0x80U)
       out.push_back(c);
     else if (c == '-')
       out.push_back('_');
@@ -69,7 +64,7 @@ std::string suggest_import_alias(std::string_view seg) {
     out.insert(0, "mod_");
   if (std::ranges::binary_search(lexer::keywords(), std::string_view(out)))
     out += "_mod";
-  return out;
+  return is_valid_import_ident(out) ? out : "mod";
 }
 
 } // namespace

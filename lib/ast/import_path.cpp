@@ -87,6 +87,25 @@ bool is_import_path_char(char c) noexcept {
   return !is_blank_or_control(c) && !kForbidden.contains(c);
 }
 
+std::vector<FullName> full_names_in(std::string_view type) {
+  std::vector<FullName> names;
+  while (!type.empty()) {
+    const auto end = std::ranges::find_if_not(type, is_import_path_char);
+    std::string_view name = type.substr(0, static_cast<std::size_t>(end - type.begin()));
+    type.remove_prefix(std::min(type.size(), name.size() + 1));
+    // The dots of `...` belong to no name.
+    name.remove_prefix(std::min(name.find_first_not_of('.'), name.size()));
+    if (name.empty())
+      continue;
+    const auto dot = name.find('.');
+    if (dot == std::string_view::npos)
+      names.push_back({.module = {}, .declaration = name});
+    else
+      names.push_back({.module = name.substr(0, dot), .declaration = name.substr(dot + 1)});
+  }
+  return names;
+}
+
 std::optional<ImportPathProblem> find_import_path_problem(std::string_view path) {
   if (path.empty())
     return ImportPathProblem{.message = "import path cannot be empty",

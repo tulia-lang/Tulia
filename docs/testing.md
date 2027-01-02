@@ -56,7 +56,7 @@ The name says what must happen:
 - `--kind=<label>` selects tests by kind (`rule`, `pair`, `program`, `timing`), and `--index[=<file>]` (or `mise run test:index`) prints a browsable Markdown index grouped by kind and feature directory.
 - A process that reaches the time limit fails the test at once. It is never started again to see whether it passes then.
 - `TULIA_BLESS=1` rewrites the `.out` files. Expected codes are only changed by hand.
-- One mistake should give one error. An error that is not marked fails the test.
+- One mistake should give one error. An error that is not marked fails the test. A note about a second place belongs to its error and has no mark.
 
 To run some of them, name a file or a directory: `mise run test:lang tests/lang/types`.
 

@@ -78,12 +78,17 @@ void ModuleAnalyzer::index_imports(const ast::Program* prog, std::string_view im
     const std::string name(import.alias.empty() ? ast::last_import_segment(import.path)
                                                 : import.alias);
     const auto [known, is_new] = import_aliases_[import.span.start.file].try_emplace(name, module);
-    if (!is_new && known->second != module)
-      diag_.report(Code::S0001,
-                   support::format("'{}' already names the module '{}'", name, known->second),
-                   import.span, "give one of them a name: 'import \"...\" as ...;'");
-    else if (repl_ctx_ == nullptr &&
-             !std::ranges::binary_search(prog->names, std::string_view(name)))
+    if (!is_new && known->second != module) {
+      const auto first = std::ranges::find_if(prog->imports, [&](const auto& other) {
+        return name == (other.alias.empty() ? ast::last_import_segment(other.path) : other.alias);
+      });
+      report_once(
+          Code::S0001, support::format("'{}' already names the module '{}'", name, known->second),
+          import.span,
+          support::format("give this one another name: 'import \"{}\" as ...;'", import.path),
+          {{.span = first->span, .message = support::format("the first import named '{}'", name)}});
+    } else if (repl_ctx_ == nullptr &&
+               !std::ranges::binary_search(prog->names, std::string_view(name)))
       report_once(Code::W0002, support::format("the module '{}' is imported but not used", module),
                   import.span, "remove the import");
   }
@@ -108,8 +113,25 @@ void ModuleAnalyzer::check_import_names(const ast::Program* prog, std::string_vi
         Code::S0001,
         support::format("'{}' names both an import and a declaration of this module", name),
         import.span,
-        support::format("give the import another name: 'import \"{}\" as ...;'", import.path));
+        support::format("give the import another name: 'import \"{}\" as ...;'", import.path),
+        {{.span = name_span_of(own), .message = support::format("the declaration of '{}'", name)}});
   }
+}
+
+std::optional<source::SourceSpan> ModuleAnalyzer::name_span_of(const std::string& name) const {
+  std::optional<source::SourceSpan> span;
+  const auto look_in = [&](const auto& declarations) {
+    if (const auto found = declarations.find(name); found != declarations.end())
+      span = found->second->name_span;
+  };
+  look_in(struct_decls_);
+  look_in(enum_decls_);
+  look_in(interface_decls_);
+  look_in(alias_decls_);
+  look_in(const_decls_);
+  if (const auto fn = fn_sigs_.find(name); fn != fn_sigs_.end() && fn->second.ast != nullptr)
+    span = fn->second.ast->name_span;
+  return span;
 }
 
 void ModuleAnalyzer::pass1_index_symbols(std::span<const ast::Program* const> programs,
