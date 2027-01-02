@@ -43,7 +43,7 @@ TEST_CASE("Pure Tulia std.{core,collections,io,env,sync} work E2E", "[driver][st
       << "    v.push(30);\n"
       << "    v.push(10);\n"
       << "    v.push(20);\n"
-      << "    collections.sort_by(v[..], core.compare![i64]);\n"
+      << "    v.sort_by(core.compare![i64]);\n"
       << "    const v0 = match v.get(0) {\n"
       << "        core.Option.Some(x) => x.*,\n"
       << "        core.Option.None => 0,\n"
@@ -133,7 +133,7 @@ fun main() -> i64 {
     {
         var v = collections.Vec![D]();
         for var i: i64 = 3; i > 0; i -= 1 { v.push(mk(i, l)); }
-        collections.sort_by(v[..], by_id);
+        v.sort_by(by_id);
         if log.get() != 0 { return 1; }
         v[1] = mk(7, l);
         if log.get() != 2 { return 2; }
@@ -180,7 +180,7 @@ fun main() -> i64 {
     if s != 975 { return 18; }
     var nums = collections.Vec![i64]();
     nums.push(2); nums.push(1);
-    collections.sort(nums[..]);
+    nums.sort();
     match nums.get(0) { core.Option.Some(x) => { if x.* != 1 { return 19; } } core.Option.None => { return 20; } }
     return 0;
 }
@@ -421,7 +421,7 @@ fun main() -> i32 {
 
     var names = collections.Vec![String]();
     names.push(String("b")); names.push(String("a")); names.push(String("c"));
-    collections.sort(names[..]);
+    names.sort();
     const first = names.pop().unwrap_or(String());
     if first != "c" { return 13; }
 
