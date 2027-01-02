@@ -44,6 +44,8 @@ jobs:
               zlib1g-dev libxml2-dev
           - name: Tests of the C++ code, with AddressSanitizer
             parts: short
+            # Close to 20 when a change concerns every test, more on a slow machine
+            minutes: 30
             packages: *compilers
           - name: Programs in the language, with AddressSanitizer
             parts: short-language
