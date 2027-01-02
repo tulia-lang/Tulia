@@ -267,6 +267,8 @@ std::expected<void, std::string> apply(std::string_view name, int argc, const ch
     opts.std_path = *val;
   } else if (name == "--plain") {
     opts.repl_plain = true;
+  } else if (name == "--root") {
+    opts.repl_root = *val;
   } else if (name == "--no-history") {
     opts.repl_no_history = true;
   } else if (name == "--clean") {

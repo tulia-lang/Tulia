@@ -2,6 +2,7 @@
 /// @brief Comprehensive tests for the live out-of-process REPL session (Phase 09).
 
 #include "tulia/driver/repl.hpp"
+#include "tulia/support/file_read.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -496,25 +497,13 @@ TEST_CASE("REPL imports std/math and local @self modules", "[driver][repl]") {
   eval_ok(repl, "pairs[0].b", out, err);
   CHECK(out.str() == "2 : i64\n");
 
-  // The session keeps the code that it loaded, so a changed module needs a new one.
-  project.write("helper/helper.tul",
-                "pub fun triple(x: i64, y: i64) -> i64 { return x * 3 + y; }\n");
-  CHECK(repl.eval_line("helper.triple(1, 2)", out, err) != 0);
-  CHECK(err.str().contains("'@self/helper' has changed"));
-  REQUIRE(repl.eval_line("@reset", out, err) == 0);
-  eval_ok(repl, "import \"@self/helper\";", out, err);
-  out.str("");
-  REQUIRE(repl.eval_line("helper.triple(1, 2)", out, err) == 0);
-  CHECK(out.str() == "5 : i64\n");
-
   // Legacy dot syntax is rejected in the REPL too.
   out.str("");
   err.str("");
   CHECK(repl.eval_line("import std.math;", out, err) != 0);
 }
 
-TEST_CASE("REPL compiles a module anew after '@reset' when one of its imports changed",
-          "[driver][repl]") {
+TEST_CASE("REPL reloads a module when one of its imports changed", "[driver][repl]") {
   const Project project("changed_import");
   // `outer` reaches `inner` only through `middle`, whose source stays the same too.
   project.write("inner/inner.tul", "pub struct P { pub y: i64; }\n"
@@ -530,53 +519,192 @@ TEST_CASE("REPL compiles a module anew after '@reset' when one of its imports ch
   tulia::driver::ReplSession repl;
   std::ostringstream out;
   std::ostringstream err;
-  const auto import_and_call = [&] {
-    eval_ok(repl, R"(import "@self/middle"; import "@self/outer";)", out, err);
+  const auto call = [&] {
     out.str("");
     eval_ok(repl, "outer.y(middle.make())", out, err);
     eval_ok(repl, "middle.k()", out, err);
   };
-  import_and_call();
+  eval_ok(repl, R"(import "@self/middle"; import "@self/outer";)", out, err);
+  call();
   CHECK(out.str() == "9 : i64\n1 : i64\n");
 
   project.write("inner/inner.tul", "pub struct P { pub z: i64; pub y: i64; }\n"
                                    "pub const K: i64 = 100;\n"
                                    "pub fun make() -> P { return P.{ z: 8, y: 9 }; }\n");
-  CHECK(repl.eval_line("middle.k()", out, err) != 0);
-  CHECK(err.str().contains("'@self/inner' has changed"));
-  eval_ok(repl, "@reset", out, err);
-  import_and_call();
+  SECTION("with '@reload'") {
+    eval_ok(repl, "@reload", out, err);
+  }
+  SECTION("with '@reset'") {
+    eval_ok(repl, "@reset", out, err);
+    eval_ok(repl, R"(import "@self/middle"; import "@self/outer";)", out, err);
+  }
+  call();
   CHECK(out.str() == "9 : i64\n100 : i64\n");
 }
 
-TEST_CASE("REPL notices a changed module that has only types or constants", "[driver][repl]") {
-  const Project project("changed_types");
-  project.write("shapes/shapes.tul", "pub struct P { pub x: i64; }\n");
-  project.write("limits/limits.tul", "pub const K: i64 = 1;\n");
+TEST_CASE("REPL keeps its copy of a module until '@reload'", "[driver][repl]") {
+  const Project project("reload");
+  project.write("shapes/shapes.tul", "pub struct P { pub x: i64; }\n"
+                                     "pub const K: i64 = 1;\n"
+                                     "pub fun f() -> i64 { return 10; }\n");
+  project.write("other/other.tul", "pub struct Q { pub n: i64; }\n");
 
   tulia::driver::ReplSession repl;
   std::ostringstream out;
   std::ostringstream err;
   eval_ok(repl, "import \"@self/shapes\";", out, err);
-  eval_ok(repl, "var v = shapes.P.{ x: 1 };", out, err);
-  project.write("shapes/shapes.tul", "pub struct P { pub y: i64; pub x: i64; pub z: [64]i64; }\n");
-  CHECK(repl.eval_line("v.x", out, err) != 0);
-  CHECK(err.str().contains("'@self/shapes' has changed"));
-  eval_ok(repl, "@reset", out, err);
+  eval_ok(repl, "import \"@self/other\";", out, err);
+  eval_ok(repl, "struct Pair { a: shapes.P; }", out, err);
+  eval_ok(repl, "fun twice() -> i64 { return shapes.f() * 2; }", out, err);
+  eval_ok(repl, "fun plain() -> i64 { return 5; }", out, err);
+  eval_ok(repl, "var p = shapes.P.{ x: 1 };", out, err);
+  eval_ok(repl, "var pair = Pair.{ a: shapes.P.{ x: 2 } };", out, err);
+  eval_ok(repl, "var q = other.Q.{ n: 3 };", out, err);
+  eval_ok(repl, "var n = shapes.f();", out, err);
+  eval_ok(repl, "var old = fun() -> i64 { return shapes.f(); };", out, err);
 
-  eval_ok(repl, "import \"@self/limits\";", out, err);
+  project.write("shapes/shapes.tul", "pub struct P { pub y: [64]i64; pub x: i64; }\n"
+                                     "pub const K: i64 = 2;\n"
+                                     "pub fun f() -> i64 { return 20; }\n");
   out.str("");
-  eval_ok(repl, "limits.K", out, err);
-  CHECK(out.str() == "1 : i64\n");
-  project.write("limits/limits.tul", "pub const K: i64 = 2;\n");
+  eval_ok(repl, "p.x + shapes.K", out, err);
+  CHECK(out.str() == "note: '@self/shapes' changed on disk; '@reload' uses the new version\n"
+                     "2 : i64\n");
+  out.str("");
+  eval_ok(repl, "twice()", out, err);
+  CHECK(out.str() == "20 : i64\n");
+
+  out.str("");
+  eval_ok(repl, "@reload", out, err);
+  CHECK(out.str() == "reloaded: @self/shapes\ncleared variables: p, pair\n");
+  out.str("");
+  eval_ok(repl, "twice() + shapes.K", out, err);
+  eval_ok(repl, "q.n + n + plain()", out, err);
+  // A closure keeps the code that it was made with.
+  eval_ok(repl, "old()", out, err);
+  eval_ok(repl, "(Pair.{ a: shapes.P.{ y: [7; 64], x: 8 } }).a.y[63]", out, err);
+  CHECK(out.str() == "42 : i64\n18 : i64\n10 : i64\n7 : i64\n");
+  CHECK(repl.eval_line("p", out, err) != 0);
+
+  out.str("");
+  eval_ok(repl, "@reload", out, err);
+  CHECK(out.str() == "nothing changed\n");
+
+  // The new code is also the one that a restarted session gets.
+  CHECK(repl.eval_line("panic(\"stop\");", out, err) != 0);
+  out.str("");
+  eval_ok(repl, "twice()", out, err);
+  CHECK(out.str() == "40 : i64\n");
+
+  project.write("shapes/shapes.tul", "pub fun f() -> i64 { return 30; }\n");
+  out.str("");
+  eval_ok(repl, "@reload; shapes.f()", out, err);
+  CHECK(out.str().starts_with("reloaded: @self/shapes\ninvalidated: Pair (S"));
+  CHECK(out.str().ends_with("\n30 : i64\n"));
+}
+
+TEST_CASE("REPL stays as it is when a module to reload has an error", "[driver][repl]") {
+  const Project project("reload_error");
+  project.write("util/util.tul", "pub fun f() -> i64 { return 1; }\n");
+
+  tulia::driver::ReplSession repl;
+  std::ostringstream out;
+  std::ostringstream err;
+  eval_ok(repl, "import \"@self/util\";", out, err);
+  eval_ok(repl, "var n = util.f();", out, err);
+  project.write("util/util.tul", "pub fun f() -> i64 { return missing; }\n");
+  CHECK(repl.eval_line("@reload", out, err) != 0);
+  CHECK(err.str().contains("S0006"));
+  CHECK(err.str().contains("nothing was reloaded"));
+  eval_ok(repl, "n += util.f();", out, err);
+
+  // Corrected, it can be loaded; the same goes for a module that is imported first.
+  project.write("util/util.tul", "pub fun f() -> i64 { return 3; }\n");
+  eval_ok(repl, "@reload", out, err);
+  out.str("");
+  eval_ok(repl, "n + util.f()", out, err);
+  CHECK(out.str() == "5 : i64\n");
+  project.write("late/late.tul", "pub fun f() -> i64 { return missing; }\n");
+  CHECK(repl.eval_line("import \"@self/late\";", out, err) != 0);
+  project.write("late/late.tul", "pub fun f() -> i64 { return 4; }\n");
+  eval_ok(repl, "import \"@self/late\";", out, err);
+
   err.str("");
-  CHECK(repl.eval_line("limits.K", out, err) != 0);
-  CHECK(err.str().contains("'@self/limits' has changed"));
-  eval_ok(repl, "@reset", out, err);
-  eval_ok(repl, "import \"@self/limits\";", out, err);
+  CHECK(repl.eval_line("@vars; @reload", out, err) != 0);
+  CHECK(err.str().contains("first command"));
+}
+
+TEST_CASE("REPL goes on after the folder of a module was renamed", "[driver][repl]") {
+  const Project project("renamed");
+  project.write("util/util.tul", "pub fun f() -> i64 { return 1; }\n"
+                                 "pub struct P { pub x: i64; }\n");
+
+  tulia::driver::ReplSession repl;
+  std::ostringstream out;
+  std::ostringstream err;
+  eval_ok(repl, "import \"@self/util\";", out, err);
+  eval_ok(repl, "fun g() -> i64 { return util.f() + 1; }", out, err);
+  eval_ok(repl, "var p = util.P.{ x: 1 };", out, err);
+  eval_ok(repl, "var n = 7;", out, err);
+
+  fs::rename("util", "tools");
   out.str("");
-  eval_ok(repl, "limits.K", out, err);
-  CHECK(out.str() == "2 : i64\n");
+  eval_ok(repl, "g() + p.x", out, err);
+  CHECK(out.str() == "note: the files of '@self/util' are gone; the session keeps its copy until "
+                     "'@reload'\n3 : i64\n");
+  // Two modules cannot have one name; the earlier import is quoted.
+  err.str("");
+  CHECK(repl.eval_line("import \"@self/tools\" as util;", out, err) != 0);
+  CHECK(err.str().contains("S0001"));
+  CHECK(err.str().contains("in an earlier input: import \"@self/util\";"));
+
+  out.str("");
+  eval_ok(repl, "@reload", out, err);
+  CHECK(out.str().starts_with("dropped 'import \"@self/util\";': "));
+  CHECK(out.str().contains("cleared variables: p\n"));
+  CHECK(out.str().contains("invalidated: g ("));
+  out.str("");
+  eval_ok(repl, "import \"@self/tools\" as util;", out, err);
+  eval_ok(repl, "g() + n", out, err);
+  CHECK(out.str() == "restored: g\n9 : i64\n");
+}
+
+TEST_CASE("REPL does not take an old value in an Any for one of the new type", "[driver][repl]") {
+  const Project project("old_any");
+  project.write("util/util.tul", "pub struct P { pub x: i64; }\n");
+
+  tulia::driver::ReplSession repl;
+  std::ostringstream out;
+  std::ostringstream err;
+  eval_ok(repl, "import \"@self/util\";", out, err);
+  eval_ok(repl, "struct S { x: i64; }", out, err);
+  // No variable can hold an `Any`, but a closure with the old code can make one.
+  eval_ok(repl, "var a = fun() -> Any { return util.P.{ x: 1 }; };", out, err);
+  eval_ok(repl, "var b = fun() -> Any { return S.{ x: 2 }; };", out, err);
+  eval_ok(repl,
+          "fun look(a: Any) -> i64 { return match a { p: util.P => p.x, s: S => s.x, _ => -1 }; }",
+          out, err);
+  out.str("");
+  eval_ok(repl, "(look(a()), look(b()))", out, err);
+  CHECK(out.str().starts_with("(1, 2)"));
+
+  project.write("util/util.tul", "pub struct P { pub more: [64]i64; pub x: i64; }\n");
+  eval_ok(repl, "@reload", out, err);
+  eval_ok(repl, "struct S { more: [64]i64; x: i64; }", out, err);
+  out.str("");
+  eval_ok(repl, "(look(a()), look(b()))", out, err);
+  CHECK(out.str().starts_with("(-1, -1)"));
+}
+
+TEST_CASE("REPL looks modules up from another root", "[driver][repl]") {
+  const Project project("root");
+  project.write("lib/util/util.tul", "pub fun f() -> i64 { return 6; }\n");
+  tulia::driver::ReplSession repl(nullptr, {}, {}, tulia::support::kDefaultFileSizeLimit, "lib");
+  std::ostringstream out;
+  std::ostringstream err;
+  eval_ok(repl, "import \"@self/util\";", out, err);
+  eval_ok(repl, "util.f()", out, err);
+  CHECK(out.str() == "6 : i64\n");
 }
 
 TEST_CASE("REPL keeps variables whose type comes from the root of a package", "[driver][repl]") {

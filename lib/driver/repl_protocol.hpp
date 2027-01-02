@@ -27,6 +27,7 @@ enum class MsgKind : std::uint8_t {
   ListTasks = 9,    ///< Control Parent -> Child: list all live tracked tasks.
   InspectTask = 10, ///< Control Parent -> Child: inspect one live tracked task by ID.
   CancelTask = 11,  ///< Control Parent -> Child: cancel one live tracked task by ID.
+  BeginLayer = 12,  ///< Parent -> Child: modules loaded from now on replace older ones.
   Ok = 100,         ///< Child -> Parent: request succeeded with optional small payload.
   Err = 101,        ///< Child -> Parent: request failed with an error string.
   LineResult = 102, ///< Child -> Parent: line completed with status, display text, and cancel flag.

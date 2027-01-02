@@ -71,6 +71,12 @@ struct ModuleSearchConfig {
 /// @return What `entry` names; without it `src` if there is one, else the root. Need not exist.
 [[nodiscard]] std::filesystem::path entry_of(const ModuleSearchConfig& cfg);
 
+/// @brief Finds the directory that `@self` means.
+/// @param cfg Project root and manifest.
+/// @return The directory of the entry. Without a `tulia.toml` that is the project root, even if a
+///         folder `src` stands beside the program.
+[[nodiscard]] std::filesystem::path package_root(const ModuleSearchConfig& cfg);
+
 /// @brief Resolves a slash-separated import path (`std/fs`, `@self/math`, `acme-crypto/hash`,
 ///        `@acme/my-http`) to its module directory on disk by explicit namespace:
 ///        `std/...` -> `<std_root>`, `@self` / `@self/...` -> current package root,

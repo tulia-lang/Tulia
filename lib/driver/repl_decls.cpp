@@ -4,6 +4,7 @@
 #include "repl_decls.hpp"
 
 #include "tulia/ast/declarations.hpp"
+#include "tulia/ast/import_path.hpp"
 #include "tulia/diag/diagnostic.hpp"
 #include "tulia/hir/module.hpp"
 #include "tulia/parser/parser.hpp"
@@ -17,6 +18,7 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -37,10 +39,10 @@ std::string_view trim_ws(std::string_view sv) noexcept {
 
 /// @brief Returns `true` if @p c can appear inside a Tulia identifier.
 /// @param c Character.
-/// @return `true` for ASCII alphanumeric or `_`.
+/// @return `true` for ASCII alphanumeric or `_`, and for the bytes of characters beyond ASCII.
 bool is_ident_char(char c) noexcept {
   const auto u = static_cast<unsigned char>(c);
-  return std::isalnum(u) != 0 || c == '_';
+  return std::isalnum(u) != 0 || c == '_' || u >= 0x80U;
 }
 
 } // namespace
@@ -103,6 +105,25 @@ std::optional<ReplDecl> inspect_repl_decl(std::string_view src) {
     return std::nullopt;
   decl.deps.erase(decl.name);
   return decl;
+}
+
+std::vector<ReplImport> inspect_repl_imports(std::string_view src) {
+  const source::SourceBuffer buf("<repl:import>", std::string(src));
+  diag::DiagnosticEngine diags;
+  parser::Parser p(buf, diags);
+  const auto parsed = p.parse_program();
+  std::vector<ReplImport> imports;
+  for (const ast::ImportDecl& import : parsed.program.imports) {
+    const std::string as =
+        import.alias.empty() ? std::string{} : support::format(" as {}", import.alias);
+    imports.push_back(ReplImport{
+        .source = support::format("import \"{}\"{};", import.path, as),
+        .path = std::string(import.path),
+        .name = std::string(import.alias.empty() ? ast::last_import_segment(import.path)
+                                                 : import.alias),
+    });
+  }
+  return imports;
 }
 
 std::optional<FnAbiSummary> extract_fn_summary(const hir::HirModule& mod, std::string_view name) {

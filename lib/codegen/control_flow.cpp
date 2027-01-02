@@ -383,7 +383,7 @@ llvm::Value* IrEmitter::emit_match(const HirMatch& hm, TypeId res_ty) {
       if (is_any) {
         if (const auto it = hir_.any_fits.find(arm.by_interface); it != hir_.any_fits.end())
           for (const TypeId t : it->second)
-            options.emplace_back(fnv1a64(hir_.types.to_string(t)), t);
+            options.emplace_back(type_tag(t), t);
       } else {
         for (const auto& [tag, t] : arm.fitting)
           options.emplace_back(static_cast<std::uint64_t>(tag), t);
@@ -425,7 +425,7 @@ llvm::Value* IrEmitter::emit_match(const HirMatch& hm, TypeId res_ty) {
       arm_bb = llvm::BasicBlock::Create(ctx_, "match.arm", cur_llvm_fn_);
       std::uint64_t case_val = 0;
       if (is_any && arm.is_type_match)
-        case_val = fnv1a64(hir_.types.to_string(arm.match_type));
+        case_val = type_tag(arm.match_type);
       else if (arm.tag_value.has_value())
         case_val = static_cast<std::uint64_t>(*arm.tag_value);
       else

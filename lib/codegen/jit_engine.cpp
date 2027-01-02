@@ -20,7 +20,9 @@
 #include <llvm/Support/TargetSelect.h>
 
 #include <mutex>
+#include <ranges>
 #include <utility>
+#include <vector>
 
 namespace tulia::codegen {
 
@@ -71,8 +73,17 @@ std::expected<void, std::string> register_runtime_symbols(llvm::orc::LLJIT& jit)
 
 /// @brief What the header keeps to itself, so that it needs no LLVM.
 struct JitEngine::Impl {
-  support::Logger* logger = nullptr;     ///< For the times of phases, or null.
-  std::unique_ptr<llvm::orc::LLJIT> jit; ///< LLVM's engine.
+  support::Logger* logger = nullptr;        ///< For the times of phases, or null.
+  std::unique_ptr<llvm::orc::LLJIT> jit;    ///< LLVM's engine.
+  std::vector<llvm::orc::JITDylib*> layers; ///< See begin_layer(); the newest is the last.
+
+  /// @brief Lets a new library find what is in the layers, the newest first, and in the main one.
+  /// @param library The library.
+  void link_to_layers(llvm::orc::JITDylib& library) const {
+    for (auto* const layer : std::views::reverse(layers))
+      library.addToLinkOrder(*layer);
+    library.addToLinkOrder(jit->getMainJITDylib());
+  }
 };
 
 JitEngine::JitEngine(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
@@ -136,7 +147,8 @@ std::expected<void, std::string> JitEngine::add_object_buffer(std::span<const st
   const llvm::StringRef data(reinterpret_cast<const char*>(object.data()), object.size());
   auto buffer =
       llvm::MemoryBuffer::getMemBufferCopy(data, llvm::StringRef(name.data(), name.size()));
-  llvm::orc::JITDylib* jd = &impl_->jit->getMainJITDylib();
+  llvm::orc::JITDylib* jd =
+      impl_->layers.empty() ? &impl_->jit->getMainJITDylib() : impl_->layers.back();
   if (!dylib_name.empty()) {
     const llvm::StringRef jname(dylib_name.data(), dylib_name.size());
     jd = impl_->jit->getJITDylibByName(jname);
@@ -145,11 +157,20 @@ std::expected<void, std::string> JitEngine::add_object_buffer(std::span<const st
       if (!created)
         return std::unexpected(consume_llvm_error(created.takeError()));
       jd = &*created;
-      jd->addToLinkOrder(impl_->jit->getMainJITDylib());
+      impl_->link_to_layers(*jd);
     }
   }
   if (auto err = impl_->jit->addObjectFile(*jd, std::move(buffer)))
     return std::unexpected(consume_llvm_error(std::move(err)));
+  return {};
+}
+
+std::expected<void, std::string> JitEngine::begin_layer() {
+  auto layer = impl_->jit->createJITDylib(support::format("layer {}", impl_->layers.size() + 1));
+  if (!layer)
+    return std::unexpected(consume_llvm_error(layer.takeError()));
+  impl_->link_to_layers(*layer);
+  impl_->layers.push_back(&*layer);
   return {};
 }
 

@@ -32,6 +32,16 @@ struct ParsedFile {
   std::shared_ptr<const parser::ParseResult> tree;  ///< Its tree, with the memory it is in.
 };
 
+/// @brief Parses the text of a file.
+/// @param path Its name in messages.
+/// @param text What it contains.
+/// @param file_id Number in its locations.
+/// @param diag Receives what the parser reports.
+/// @param logger Receives trace messages; may be null.
+/// @return The file with its tree.
+[[nodiscard]] ParsedFile parse_text(std::string path, std::string text, std::uint32_t file_id,
+                                    diag::DiagnosticEngine& diag, support::Logger* logger);
+
 /// @brief Reads and parses a file.
 /// @param path File to open.
 /// @param file_id Number that locations in the file get.

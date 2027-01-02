@@ -26,7 +26,7 @@ struct CommandSpec {
   bool is_path_arg;
 };
 
-constexpr std::array<CommandSpec, 14> kCommandSpecs{{
+constexpr std::array<CommandSpec, 15> kCommandSpecs{{
     {"help", CommandKind::Help, false, false, false, false},
     {"quit", CommandKind::Quit, false, false, false, false},
     {"vars", CommandKind::Vars, false, false, false, false},
@@ -38,6 +38,7 @@ constexpr std::array<CommandSpec, 14> kCommandSpecs{{
     {"save", CommandKind::Save, true, false, false, true},
     {"save!", CommandKind::SaveForce, true, false, false, true},
     {"reset", CommandKind::Reset, false, false, false, false},
+    {"reload", CommandKind::Reload, false, false, false, false},
     {"forget", CommandKind::Forget, true, false, false, false},
     {"tasks", CommandKind::Tasks, true, true, false, false},
     {"cancel", CommandKind::Cancel, true, false, false, false},
@@ -270,6 +271,7 @@ std::string_view repl_help_text() noexcept {
          "  @tasks [id]       List live background tasks or inspect task <id>\n"
          "  @cancel <id>      Cancel live background task <id>\n"
          "  @forget <a, b>    Remove variables, functions, or types (running destructors)\n"
+         "  @reload           Use the modules as they are on disk now, and keep the rest\n"
          "  @reset            Drop variables, clear definitions, and restart session\n"
          "  @quit | exit      Exit the REPL (Ctrl-D also exits)\n";
 }

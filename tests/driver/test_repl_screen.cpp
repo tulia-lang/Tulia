@@ -659,9 +659,10 @@ TEST_CASE("REPL PTY tests cover fullscreen mode, sanitization, SIGWINCH, --plain
   // 1. `--plain` suppresses alternate screen.
   {
     PtyProcess p;
-    REQUIRE(
-        p.spawn({tulia_bin, "repl", "--plain", "--no-history"}, {"TERM=xterm-256color"}, 80, 24));
+    REQUIRE(p.spawn({tulia_bin, "repl", "--plain", "--no-history", "--root=" + dir.path.string()},
+                    {"TERM=xterm-256color"}, 80, 24));
     const std::string prompt = p.read_until("> ");
+    CHECK(prompt.contains("'@self' is " + fs::canonical(dir.path).string()));
     CHECK_FALSE(prompt.contains("\x1b[?1049h"));
     p.send("1 + 2\n@quit\n");
     const std::string rest = p.drain_remaining();
@@ -690,6 +691,7 @@ TEST_CASE("REPL PTY tests cover fullscreen mode, sanitization, SIGWINCH, --plain
                     80, 24));
     std::string transcript = p.read_until("Shift+drag:select");
     CHECK(transcript.contains("\x1b[?1049h"));
+    CHECK(transcript.contains("'@self' is "));
 
     // Bracketed paste of a multi-line function inserts without executing line by line.
     p.send("\x1b[200~fun add2(x: i64) -> i64 {\r\n  return x + 2;\r\n}\x1b[201~");

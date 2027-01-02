@@ -4,6 +4,7 @@
 #ifndef TULIA_LIB_DRIVER_MODULE_LOADER_HPP
 #define TULIA_LIB_DRIVER_MODULE_LOADER_HPP
 
+#include "module_snapshot.hpp"
 #include "program_files.hpp"
 #include "test_command.hpp"
 
@@ -51,10 +52,13 @@ struct LoadedModules {
 /// @param logger Receives trace messages; may be null.
 /// @param diag Receives the errors, located in the files of @p out.
 /// @param out Receives the modules; incomplete when there was an error.
+/// @param kept Modules that are taken from here instead of the disk; those read from the disk
+/// without
+///        a mistake are added. May be null.
 void load_imported_modules(const ast::Program& entry_prog, ProgramFiles beside,
                            const std::filesystem::path& entry_dir, std::string_view std_override,
                            support::Logger* logger, diag::DiagnosticEngine& diag,
-                           LoadedModules& out);
+                           LoadedModules& out, ModuleSnapshot* kept = nullptr);
 
 /// @brief Reads and parses modules with their test files, and what they need.
 /// @param tests Modules to test.

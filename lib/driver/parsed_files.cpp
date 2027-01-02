@@ -101,18 +101,23 @@ std::expected<std::string, std::string> read_file_contents(const std::string& pa
   return support::read_file_bounded(path, max_bytes);
 }
 
+ParsedFile parse_text(std::string path, std::string text, std::uint32_t file_id,
+                      diag::DiagnosticEngine& diag, support::Logger* logger) {
+  ParsedFile file{.text = std::make_shared<const source::SourceBuffer>(std::move(path),
+                                                                       std::move(text), file_id),
+                  .tree = nullptr};
+  file.tree = std::make_shared<const parser::ParseResult>(
+      parser::Parser(*file.text, diag, logger).parse_program());
+  return file;
+}
+
 std::expected<ParsedFile, std::string>
 parse_file(const std::filesystem::path& path, std::uint32_t file_id, diag::DiagnosticEngine& diag,
            support::Logger* logger, std::uintmax_t max_bytes) {
   auto content = read_file_contents(path.string(), max_bytes);
   if (!content)
     return std::unexpected(std::move(content.error()));
-  ParsedFile file{.text = std::make_shared<const source::SourceBuffer>(
-                      path.string(), *std::move(content), file_id),
-                  .tree = nullptr};
-  file.tree = std::make_shared<const parser::ParseResult>(
-      parser::Parser(*file.text, diag, logger).parse_program());
-  return file;
+  return parse_text(path.string(), *std::move(content), file_id, diag, logger);
 }
 
 std::expected<ParsedFile, std::string> parse_foreign_file(const std::filesystem::path& path,

@@ -4,6 +4,8 @@
 #include "tulia/driver/repl.hpp"
 
 #include "module_loader.hpp"
+#include "module_search.hpp"
+#include "module_snapshot.hpp"
 #include "repl_commands.hpp"
 #include "repl_decls.hpp"
 #include "repl_history.hpp"
@@ -24,6 +26,7 @@
 #include "tulia/hir/module.hpp"
 #include "tulia/lexer/lexer.hpp"
 #include "tulia/lexer/token.hpp"
+#include "tulia/module/module_graph.hpp"
 #include "tulia/module/tulia_mod_io.hpp"
 #include "tulia/parser/parser.hpp"
 #include "tulia/sema/sema.hpp"
@@ -49,6 +52,7 @@
 #include <fcntl.h>
 #include <filesystem>
 #include <iostream>
+#include <map>
 #include <memory>
 #include <optional>
 #include <poll.h>
@@ -341,9 +345,10 @@ std::pair<std::uint32_t, std::uint32_t> offset_to_line_col(std::string_view text
 /// @param d Original diagnostic.
 /// @param user_buf Buffer holding only what the user typed (named `input N`).
 /// @param user_offset Byte offset where the user's text begins in the wrapper buffer.
+/// @param wrapper The wrapper source.
 /// @return Remapped diagnostic suitable for rendering against @p user_buf.
 diag::Diagnostic remap_to_user(const diag::Diagnostic& d, const source::SourceBuffer& user_buf,
-                               std::size_t user_offset) {
+                               std::size_t user_offset, std::string_view wrapper) {
   diag::Diagnostic out = d;
   const std::string_view utext = user_buf.content();
   std::size_t rel = utext.size();
@@ -362,6 +367,24 @@ diag::Diagnostic remap_to_user(const diag::Diagnostic& d, const source::SourceBu
     out.span.length = std::min<std::size_t>(std::max<std::size_t>(d.span.length, 1), max_len);
   } else {
     out.span.length = 0;
+  }
+  for (diag::RelatedSpan& related : out.related) {
+    if (!related.span || related.span->start.file != 0)
+      continue;
+    const std::size_t at = related.span->start.offset;
+    if (at >= user_offset && at < user_offset + utext.size()) {
+      const auto [related_line, related_col] = offset_to_line_col(utext, at - user_offset);
+      related.span->start.line = related_line;
+      related.span->start.column = related_col;
+      related.span->start.offset = at - user_offset;
+      continue;
+    }
+    // Written in an earlier input, which has no place to point at any more.
+    const std::string_view before = wrapper.substr(0, std::min(at, wrapper.size()));
+    const std::size_t start = before.rfind('\n') + 1;
+    related.message += support::format(", in an earlier input: {}",
+                                       wrapper.substr(start, wrapper.find('\n', start) - start));
+    related.span.reset();
   }
   return out;
 }
@@ -553,6 +576,36 @@ struct SavedStatement {
   std::set<std::size_t> used_slots;    ///< Variable slot IDs imported by this statement.
 };
 
+/// @brief Writes one line of a notice about several names.
+/// @param label What happened to them, such as `restored`.
+/// @param names The names.
+/// @return The line, or nothing without names.
+std::string notice_line(std::string_view label, const std::vector<std::string>& names) {
+  std::string line;
+  for (const std::string& name : names)
+    line += support::format("{}{}", line.empty() ? "" : ", ", name);
+  return names.empty() ? line : support::format("{}: {}\n", label, line);
+}
+
+/// @brief Writes the line about declarations that no longer compile.
+/// @param invalidated Their names, each with the reason.
+/// @return The line, or nothing without declarations.
+std::string invalidated_line(const std::vector<std::pair<std::string, std::string>>& invalidated) {
+  std::vector<std::string> names;
+  names.reserve(invalidated.size());
+  for (const auto& [name, reason] : invalidated)
+    names.push_back(support::format("{} ({})", name, reason));
+  return notice_line("invalidated", names);
+}
+
+/// @brief Tells whether a declaration makes a type.
+/// @param kind Its kind.
+/// @return `true` if so.
+bool is_type_kind(repl::DeclKind kind) noexcept {
+  return kind == repl::DeclKind::Struct || kind == repl::DeclKind::Enum ||
+         kind == repl::DeclKind::Interface || kind == repl::DeclKind::TypeAlias;
+}
+
 /// @brief What to do with diagnostics during compilation.
 enum class Errors : std::uint8_t {
   Show,       ///< Render errors and warnings to the screen.
@@ -602,6 +655,7 @@ struct ReplSession::Impl {
   support::Logger* logger = nullptr;        ///< Optional compiler logger.
   std::filesystem::path session_executable; ///< Optional override path to the `tulia` binary.
   std::string std_path;                     ///< Optional override for the standard library dir.
+  std::filesystem::path root; ///< Where the project is looked for; empty for the current directory.
   std::uintmax_t file_size_limit = support::kDefaultFileSizeLimit; ///< Max bytes for loaded files.
 
   std::vector<std::string> imports;        ///< Accumulated `import` lines.
@@ -616,6 +670,13 @@ struct ReplSession::Impl {
   repl::ReplChildProcess child; ///< Active persistent session child process.
   /// Imported modules that lines run by `child` used, by canonical name.
   std::map<std::string, LoadedUnit> loaded_units;
+  /// Sources of the modules as the session read them first; `@reload` reads them again.
+  ModuleSnapshot modules;
+  /// Hash of each module in `modules` that a line was checked with; see ModuleState::hash.
+  std::map<std::string, std::uint64_t, std::less<>> module_hashes;
+  std::set<std::string> reported_changes; ///< Changed modules that the user was told about.
+  /// How often each type of the session was replaced, by name.
+  std::map<std::string, std::uint64_t, std::less<>> type_replacements;
   /// Objects of imported modules, kept here so that a session restart does not emit them again.
   std::map<std::string, CompiledUnit> unit_cache;
   int interrupt_fd = -1;               ///< Optional non-blocking pipe fd delivering Ctrl-C bytes.
@@ -862,7 +923,11 @@ struct ReplSession::Impl {
                  Errors errors = Errors::Show) {
     const source::SourceBuffer buf{std::string(user_buf.name()), std::string(wrapper_src)};
     diag::DiagnosticEngine diags;
-    LoadedModules modules;
+    LoadedModules loaded;
+    ModuleSnapshot snapshot = modules;
+    const auto file_of_module = [&loaded](std::uint32_t file) -> const source::SourceBuffer* {
+      return file == 0 || file > loaded.buffers.size() ? nullptr : loaded.buffers[file - 1].get();
+    };
     const auto emit_diags = [&] {
       bool any_err = false;
       for (const auto& d : diags.diagnostics()) {
@@ -875,10 +940,10 @@ struct ReplSession::Impl {
         std::ostringstream rendered;
         const std::uint32_t file = d.span.start.file;
         if (file == 0) {
-          const diag::Diagnostic mapped = remap_to_user(d, user_buf, user_offset);
-          diag::render_diagnostic(mapped, user_buf, rendered, 1);
+          const diag::Diagnostic mapped = remap_to_user(d, user_buf, user_offset, wrapper_src);
+          diag::render_diagnostic(mapped, user_buf, rendered, 1, file_of_module);
         } else {
-          diag::render_diagnostic(d, *modules.buffers.at(file - 1), rendered, 1);
+          diag::render_diagnostic(d, *loaded.buffers.at(file - 1), rendered, 1, file_of_module);
         }
         screen.emit(repl::DiagnosticEvent{
             .is_error = d.severity == diag::DiagnosticSeverity::Error,
@@ -904,7 +969,7 @@ struct ReplSession::Impl {
     parser::Parser p(buf, diags, logger);
     const auto parsed = p.parse_program();
     if (!diags.has_errors())
-      load_imported_modules(parsed.program, {}, {}, std_path, logger, diags, modules);
+      load_imported_modules(parsed.program, {}, root, std_path, logger, diags, loaded, &snapshot);
     if (diags.has_errors()) {
       (void)emit_diags();
       return std::nullopt;
@@ -912,34 +977,27 @@ struct ReplSession::Impl {
 
     sema::SemanticAnalyzer sa(diags, logger);
     const std::array programs{&parsed.program};
-    auto hir_mod = sa.analyze_with_imports("repl", programs, modules.imports, {}, repl_ctx);
+    auto hir_mod = sa.analyze_with_imports("repl", programs, loaded.imports, {}, repl_ctx);
     if (emit_diags())
       return std::nullopt;
-    auto states = hash_modules(modules);
+    auto states = hash_modules(loaded);
+    // Only now: after an error, the corrected files are to be read.
+    modules = std::move(snapshot);
+    for (const ModuleState& state : states)
+      module_hashes.insert_or_assign(state.name, state.hash);
     return CompiledHir{.mod = std::move(hir_mod),
-                       .files = std::move(modules.buffers),
+                       .files = std::move(loaded.buffers),
                        .modules = std::move(states)};
   }
 
   /// @brief Loads the imported modules that the session does not have yet.
   /// @param compiled Lowered HIR module with the imported modules.
-  /// @return Nothing, or why a module cannot be loaded. The session keeps the code and the values
-  ///         that it has, so a module whose files changed since is an error, also one without code:
-  ///         lines checked against the new source must not call the old code, nor read old values
-  ///         with new layouts.
+  /// @return Nothing, or why a module cannot be loaded.
   [[nodiscard]] std::expected<void, std::string> load_units(const CompiledHir& compiled) {
     std::set<std::string_view> with_code;
     for (const auto& fn : compiled.mod.functions) {
       if (!fn.module.empty() && fn.body != nullptr)
         with_code.insert(fn.module);
-    }
-    // All are compared before any is loaded. The first that differs is the one that was edited, as
-    // what it imports came before it.
-    for (const ModuleState& state : compiled.modules) {
-      const auto loaded = loaded_units.find(state.name);
-      if (loaded != loaded_units.end() && loaded->second.hash != state.hash)
-        return std::unexpected(support::format(
-            "the module '{}' has changed since it was imported; '@reset' starts anew", state.name));
     }
     for (const ModuleState& state : compiled.modules) {
       LoadedUnit& unit =
@@ -963,6 +1021,165 @@ struct ReplSession::Impl {
     return {};
   }
 
+  /// @brief Lists the versions of all modules and replaced types, for the tags of `Any` values.
+  /// @return A number for each name; see codegen::EmitOptions::type_versions.
+  [[nodiscard]] std::map<std::string, std::uint64_t, std::less<>> type_versions() const {
+    auto versions = module_hashes;
+    versions.insert(type_replacements.begin(), type_replacements.end());
+    return versions;
+  }
+
+  /// @brief Forgets the modules, so that the next line reads them from the disk.
+  void forget_modules() {
+    loaded_units.clear();
+    modules = {};
+    module_hashes.clear();
+    reported_changes.clear();
+    type_replacements.clear();
+  }
+
+  /// @brief Tells where `@self` is, which depends on where the session was started.
+  /// @return The notice for the start of a session.
+  [[nodiscard]] std::string self_notice() const {
+    std::error_code ec;
+    const auto dir = module::package_root(build_search_config(root, std_path));
+    const auto path = std::filesystem::weakly_canonical(dir.empty() ? "." : dir, ec);
+    return support::format("modules: '@self' is {}\n", path.string());
+  }
+
+  /// @brief Tells the user once about each module whose files are no longer those in use.
+  /// @param screen Receives the notices.
+  void report_changed_modules(repl::ReplScreen& screen) {
+    std::set<std::string> changed;
+    for (const ChangedModule& module : modules.changed_modules()) {
+      changed.insert(module.name);
+      if (reported_changes.contains(module.name))
+        continue;
+      screen.emit(repl::NoticeEvent{
+          .text = module.is_gone
+                      ? support::format("note: the files of '{}' are gone; the session keeps its "
+                                        "copy until '@reload'\n",
+                                        module.name)
+                      : support::format("note: '{}' changed on disk; '@reload' uses the new "
+                                        "version\n",
+                                        module.name)});
+    }
+    reported_changes = std::move(changed);
+  }
+
+  /// @brief Removes the imports whose module is not there any more.
+  /// @param names Receives the names that these modules had in the session.
+  /// @return A line for each, with the reason.
+  [[nodiscard]] std::string drop_missing_imports(std::set<std::string>& names) {
+    std::string notice;
+    const auto config = build_search_config(root, std_path);
+    std::vector<std::string> kept;
+    for (const std::string& line : imports) {
+      for (repl::ReplImport& import : repl::inspect_repl_imports(line)) {
+        if (const auto dir = module::resolve_import_directory(import.path, config); !dir) {
+          notice += support::format("dropped '{}': {}\n", import.source, dir.error());
+          names.insert(std::move(import.name));
+        } else {
+          kept.push_back(std::move(import.source));
+        }
+      }
+    }
+    imports = std::move(kept);
+    return notice;
+  }
+
+  /// @brief Reads all modules from the disk again, and clears what depends on the changed ones.
+  ///
+  /// Everything else keeps its value, with the machine code it was made with. With an error in a
+  /// module, the session stays as it is.
+  /// @param screen Receives the errors, or what was done.
+  /// @return `0` on success, `1` on error.
+  [[nodiscard]] int reload_modules(repl::ReplScreen& screen) {
+    const auto old_imports = imports;
+    const auto old_modules = std::exchange(modules, {});
+    const auto old_hashes = std::exchange(module_hashes, {});
+
+    std::set<std::string> roots;
+    std::string notice = drop_missing_imports(roots);
+    std::string source;
+    for (const std::string& import : imports)
+      source += import + "\n";
+    sema::ReplSemaContext ctx;
+    ctx.line_fn_name = "__repl_reload_check";
+    if (!compile_to_hir(source::SourceBuffer("imports", source),
+                        source + "fun __repl_reload_check() -> i64 { return 0; }\n", 0, screen,
+                        &ctx)) {
+      imports = old_imports;
+      modules = old_modules;
+      module_hashes = old_hashes;
+      screen.emit(repl::DiagnosticEvent{
+          .is_error = true, .rendered = "error: nothing was reloaded; the session is unchanged\n"});
+      return 1;
+    }
+    reported_changes.clear();
+
+    std::set<std::string, std::less<>> changed;
+    std::vector<std::string> reloaded;
+    for (const auto& [name, hash] : old_hashes) {
+      const auto now = module_hashes.find(name);
+      if (now != module_hashes.end() && now->second == hash)
+        continue;
+      changed.insert(name);
+      if (now != module_hashes.end())
+        reloaded.push_back(name);
+    }
+    if (changed.empty() && roots.empty()) {
+      screen.emit(repl::NoticeEvent{.text = "nothing changed\n"});
+      return 0;
+    }
+    notice.insert(0, notice_line("reloaded", reloaded));
+    for (const std::string& line : imports) {
+      for (const repl::ReplImport& import : repl::inspect_repl_imports(line)) {
+        if (changed.contains(import.path))
+          roots.insert(import.name);
+      }
+    }
+
+    const std::vector<std::size_t> dependents = repl::transitive_dependents(decls, roots);
+    std::set<std::string, std::less<>> types;
+    for (const std::size_t i : dependents) {
+      if (is_type_kind(decls[i].kind)) {
+        types.insert(decls[i].name);
+        ++type_replacements[decls[i].name];
+      }
+    }
+    // The destructors run before the new code is loaded.
+    const auto cleared = drop_vars_matching(
+        [&](const ReplVar& var) {
+          return std::ranges::any_of(ast::full_names_in(var.type_str),
+                                     [&](const ast::FullName& name) {
+                                       return name.module.empty() ? types.contains(name.declaration)
+                                                                  : changed.contains(name.module);
+                                     });
+        },
+        screen);
+    notice += notice_line("cleared variables", cleared);
+
+    const auto replaced =
+        std::erase_if(loaded_units, [&](const auto& unit) { return changed.contains(unit.first); });
+    if (replaced != 0 && child.is_running()) {
+      if (auto begun = child.begin_layer(); !begun) {
+        screen.emit(repl::DiagnosticEvent{
+            .is_error = true, .rendered = support::format("error[repl]: {}\n", begun.error())});
+        return 1;
+      }
+    }
+
+    std::vector<std::string> updated;
+    std::vector<std::string> restored;
+    std::vector<std::pair<std::string, std::string>> invalidated;
+    recheck_dependents(dependents, updated, restored, invalidated);
+    notice += notice_line("restored", restored);
+    notice += invalidated_line(invalidated);
+    screen.emit(repl::NoticeEvent{.text = std::move(notice)});
+    return 0;
+  }
+
   /// @brief Compiles one imported module to an object.
   /// @param mod Lowered HIR module that has it.
   /// @param name Canonical name of the imported module.
@@ -974,6 +1191,7 @@ struct ReplSession::Impl {
     options.unit = name;
     // Any line can then call functions that wait directly from its coroutine.
     options.force_coro = true;
+    options.type_versions = type_versions();
     auto ir = codegen::emit_llvm_ir(backend, mod, options, logger);
     if (!ir)
       return std::unexpected(support::format("codegen({}): {}", name, ir.error()));
@@ -1023,6 +1241,7 @@ struct ReplSession::Impl {
     emit_opts.repl_slots_out = &new_slots;
     emit_opts.overflow_checks = true;
     emit_opts.emit_line_tables = true;
+    emit_opts.type_versions = type_versions();
     if (source_buf != nullptr) {
       emit_opts.sources.reserve(1 + compiled.files.size());
       emit_opts.sources.push_back(source_buf);
@@ -1278,7 +1497,7 @@ struct ReplSession::Impl {
       if (diags.has_errors()) {
         for (const auto& d : diags.diagnostics()) {
           std::ostringstream rendered;
-          diag::render_diagnostic(remap_to_user(d, user_buf, off), user_buf, rendered, 1);
+          diag::render_diagnostic(remap_to_user(d, user_buf, off, src), user_buf, rendered, 1);
           screen.emit(repl::DiagnosticEvent{.is_error = true, .rendered = rendered.str()});
         }
         return 1;
@@ -1337,16 +1556,16 @@ struct ReplSession::Impl {
       // Capture diagnostics locally so we can summarize the first error cleanly.
       const source::SourceBuffer buf(std::string(dep_buf.name()), src);
       diag::DiagnosticEngine diags;
-      LoadedModules modules;
+      LoadedModules loaded;
       parser::Parser p(buf, diags, logger);
       const auto parsed = p.parse_program();
       if (!diags.has_errors())
-        load_imported_modules(parsed.program, {}, {}, std_path, logger, diags, modules);
+        load_imported_modules(parsed.program, {}, root, std_path, logger, diags, loaded, &modules);
       std::optional<hir::HirModule> hir_mod;
       if (!diags.has_errors()) {
         sema::SemanticAnalyzer sa(diags, logger);
         const std::array programs{&parsed.program};
-        hir_mod = sa.analyze_with_imports("repl", programs, modules.imports, {}, &ctx);
+        hir_mod = sa.analyze_with_imports("repl", programs, loaded.imports, {}, &ctx);
       }
       if (!diags.has_errors() && hir_mod) {
         const bool was_invalid = !decls[dep_idx].invalid_reason.empty();
@@ -1371,6 +1590,20 @@ struct ReplSession::Impl {
         invalidated.emplace_back(decls[dep_idx].name, std::move(reason));
       }
     }
+  }
+
+  /// @brief Checks the invalid declarations again that depend on names which are known now.
+  /// @param names The new names.
+  /// @param screen Receives the names of the declarations that work again.
+  void restore_dependents(const std::set<std::string>& names, repl::ReplScreen& screen) {
+    auto invalid = repl::transitive_dependents(decls, names);
+    std::erase_if(invalid, [this](std::size_t i) { return decls[i].valid; });
+    std::vector<std::string> updated;
+    std::vector<std::string> restored;
+    std::vector<std::pair<std::string, std::string>> invalidated;
+    recheck_dependents(invalid, updated, restored, invalidated);
+    if (!restored.empty())
+      screen.emit(repl::NoticeEvent{.text = notice_line("restored", restored)});
   }
 
   /// @brief Installs a new top-level declaration or replaces an existing one with dependency
@@ -1415,28 +1648,7 @@ struct ReplSession::Impl {
         const std::string added_name = entry.name;
         decls.push_back(std::move(entry));
         if (!added_name.empty()) {
-          const auto dep_indices = repl::transitive_dependents(decls, {added_name});
-          std::vector<std::size_t> invalid_deps;
-          for (const std::size_t dep_idx : dep_indices) {
-            if (!decls[dep_idx].valid)
-              invalid_deps.push_back(dep_idx);
-          }
-          if (!invalid_deps.empty()) {
-            std::vector<std::string> updated;
-            std::vector<std::string> restored;
-            std::vector<std::pair<std::string, std::string>> invalidated;
-            recheck_dependents(invalid_deps, updated, restored, invalidated);
-            if (!restored.empty()) {
-              std::string notice = "restored: ";
-              for (std::size_t i = 0; i < restored.size(); ++i) {
-                if (i > 0)
-                  notice += ", ";
-                notice += restored[i];
-              }
-              notice.push_back('\n');
-              screen.emit(repl::NoticeEvent{.text = std::move(notice)});
-            }
-          }
+          restore_dependents({added_name}, screen);
         }
         ++eval_counter;
       }
@@ -1476,18 +1688,14 @@ struct ReplSession::Impl {
     // If a type (`struct`, `enum`, `interface`, `type`) was replaced, drop any live or shadowed
     // variables whose type transitively depends on it before removing them.
     std::vector<std::string> cleared_vars;
-    const bool is_type_decl =
-        old_kind == repl::DeclKind::Struct || old_kind == repl::DeclKind::Enum ||
-        old_kind == repl::DeclKind::Interface || old_kind == repl::DeclKind::TypeAlias;
-    if (is_type_decl) {
+    if (is_type_kind(old_kind)) {
       std::set<std::string> affected_types{target_name};
       for (const std::size_t dep_idx : dep_indices) {
-        const auto dk = decls[dep_idx].kind;
-        if (dk == repl::DeclKind::Struct || dk == repl::DeclKind::Enum ||
-            dk == repl::DeclKind::Interface || dk == repl::DeclKind::TypeAlias) {
+        if (is_type_kind(decls[dep_idx].kind))
           affected_types.insert(decls[dep_idx].name);
-        }
       }
+      for (const std::string& type : affected_types)
+        ++type_replacements[type];
       cleared_vars = drop_vars_matching(
           [&affected_types](const ReplVar& v) {
             return repl::type_mentions_any(v.type_str, affected_types);
@@ -1512,33 +1720,9 @@ struct ReplSession::Impl {
       notice += updated.size() == 1 ? " now uses the new one" : " now use the new one";
     }
     notice.push_back('\n');
-    if (!restored.empty()) {
-      notice += "restored: ";
-      for (std::size_t i = 0; i < restored.size(); ++i) {
-        if (i > 0)
-          notice += ", ";
-        notice += restored[i];
-      }
-      notice.push_back('\n');
-    }
-    if (!cleared_vars.empty()) {
-      notice += "cleared variables: ";
-      for (std::size_t i = 0; i < cleared_vars.size(); ++i) {
-        if (i > 0)
-          notice += ", ";
-        notice += cleared_vars[i];
-      }
-      notice.push_back('\n');
-    }
-    if (!invalidated.empty()) {
-      notice += "invalidated: ";
-      for (std::size_t i = 0; i < invalidated.size(); ++i) {
-        if (i > 0)
-          notice += ", ";
-        notice += support::format("{} ({})", invalidated[i].first, invalidated[i].second);
-      }
-      notice.push_back('\n');
-    }
+    notice += notice_line("restored", restored);
+    notice += notice_line("cleared variables", cleared_vars);
+    notice += invalidated_line(invalidated);
     screen.emit(repl::NoticeEvent{.text = std::move(notice)});
     ++eval_counter;
     return 0;
@@ -1580,7 +1764,11 @@ struct ReplSession::Impl {
       if (!compile_to_hir(user_buf, src, off, screen, &ctx, Errors::Show))
         return 1;
       if (!dry_run_only) {
+        std::set<std::string> names;
+        for (const repl::ReplImport& import : repl::inspect_repl_imports(line))
+          names.insert(import.name);
         imports.push_back(std::move(line));
+        restore_dependents(names, screen);
         ++eval_counter;
       }
       return 0;
@@ -1895,8 +2083,19 @@ struct ReplSession::Impl {
     }
     TranscriptScreen tscreen(screen, transcript);
 
-    if (parsed->commands.empty())
+    // It changes the session at once, so nothing that could be rolled back may come before it.
+    if (!parsed->commands.empty() && parsed->commands.front().kind == repl::CommandKind::Reload) {
+      if (reload_modules(tscreen) != 0)
+        return 1;
+      parsed->commands.erase(parsed->commands.begin());
+      if (parsed->commands.empty() && parsed->trailing_code.empty())
+        return 0;
+    }
+
+    if (parsed->commands.empty()) {
+      report_changed_modules(tscreen);
       return eval_tulia_code(parsed->trailing_code, tscreen);
+    }
 
     // If a chained Tulia statement follows commands, validate it against staged state so that a
     // compile error rolls back the preceding commands cleanly.
@@ -1909,6 +2108,9 @@ struct ReplSession::Impl {
     const auto saved_dropped_copy = dropped_slot_ids;
     const std::size_t saved_eval_counter = eval_counter;
     const std::size_t saved_slot_id = next_slot_id;
+    const auto saved_modules = modules;
+    const auto saved_hashes = module_hashes;
+    const auto saved_replacements = type_replacements;
     bool staged_reset = false;
     std::vector<std::string> staged_forget_names;
     std::vector<std::string> load_notices;
@@ -1922,6 +2124,12 @@ struct ReplSession::Impl {
       dropped_slot_ids = saved_dropped_copy;
       eval_counter = saved_eval_counter;
       next_slot_id = saved_slot_id;
+      // Otherwise the session may have run code of a module that was new, and keeps its source.
+      if (staged_reset) {
+        modules = saved_modules;
+        module_hashes = saved_hashes;
+        type_replacements = saved_replacements;
+      }
     };
 
     for (const repl::ParsedCommand& cmd : parsed->commands) {
@@ -2277,9 +2485,18 @@ struct ReplSession::Impl {
         }
         break;
       }
+      case repl::CommandKind::Reload:
+        rollback();
+        screen.emit(repl::DiagnosticEvent{
+            .is_error = true,
+            .rendered = "error: '@reload' must be the first command of a line\n"});
+        return 1;
       case repl::CommandKind::Reset:
         if (has_trailing) {
           staged_reset = true;
+          modules = {};
+          module_hashes.clear();
+          type_replacements.clear();
           imports.clear();
           decls.clear();
           const_names.clear();
@@ -2302,7 +2519,7 @@ struct ReplSession::Impl {
           vars.clear();
           saved_stmts.clear();
           dropped_slot_ids.clear();
-          loaded_units.clear();
+          forget_modules();
           eval_counter = 1;
           next_slot_id = 0;
           screen.emit(repl::NoticeEvent{.text = "session reset.\n"});
@@ -2357,12 +2574,14 @@ struct ReplSession::Impl {
 };
 
 ReplSession::ReplSession(support::Logger* logger, std::filesystem::path session_executable,
-                         std::string std_path, std::uintmax_t file_size_limit)
+                         std::string std_path, std::uintmax_t file_size_limit,
+                         std::filesystem::path root)
     : impl_(std::make_unique<Impl>()) {
   impl_->logger = logger;
   impl_->session_executable = std::move(session_executable);
   impl_->std_path = std::move(std_path);
   impl_->file_size_limit = file_size_limit;
+  impl_->root = std::move(root);
 }
 
 ReplSession::~ReplSession() = default;
@@ -2376,7 +2595,7 @@ void ReplSession::reset() {
   impl_->saved_stmts.clear();
   impl_->dropped_slot_ids.clear();
   impl_->transcript.clear();
-  impl_->loaded_units.clear();
+  impl_->forget_modules();
   impl_->eval_counter = 1;
   impl_->next_slot_id = 0;
 }
@@ -2471,6 +2690,7 @@ int ReplSession::run(std::istream& in, std::ostream& out, std::ostream& err, boo
     if (screen.is_active()) {
       if (!hist_fallback_notice.empty())
         screen.emit(repl::DiagnosticEvent{.is_error = false, .rendered = hist_fallback_notice});
+      screen.emit(repl::NoticeEvent{.text = impl_->self_notice()});
       const auto on_output = [&screen](bool is_stderr, std::string_view chunk) {
         screen.emit(repl::ProgramOutputEvent{.is_stderr = is_stderr, .text = std::string(chunk)});
       };
@@ -2524,6 +2744,8 @@ int ReplSession::run(std::istream& in, std::ostream& out, std::ostream& err, boo
   }
 
   repl::PlainReplScreen screen(in, out, err, interactive);
+  if (interactive)
+    screen.emit(repl::NoticeEvent{.text = impl_->self_notice()});
   const auto on_output = [&screen](bool is_stderr, std::string_view chunk) {
     screen.emit(repl::ProgramOutputEvent{.is_stderr = is_stderr, .text = std::string(chunk)});
   };

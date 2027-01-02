@@ -112,6 +112,12 @@ public:
                                                              std::span<const std::byte> obj,
                                                              std::string_view dylib_name = {});
 
+  /// @brief Lets the modules that are loaded from now on take the place of older ones.
+  ///
+  /// Values, closures, and tasks that exist keep the code that they have.
+  /// @return Empty expected on success, or an error string.
+  [[nodiscard]] std::expected<void, std::string> begin_layer();
+
   /// @brief Binds a JIT destructor symbol (`void(ptr)`) to a previously allocated variable slot.
   /// @param storage_sym Slot storage symbol name.
   /// @param dtor_sym Destructor symbol name.

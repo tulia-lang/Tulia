@@ -79,18 +79,6 @@ std::expected<void, ImportError> dfs_visit(const std::string& name,
   return {};
 }
 
-/// @brief Finds the directory that `@self` means.
-/// @param cfg Project root and manifest.
-/// @return The directory of the entry. Without a `tulia.toml` that is the project root, even if a
-///         folder `src` stands beside the program.
-std::filesystem::path self_root(const ModuleSearchConfig& cfg) {
-  if (cfg.manifest.package_name.empty() && cfg.manifest.entry.empty())
-    return cfg.project_root;
-  auto entry = entry_of(cfg);
-  std::error_code ec;
-  return std::filesystem::is_regular_file(entry, ec) ? entry.parent_path() : entry;
-}
-
 /// @brief Lists the directories that hold a project's own modules.
 /// @param cfg Project root and manifest.
 /// @return Roots in the order in which they are searched: that of `@self`, then the search paths of
@@ -98,7 +86,7 @@ std::filesystem::path self_root(const ModuleSearchConfig& cfg) {
 std::vector<std::filesystem::path> local_roots(const ModuleSearchConfig& cfg) {
   std::vector<std::filesystem::path> roots;
   if (!cfg.project_root.empty())
-    roots.push_back(self_root(cfg));
+    roots.push_back(package_root(cfg));
   for (const auto& path : cfg.manifest.search_paths) {
     std::filesystem::path root = path;
     if (root.is_relative() && !cfg.project_root.empty())
@@ -202,6 +190,14 @@ std::optional<std::string> name_by_import(const std::filesystem::path& dir,
 
 } // namespace
 
+std::filesystem::path package_root(const ModuleSearchConfig& cfg) {
+  if (cfg.manifest.package_name.empty() && cfg.manifest.entry.empty())
+    return cfg.project_root;
+  auto entry = entry_of(cfg);
+  std::error_code ec;
+  return std::filesystem::is_regular_file(entry, ec) ? entry.parent_path() : entry;
+}
+
 std::filesystem::path entry_of(const ModuleSearchConfig& cfg) {
   if (!cfg.manifest.entry.empty())
     return (cfg.project_root / cfg.manifest.entry).lexically_normal();
@@ -260,7 +256,7 @@ std::string module_name_of(const std::filesystem::path& dir, const ModuleSearchC
   std::error_code ec;
   const auto path = std::filesystem::canonical(dir, ec);
   // Without files that can be imported, the root of the package is still `@self`.
-  if (!cfg.project_root.empty() && path == std::filesystem::weakly_canonical(self_root(cfg), ec))
+  if (!cfg.project_root.empty() && path == std::filesystem::weakly_canonical(package_root(cfg), ec))
     return std::string(ast::kSelfPackage);
   std::filesystem::path shortest;
   auto roots = local_roots(cfg);
@@ -309,7 +305,7 @@ resolve_import_directory(std::string_view import_path, const ModuleSearchConfig&
             "local module '{}' not found in project: '{}' is outside of the package root '{}'; "
             "move it there, or name the directory that holds it in '[paths] roots' of tulia.toml",
             import_path, beside.lexically_relative(cfg.project_root).generic_string(),
-            self_root(cfg).lexically_relative(cfg.project_root).generic_string()));
+            package_root(cfg).lexically_relative(cfg.project_root).generic_string()));
       return std::unexpected(
           support::format("local module '{}' not found in project", import_path));
     }

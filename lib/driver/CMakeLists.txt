@@ -10,6 +10,7 @@ add_library(
     driver.cpp
     module_loader.cpp
     module_search.cpp
+    module_snapshot.cpp
     parsed_files.cpp
     program_files.cpp
     repl.cpp

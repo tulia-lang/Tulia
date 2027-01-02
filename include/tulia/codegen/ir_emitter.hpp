@@ -9,7 +9,10 @@
 #include "tulia/hir/fwd.hpp"
 #include "tulia/source/source_buffer.hpp"
 
+#include <cstdint>
 #include <expected>
+#include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -69,6 +72,9 @@ struct EmitOptions {
   /// closures, which any module can need, are emitted where they are used, as `linkonce_odr`. A
   /// library module gets all its functions, so that its object serves every program.
   std::optional<std::string> unit = {};
+  /// Versions of modules and of the program's own types, by name. A REPL session can hold an `Any`
+  /// with a value of an old version of a type, which must not match the new one. Empty elsewhere.
+  std::map<std::string, std::uint64_t, std::less<>> type_versions = {};
 };
 
 /// @brief Tells whether a program starts, waits for or stops coroutines.
