@@ -1,0 +1,91 @@
+/// @file std/core/slices.tul
+/// @brief Methods of slices. Arrays, `Vec`, and `ByteBuf` find them through their slice.
+
+/// What `s.is_empty()` calls.
+@[inline]
+fun slice_is_empty![T](items: []T) -> bool {
+    return items.len() == 0;
+}
+
+/// What `s.get(i)` calls: lends element `i`, or gives `None` when there is none.
+@[inline]
+fun slice_get![T](items: []T, idx: usize) -> Option![*T] {
+    return if idx < items.len() { yield Option![*T].Some(items[idx].&); } else { yield Option![*T].None; };
+}
+
+/// What `s.get_mut(i)` calls.
+@[inline]
+fun slice_get_mut![T](items: []mut T, idx: usize) -> Option![*mut T] {
+    return if idx < items.len() { yield Option![*mut T].Some(items[idx].&mut); } else { yield Option![*mut T].None; };
+}
+
+/// What `s.get_or(i, fallback)` calls: a copy of element `i`, or `fallback` when there is none.
+@[inline]
+fun slice_get_or![T: Copy](items: []T, idx: usize, fallback: T) -> T {
+    return if idx < items.len() { yield items[idx]; } else { yield fallback; };
+}
+
+/// What `s.first()` calls.
+@[inline]
+fun slice_first![T](items: []T) -> Option![*T] {
+    return slice_get![T](items, 0);
+}
+
+/// What `s.first_mut()` calls.
+@[inline]
+fun slice_first_mut![T](items: []mut T) -> Option![*mut T] {
+    return slice_get_mut![T](items, 0);
+}
+
+/// What `s.last()` calls.
+@[inline]
+fun slice_last![T](items: []T) -> Option![*T] {
+    // Without elements, the position is past the end too.
+    return slice_get![T](items, items.len().wrapping_sub(1));
+}
+
+/// What `s.last_mut()` calls.
+@[inline]
+fun slice_last_mut![T](items: []mut T) -> Option![*mut T] {
+    return slice_get_mut![T](items, items.len().wrapping_sub(1));
+}
+
+/// What `s.contains(x)` calls.
+fun slice_contains![T: Eq](items: []T, needle: Lent![T]) -> bool {
+    for i <- 0..items.len() {
+        if is_same_key(items[i].&, needle.&) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// What `s.starts_with(part)` calls.
+fun slice_starts_with![T: Eq](items: []T, part: []T) -> bool {
+    return part.len() <= items.len() and items[0..part.len()] == part;
+}
+
+/// What `s.ends_with(part)` calls.
+fun slice_ends_with![T: Eq](items: []T, part: []T) -> bool {
+    return part.len() <= items.len() and items[items.len() - part.len()..items.len()] == part;
+}
+
+/// What `s.swap(i, j)` calls: exchanges two elements. Stops with `RT0010` when one is missing.
+@[inline]
+@[unsafe]
+fun slice_swap![T](items: []mut T, i: usize, j: usize) {
+    const a = items[i].&mut as RawPtr;
+    const b = items[j].&mut as RawPtr;
+    if i != j {
+        const held = ptr_read![T](a);
+        ptr_write![T](a, ptr_read![T](b));
+        ptr_write![T](b, move held);
+    }
+}
+
+/// What `s.reverse()` calls: turns the order of the elements around in place.
+fun slice_reverse![T](items: []mut T) {
+    for i <- 0..items.len() / 2 {
+        slice_swap![T](items, i, items.len() - 1 - i);
+    }
+}

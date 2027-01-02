@@ -1,0 +1,20 @@
+//@ rule: op.borrow_methods
+import "std/collections";
+// `op borrow` counts in comparisons and lookups.
+struct Name {
+    text: String;
+    op borrow(self: *Self) -> str { return self.text as str; }
+}
+// `op deref` is what gives a type the methods of another.
+struct Sealed {
+    text: String;
+    op deref(self: *Self) -> *String { return self.text.&; }
+}
+fun main() {
+    const ada = Name.{ text: String("Ada") };
+    println(ada == Name.{ text: String("Ada") });
+    var ages = collections.HashMap![Name, i64]();
+    _ = ages.insert(move ada, 36);
+    println(ages["Ada"]);
+    println(Sealed.{ text: String(" Bo ") }.trim());
+}

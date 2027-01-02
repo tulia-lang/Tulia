@@ -11,6 +11,7 @@ The compiler, language, and standard library share a single version number. Befo
 - **Public signatures in `std/crypto`**: `rsa_pkcs1_verify` and `rsa_pss_verify` (2048 to 8192 bits), `ecdsa_p256_verify` and `ecdsa_p384_verify`, each with SHA-256, SHA-384, or SHA-512. They only verify; there is no RSA or ECDSA signing.
 - **Your own modules in `tulia repl`**: `import "@self/prices";` works for the project around the current directory, and so do its packages. `@reload` loads the modules that changed on disk and keeps what does not depend on them; until then the session works with the old ones. `--root=<dir>` takes the project of another directory.
 - **Text without case in every script**: `a.as_caseless() == b.as_caseless()` follows Unicode's full case folding, so `"Straße"` equals `"STRASSE"`. It copies nothing, has an order, and can be a key.
+- **Methods of slices**: `is_empty`, `get`, `get_mut`, `get_or`, `first`, `last`, `contains`, `starts_with`, `ends_with`, `swap`, `reverse`, and sorting work on every slice, and so on arrays, `Vec`, and `ByteBuf`.
 - **Quoted names in `[dependencies]`**: `"@acme/my-http" = "1.0.0"` in `tulia.toml`, for packages with a scope.
 
 ### Changed
@@ -18,6 +19,8 @@ The compiler, language, and standard library share a single version number. Befo
 - **Imports are quoted paths**: `import std.io;` is now `import "std/io";`. A module of your own project starts with `@self`: `import prices;` is now `import "@self/prices";`. A package keeps its name, which may now have hyphens and a scope: `import "@acme/my-http" as http;`. `as` is required where the last part of the path is not an identifier. The error for an old import shows the new spelling. Modules in `[paths] roots` are imported with `@self/` too. A directory beside `src` is no longer searched unless `roots` names it, and a module that two roots reach has one right name, which the error gives. Directories of modules cannot have a `.` in their names.
 - An import cannot have the name of a declaration in the same module (`S0001`). A note shows the declaration, and for two imports with one name, the first of them. In return, a type may now have the full name of a module, such as the type `area` in `shapes` beside the module `shapes/area`.
 - **Comparing text without case**: `a.eq_ignore_ascii_case(b)` is now `a.as_ascii_caseless() == b.as_ascii_caseless()`. The new form also works with `<`, as a key of a `HashMap`, and in `sort_by_key`.
+- **Sorting is a method**: `collections.sort(v[..])` is now `v.sort()`, and so are `sort_by`, `sort_by_key`, and the `sort_unstable` forms. They need no import.
+- **`op borrow` gives no methods**: a type of your own that borrows as `str` or a slice no longer has their methods, such as `trim`. It still compares, hashes, and is looked up like them. Write the methods that fit the type, or call them on the field: `name.text.trim()`.
 - Messages, traces, and `--emit=layout` name modules by these paths, such as `std/collections.Vec`.
 
 ### Fixed

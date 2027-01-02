@@ -335,7 +335,7 @@ An array never grows. For a list that does, there is `Vec`, which comes with the
 
 ## Everyday text and number methods
 
-`str` (and `String` via `op borrow`) has Unicode-aware methods for searching, trimming, splitting, replacing, and changing case. Methods that inspect text return borrowed `str` slices without allocating; methods that build new text (`replace`, `to_lower`, `to_upper`, `to_ascii_lower`, `to_ascii_upper`) return a `String` in the active region.
+`str` (and `String`, which lends its text) has Unicode-aware methods for searching, trimming, splitting, replacing, and changing case. Methods that inspect text return borrowed `str` slices without allocating; methods that build new text (`replace`, `to_lower`, `to_upper`, `to_ascii_lower`, `to_ascii_upper`) return a `String` in the active region.
 
 ```tulia run
 fun main() {

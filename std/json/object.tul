@@ -27,7 +27,7 @@ pub struct JsonObject {
         var sorted = move members;
         // A stable sort keeps duplicates in the order read, so the last of
         // each run is the one that wins.
-        collections.sort_by(sorted[..], fun(a: *JsonMember, b: *JsonMember) -> core.Ordering {
+        sorted.sort_by(fun(a: *JsonMember, b: *JsonMember) -> core.Ordering {
             return core.compare(a.key[..].&, b.key[..].&);
         });
         const n = sorted.len();

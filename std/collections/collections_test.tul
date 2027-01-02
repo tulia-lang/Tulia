@@ -35,12 +35,12 @@ fun vec_sorts_numbers_and_texts() {
     var v = Vec![i64]();
     // Steps of 7 modulo 101 visit every number once.
     for i <- 0..101 { v.push(i * 7 % 101); }
-    sort(v[..]);
+    v.sort();
     for i, x <- v[..] { assert(x == i as i64); }
 
     var names = Vec![str]();
     names.push("pear"); names.push("apple"); names.push("fig"); names.push("");
-    sort_by(names[..], fun(a: *str, b: *str) -> Ordering { return core.compare(a, b); });
+    names.sort_by(fun(a: *str, b: *str) -> Ordering { return core.compare(a, b); });
     const sorted = ["", "apple", "fig", "pear"];
     for i, name <- names[..] { assert(name == sorted[i]); }
 }
@@ -382,4 +382,28 @@ fun deque_reserve_extend_concat_and_append() {
         outer.append(move in_r);
     }
     assert(outer.len() == 4 and outer[0] == "alpha" and outer[1] == "β" and outer[2] == "alpha" and outer[3] == "β");
+}
+
+@[test]
+fun texts_without_case_as_keys() {
+    var ports = HashMap![core.AsciiCaseless, i64]();
+    _ = ports.insert("Http".as_ascii_caseless(), 80);
+    assert(ports["HTTP".as_ascii_caseless()] == 80);
+    assert(ports.insert("http".as_ascii_caseless(), 8080).is_some());
+    assert(ports.len() == 1);
+
+    var names = Vec![String]();
+    for name <- ["élan", "bob", "Élan vital", "Ada"] {
+        names.push(String(name));
+    }
+    names.sort_by_key(fun(name: *String) -> core.Caseless { return name.*.as_caseless(); });
+    assert(names[0] == "Ada");
+    assert(names[1] == "bob");
+    assert(names[2] == "élan");
+    assert(names[3] == "Élan vital");
+
+    // The text is lent as it was written, also by a `String` and after `trim`.
+    const owned = String(" Host ");
+    assert(owned.trim().as_ascii_caseless() == "host".as_ascii_caseless());
+    assert(owned.as_caseless().text == " Host ");
 }

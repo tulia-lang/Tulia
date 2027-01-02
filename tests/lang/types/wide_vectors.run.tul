@@ -74,7 +74,7 @@ fun main() {
     // Sorting takes memory of its own, and a region's values move out of it at its end.
     var many: collections.Vec![Wide];
     for i <- 0..100 { many.push(wide(i * 37 % 100)); }
-    collections.sort_by(many[..], largest_first);
+    many.sort_by(largest_first);
     const moved = region {
         var inside: collections.Vec![Wide];
         for i <- 0..9 { inside.push(wide(i)); }

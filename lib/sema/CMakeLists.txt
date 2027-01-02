@@ -62,6 +62,7 @@ add_library(
     sema.cpp
     send_check.cpp
     simd_methods.cpp
+    slice_methods.cpp
     statements.cpp
     static_calls.cpp
     syntax_queries.cpp

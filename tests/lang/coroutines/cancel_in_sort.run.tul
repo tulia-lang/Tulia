@@ -40,7 +40,7 @@ fun sort_own(keys: []i64, ended: *sync.Atomic![i64], at: i64, news: Chan![bool])
     var items = collections.Vec![Item]();
     for key <- keys { items.push(Item.{ key: key, ended: ended }); }
     const compare = stops(at, news);
-    collections.sort_by(items[..], fun[compare](a: *Item, b: *Item) -> core.Ordering {
+    items.sort_by(fun[compare](a: *Item, b: *Item) -> core.Ordering {
         return compare(a.key, b.key);
     });
     for i <- 1..items.len() { assert(items[i - 1].key <= items[i].key); }
@@ -49,7 +49,7 @@ fun sort_own(keys: []i64, ended: *sync.Atomic![i64], at: i64, news: Chan![bool])
 
 fun sort_lent(keys: []mut i64, at: i64, news: Chan![bool]) {
     const compare = stops(at, news);
-    collections.sort_by(keys, fun[compare](a: *i64, b: *i64) -> core.Ordering {
+    keys.sort_by(fun[compare](a: *i64, b: *i64) -> core.Ordering {
         return compare(a.*, b.*);
     });
     news <- false;

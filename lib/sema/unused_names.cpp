@@ -4,6 +4,8 @@
 
 #include "unused_names.hpp"
 
+#include "slice_methods.hpp"
+
 #include "tulia/ast/declarations.hpp"
 #include "tulia/ast/expressions.hpp"
 #include "tulia/diag/codes.hpp"
@@ -89,6 +91,13 @@ constexpr std::array<std::string_view, 54> kCompilerUses{"std/core.text_of",
                                                          "std/core.bigrat_from_str",
                                                          "std/core.bigfloat_from_str",
                                                          "std/time.wait_timeout"};
+
+/// @brief Tells whether the compiler calls an item of `std` without its name being written.
+/// @param name Canonical name of the item.
+/// @return `true` for these items.
+bool is_used_by_compiler(std::string_view name) {
+  return std::ranges::contains(kCompilerUses, name) || SliceMethods::is_held_by(name);
+}
 
 /// @brief One declaration that may be unused.
 struct Candidate {
@@ -234,7 +243,7 @@ void UnusedNames::report(std::span<const ast::Program* const> programs,
         written[prog->names[i]] += prog->name_counts[i];
     for (const Candidate& c : found) {
       if (written[c.name] > declared[c.name] || std::ranges::binary_search(test_names, c.name) ||
-          std::ranges::contains(kCompilerUses, support::format("{}.{}", module, c.shown)))
+          is_used_by_compiler(support::format("{}.{}", module, c.shown)))
         continue;
       sema_.diag_.report(c.code, support::format("the {} '{}' is never used", c.what, c.shown),
                          c.span,

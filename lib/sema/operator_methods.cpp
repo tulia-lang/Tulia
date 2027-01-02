@@ -328,6 +328,20 @@ TypeId OperatorMethods::borrowed_type(TypeId type) {
                                            : type;
 }
 
+bool OperatorMethods::lends_methods(TypeId type) const {
+  const auto* st = std::get_if<StructType>(&sema_.mod_.types.get(type).kind);
+  if (st == nullptr)
+    return false;
+  const auto origin = sema_.generic_origins_.find(type);
+  return st->name == "std/core.String" || st->name == "std/collections.ByteBuf" ||
+         (origin != sema_.generic_origins_.end() && origin->second.base == "std/collections.Vec");
+}
+
+bool OperatorMethods::lends_slice(TypeId type) {
+  return lends_methods(type) &&
+         std::holds_alternative<SliceType>(sema_.mod_.types.get(borrowed_type(type)).kind);
+}
+
 std::unique_ptr<HirExpr> OperatorMethods::borrowed(std::unique_ptr<HirExpr> value) {
   const Method form = find(value->type, "op borrow");
   if (form.name.empty()) {

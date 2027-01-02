@@ -1,11 +1,9 @@
-/// Sorting of slices, and with them of arrays and `Vec`: `sort(v[..])`.
+/// Sorting of slices, and with them of arrays and `Vec`: `v.sort()`.
 ///
 /// Stable sorts (`sort`, `sort_by`, `sort_by_key`) keep equal elements in the order
 /// they had; unstable ones (`sort_unstable*`) may not, and are usually faster for
 /// numbers. Every sort compares O(n log n) times at
 /// most; the stable ones take n/2 elements of extra memory, the unstable ones none.
-
-import "std/core";
 
 extern "C" fun tulia_rt_mem_move(dst: RawPtr, src: RawPtr, n: i64);
 
@@ -56,14 +54,14 @@ struct ByKey![T, K: Ord] {
 
 /// Sorts in ascending order, keeping equal elements in order.
 @[unsafe]
-pub fun sort![T: Ord](items: []mut T) {
+fun slice_sort![T: Ord](items: []mut T) {
     const how = ByOrder![T].{};
     stable![T, ByOrder![T]](slice_ptr(items) as RawPtr, items.len(), move how);
 }
 
 /// Sorts in the order of `cmp`, keeping elements it calls equal in order.
 @[unsafe]
-pub fun sort_by![T](items: []mut T, cmp: fun(*T, *T) -> Ordering) {
+fun slice_sort_by![T](items: []mut T, cmp: fun(*T, *T) -> Ordering) {
     const how = ByFunction![T].{ cmp: cmp };
     stable![T, ByFunction![T]](slice_ptr(items) as RawPtr, items.len(), move how);
 }
@@ -71,40 +69,30 @@ pub fun sort_by![T](items: []mut T, cmp: fun(*T, *T) -> Ordering) {
 /// Sorts in ascending order of the key that `key` gives for each element,
 /// keeping elements with equal keys in order.
 @[unsafe]
-pub fun sort_by_key![T, K: Ord](items: []mut T, key: fun(*T) -> K) {
+fun slice_sort_by_key![T, K: Ord](items: []mut T, key: fun(*T) -> K) {
     const how = ByKey![T, K].{ key: key };
     stable![T, ByKey![T, K]](slice_ptr(items) as RawPtr, items.len(), move how);
 }
 
 /// Sorts in ascending order; equal elements may change places.
 @[unsafe]
-pub fun sort_unstable![T: Ord](items: []mut T) {
+fun slice_sort_unstable![T: Ord](items: []mut T) {
     const how = ByOrder![T].{};
     unstable![T, ByOrder![T]](slice_ptr(items) as RawPtr, items.len(), move how);
 }
 
 /// Sorts in the order of `cmp`; elements it calls equal may change places.
 @[unsafe]
-pub fun sort_unstable_by![T](items: []mut T, cmp: fun(*T, *T) -> Ordering) {
+fun slice_sort_unstable_by![T](items: []mut T, cmp: fun(*T, *T) -> Ordering) {
     const how = ByFunction![T].{ cmp: cmp };
     unstable![T, ByFunction![T]](slice_ptr(items) as RawPtr, items.len(), move how);
 }
 
 /// Sorts in ascending order of `key`; elements with equal keys may change places.
 @[unsafe]
-pub fun sort_unstable_by_key![T, K: Ord](items: []mut T, key: fun(*T) -> K) {
+fun slice_sort_unstable_by_key![T, K: Ord](items: []mut T, key: fun(*T) -> K) {
     const how = ByKey![T, K].{ key: key };
     unstable![T, ByKey![T, K]](slice_ptr(items) as RawPtr, items.len(), move how);
-}
-
-/// A new `Vec` holding copies of the elements of `items`: to sort a copy and
-/// keep the original, `var c = copy_of(v[..]); sort(c[..]);`.
-pub fun copy_of![T: core.Dup](items: []T) -> Vec![T] {
-    var out = Vec![T](cap: items.len());
-    for x <- items {
-        out.push(x.dup());
-    }
-    return out;
 }
 
 // ---- Moving elements by address ----
