@@ -22,10 +22,30 @@ constexpr std::array kCodes{
 };
 static_assert(kCodes.size() <= 256, "Code needs a wider underlying type");
 
+constexpr std::array kRetired{
+// Doxygen cannot read the list; docs/errors/ describes each code.
+/// @cond
+#define TULIA_CODE(code, kind, title)
+#define TULIA_RETIRED_CODE(code, version, title) RetiredCode{#code, version, title},
+#include "tulia/diag/codes.def"
+#undef TULIA_CODE
+    /// @endcond
+};
+static_assert(std::ranges::none_of(kRetired,
+                                   [](const RetiredCode& retired) {
+                                     return std::ranges::contains(kCodes, retired.name,
+                                                                  &CodeInfo::name);
+                                   }),
+              "the number of a removed code cannot be used again");
+
 } // namespace
 
 std::span<const CodeInfo> all_codes() noexcept {
   return kCodes;
+}
+
+std::span<const RetiredCode> retired_codes() noexcept {
+  return kRetired;
 }
 
 const CodeInfo& info(Code code) noexcept {

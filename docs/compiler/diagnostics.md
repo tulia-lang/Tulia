@@ -5,7 +5,7 @@ Every compiler error, compiler warning, and runtime trap follows one style so me
 ## Codes and Permanence
 
 - **One code, one meaning.** Each entry in `include/tulia/diag/codes.def` identifies one kind of mistake or trap.
-- **Codes are permanent.** Once a code is published, its meaning never changes and removed numbers are never reused.
+- **Codes are permanent.** Once a code is published, its meaning never changes and removed numbers are never reused. A code that a release had keeps its line in `codes.def`, as a `TULIA_RETIRED_CODE`, and a short page that says since when it is gone and why, so that `tulia explain` and old links still work. Name it in `CHANGELOG.md` too. Using its number again does not compile.
 - **Keep `codes.def` and `docs/errors/` in sync.** Every code has a page `docs/errors/<CODE>.md` whose heading matches `# <CODE>: <title>` from `codes.def`, plus `## Message`, `## Cause`, `## Fix`, and `Rule:` sections.
 
 ## Primary Message Templates

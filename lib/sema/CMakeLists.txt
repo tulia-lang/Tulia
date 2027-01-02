@@ -47,7 +47,6 @@ add_library(
     literals.cpp
     loop_items.cpp
     module_analyzer.cpp
-    name_case.cpp
     name_lookup.cpp
     names.cpp
     operator_methods.cpp

@@ -32,7 +32,7 @@ The code is C++23 and uses it: `std::expected`, ranges, concepts, designated ini
 | Macros | `TULIA_GUARDED_BY` | Google |
 | Functions | `add_imports()` | this project: see below |
 
-**Functions are `snake_case`.** Google writes `AddImports()`, LLVM writes `addImports()`. The names here are those of the C ABI of the runtime (`tulia_rt_task_new`), of `std` and of functions in Tulia itself, so that one thing has one name everywhere.
+**Functions are `snake_case`.** Google writes `AddImports()`, LLVM writes `addImports()`. The names here are those of the C ABI of the runtime (`tulia_rt_task_new`), of `std` and of functions in Tulia itself, so that one thing has one name everywhere. In `std`, types, interfaces, and variants are `PascalCase` with acronyms as words (`JsonValue`), and constants of a module are `UPPER_SNAKE_CASE`. This is a habit of `std`: the language has no rule about the case of names.
 
 ## What the Tools Check
 

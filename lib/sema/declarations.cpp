@@ -6,7 +6,6 @@
 #include "bounds.hpp"
 #include "constants.hpp"
 #include "module_analyzer.hpp"
-#include "name_case.hpp"
 #include "outside_methods.hpp"
 #include "syntax_queries.hpp"
 
@@ -65,12 +64,6 @@ void ModuleAnalyzer::index_program_items(const ast::Program* prog, std::string_v
 void ModuleAnalyzer::index_imports(const ast::Program* prog, std::string_view importer) {
   if (prog == nullptr)
     return;
-  check_name_cases(*prog, [this](std::string_view name, NameCase wanted, source::SourceSpan span) {
-    if (repl_ctx_ != nullptr && wanted == NameCase::UpperSnake)
-      return;
-    report_once(Code::W0005, support::format("'{}' is not written in {}", name, to_string(wanted)),
-                span, support::format("write '{}'", respell(name, wanted)));
-  });
   for (const auto& import : prog->imports) {
     if (import.path.empty())
       continue;

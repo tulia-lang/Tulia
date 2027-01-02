@@ -15,7 +15,7 @@ namespace {
 
 /// @brief The page of one code.
 struct ErrorPage {
-  Code code;             ///< What it explains.
+  std::string_view name; ///< The code that it explains.
   std::string_view text; ///< Markdown, as in `docs/errors`.
 };
 
@@ -53,15 +53,10 @@ constexpr std::array kPages{
     /// @endcond
 };
 
-} // namespace
-
-std::string_view error_page(Code code) noexcept {
-  const auto it = std::ranges::find(kPages, code, &ErrorPage::code);
-  return it == kPages.end() ? std::string_view{} : it->text;
-}
-
-void explain(Code code, std::ostream& out) {
-  std::string_view rest = error_page(code);
+/// @brief Prints a page for reading in a terminal.
+/// @param rest Markdown.
+/// @param out Receives the text.
+void print_page(std::string_view rest, std::ostream& out) {
   bool in_block = false;
   while (!rest.empty()) {
     const std::size_t end = std::min(rest.find('\n'), rest.size());
@@ -84,6 +79,13 @@ void explain(Code code, std::ostream& out) {
   }
 }
 
+} // namespace
+
+std::string_view error_page(std::string_view name) noexcept {
+  const auto it = std::ranges::find(kPages, name, &ErrorPage::name);
+  return it == kPages.end() ? std::string_view{} : it->text;
+}
+
 int explain_codes(std::span<const std::string> names, std::ostream& out, std::ostream& err) {
   int status = 0;
   bool first = true;
@@ -91,15 +93,15 @@ int explain_codes(std::span<const std::string> names, std::ostream& out, std::os
     std::ranges::transform(name, name.begin(), [](char c) {
       return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
     });
-    const auto code = find_code(name);
-    if (!code || error_page(*code).empty()) {
+    const std::string_view page = error_page(name);
+    if (page.empty()) {
       err << "error: there is no error code '" << name << "'\n";
       status = 1;
       continue;
     }
     if (!std::exchange(first, false))
       out << '\n';
-    explain(*code, out);
+    print_page(page, out);
   }
   return status;
 }

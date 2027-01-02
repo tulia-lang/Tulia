@@ -4,7 +4,6 @@
 #include "constants.hpp"
 #include "endless_checks.hpp"
 #include "module_analyzer.hpp"
-#include "name_case.hpp"
 #include "syntax_queries.hpp"
 
 #include "tulia/ast/expressions.hpp"
@@ -86,12 +85,6 @@ LocalId ModuleAnalyzer::declare_local(std::string_view name, TypeId type, bool i
                     span);
     }
   }
-  if (name != "self" && !name.starts_with("__") && !cur_fn_->name.contains('$') &&
-      respell(name, NameCase::Snake) != name && std::ranges::all_of(name, [](char c) {
-        return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
-      }))
-    report_once(Code::W0005, support::format("'{}' is not written in snake_case", name), span,
-                support::format("write '{}'", respell(name, NameCase::Snake)));
   const auto id = static_cast<LocalId>(cur_fn_->locals.size());
   cur_fn_->locals.push_back(HirLocal{
       .id = id,

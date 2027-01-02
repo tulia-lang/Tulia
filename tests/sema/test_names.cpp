@@ -1,7 +1,6 @@
 /// @file
 /// @brief Unknown, repeated and misspelt names.
 
-#include "../../lib/sema/name_case.hpp"
 #include "analyzed_source.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -63,17 +62,4 @@ TEST_CASE("A misspelled name gets the nearest one as a hint", "[sema][diag]") {
   CHECK(hint_of("fun f(x: i64) { _ = x.chekced_add(1); }") == "did you mean 'checked_add'?");
   CHECK(hint_of("struct P { x: i64; fun make() -> P { return P.{ x: 1 }; } } "
                 "fun f() -> P { return P.mkae(); }") == "did you mean 'make'?");
-}
-
-TEST_CASE("Names are respelled word by word", "[sema][names]") {
-  using tulia::sema::NameCase;
-  using tulia::sema::respell;
-  CHECK(respell("JSONValue", NameCase::Pascal) == "JsonValue");
-  CHECK(respell("json_value", NameCase::Pascal) == "JsonValue");
-  CHECK(respell("userName", NameCase::Snake) == "user_name");
-  CHECK(respell("utf8_valid", NameCase::Snake) == "utf8_valid");
-  CHECK(respell("maxDepth", NameCase::UpperSnake) == "MAX_DEPTH");
-  CHECK(respell("_Unused", NameCase::Snake) == "_unused");
-  CHECK(respell("type_", NameCase::Snake) == "type_");
-  CHECK(respell("T", NameCase::Pascal) == "T");
 }

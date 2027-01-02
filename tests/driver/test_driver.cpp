@@ -185,9 +185,14 @@ TEST_CASE("explain prints the page of a code", "[driver][diag]") {
   CHECK(mixed.err.contains("S9999"));
   CHECK(mixed.out.contains("Output:\n\n    3\n"));
 
+  // A removed code still says what it meant.
+  const Outcome retired = explain({"w0005"});
+  CHECK(retired.status == 0);
+  CHECK(retired.out.starts_with("W0005: name in the wrong case (removed in 0.2)\n"));
+
   for (const auto& code : tulia::diag::all_codes()) {
     INFO(code.name);
-    CHECK(tulia::diag::error_page(code.code).starts_with("# "));
+    CHECK(tulia::diag::error_page(code.name).starts_with("# "));
   }
 }
 
