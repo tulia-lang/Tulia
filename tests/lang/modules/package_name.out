@@ -1,0 +1,5 @@
+2 1
+6 3 5
+acme.{ n: 3 } Part.{ n: 5 }
+part
+drop 3

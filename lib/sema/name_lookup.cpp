@@ -68,6 +68,8 @@ void offer_text_methods(support::Closest& near) {
 } // namespace
 
 std::string NameLookup::qualify_name(std::string_view prefix, std::string_view name) const {
+  if (prefix.empty() && types_named_like_packages_.contains(name))
+    return support::format("{}{}", kOwnMark, name);
   if (prefix.empty())
     return std::string(name);
   return support::format("{}.{}", prefix, name);

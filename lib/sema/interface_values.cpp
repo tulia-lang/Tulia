@@ -149,7 +149,7 @@ TypeId InterfaceValues::combine(std::vector<InterfaceEntry> entries, bool is_sen
     const auto env = Bounds(sema_).interface_env(bound);
     const std::string entry_label =
         entry.args.empty()
-            ? entry.name
+            ? std::string(source_name(entry.name))
             : types.to_string(types.intern_interface(entry.iface_id, entry.name, entry.args));
     const auto methods = sema_.mod_.interfaces[entry.iface_id].methods;
     for (const HirInterfaceMethod& m : methods) {

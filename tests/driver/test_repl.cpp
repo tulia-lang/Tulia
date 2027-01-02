@@ -696,6 +696,32 @@ TEST_CASE("REPL does not take an old value in an Any for one of the new type", "
   CHECK(out.str().starts_with("(-1, -1)"));
 }
 
+TEST_CASE("REPL tells a type from a package of the same name", "[driver][repl]") {
+  const Project project("package_type");
+  project.write("tulia.toml", "[package]\nname = \"rooted\"\n[dependencies]\nacme = \"1.0.0\"\n");
+  project.write("tulia.lock", "version = 1\n[[package]]\nname = \"acme\"\nversion = \"1.0.0\"\n"
+                              "root = \"vendor/acme\"\ndeps = []\n");
+  project.write("src/app.tul", "pub fun unused() {}\n");
+  project.write("vendor/acme/lib.tul", "pub fun f() -> i64 { return 1; }\n");
+
+  tulia::driver::ReplSession repl;
+  std::ostringstream out;
+  std::ostringstream err;
+  eval_ok(repl, "import \"acme\" as tools;", out, err);
+  eval_ok(repl, "struct acme { n: i64; fun f() -> i64 { return 2; } }", out, err);
+  eval_ok(repl, "var a = acme.{ n: 3 };", out, err);
+  out.str("");
+  eval_ok(repl, "a.n + acme.f() * 10 + tools.f() * 100", out, err);
+  eval_ok(repl, "@vars", out, err);
+  CHECK(out.str() == "123 : i64\nvar a: acme\n");
+  // The compiler's own name of the type is not shown.
+  CHECK(repl.eval_line("a.missing", out, err) != 0);
+  CHECK(repl.eval_line("acme.{ m: 1 };", out, err) != 0);
+  CHECK(repl.eval_line("acme.missing();", out, err) != 0);
+  CHECK(err.str().contains("'acme'"));
+  CHECK_FALSE(err.str().contains("#acme"));
+}
+
 TEST_CASE("REPL looks modules up from another root", "[driver][repl]") {
   const Project project("root");
   project.write("lib/util/util.tul", "pub fun f() -> i64 { return 6; }\n");

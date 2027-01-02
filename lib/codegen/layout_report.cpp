@@ -26,7 +26,7 @@ namespace {
 std::string written(const hir::TypeTable& types, const std::string& name,
                     const std::vector<hir::TypeId>& args) {
   if (args.empty())
-    return name;
+    return std::string(hir::source_name(name));
   const auto dot = name.rfind('.');
   const auto mark = name.find(hir::kInstanceMark, dot == std::string::npos ? 0 : dot);
   return types.nominal_name(name, hir::Origin{.base = name.substr(0, mark), .args = args});

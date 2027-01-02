@@ -1,5 +1,0 @@
-[package]
-name = "package_name"
-
-[dependencies]
-acme = "1.0.0"

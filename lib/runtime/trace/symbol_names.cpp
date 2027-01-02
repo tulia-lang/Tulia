@@ -52,6 +52,8 @@ std::string source_name(std::string_view symbol) {
   }
   if (symbol.starts_with("_."))
     symbol.remove_prefix(2);
+  if (symbol.starts_with('#')) // A type with the name of a package; see hir::kOwnMark.
+    symbol.remove_prefix(1);
   if (symbol == "__tulia_main") // The program's `main`, beside the C entry.
     return "main";
   if (symbol.starts_with("__repl_line_"))

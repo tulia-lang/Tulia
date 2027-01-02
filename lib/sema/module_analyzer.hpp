@@ -196,11 +196,12 @@ public:
   /// @note Every file must be indexed: the declaration may stand in another one.
   void check_import_names(const ast::Program* prog, std::string_view importer);
 
-  /// @brief Refuses a type of the program with the name of a package in use (S0001). Both the
-  ///        function `f` of the package `acme` and the method `f` of such a type are `acme.f`.
-  ///        Every other module has a `/` or `@` in its name, which no type has.
-  /// @param imports The modules, whose types are already known.
-  void check_types_named_like_packages(std::span<const ImportedModule> imports);
+  /// @brief Finds the types of the program that have the name of an imported package, which get
+  ///        another full name; see DeclState::types_named_like_packages_.
+  /// @param programs Files of the program.
+  /// @param imports The modules that it uses.
+  void find_types_named_like_packages(std::span<const ast::Program* const> programs,
+                                      std::span<const ImportedModule> imports);
 
   /// @brief Finds where a name of the top level is declared.
   /// @param name Qualified name.

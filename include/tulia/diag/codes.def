@@ -5,7 +5,15 @@
 //          running program
 //   title  what it means, in a few words; the page in docs/errors explains it
 //
-// A code keeps its meaning for ever. The number of a removed code is not reused.
+// A code keeps its meaning for ever. The number of a removed code is not reused: a code that a
+// release had becomes a line of this form, and its page in docs/errors says why it is gone.
+//
+// TULIA_RETIRED_CODE(code, version, title)
+//   version  the first release without it
+
+#ifndef TULIA_RETIRED_CODE
+#define TULIA_RETIRED_CODE(code, version, title)
+#endif
 
 // Lexer
 TULIA_CODE(L0001, Error, "block comment without an end")
@@ -116,7 +124,7 @@ TULIA_CODE(W0001, Warning, "variable that is never used")
 TULIA_CODE(W0002, Warning, "import that is never used")
 TULIA_CODE(W0003, Warning, "code that never runs")
 TULIA_CODE(W0004, Warning, "condition that is always the same")
-TULIA_CODE(W0005, Warning, "name in the wrong case")
+TULIA_RETIRED_CODE(W0005, "0.2", "name in the wrong case")
 TULIA_CODE(W0006, Warning, "function, method or type that is never used")
 TULIA_CODE(W0007, Warning, "constant that is never used")
 TULIA_CODE(W0008, Warning, "parameter that is never used")
@@ -152,3 +160,5 @@ TULIA_CODE(RT0025, Trap, "channel with a negative capacity")
 TULIA_CODE(RT0026, Trap, "coroutines that wait forever")
 TULIA_CODE(RT0027, Trap, "coroutines left waiting at the end of a test")
 TULIA_CODE(RT0028, Trap, "locks taken in different orders")
+
+#undef TULIA_RETIRED_CODE

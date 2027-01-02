@@ -38,9 +38,20 @@ struct CodeInfo {
   std::string_view title; ///< What it means, in a few words.
 };
 
+/// @brief A code that an earlier release reported. Its number is never used again.
+struct RetiredCode {
+  std::string_view name;    ///< How it was written, e.g. `W0005`.
+  std::string_view version; ///< The first release without it.
+  std::string_view title;   ///< What it meant, in a few words.
+};
+
 /// @brief Returns every code, in the order of `codes.def`.
 /// @return One entry per code.
 [[nodiscard]] std::span<const CodeInfo> all_codes() noexcept;
+
+/// @brief Returns the codes that were removed, which still have a page.
+/// @return One entry per code, in the order of `codes.def`.
+[[nodiscard]] std::span<const RetiredCode> retired_codes() noexcept;
 
 /// @brief Returns what is known about a code.
 /// @param code Code to look up.
@@ -64,14 +75,9 @@ struct CodeInfo {
 [[nodiscard]] std::optional<Code> find_code(std::string_view name) noexcept;
 
 /// @brief Returns the page of `docs/errors` about a code.
-/// @param code Code to look up.
+/// @param name For example `S0041`, or a code that was removed.
 /// @return Markdown, or nothing when the code has no page.
-[[nodiscard]] std::string_view error_page(Code code) noexcept;
-
-/// @brief Prints the page about a code for reading in a terminal.
-/// @param code Code to explain.
-/// @param out Receives the text.
-void explain(Code code, std::ostream& out);
+[[nodiscard]] std::string_view error_page(std::string_view name) noexcept;
 
 /// @brief Prints the pages of error codes, as `tulia explain` does.
 /// @param names Codes as the user wrote them; lower case is accepted.

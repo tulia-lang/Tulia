@@ -1,0 +1,31 @@
+//@ rule: module.package_name
+import "acme" as tools;
+
+// Its methods have the names of functions in the package.
+struct acme {
+    n: i64;
+    pub fun f() -> i64 { return 2; }
+    pub fun make(n: i64) -> acme { return acme.{ n: n }; }
+    pub fun show(self: *Self) -> i64 { return self.n; }
+    fun drop(self: *mut Self) { println(f"drop {self.n}"); }
+}
+
+// Written outside of the body.
+fun acme.twice(self: *Self) -> i64 { return self.n * 2; }
+
+interface Show { fun show(self: *Self) -> i64; }
+
+fun shown![T: Show](value: *T) -> i64 { return value.show(); }
+
+fun kind(value: Any) -> str {
+    return match value { _: tools.Part => "part", _: i64 => "i64", _ => "other" };
+}
+
+fun main() {
+    println(f"{acme.f()} {tools.f()}");
+    const own = acme.make(3);
+    const part = tools.make();
+    println(f"{own.twice()} {shown(own.&)} {part.f()}");
+    println(f"{own} {part}");
+    println(f"{kind(tools.make())}");
+}

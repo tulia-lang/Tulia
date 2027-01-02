@@ -1,7 +1,0 @@
-version = 1
-
-[[package]]
-name = "acme"
-version = "1.0.0"
-root = "vendor/acme"
-deps = []

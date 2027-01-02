@@ -350,11 +350,13 @@ std::unique_ptr<HirExpr> ModuleAnalyzer::lower_member(std::unique_ptr<HirExpr> t
   if (base_ty != mod_.types.error_ty()) {
     // A type or module name lowers to a void global reference.
     const auto* ref = std::get_if<HirGlobalRef>(&tgt->kind);
-    diag_.report(
-        Code::S0030,
-        support::format("'{}' has no field or method '{}'",
-                        ref != nullptr ? ref->name : mod_.types.to_string(base_ty), f.field),
-        span, ref != nullptr ? near_item(ref->name, f.field) : near_member(base_ty, f.field));
+    diag_.report(Code::S0030,
+                 support::format("'{}' has no field or method '{}'",
+                                 ref != nullptr ? std::string(source_name(ref->name))
+                                                : mod_.types.to_string(base_ty),
+                                 f.field),
+                 span,
+                 ref != nullptr ? near_item(ref->name, f.field) : near_member(base_ty, f.field));
   }
   return error_expr(span);
 }

@@ -152,6 +152,10 @@ TEST_CASE("Every code is found by its name", "[diag]") {
     CHECK_FALSE(entry.title.contains('\''));
     CHECK(entry.name.starts_with("RT") == (entry.kind == CodeKind::Trap));
   }
+  for (const auto& retired : tulia::diag::retired_codes()) {
+    INFO(retired.name);
+    CHECK_FALSE(find_code(retired.name).has_value());
+  }
   CHECK_FALSE(find_code("S9999").has_value());
   CHECK_FALSE(find_code("").has_value());
 }

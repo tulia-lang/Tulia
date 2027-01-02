@@ -21,6 +21,8 @@ The compiler, language, and standard library share a single version number. Befo
 - **Comparing text without case**: `a.eq_ignore_ascii_case(b)` is now `a.as_ascii_caseless() == b.as_ascii_caseless()`. The new form also works with `<`, as a key of a `HashMap`, and in `sort_by_key`.
 - **Sorting is a method**: `collections.sort(v[..])` is now `v.sort()`, and so are `sort_by`, `sort_by_key`, and the `sort_unstable` forms. They need no import.
 - **`op borrow` gives no methods**: a type of your own that borrows as `str` or a slice no longer has their methods, such as `trim`. It still compares, hashes, and is looked up like them. Write the methods that fit the type, or call them on the field: `name.text.trim()`.
+- **The warning `W0005` about the case of names is gone.** The case of a name is a matter of style, which the language leaves to you. `tulia explain W0005` still says what it was, and its number is not used again.
+- A type may have the name of a package that the program uses, as `struct acme` beside `import "acme" as tools;`.
 - Messages, traces, and `--emit=layout` name modules by these paths, such as `std/collections.Vec`.
 
 ### Fixed
