@@ -1,5 +1,5 @@
 /// Pointers that own what they point to: `Owned` and `Rc`. `Arc`, an `Rc` for several
-/// coroutines, is in `std.sync`.
+/// coroutines, is in `std/sync`.
 
 extern "C" fun tulia_rt_mem_alloc(size: i64, align: u64) -> RawPtr;
 extern "C" fun tulia_rt_mem_free(ptr: RawPtr);

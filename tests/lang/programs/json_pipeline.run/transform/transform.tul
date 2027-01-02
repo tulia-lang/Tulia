@@ -1,6 +1,6 @@
-import std.collections;
-import std.json;
-import schema;
+import "std/collections";
+import "std/json";
+import "@self/schema";
 
 fun parse_one(v: *json.JsonValue) -> Result![schema.Record, String] {
     return match v.* {

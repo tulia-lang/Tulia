@@ -164,8 +164,8 @@ bool intrinsic_requires_unsafe(std::string_view name, std::string_view caller_mo
       name == "widening_mul" || name == "ct_barrier" || name == "black_box")
     return true;
   // Internal std intrinsics (`atomic_*`, `key_*`, `memory_fence`, `region_alloc_bytes`) are
-  // callable safely inside `std.*` modules, and require `@[unsafe]` elsewhere.
-  return !caller_module.starts_with("std.");
+  // callable safely inside `std/*` modules, and require `@[unsafe]` elsewhere.
+  return !caller_module.starts_with("std/");
 }
 
 std::optional<IntrinsicTargetReq> intrinsic_target_req(std::string_view name) noexcept {

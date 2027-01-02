@@ -1,0 +1,2 @@
+// The declaration may stand in another file of the module.
+fun more() -> i64 { return 3; }

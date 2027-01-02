@@ -1,8 +1,8 @@
 /// Objects of JSON: their members, sorted by key so that a lookup halves what
 /// is left at each step.
 
-import std.collections;
-import std.core;
+import "std/collections";
+import "std/core";
 
 /// One member of an object: a key and its value.
 pub struct JsonMember {

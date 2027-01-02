@@ -1,0 +1,10 @@
+//@ rule: module.path
+import "std/math" as std_math;
+import "@self/math";
+import "@self/math/vec";
+
+fun main() {
+    const a = math.add(std_math.PI as i64, 4);
+    const b = vec.dot(2, 3, 4, 5);
+    println(f"{a} {b}");
+}

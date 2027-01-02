@@ -3,9 +3,9 @@
 //@ matrix: level=0,2
 // A task cancelled in the comparison of a sort, at each comparison in turn: every element is
 // destroyed once, and a list that belongs to somebody else still holds every element once.
-import std.collections;
-import std.core;
-import std.sync;
+import "std/collections";
+import "std/core";
+import "std/sync";
 
 /// Tells one element from another, so that two mistakes do not make up for each other.
 fun weight(key: i64) -> i64 { return key * key * key + 1; }

@@ -1,9 +1,9 @@
 //@ rule: warn.endless_recursion
 //@ flags: --deny-warnings
-import std.core;
-import std.process;
-import std.sync;
-import std.time;
+import "std/core";
+import "std/process";
+import "std/sync";
+import "std/time";
 
 const DEBUG = false;
 

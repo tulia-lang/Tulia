@@ -1,5 +1,5 @@
 /// @file std/path/path_test.tul
-/// @brief Tests for `std.path.Path` and `std.path.PathBuf`, including non-UTF-8 raw byte paths.
+/// @brief Tests for `std/path.Path` and `std/path.PathBuf`, including non-UTF-8 raw byte paths.
 
 @[test]
 fun path_components_and_predicates() {

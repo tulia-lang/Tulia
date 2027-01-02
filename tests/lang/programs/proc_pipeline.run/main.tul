@@ -1,7 +1,7 @@
 //@ kind: program
-import std.collections;
-import runner;
-import report;
+import "std/collections";
+import "@self/runner";
+import "@self/report";
 
 fun main() {
     var steps = collections.Vec![(str, collections.Vec![str])]();

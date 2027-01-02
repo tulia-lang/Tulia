@@ -1,6 +1,6 @@
 //@ rule: type.immutable
 // A `*mut` that is reached through a `*T` or a `[]T` only allows reading, however far it is away.
-import std.collections;
+import "std/collections";
 struct Editor { lines: *mut collections.Vec![i64]; count: *mut i64; items: []mut i64; }
 struct Desk { editor: Editor; }
 

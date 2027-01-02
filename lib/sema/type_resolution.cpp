@@ -65,10 +65,11 @@ TypeId ModuleAnalyzer::resolve_type(const ast::TypeNode* node,
             if (const std::string* imported = find_import(t.path[0], node->span)) {
               name = imported_item(*imported, t.path[1], node->span);
             } else if (repl_ctx_ != nullptr) {
-              std::string joined;
-              for (const std::string_view seg : t.path) {
-                if (!joined.empty())
-                  joined.push_back('.');
+              const auto module = repl_ctx_->module_names.find(t.path[0]);
+              std::string joined(module != repl_ctx_->module_names.end() ? module->second
+                                                                         : t.path[0]);
+              for (const std::string_view seg : t.path.subspan(1)) {
+                joined.push_back('.');
                 joined += seg;
               }
               if (struct_decls_.contains(joined) || enum_decls_.contains(joined) ||
@@ -153,7 +154,7 @@ TypeId ModuleAnalyzer::resolve_type(const ast::TypeNode* node,
             return mod_.types.error_ty();
           }
 
-          if (cur_module_prefix_ == "std.c") {
+          if (cur_module_prefix_ == "std/c") {
             if (const auto c = support::c_integer(target_info_, t.path.back()))
               return c->is_signed ? mod_.types.intern_signed(c->bits)
                                   : mod_.types.intern_unsigned(c->bits);
@@ -167,7 +168,7 @@ TypeId ModuleAnalyzer::resolve_type(const ast::TypeNode* node,
             return mod_.types.error_ty();
           }
 
-          if (name == "std.core.Lent" && t.generic_args.size() == 1)
+          if (name == "std/core.Lent" && t.generic_args.size() == 1)
             return OperatorMethods(*this).lent_type(part(t.generic_args[0]));
 
           if (alias_decls_.contains(name)) {

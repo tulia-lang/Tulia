@@ -1,7 +1,7 @@
 /// @file std/net/addr.tul
 /// @brief IPv4 and IPv6 socket addresses with RFC 4291 §2.2 parsing and RFC 5952 formatting.
 
-import std.core;
+import "std/core";
 
 /// C-ABI socket address layout shared with `TuliaSockAddr` in `include/tulia/runtime/rt_net.h`.
 @[layout(C)]

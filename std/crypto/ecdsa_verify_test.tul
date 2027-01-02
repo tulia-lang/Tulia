@@ -4,7 +4,7 @@
 ///
 /// Signatures of Wycheproof and of the program openssl are checked by tests/crypto.
 
-import std.collections;
+import "std/collections";
 
 const P256_X = "60fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb6";
 const P256_Y = "7903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299";

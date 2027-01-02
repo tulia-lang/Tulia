@@ -2,8 +2,8 @@
 
 // A change through an operator such as `op deref_mut` leaves the pointer that it went through as it
 // was.
-import std.collections;
-import std.core;
+import "std/collections";
+import "std/core";
 
 struct Node { value: i64; next: Option![core.Owned![Node]]; }
 

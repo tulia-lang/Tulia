@@ -1,5 +1,5 @@
 //@ rule: result.try
-// Enums of a program whose variants have the names of those in `std.core`.
+// Enums of a program whose variants have the names of those in `std/core`.
 enum Search { Found(i64), None }
 enum Outcome { Err(str), Ok(i64) }
 fun first() -> Option![i64] { return Option.None; }

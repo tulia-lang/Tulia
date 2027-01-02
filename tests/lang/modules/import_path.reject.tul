@@ -1,0 +1,21 @@
+//@ rule: module.path
+// Each has a name, so that only its path is wrong.
+import std.io; //~ P0001
+import "std.io" as b; //~ P0001
+import "" as c; //~ P0001
+import "std/io/" as d; //~ P0001
+import "/std/io" as e; //~ P0001
+import "std//io" as f; //~ P0001
+import "std/ io" as g; //~ P0001
+import "std/io!" as h; //~ P0001
+import r"std/io" as i; //~ P0001
+import "@self/../secret" as j; //~ P0001
+import "@self/my.mod" as k; //~ P0001
+import "std/my.mod/io" as l; //~ P0001
+import "acme.lib/io" as m; //~ P0001
+import "@std/io" as n; //~ P0001
+import "@core" as o; //~ P0001
+import "self/math" as p; //~ P0001
+import "@acme" as q; //~ P0001
+import "@/http" as r; //~ P0001
+fun main() {}

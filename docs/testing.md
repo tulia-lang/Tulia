@@ -125,11 +125,11 @@ What to keep in mind for a new test:
 
 ## Tests written in Tulia
 
-`tulia test std` runs the tests of the standard library: functions marked `@[test]` in files named `*_test.tul`. `@[traps("RT0010")]` says that a test must stop with this code. Each test runs in its own process, so one that traps does not end the others. `check` records a failure and goes on, `--fail-fast` stops at the first failed test, and `std.testing` has a directory for files that a test makes. The [guide](guide/modules.md#tests) shows how to write such tests, with tables of cases, preparation, and cleaning up.
+`tulia test std` runs the tests of the standard library: functions marked `@[test]` in files named `*_test.tul`. `@[traps("RT0010")]` says that a test must stop with this code. Each test runs in its own process, so one that traps does not end the others. `check` records a failure and goes on, `--fail-fast` stops at the first failed test, and `std/testing` has a directory for files that a test makes. The [guide](guide/modules.md#tests) shows how to write such tests, with tables of cases, preparation, and cleaning up.
 
 ## Signatures that others made
 
-`tests/crypto` checks the RSA and ECDSA verification of `std.crypto` against other implementations. `crypto.wycheproof` judges the [Wycheproof](https://github.com/C2SP/wycheproof) signatures in `tests/data/wycheproof`, most of which are malformed on purpose. `crypto.openssl` makes new keys and signatures with the program `openssl`, and is skipped without it. Both print each line that is judged wrongly, which is a complete test: `tulia run tests/crypto/verify_vectors.tul -- <file>` repeats it.
+`tests/crypto` checks the RSA and ECDSA verification of `std/crypto` against other implementations. `crypto.wycheproof` judges the [Wycheproof](https://github.com/C2SP/wycheproof) signatures in `tests/data/wycheproof`, most of which are malformed on purpose. `crypto.openssl` makes new keys and signatures with the program `openssl`, and is skipped without it. Both print each line that is judged wrongly, which is a complete test: `tulia run tests/crypto/verify_vectors.tul -- <file>` repeats it.
 
 ## Freed memory and data races
 

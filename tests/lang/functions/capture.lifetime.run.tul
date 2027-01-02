@@ -2,7 +2,7 @@
 //@ rule: fun.capture
 // How long a captured value lives. That copies share what they captured, and
 // count together, is in capture.run.tul.
-import std.core;
+import "std/core";
 
 struct Note {
     name: str;

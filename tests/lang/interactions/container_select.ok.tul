@@ -1,5 +1,5 @@
 //@ pair: container select
-import std.collections;
+import "std/collections";
 fun main() {
     const ch = Chan![collections.Vec![String]](cap: 1);
     select { ch <- collections.Vec.from([String("sel")]) {} }

@@ -115,7 +115,7 @@ TEST_CASE("A program runs with each setting of its matrix", "[lang-runner]") {
   // It fails in all of them, so that the report shows what each run saw.
   const TestDir dir("tulia_runner_matrix");
   const std::string report = dir.run("a.run.tul", R"(//@ matrix: workers=3 monitor=on,off level=3
-import std.env;
+import "std/env";
 fun has(name: str, value: str) -> bool {
     return match env.get(name) {
         Option.Some(text) => (text as str) == value,

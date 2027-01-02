@@ -1,6 +1,6 @@
 //@ rule: fun.defaults_params
-import std.collections;
-import std.core;
+import "std/collections";
+import "std/core";
 
 fun a() -> i64 { return 5; }
 

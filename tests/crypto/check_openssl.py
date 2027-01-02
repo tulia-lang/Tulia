@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lets std.crypto verify random signatures that the program openssl made.
+"""Lets std/crypto verify random signatures that the program openssl made.
 
 Usage: tests/crypto/check_openssl.py <tulia> <folder for the files>
 

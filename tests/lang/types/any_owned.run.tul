@@ -1,7 +1,7 @@
-import std.collections;
-import std.core;
-import std.process;
-import std.sync;
+import "std/collections";
+import "std/core";
+import "std/process";
+import "std/sync";
 
 struct Counter {
     drops: sync.Arc![sync.Atomic![i64]];

@@ -1,8 +1,8 @@
 //@ rule: coroutine.fair
 //@ matrix: workers=1,2,4 monitor=on,off
-import std.collections;
-import std.io;
-import std.time;
+import "std/collections";
+import "std/io";
+import "std/time";
 
 // Far more than a pipe holds, so both ends have to wait again and again.
 const TOTAL: usize = 1000000;

@@ -1,5 +1,5 @@
 //@ rule: ref.split
-import std.collections;
+import "std/collections";
 fun fill(part: []mut i64) { part[0] = 1; }
 fun whole_while_lent() {
     var a = [1, 2, 3, 4];

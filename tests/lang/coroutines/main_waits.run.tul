@@ -1,7 +1,7 @@
 //@ rule: coroutine.main
 //@ matrix: workers=1,2,4 monitor=on,off
-import std.sync;
-import std.time;
+import "std/sync";
+import "std/time";
 
 // Whatever `main` waits for, its thread runs others meanwhile. With one worker nobody
 // else could do what `main` waits for.

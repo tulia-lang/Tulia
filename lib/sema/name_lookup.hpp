@@ -86,7 +86,7 @@ struct NameLookup : AnalyzerState {
   [[nodiscard]] std::string near_member(TypeId owner, std::string_view member) const;
 
   /// @brief Finds an item of a module or a type near a misspelled one.
-  /// @param owner Qualified name of the module or type, such as `std.json`.
+  /// @param owner Qualified name of the module or type, such as `std/json`.
   /// @param member The item as written after the dot.
   /// @return A hint such as `did you mean 'parse'?`, or an empty string.
   [[nodiscard]] std::string near_item(const std::string& owner, std::string_view member) const;

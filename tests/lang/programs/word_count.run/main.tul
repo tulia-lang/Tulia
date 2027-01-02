@@ -1,8 +1,8 @@
 //@ stdin: input.txt
 //@ kind: program timing
-import std.collections;
-import std.io;
-import counter;
+import "std/collections";
+import "std/io";
+import "@self/counter";
 
 fun read_all_stdin() -> String {
     var inp = io.stdin();

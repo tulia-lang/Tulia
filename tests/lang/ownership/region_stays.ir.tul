@@ -1,7 +1,7 @@
 //@ rule: region.move_out
 //@ flags: -O0
 // A function that cannot keep its argument gets it where it is: nothing is copied to the heap.
-import std.core;
+import "std/core";
 
 fun some(text: String) -> core.Option![String] { return core.Option.Some(text); }
 

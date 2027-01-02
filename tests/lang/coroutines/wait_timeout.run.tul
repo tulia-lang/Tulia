@@ -1,6 +1,6 @@
 //@ rule: coroutine.wait
 //@ matrix: workers=1,2,4 monitor=on,off
-import std.time;
+import "std/time";
 
 fun after(delay: time.Duration, value: i64) -> i64 { time.sleep(delay); return value; }
 fun when_told(go: Chan![i64], value: i64) -> i64 { _ = <-go; return value; }

@@ -182,7 +182,7 @@ public:
   /// C names have no dot, so a function of the program called `pow` or `malloc` never replaces the
   /// one that the runtime or LLVM calls.
   /// @param fn Function; `extern` ones keep their name.
-  /// @return For example `_.pow`, or `std.core.compare`.
+  /// @return For example `_.pow`, or `std/core.compare`.
   [[nodiscard]] static std::string symbol_name(const HirFunction& fn);
 
   /// @brief `declare_function`.

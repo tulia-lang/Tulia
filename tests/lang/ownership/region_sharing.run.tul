@@ -2,9 +2,9 @@
 //@ matrix: workers=1,4 level=0,2
 // Whatever goes to another task, or to a place that may outlive the region, takes no memory of the
 // region along.
-import std.collections;
-import std.core;
-import std.sync;
+import "std/collections";
+import "std/core";
+import "std/sync";
 
 type Texts = collections.Vec![String];
 

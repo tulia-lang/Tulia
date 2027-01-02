@@ -94,7 +94,7 @@ Outcome run_tests(std::vector<std::string> paths, std::string filter = {},
 TEST_CASE("tulia test reports each failing test and counts them", "[driver][test_command]") {
   const Project project;
   project.write("src/util/util.tul", "fun two() -> i64 { return 2; }\n");
-  project.write("src/util/util_test.tul", R"(import std.core;
+  project.write("src/util/util_test.tul", R"(import "std/core";
 @[test] fun passes() { assert(two() == 2); }
 @[test] fun asserts() { println("before"); assert(two() == 3); }
 @[test] fun errs() -> core.Result![(), str] { return core.Result.Err("bad"); }
@@ -108,7 +108,7 @@ TEST_CASE("tulia test reports each failing test and counts them", "[driver][test
   CHECK(all.err.empty());
   CHECK(all.out.ends_with("\n2 passed, 5 failed\n"));
   const auto reports = [&all](std::string_view name, std::string_view how) {
-    const std::size_t at = all.out.find(std::format("FAILED util.{} (", name));
+    const std::size_t at = all.out.find(std::format("FAILED @self/util.{} (", name));
     return at != std::string::npos &&
            std::string_view(all.out).substr(at, all.out.find('\n', at) - at).ends_with(how);
   };
@@ -150,13 +150,13 @@ TEST_CASE("A failed assert in a test shows the calls that led to it",
 )");
   const Outcome all = run_tests({project.at("")});
   CHECK(all.status == 1);
-  CHECK(all.out.contains("      at util.helper (util_test.tul:1)\n"
-                         "      at util.calls (util_test.tul:2)\n"));
+  CHECK(all.out.contains("      at @self/util.helper (util_test.tul:1)\n"
+                         "      at @self/util.calls (util_test.tul:2)\n"));
 }
 
 TEST_CASE("A failed check is recorded and the test goes on", "[driver][test_command]") {
   const Project project;
-  project.write("src/c/c_test.tul", R"(import std.core;
+  project.write("src/c/c_test.tul", R"(import "std/core";
 fun one(n: i64) { check(n == 1, msg: f"n is {n}"); }
 @[test] fun fine() { check(true); one(1); }
 @[test] fun table() { for n <- [1, 2, 3] { one(n); } println("the end"); }
@@ -190,7 +190,7 @@ fun one(n: i64) { check(n == 1, msg: f"n is {n}"); }
 
 TEST_CASE("A test that leaves a coroutine waiting fails", "[driver][test_command][timing]") {
   const Project project;
-  project.write("src/c/c_test.tul", R"(import std.time;
+  project.write("src/c/c_test.tul", R"(import "std/time";
 fun receive(ch: Chan![i64]) { _ = <-ch; }
 fun nap() { time.sleep(time.millis(5)); }
 @[test] fun left_behind() { const ch = Chan![i64](); cor receive(ch.dup()); }
@@ -246,7 +246,7 @@ fun ends_soon(has_begun: Chan![i64]) { has_begun <- 1; for { yield; } }
 TEST_CASE("Programs that a test leaves behind are ended", "[driver][test_command][timing]") {
   const Project project;
   // Whoever has the lock file open keeps the lock; it is free once all have ended.
-  project.write("src/c/c_test.tul", R"(import std.process;
+  project.write("src/c/c_test.tul", R"(import "std/process";
 @[test] @[traps("RT0015")] fun stops() {
     const child = process.start(["sh", "-c", "exec 9>lock; flock 9; echo; exec sleep 600"], stdout: process.Stream.Pipe);
     match move child {
@@ -278,7 +278,7 @@ TEST_CASE("Programs that a test leaves behind are ended", "[driver][test_command
 TEST_CASE("A lot of output hides neither a failed check nor the reason of a stop",
           "[driver][test_command]") {
   const Project project;
-  project.write("src/c/c_test.tul", R"(import std.core;
+  project.write("src/c/c_test.tul", R"(import "std/core";
 fun noise() { for i <- 0..20000 { eprintln(f"line {i}"); } }
 fun many() { for i <- 0..200 { check(i < 0); } }
 @[test] @[traps("RT0015")] fun hidden() { noise(); check(false); assert(false); }
@@ -315,8 +315,8 @@ TEST_CASE("With --fail-fast the first failure ends all tests", "[driver][test_co
 
 TEST_CASE("The directory of a test is gone after it", "[driver][test_command]") {
   const Project project;
-  project.write("src/d/d_test.tul", R"(import std.fs;
-import std.testing;
+  project.write("src/d/d_test.tul", R"(import "std/fs";
+import "std/testing";
 fun fill() {
     const path = f"{testing.temp_dir()}/file";
     assert(fs.write_all(path as str, b"x").is_ok());

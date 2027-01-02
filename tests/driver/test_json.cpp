@@ -1,15 +1,15 @@
 /// @file
-/// @brief std.json, run through the driver.
+/// @brief std/json, run through the driver.
 
 #include "std_program.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
-TEST_CASE("std.json accepts and rejects the RFC 8259 grammar", "[driver][std][e2e][json]") {
-  CHECK(run_std_program("tulia_std_json_parse_test", R"SL(import std.core;
-import std.collections;
-import std.io;
-import std.json;
+TEST_CASE("std/json accepts and rejects the RFC 8259 grammar", "[driver][std][e2e][json]") {
+  CHECK(run_std_program("tulia_std_json_parse_test", R"SL(import "std/core";
+import "std/collections";
+import "std/io";
+import "std/json";
 
 /// Hands out one byte per read, so every token crosses a buffer boundary.
 struct Trickle {
@@ -187,12 +187,12 @@ fun main() -> i64 {
 )SL") == 0);
 }
 
-TEST_CASE("std.json writes every derivable type and refuses invalid documents",
+TEST_CASE("std/json writes every derivable type and refuses invalid documents",
           "[driver][std][e2e][json]") {
-  CHECK(run_std_program("tulia_std_json_write_test", R"SL(import std.core;
-import std.collections;
-import std.io;
-import std.json;
+  CHECK(run_std_program("tulia_std_json_write_test", R"SL(import "std/core";
+import "std/collections";
+import "std/io";
+import "std/json";
 
 struct Point { x: i64; y: f32; }
 struct Temp {
@@ -303,11 +303,11 @@ fun main() -> i64 {
 )SL") == 0);
 }
 
-TEST_CASE("std.json streams files in both directions", "[driver][std][e2e][json]") {
-  CHECK(run_std_program("tulia_std_json_stream_test", R"SL(import std.core;
-import std.fs;
-import std.io;
-import std.json;
+TEST_CASE("std/json streams files in both directions", "[driver][std][e2e][json]") {
+  CHECK(run_std_program("tulia_std_json_stream_test", R"SL(import "std/core";
+import "std/fs";
+import "std/io";
+import "std/json";
 
 struct Row { id: i64; name: str; tags: []str; }
 
@@ -370,10 +370,10 @@ fun main() -> i64 {
 }
 
 TEST_CASE("Enums are written as JSON with their variant and value", "[driver][std][e2e][json]") {
-  CHECK(run_std_program("tulia_enum_json_test", R"SL(import std.core;
-import std.collections;
-import std.io;
-import std.json;
+  CHECK(run_std_program("tulia_enum_json_test", R"SL(import "std/core";
+import "std/collections";
+import "std/io";
+import "std/json";
 
 enum Shape {
     Dot,

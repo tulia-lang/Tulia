@@ -1,8 +1,8 @@
 /// @file std/process/child.tul
 /// @brief Starting a program, and talking to it while it runs.
 
-import std.collections;
-import std.io;
+import "std/collections";
+import "std/io";
 
 extern "C" fun tulia_rt_process_start(words: RawPtr, words_len: i64, dir: RawPtr, dir_len: i64, streams: RawPtr, pipes: RawPtr, child: *mut RawPtr, id: *mut i64) -> i32;
 extern "C" fun tulia_rt_process_try_wait(child: RawPtr, seen: *mut u32) -> i64;

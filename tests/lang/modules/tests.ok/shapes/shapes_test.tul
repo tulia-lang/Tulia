@@ -1,7 +1,7 @@
 //@ rule: test.files
 //@ rule: test.form
-import std.core;
-import std.collections as col;
+import "std/core";
+import "std/collections" as col;
 fun helper() -> i64 { return hidden() + 1; }
 @[test]
 fun reaches_private_names() { assert(helper() == 5); }

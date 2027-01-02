@@ -1,6 +1,6 @@
 //@ rule: ref.signature
-import std.collections;
-import std.core;
+import "std/collections";
+import "std/core";
 struct Place { x: i64; names: collections.Vec![String]; }
 struct Holder { place: *Place; }
 struct Changer { place: *mut Place; }

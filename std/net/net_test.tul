@@ -1,11 +1,11 @@
 /// @file std/net/net_test.tul
-/// @brief Comprehensive tests for `std.net`: SocketAddr, TcpListener, TcpStream, and UdpSocket.
+/// @brief Comprehensive tests for `std/net`: SocketAddr, TcpListener, TcpStream, and UdpSocket.
 
-import std.collections;
-import std.core;
-import std.io;
-import std.process;
-import std.time;
+import "std/collections";
+import "std/core";
+import "std/io";
+import "std/process";
+import "std/time";
 
 /// Helper to check `FromStr` interface satisfaction generically.
 fun parse_via_interface![T: core.FromStr](text: str) -> Result![T, core.ParseError] {

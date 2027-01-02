@@ -1,6 +1,6 @@
 //@ rule: interface.value
 //@ rule: interface.methods
-import std.core;
+import "std/core";
 
 interface A {
     fun ping(self: *Self) -> i64;

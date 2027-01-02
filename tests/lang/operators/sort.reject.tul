@@ -1,5 +1,5 @@
 //@ rule: op.compare
-import std.collections;
+import "std/collections";
 struct Plain { x: i64; }
 fun main() {
     var v: collections.Vec![Plain];

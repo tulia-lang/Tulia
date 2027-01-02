@@ -1,5 +1,5 @@
 // Accepted twin of `container_first_borrow.reject.tul`: using `v.first()` before mutating `v`.
-import std.collections;
+import "std/collections";
 
 fun main() {
     var v = collections.Vec![i64].from([1, 2, 3]);

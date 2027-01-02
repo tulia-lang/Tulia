@@ -50,7 +50,7 @@ std::string nominal_name(const Type::Kind& kind) {
 } // namespace
 
 void Formatting::emit_buf_call(std::string_view method, std::initializer_list<llvm::Value*> args) {
-  e_.builder_.CreateCall(e_.fn_map_.at(support::format("std.core.FmtBuf.{}", method)), args);
+  e_.builder_.CreateCall(e_.fn_map_.at(support::format("std/core.FmtBuf.{}", method)), args);
 }
 
 void Formatting::emit_append_cstr(llvm::Value* buf, std::string_view text) {
@@ -341,7 +341,7 @@ std::optional<Formatting::Holder> Formatting::holder_of(TypeId ty) const {
   const auto* st = std::get_if<StructType>(&kind);
   return Holder{.deref = std::move(deref),
                 .pointee = ptr->pointee,
-                .is_shared = st == nullptr || st->origin.base != "std.core.Owned"};
+                .is_shared = st == nullptr || st->origin.base != "std/core.Owned"};
 }
 
 bool Formatting::leads_back(TypeId start) const {
@@ -602,7 +602,7 @@ llvm::Value* Formatting::emit_format_expr(const HirFormatExpr& f) {
     size += part.is_expr ? kValueSize : part.text.size();
   const TypeId string = e_.hir_.types.string_ty();
   llvm::Value* empty = e_.builder_.CreateCall(
-      e_.fn_map_.at("std.core.String.new"),
+      e_.fn_map_.at("std/core.String.new"),
       {llvm::ConstantInt::get(e_.size_ty_, size),
        e_.builder_.CreateLoad(e_.ptr_ty_, e_.active_region_slot_, "fmt_reg")});
   // A value that leaves the function, as in `f"{read()?}"`, destroys it.
@@ -626,7 +626,7 @@ const HirExpr* Formatting::viewed_string(const HirExpr& expr) {
 }
 
 llvm::Value* Formatting::emit_string_view(llvm::Value* place) {
-  return e_.builder_.CreateCall(e_.fn_map_.at("std.core.String.view"), {place});
+  return e_.builder_.CreateCall(e_.fn_map_.at("std/core.String.view"), {place});
 }
 
 llvm::Value* Formatting::emit_string_lend(const HirExpr& string) {

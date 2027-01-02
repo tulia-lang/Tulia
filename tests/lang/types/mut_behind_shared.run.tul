@@ -1,7 +1,7 @@
 //@ rule: type.immutable
 // What the accepted twins of mut_behind_shared.reject.tul do: a `*mut` allows changes when it is
 // reached through values and `*mut`, also where a `const` holds it, and reading in any case.
-import std.collections;
+import "std/collections";
 struct Editor { lines: *mut collections.Vec![i64]; count: *mut i64; items: []mut i64; }
 struct Desk { editor: Editor; }
 

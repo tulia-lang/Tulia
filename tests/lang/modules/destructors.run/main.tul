@@ -3,8 +3,8 @@
 //@ rule: module.order
 // Owned values go from one module to another and back. Each is destroyed once, where
 // its owner's life ends.
-import files;
-import files.pool;
+import "@self/files";
+import "@self/files/pool";
 
 fun main() {
     const a = files.open("a");

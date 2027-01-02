@@ -1,5 +1,5 @@
 //@ rule: fun.defaults_params
-import std.collections;
+import "std/collections";
 struct Name { text: str; }
 fun same(a: str, b: str = a) {}                                          //~ S0041
 fun view(v: *mut collections.Vec![i64], all: []i64 = v[..]) {}    //~ S0041

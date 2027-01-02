@@ -1,6 +1,6 @@
 //@ rule: module.own
 // The program may use any name that a module uses.
-import a;
+import "@self/a";
 struct Pair { x: i64; }
 struct T { y: i64; }
 const LIMIT = 1;

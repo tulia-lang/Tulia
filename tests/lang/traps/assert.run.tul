@@ -1,5 +1,5 @@
 //@ rule: trap.assert
-import std.collections;
+import "std/collections";
 fun main() {
     const s = String("ab");
     assert(s == "ab");

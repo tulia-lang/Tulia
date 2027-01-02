@@ -1,6 +1,6 @@
 //@ rule: trap.region
 //@ trap: RT0002
-import std.collections;
+import "std/collections";
 // Without moving it: only '@[unsafe]' code can leave a container behind.
 @[unsafe]
 fun copy_bytes(from: *collections.Vec![i64], to: *mut collections.Vec![i64]) {

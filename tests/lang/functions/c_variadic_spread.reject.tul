@@ -1,5 +1,5 @@
 //@ rule: fun.c_variadic
-import std.collections;
+import "std/collections";
 
 struct Loose { x: i64; }
 extern "C" fun printf(format: RawPtr, ...) -> i32;

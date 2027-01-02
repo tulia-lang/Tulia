@@ -36,8 +36,8 @@ hir::CoroutineUse coroutine_use(const ast::StructDecl& decl) {
 }
 
 std::optional<Bound::Kind> builtin_bound(std::string_view name) {
-  if (name.starts_with("std.core."))
-    name.remove_prefix(std::string_view("std.core.").size());
+  if (name.starts_with("std/core."))
+    name.remove_prefix(std::string_view("std/core.").size());
   if (name == "Numeric")
     return Bound::Numeric;
   if (name == "Ord")

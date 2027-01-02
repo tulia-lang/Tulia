@@ -1,5 +1,5 @@
 //@ rule: ref.cell
-import std.core;
+import "std/core";
 fun main() {
     const a = core.Rc(core.Cell("none"));
     {

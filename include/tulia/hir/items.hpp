@@ -73,7 +73,7 @@ struct HirStruct {
   bool is_cell = false;
   /// Marked `@[derive(Ord)]`: ordered by its fields.
   bool derives_order = false;
-  /// Marked `@[no_dup]`: does not automatically fit `std.core.Dup`.
+  /// Marked `@[no_dup]`: does not automatically fit `std/core.Dup`.
   bool no_dup = false;
   /// Which coroutines may reach one value of it.
   CoroutineUse coroutines = CoroutineUse::ByFields;
@@ -99,7 +99,7 @@ struct HirEnum {
   bool is_pub = false;   ///< Public visibility flag.
   /// Marked `@[derive(Ord)]`: ordered by variant, then by payload.
   bool derives_order = false;
-  /// Marked `@[no_dup]`: does not automatically fit `std.core.Dup`.
+  /// Marked `@[no_dup]`: does not automatically fit `std/core.Dup`.
   bool no_dup = false;
   std::vector<HirEnumVariant> variants = {}; ///< Ordered variants.
   std::vector<TypeId> type_args = {};        ///< Generic arguments of an instance.
@@ -138,7 +138,7 @@ struct HirConst {
 /// @brief Typed function, method, closure helper, or monomorphized generic specialization.
 struct HirFunction {
   std::string name; ///< Canonical mangled/qualified name.
-  /// Module whose source holds the body (`std.core`); empty for the program's own.
+  /// Module whose source holds the body (`std/core`); empty for the program's own.
   std::string module;
   bool is_pub = false;            ///< Public visibility flag.
   bool is_extern = false;         ///< `true` when declared `extern "C" fun ...;`.
@@ -189,7 +189,7 @@ struct HirFunction {
 /// @brief Names a function as its source writes it, for messages.
 /// @param fn Function, perhaps an instance of a generic one or a method.
 /// @param types Type table that holds the types of @p fn.
-/// @return `std.collections.Vec![i64].push` for a method of an instance, `same` for an instance of
+/// @return `std/collections.Vec![i64].push` for a method of an instance, `same` for an instance of
 ///         the generic function `same`.
 [[nodiscard]] std::string written_name(const HirFunction& fn, const TypeTable& types);
 

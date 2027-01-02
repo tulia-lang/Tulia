@@ -1,6 +1,6 @@
 // Tests built-in `select` `after <Duration|Instant>` arm, contextual `after` identifier rules,
 // plain-thread timed select, and cancellation cleanup.
-import std.time;
+import "std/time";
 
 struct Holder {
     ch: Chan![i64];

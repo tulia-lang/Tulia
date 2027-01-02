@@ -1,6 +1,6 @@
 //@ rule: op.hash
-import std.collections;
-import std.core;
+import "std/collections";
+import "std/core";
 
 struct Measure { value: f64; }
 

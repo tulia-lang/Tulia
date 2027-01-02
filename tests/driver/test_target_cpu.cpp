@@ -23,8 +23,8 @@ namespace {
 
 /// @brief A loop over data only known when the program runs, which LLVM vectorizes with the widest
 ///        registers it may use.
-constexpr const char* kSum = R"SL(import std.env;
-import std.collections;
+constexpr const char* kSum = R"SL(import "std/env";
+import "std/collections";
 
 fun sum(v: []i64) -> i64 {
     var t: i64 = 0;

@@ -1,5 +1,5 @@
 //@ rule: result.try
-// Enums of a program may have variants with the names of those in `std.core`.
+// Enums of a program may have variants with the names of those in `std/core`.
 enum Search { Found(i64), None }
 enum Outcome { Err(str), Ok(i64) }
 fun digits() -> Result![i64, str] { return Result.Ok(1); }

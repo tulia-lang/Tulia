@@ -1,7 +1,7 @@
 //@ rule: dup.fit
-import std.core;
-import std.random;
-import std.sync;
+import "std/core";
+import "std/random";
+import "std/sync";
 
 struct HoldsRaw { p: RawPtr; }
 struct HoldsAtomic { a: sync.Atomic![i64]; }

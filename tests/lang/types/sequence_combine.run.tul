@@ -1,5 +1,5 @@
 //@ rule: fun.list
-import std.collections;
+import "std/collections";
 
 @[no_dup]
 struct Handle {
@@ -7,7 +7,7 @@ struct Handle {
 }
 
 fun main() {
-    // String works without importing std.core.
+    // String works without importing std/core.
     var s = String.concat("a", "é", "€", "🚀");
     s.extend("!");
     s.append(String(" ok"));

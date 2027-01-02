@@ -10,6 +10,7 @@
 #include "outside_methods.hpp"
 #include "syntax_queries.hpp"
 
+#include "tulia/ast/import_path.hpp"
 #include "tulia/ast/types.hpp"
 #include "tulia/diag/codes.hpp"
 #include "tulia/hir/items.hpp"
@@ -52,7 +53,7 @@ void ModuleAnalyzer::index_program_items(const ast::Program* prog, std::string_v
             if (prog->is_test_file)
               test_files_.insert(decl.span.start.file);
             check_function_marks(decl, prog->is_test_file && decl.owner.empty(),
-                                 prefix.starts_with("std."));
+                                 prefix.starts_with("std/"));
             if (decl.owner.empty())
               register_fun_decl(&decl, prefix);
           }
@@ -61,7 +62,7 @@ void ModuleAnalyzer::index_program_items(const ast::Program* prog, std::string_v
   }
 }
 
-void ModuleAnalyzer::index_imports(const ast::Program* prog) {
+void ModuleAnalyzer::index_imports(const ast::Program* prog, std::string_view importer) {
   if (prog == nullptr)
     return;
   check_name_cases(*prog, [this](std::string_view name, NameCase wanted, source::SourceSpan span) {
@@ -73,18 +74,14 @@ void ModuleAnalyzer::index_imports(const ast::Program* prog) {
   for (const auto& import : prog->imports) {
     if (import.path.empty())
       continue;
-    std::string module;
-    for (const std::string_view part : import.path) {
-      if (!module.empty())
-        module += '.';
-      module += part;
-    }
-    const std::string name(import.alias.empty() ? import.path.back() : import.alias);
+    const std::string module = ast::canonical_import(import.path, importer);
+    const std::string name(import.alias.empty() ? ast::last_import_segment(import.path)
+                                                : import.alias);
     const auto [known, is_new] = import_aliases_[import.span.start.file].try_emplace(name, module);
     if (!is_new && known->second != module)
       diag_.report(Code::S0001,
                    support::format("'{}' already names the module '{}'", name, known->second),
-                   import.span, "give one of them a name: 'import ... as ...'");
+                   import.span, "give one of them a name: 'import \"...\" as ...;'");
     else if (repl_ctx_ == nullptr &&
              !std::ranges::binary_search(prog->names, std::string_view(name)))
       report_once(Code::W0002, support::format("the module '{}' is imported but not used", module),
@@ -92,19 +89,48 @@ void ModuleAnalyzer::index_imports(const ast::Program* prog) {
   }
 }
 
+void ModuleAnalyzer::check_import_names(const ast::Program* prog, std::string_view importer) {
+  if (prog == nullptr)
+    return;
+  for (const auto& import : prog->imports) {
+    if (import.path.empty())
+      continue;
+    const std::string_view name =
+        import.alias.empty() ? ast::last_import_segment(import.path) : import.alias;
+    const std::string own = qualify_name(importer, name);
+    if (!top_symbols_.contains(own))
+      continue;
+    // A C function has no module: another one may have declared it.
+    const auto fn = fn_sigs_.find(own);
+    if (fn != fn_sigs_.end() && fn->second.module_prefix != importer)
+      continue;
+    report_once(
+        Code::S0001,
+        support::format("'{}' names both an import and a declaration of this module", name),
+        import.span,
+        support::format("give the import another name: 'import \"{}\" as ...;'", import.path));
+  }
+}
+
 void ModuleAnalyzer::pass1_index_symbols(std::span<const ast::Program* const> programs,
                                          std::span<const ImportedModule> imports) {
   for (const auto& imp : imports) {
     for (const ast::Program* prog : imp.programs) {
-      index_imports(prog);
+      index_imports(prog, imp.canonical_name);
       index_program_items(prog, imp.canonical_name);
     }
   }
   for (const ast::Program* prog : programs) {
-    index_imports(prog);
+    index_imports(prog, {});
     index_program_items(prog, {});
   }
-  check_types_named_like_modules(imports);
+  for (const auto& imp : imports) {
+    for (const ast::Program* prog : imp.programs)
+      check_import_names(prog, imp.canonical_name);
+  }
+  for (const ast::Program* prog : programs)
+    check_import_names(prog, {});
+  check_types_named_like_packages(imports);
 
   for (const auto& imp : imports) {
     for (const ast::Program* prog : imp.programs)
@@ -154,18 +180,15 @@ void ModuleAnalyzer::pass1_index_symbols(std::span<const ast::Program* const> pr
   check_repeated_externs();
 }
 
-void ModuleAnalyzer::check_types_named_like_modules(std::span<const ImportedModule> imports) {
+void ModuleAnalyzer::check_types_named_like_packages(std::span<const ImportedModule> imports) {
   for (const auto& imp : imports) {
     const auto report = [&](const auto& declarations) {
       const auto found = declarations.find(imp.canonical_name);
       if (found == declarations.end())
         return;
       report_once(Code::S0001,
-                  support::format("'{}' is also the name of a module", found->second->name),
-                  found->second->span,
-                  support::format("'{}.x' would mean something in the module and in the type; "
-                                  "types are usually written like 'ShapeArea'",
-                                  imp.canonical_name));
+                  support::format("'{}' is also the name of a package", found->second->name),
+                  found->second->span, "give the type another name");
     };
     report(struct_decls_);
     report(enum_decls_);

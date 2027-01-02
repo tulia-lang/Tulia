@@ -1,5 +1,5 @@
 //@ rule: fun.defaults_params
-import std.collections;
+import "std/collections";
 const b = 3;
 fun other() -> i64 { return 1; }
 // Also when there is a constant or a function of that name.

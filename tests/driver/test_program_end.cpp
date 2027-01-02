@@ -91,8 +91,8 @@ private:
 /// @return Its source.
 std::string leaves_behind(const std::string& body, const std::string& first = {}) {
   return R"(
-import std.process;
-import std.time;
+import "std/process";
+import "std/time";
 extern "C" fun usleep(microseconds: u32) -> i32;
 @[unsafe]
 fun block(microseconds: u32) { _ = usleep(microseconds); }
@@ -215,7 +215,7 @@ TEST_CASE("The result of main is the exit status, also when main has waited",
             .run()
             .status == 3);
   const ProcessResult failed =
-      Program("import std.io;\n"
+      Program("import \"std/io\";\n"
               "fun fail() -> Result![(), io.IoError] {\n"
               "    yield; return Result.Err(io.IoError.NotFound);\n"
               "}\n"

@@ -1,5 +1,5 @@
 //@ rule: coroutine.wait
-import std.time;
+import "std/time";
 fun g(x: *mut i64) -> i64 { return x.*; }
 fun consumed() {
     var x = 1;

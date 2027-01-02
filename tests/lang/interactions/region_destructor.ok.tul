@@ -1,6 +1,6 @@
 //@ pair: region destructor
-import std.collections;
-import std.sync;
+import "std/collections";
+import "std/sync";
 struct RDrop {
     drops: *sync.Atomic![i64];
     fun drop(self: *mut Self) { _ = self.drops.fetch_add(1); }

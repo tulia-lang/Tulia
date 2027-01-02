@@ -3,7 +3,7 @@
 ///
 /// Signatures of Wycheproof and of the program openssl are checked by tests/crypto.
 
-import std.collections;
+import "std/collections";
 
 /// Reads hexadecimal digits, with zeros in front up to `size` bytes.
 fun signature_test_bytes(text: str, size: usize = 0) -> collections.Vec![u8] {

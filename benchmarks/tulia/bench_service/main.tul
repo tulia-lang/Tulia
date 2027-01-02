@@ -1,13 +1,13 @@
-import std.core;
-import std.env;
-import std.fs;
-import std.io;
-import std.json;
-import std.http;
-import std.tls;
-import std.quic;
-import std.net;
-import std.sync;
+import "std/core";
+import "std/env";
+import "std/fs";
+import "std/io";
+import "std/json";
+import "std/http";
+import "std/tls";
+import "std/quic";
+import "std/net";
+import "std/sync";
 
 struct Metrics {
     requests: u64;

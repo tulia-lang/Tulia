@@ -1,6 +1,6 @@
 /// Fills a hash map with integers and looks each of them up.
-import std.collections;
-import std.env;
+import "std/collections";
+import "std/env";
 
 /// The size on the command line, or `usual`.
 fun size(usual: i64) -> i64 {

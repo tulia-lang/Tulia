@@ -10,7 +10,7 @@ pub const POINTER_BITS: usize = __target_value("pointer_bits");
 /// size is not taken apart and wastes nothing:
 ///
 /// ```tulia
-/// import std.target;
+/// import "std/target";
 ///
 /// const LANES: usize = target.VECTOR_BYTES / 4;
 ///

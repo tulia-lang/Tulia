@@ -9,6 +9,8 @@
 #include "tulia/hir/fwd.hpp"
 #include "tulia/support/target_features.hpp"
 
+#include <functional>
+#include <map>
 #include <span>
 #include <string>
 #include <string_view>
@@ -37,7 +39,7 @@ struct ForeignFnSummary {
 
 /// @brief Parsed AST files of an imported module.
 struct ImportedModule {
-  std::string canonical_name; ///< Full dot-separated module name (e.g. `"app.math"`).
+  std::string canonical_name; ///< Full slash-separated module name (e.g. `"@self/math"`).
   std::vector<const ast::Program*> programs; ///< Parsed AST programs of the imported module.
   /// Names written in the module's `*_test.tul` files when they are not compiled, so that what only
   /// tests use does not count as unused.
@@ -64,6 +66,9 @@ struct ReplSemaContext {
   std::string line_fn_name;                   ///< Wrapper function name for the user's line.
   std::vector<ReplExternalVar> existing_vars; ///< Active (unshadowed) session variables.
   std::size_t next_slot_id = 0;               ///< Next slot index for new top-level bindings.
+  /// Identifiers that stand for modules in the types of `existing_vars`, by identifier. A canonical
+  /// name such as `std/collections` or `@self` cannot be written in a type.
+  std::map<std::string, std::string, std::less<>> module_names;
 };
 
 /// @brief Two-pass frontend analyzer turning one or more parsed AST Programs (all `.tul` files in a

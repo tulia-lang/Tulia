@@ -1,5 +1,5 @@
-import std.collections;
-import math;
+import "std/collections";
+import "@self/math";
 
 pub struct Account {
     pub name: String;

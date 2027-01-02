@@ -1,7 +1,7 @@
 /// @file std/collections/collections_test.tul
 /// @brief Tests of the containers.
 
-import std.core;
+import "std/core";
 
 fun numbers(count: i64) -> Vec![i64] {
     var v = Vec![i64]();

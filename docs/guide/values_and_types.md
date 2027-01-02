@@ -360,10 +360,10 @@ STRASSE
 hello
 ```
 
-Fixed-width integers have `abs()` (signed only; traps `RT0016` on `T.min()`), `min(y)`, `max(y)`, `clamp(lo, hi)`, `checked_pow(exp)`, `saturating_add(y)`, and `saturating_sub(y)`. `f32` and `f64` have `is_nan`, `is_infinite`, `is_finite`, `abs`, `floor`, `ceil`, `round`, `trunc`, `sqrt`, `min`, `max`, `clamp`, `copysign`, `mul_add`, `to_bits`/`from_bits`, and transcendental methods (`sin`, `cos`, `exp`, `ln`, `log2`, `log10`, `hypot`, `cbrt`, and more); `std.math` provides `PI`, `TAU`, `E`, `SQRT_2`, `INFINITY`, `NEG_INFINITY`, and `NAN`.
+Fixed-width integers have `abs()` (signed only; traps `RT0016` on `T.min()`), `min(y)`, `max(y)`, `clamp(lo, hi)`, `checked_pow(exp)`, `saturating_add(y)`, and `saturating_sub(y)`. `f32` and `f64` have `is_nan`, `is_infinite`, `is_finite`, `abs`, `floor`, `ceil`, `round`, `trunc`, `sqrt`, `min`, `max`, `clamp`, `copysign`, `mul_add`, `to_bits`/`from_bits`, and transcendental methods (`sin`, `cos`, `exp`, `ln`, `log2`, `log10`, `hypot`, `cbrt`, and more); `std/math` provides `PI`, `TAU`, `E`, `SQRT_2`, `INFINITY`, `NEG_INFINITY`, and `NAN`.
 
 ```tulia run
-import std.math;
+import "std/math";
 
 fun main() {
     println((-7).abs());

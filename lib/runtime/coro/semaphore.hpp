@@ -1,5 +1,5 @@
 /// @file
-/// @brief `std.sync.Semaphore`: a number of permits, with barging and 1 ms patience.
+/// @brief `std/sync.Semaphore`: a number of permits, with barging and 1 ms patience.
 ///
 /// Whoever gives a permit back leaves it available and wakes the waiter that has waited longest
 /// (up to the number of free permits). Until that waiter runs, a running coroutine may take the

@@ -102,7 +102,7 @@ fun main() { println(f"{use_block()}"); }
 /// @return Its source.
 std::string counter_program(const std::string& body) {
   return R"(
-import std.sync;
+import "std/sync";
 
 struct Count {
     at: i64;
@@ -168,7 +168,7 @@ TEST_CASE("build --asan reports the use of region memory that is gone", "[driver
 
 TEST_CASE("Values without a size are no mistake for a sanitizer", "[driver][asan][race]") {
   const std::string program = R"(
-import std.collections;
+import "std/collections";
 fun nothing() { yield; }
 fun same(value: ()) -> () { return value; }
 fun main() {
@@ -221,7 +221,7 @@ TEST_CASE("build --race sees a race between coroutines that only the scheduler p
   //   first one. So these tasks take a while.
   // - A loop after the first change, which fills the history of the thread.
   const std::string source = R"(
-import std.sync;
+import "std/sync";
 struct Count {
     at: i64;
     lock: sync.Mutex![i64]; // so that `at` is read again although `count` is constant
@@ -275,7 +275,7 @@ TEST_CASE("build --race tells coroutines apart that take turns on one thread",
   // More at a time than can be told apart, and each gets memory that others have had before.
   const auto program = [](const std::string& body) {
     return R"(
-import std.collections;
+import "std/collections";
 struct Count { at: i64; }
 @[coroutines(any)]
 struct Slot { raw: RawPtr; }
@@ -326,9 +326,9 @@ fun main() {
 TEST_CASE("build --race knows every way in which coroutines hand on", "[driver][race][timing]") {
   // The same number again, changed by one after the other in an order that is real.
   const std::string source = R"(
-import std.io;
-import std.sync;
-import std.time;
+import "std/io";
+import "std/sync";
+import "std/time";
 struct Count {
     at: i64;
     lock: sync.Mutex![i64]; // so that `at` is read again although `count` is constant
@@ -413,7 +413,7 @@ TEST_CASE("build --race reports locks taken in different orders", "[driver][race
   // One after the other, so that nobody ever has to wait.
   const auto program = [](const std::string& second) {
     return R"(
-import std.sync;
+import "std/sync";
 fun both(a: *sync.Mutex![i64], b: *sync.Mutex![i64]) {
     const _first = a.lock();
     const _second = b.lock();

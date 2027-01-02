@@ -1,6 +1,6 @@
 //@ rule: trap.refcell
 //@ trap: RT0013
-import std.core;
+import "std/core";
 fun main() {
     const c = core.RefCell(1);
     const a = c.borrow();

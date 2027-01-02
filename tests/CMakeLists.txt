@@ -3,7 +3,7 @@ add_library(tulia_sanitizer_options OBJECT support/sanitizer_options.cpp)
 target_include_directories(tulia_sanitizer_options PRIVATE ${PROJECT_SOURCE_DIR}/include)
 target_link_libraries(tulia_sanitizer_options PRIVATE tulia_compiler_options)
 
-# Analyzes a test program together with std.core
+# Analyzes a test program together with std/core
 add_library(tulia_test_core STATIC EXCLUDE_FROM_ALL support/core_module.cpp)
 target_include_directories(tulia_test_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/support)
 target_link_libraries(

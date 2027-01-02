@@ -1,6 +1,6 @@
 //@ rule: op.hash
 // The fields of a struct are resolved before all types are declared, `A...` before `String`.
-import std.collections;
+import "std/collections";
 struct AByName { ages: collections.HashMap![String, i64]; seen: collections.HashSet![String]; }
 struct AKey { name: Name; }
 struct Name { text: String; pub fun new(text: String) -> Self { return Name.{ text: move text }; } }

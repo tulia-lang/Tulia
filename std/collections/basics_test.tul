@@ -2,7 +2,7 @@
 /// @brief Tests for everyday Vec, Deque, HashMap, Entry, and HashSet methods (owned, non-Dup,
 /// and region-allocated elements).
 
-import std.core;
+import "std/core";
 
 /// Non-Dup owned struct with a drop counter.
 struct Tracked {

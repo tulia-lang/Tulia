@@ -1,5 +1,5 @@
 //@ pair: closure destructor
-import std.sync;
+import "std/sync";
 struct Guard {
     drops: *sync.Atomic![i64];
     fun drop(self: *mut Self) { _ = self.drops.fetch_add(1); }

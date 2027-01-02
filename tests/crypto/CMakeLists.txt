@@ -1,4 +1,4 @@
-# RSA and ECDSA verification of std.crypto against signatures that others made
+# RSA and ECDSA verification of std/crypto against signatures that others made
 
 file(GLOB wycheproof CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/tests/data/wycheproof/*.txt)
 add_test(

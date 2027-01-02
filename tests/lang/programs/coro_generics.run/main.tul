@@ -1,5 +1,5 @@
 //@ kind: program timing
-import ops;
+import "@self/ops";
 
 fun main() {
     const nums = [1, 3, 5, 7];

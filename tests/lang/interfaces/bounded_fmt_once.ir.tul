@@ -2,7 +2,7 @@
 //@ flags: -g
 // A bounded `fmt` that an instance meets is made once, even when a printed
 // value asks for it again.
-import std.core;
+import "std/core";
 
 struct Celsius { deg: i64; }
 

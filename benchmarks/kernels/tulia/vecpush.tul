@@ -1,6 +1,6 @@
 /// Grows a list of a million integers, again and again.
-import std.collections;
-import std.env;
+import "std/collections";
+import "std/env";
 
 /// The size on the command line, or `usual`.
 fun size(usual: i64) -> i64 {

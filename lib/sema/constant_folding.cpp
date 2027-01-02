@@ -223,7 +223,7 @@ std::optional<ConstValue> Constants::target_question(const ast::CallExpr& e) {
   const auto* id = std::get_if<ast::IdentExpr>(&e.callee->kind);
   if (id == nullptr || e.args.size() != 1 || !id->generic_args.empty())
     return std::nullopt;
-  // Only `std.target` asks for a value.
+  // Only `std/target` asks for a value.
   const bool asks_feature = id->name == "target_has";
   if (!asks_feature && id->name != "__target_value")
     return std::nullopt;

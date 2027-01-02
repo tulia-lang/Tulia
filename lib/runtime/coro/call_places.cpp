@@ -46,7 +46,7 @@ std::size_t count_until_program(std::span<const CallPlace> calls) noexcept {
   std::size_t count = 0;
   while (count < calls.size()) {
     const char* const function = calls[count++].function;
-    if (function == nullptr || !std::string_view(function).starts_with("std."))
+    if (function == nullptr || !std::string_view(function).starts_with("std/"))
       break;
   }
   return count;

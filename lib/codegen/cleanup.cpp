@@ -229,7 +229,7 @@ void CleanupEmitter::emit_drop_at(llvm::Value* ptr, TypeId type, llvm::Value* re
     return;
   }
   if (const auto* st = std::get_if<StructType>(&kind);
-      e_.in_coro_ && st != nullptr && st->name.starts_with("std.core.OwnedObject!")) {
+      e_.in_coro_ && st != nullptr && st->name.starts_with("std/core.OwnedObject!")) {
     const auto& hs = e_.hir_.structs[st->struct_id];
     llvm::Type* st_ty = e_.struct_types_[st->struct_id];
     llvm::Value* raw = e_.builder_.CreateLoad(

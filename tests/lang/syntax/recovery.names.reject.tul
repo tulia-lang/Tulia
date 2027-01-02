@@ -1,5 +1,5 @@
 //@ rule: syntax.recovery
-import std.core;
+import "std/core";
 // What depends on a mistake is not another one.
 fun f() {
     const o = missing();                                            //~ S0006

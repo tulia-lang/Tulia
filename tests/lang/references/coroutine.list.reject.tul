@@ -1,7 +1,7 @@
 //@ rule: ref.coroutine
 
 // The twin of coroutine.list.run.tul: the list keeps what its tasks borrow.
-import std.collections;
+import "std/collections";
 
 fun plus(base: *i64, x: i64) -> i64 { return base.* + x; }
 

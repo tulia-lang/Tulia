@@ -1,6 +1,6 @@
 /// Bounded worker pool: producer -> dispatcher (select) -> semaphore-limited workers -> collector.
-import std.env;
-import std.sync;
+import "std/env";
+import "std/sync";
 
 struct WorkItem {
     id: i64;

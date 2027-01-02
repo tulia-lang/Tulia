@@ -1,5 +1,5 @@
 //@ rule: ref.change
-import std.collections;
+import "std/collections";
 fun both(a: *mut i64, b: *i64) {}
 fun f(v: *mut collections.Vec![i64]) -> i64 {
     const s = v[..];

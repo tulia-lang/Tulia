@@ -1,6 +1,6 @@
 //@ rule: generic.bounds
 // A mistake in a generic function is reported where it is written, though nobody calls it.
-import std.collections;
+import "std/collections";
 fun twice![T](a: T) -> (T, T) { return (a, a); } //~ S0012
 fun taken![T](p: *T) -> T { return p.*; } //~ S0024
 fun first![T](items: []T) -> T { return items[0]; } //~ S0024

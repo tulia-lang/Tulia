@@ -1,6 +1,6 @@
 //@ rule: ref.outlive
 // Each round of a loop puts its temporaries where those of the last round were.
-import std.collections;
+import "std/collections";
 struct P { x: i64; }
 fun sum(all: []i64) -> i64 { var n = 0; for x <- all { n += x; } return n; }
 fun lists() {

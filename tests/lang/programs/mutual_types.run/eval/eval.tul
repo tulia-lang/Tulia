@@ -1,4 +1,4 @@
-import model;
+import "@self/model";
 
 fun check_nonzero(n: i64) -> Result![i64, String] {
     if n == 0 { return Result.Err(String("zero")); }

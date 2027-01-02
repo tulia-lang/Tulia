@@ -2,7 +2,7 @@
 // A `fits` block gives a type the methods of an interface. They are methods of
 // the type like any other, and bounds on the type's parameters make the fit
 // hold only for the instances that meet them.
-import std.core;
+import "std/core";
 
 interface Shape {
     fun area(self: *Self) -> i64;

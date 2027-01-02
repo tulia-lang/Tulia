@@ -98,10 +98,10 @@ void OperatorMethods::check_signature(const FnSig& sig) {
     form = {{shared, shared}, types.bool_ty(), "(self: *Self, other: *Self) -> bool"};
   } else if (m.name == "op <=>") {
     form = {{shared, shared},
-            type_of(sema_.enum_name_to_type_, "std.core.Ordering"),
+            type_of(sema_.enum_name_to_type_, "std/core.Ordering"),
             "(self: *Self, other: *Self) -> Ordering"};
   } else if (m.name == "op hash") {
-    const TypeId hasher = type_of(sema_.struct_name_to_type_, "std.core.Hasher");
+    const TypeId hasher = type_of(sema_.struct_name_to_type_, "std/core.Hasher");
     form = {{shared, types.intern_pointer(hasher, true)},
             types.void_ty(),
             "(self: *Self, h: *mut Hasher)"};
@@ -204,7 +204,7 @@ TypeId OperatorMethods::item_of(TypeId type, bool is_offered) {
       sig.ast != nullptr && sig.ast->generics.empty() &&
       (is_offered || sig.ast->is_pub || sig.module_prefix == sema_.cur_module_prefix_);
   const auto* found = std::get_if<EnumType>(&types.get(sig.ret_type).kind);
-  if (!is_usable || found == nullptr || !found->name.starts_with("std.core.Option") ||
+  if (!is_usable || found == nullptr || !found->name.starts_with("std/core.Option") ||
       sig.param_types != std::vector{types.intern_pointer(type, true)})
     return kInvalidTypeId;
   const auto& variants = sema_.mod_.enums[found->enum_id].variants;

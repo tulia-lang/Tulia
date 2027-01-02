@@ -1,7 +1,7 @@
 /// 100 tasks contending on one Mutex for short critical sections.
-import std.collections;
-import std.env;
-import std.sync;
+import "std/collections";
+import "std/env";
+import "std/sync";
 
 /// The size on the command line, or `usual`.
 fun size(usual: i64) -> i64 {

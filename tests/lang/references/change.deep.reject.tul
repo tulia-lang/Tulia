@@ -1,8 +1,8 @@
 //@ rule: ref.change
 // What a reference leads to may hold references itself. They must be valid
 // whenever something can read them on that way.
-import std.collections;
-import std.io;
+import "std/collections";
+import "std/io";
 
 fun first(all: *collections.Vec![str]) -> str { return all[..][0]; }
 fun show(all: *collections.Vec![str]) { println(all[..][0]); }

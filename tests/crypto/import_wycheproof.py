@@ -29,7 +29,7 @@ FILES = [
     "rsa_pss_2048_sha384_mgf1_48",
     "rsa_pss_3072_sha256_mgf1_32",
     "rsa_pss_4096_sha512_mgf1_64",
-    # Signed with settings that std.crypto refuses: no salt, another hash for the mask, short salt
+    # Signed with settings that std/crypto refuses: no salt, another hash for the mask, short salt
     "rsa_pss_2048_sha256_mgf1_0",
     "rsa_pss_2048_sha256_mgf1sha1_20",
     "rsa_pss_4096_sha512_mgf1_32",
@@ -57,7 +57,7 @@ def key_line(group: dict) -> str:
 
 
 def supported(group: dict) -> bool:
-    """Tells whether std.crypto accepts the settings of a group at all."""
+    """Tells whether std/crypto accepts the settings of a group at all."""
     if group["type"] != "RsassaPssVerify":
         return True
 

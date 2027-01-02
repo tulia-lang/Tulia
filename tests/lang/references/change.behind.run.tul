@@ -1,6 +1,6 @@
 //@ rule: ref.change
 //@ rule: ref.coroutine
-import std.collections;
+import "std/collections";
 struct Page { title: String; lines: collections.Vec![i64]; }
 struct Book {
     pages: collections.Vec![Page];

@@ -1,5 +1,5 @@
 //@ pair: region return
-import std.collections;
+import "std/collections";
 fun build_from_region() -> String {
     return region r {
         var v = collections.Vec![String]@(region: r)();

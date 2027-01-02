@@ -1,4 +1,4 @@
-import std.collections;
+import "std/collections";
 
 pub struct Edge {
     pub from: usize;

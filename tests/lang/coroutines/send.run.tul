@@ -1,7 +1,7 @@
 //@ rule: generic.bounds
 //@ rule: interface.coroutines
 //@ rule: type.function_coroutines
-import std.core;
+import "std/core";
 
 interface ReaderLike {
     fun read_val(self: *Self) -> i64;

@@ -1,7 +1,7 @@
 //@ rule: ref.coroutine
 //@ rule: share.cell
-import std.core;
-import std.sync;
+import "std/core";
+import "std/sync";
 fun read(p: *i64) -> i64 { return p.*; }
 fun add(m: sync.Arc![sync.Mutex![i64]]) { var g = m.lock(); g.* += 1; }
 fun main() {

@@ -1,5 +1,5 @@
 //@ rule: fun.list
-import std.collections;
+import "std/collections";
 
 interface Shape { fun area(self: *Self) -> i64; }
 fun bad_iface(...shapes: Shape) {} //~ S0062

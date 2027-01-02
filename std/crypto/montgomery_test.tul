@@ -1,7 +1,7 @@
 /// @file std/crypto/montgomery_test.tul
 /// @brief The arithmetic modulo large odd numbers, compared with `bigint`.
 
-import std.random;
+import "std/random";
 
 fun mont_big(words: []u64) -> bigint {
     var out = 0 as bigint;

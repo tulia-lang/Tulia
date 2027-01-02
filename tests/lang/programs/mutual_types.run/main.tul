@@ -1,7 +1,7 @@
 //@ kind: program
-import std.core;
-import model;
-import eval;
+import "std/core";
+import "@self/model";
+import "@self/eval";
 
 fun main() {
     const e = model.mul(

@@ -1,8 +1,8 @@
 //@ rule: ref.cell
 // A guard in a variable is the way to the value as long as it lives.
-import std.collections;
-import std.core;
-import std.sync;
+import "std/collections";
+import "std/core";
+import "std/sync";
 
 fun main() {
     var cell = core.RefCell(collections.Vec![str]());

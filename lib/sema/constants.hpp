@@ -148,7 +148,7 @@ private:
   std::optional<Folded> fold_operator(const ast::BinaryExpr& e, TypeId expected,
                                       source::SourceSpan span);
 
-  /// @brief Answers `target_has(...)`, and what `std.target` asks.
+  /// @brief Answers `target_has(...)`, and what `std/target` asks.
   std::optional<ConstValue> target_question(const ast::CallExpr& e);
 
   ModuleAnalyzer& a_;

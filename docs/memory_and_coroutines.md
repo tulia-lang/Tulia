@@ -15,8 +15,8 @@ For cyclic structures, variable-length ASTs/graphs, and batch temporary allocati
 ### Block Arenas & Reusable Pools
 
 ```tulia run
-import std.collections;
-import std.json;
+import "std/collections";
+import "std/json";
 
 struct Conn { pool: Region; }
 
@@ -112,7 +112,7 @@ A function does not say whether it may wait. Every function is declared with `fu
 - `Task.all(tasks)` and `Task.race(tasks)` wait for a `Vec` of tasks: `all` gives every result, in the order of the tasks, and `race` the one that comes first, after cancelling the others.
 - `yield;` lets every other ready coroutine go first.
 
-A coroutine that waits, for a task, a channel or a lock of `std.sync`, gives its thread to others. A cancelled task notices it at its next wait or in a loop, runs its destructors, and ends. It does not notice it in the loop of a function that it calls and that never waits: that function runs to its end first. Destructors themselves are never cut short.
+A coroutine that waits, for a task, a channel or a lock of `std/sync`, gives its thread to others. A cancelled task notices it at its next wait or in a loop, runs its destructors, and ends. It does not notice it in the loop of a function that it calls and that never waits: that function runs to its end first. Destructors themselves are never cut short.
 
 ### How they run
 

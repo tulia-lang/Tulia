@@ -20,7 +20,7 @@ const WRITE_SIDE: i32 = 1;
 pub struct PipeReader {
     handle: RawPtr;
 
-    /// Takes over a handle of the runtime. For `std.process`.
+    /// Takes over a handle of the runtime. For `std/process`.
     @[unsafe(call)]
     pub fun of_handle(handle: RawPtr) -> Self { return PipeReader.{ handle: handle }; }
 
@@ -59,7 +59,7 @@ pub struct PipeReader {
 pub struct PipeWriter {
     handle: RawPtr;
 
-    /// Takes over a handle of the runtime. For `std.process`.
+    /// Takes over a handle of the runtime. For `std/process`.
     @[unsafe(call)]
     pub fun of_handle(handle: RawPtr) -> Self { return PipeWriter.{ handle: handle }; }
 

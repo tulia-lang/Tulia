@@ -105,10 +105,10 @@ void IntegerMethods::offer_float_names(support::Closest& near) {
 }
 
 TypeId IntegerMethods::option_of(TypeId value, source::SourceSpan span) {
-  const std::string name = "std.core.Option";
+  const std::string name = "std/core.Option";
   const auto decl = sema_.enum_decls_.find(name);
   if (decl == sema_.enum_decls_.end()) {
-    sema_.report_once(Code::S0006, "this method needs 'Option' from std.core", span);
+    sema_.report_once(Code::S0006, "this method needs 'Option' from std/core", span);
     return sema_.mod_.types.error_ty();
   }
   return Generics(sema_).instantiate_generic_enum(name, decl->second, std::vector<TypeId>{value},

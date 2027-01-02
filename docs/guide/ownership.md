@@ -139,7 +139,7 @@ back in main
 Giving a book away just so that somebody can count its pages would be silly. Most functions only want to look at a value, so we lend it to them:
 
 ```tulia run
-import std.collections;
+import "std/collections";
 
 fun longest(titles: []String) -> usize {
     var most: usize = 0;
@@ -176,7 +176,7 @@ You have seen `*T` and `*mut T` before: the chapter on [functions](functions.md#
 A reference with `mut` may change what it leads to:
 
 ```tulia run
-import std.collections;
+import "std/collections";
 
 fun add_twice(titles: *mut collections.Vec![String], title: str) {
     titles.push(String(title));
@@ -234,7 +234,7 @@ Book: Atlas
 Nobody may swap the pages while you read. Here `first` leads to a title in the list, and the list changes before `first` is last used:
 
 ```tulia reject=S0042
-import std.collections;
+import "std/collections";
 
 fun main() {
     var titles = collections.Vec![String]();
@@ -252,7 +252,7 @@ Why should adding a title harm the first one? A `Vec` keeps its elements side by
 There are two ways out. Use the reference earlier, since what counts is where a reference is last used, not where its block ends. Or keep a copy, which does not depend on the list at all:
 
 ```tulia run
-import std.collections;
+import "std/collections";
 
 fun main() {
     var titles = collections.Vec![String]();
@@ -276,7 +276,7 @@ Atlas, from a list with 0 titles
 The rule also protects a loop from changes to what it goes through:
 
 ```tulia reject=S0042
-import std.collections;
+import "std/collections";
 
 fun main() {
     var numbers = collections.Vec.from([3, 0, 5]);
@@ -289,7 +289,7 @@ fun main() {
 Collect the new numbers in a second `Vec`, and add them after the loop:
 
 ```tulia run
-import std.collections;
+import "std/collections";
 
 fun main() {
     var numbers = collections.Vec.from([3, 0, 5]);
@@ -314,7 +314,7 @@ fun main() {
 A copy of a large list takes time and memory, so Tulia never makes one behind your back. You ask for it with `dup`:
 
 ```tulia run
-import std.collections;
+import "std/collections";
 
 fun main() {
     var mine = collections.Vec.from([1]);

@@ -1,7 +1,7 @@
 //@ rule: ref.pattern_pointer
 // Names in a pattern for a pointer are pointers to the parts, whatever the types are.
-import std.collections;
-import std.core;
+import "std/collections";
+import "std/core";
 struct Plain { hits: i64; }
 struct Named { hits: i64; name: String; }
 enum Shape { Circle(f64), Rect(i64, i64), Text(String), Many(collections.Vec![i64]), Empty }

@@ -251,6 +251,7 @@ private:
   std::optional<ast::FormatSpec> parse_format_spec(ast::BumpArena& arena,
                                                    const lexer::Token& spec_tok);
 
+  std::string_view source_; ///< Raw source text for literal-form checks (e.g. raw strings).
   std::vector<lexer::Token> tokens_;
   std::size_t pos_ = 0;
   std::size_t depth_ = 0;                        ///< Levels around the current token.

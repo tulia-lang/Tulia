@@ -28,7 +28,7 @@ public:
   /// @return Null when the target names no such type.
   std::unique_ptr<HirExpr> lower(const ast::FieldExpr& fld, CallSite& site);
 
-  /// @brief Tells whether a built-in type fits `std.core.FromStr`: every number type, integers of
+  /// @brief Tells whether a built-in type fits `std/core.FromStr`: every number type, integers of
   ///        at most 128 bits.
   /// @param type The type.
   /// @return `true` when it does.

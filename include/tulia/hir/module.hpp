@@ -37,11 +37,11 @@ struct HirModule {
 };
 
 /// @brief Tells whether the standard library declares something.
-/// @param name Canonical name, such as `std.core.Option`.
+/// @param name Canonical name, such as `std/core.Option`.
 /// @return `false` for what a program declares, and for instances of generic functions and types,
 ///   whose names contain their type arguments.
 [[nodiscard]] constexpr bool is_std_declaration(std::string_view name) noexcept {
-  return name.starts_with("std.") && !name.contains(kInstanceMark);
+  return name.starts_with("std/") && !name.contains(kInstanceMark);
 }
 
 } // namespace tulia::hir

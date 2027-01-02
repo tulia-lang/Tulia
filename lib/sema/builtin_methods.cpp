@@ -84,18 +84,18 @@ std::unique_ptr<HirExpr> Builtins::lower_builtin_method(std::unique_ptr<HirExpr>
   }
   if (method == "split_at" && std::holds_alternative<SliceType>(a_.mod_.types.get(recv_ty).kind))
     return lower_split(value_of(std::move(recv)), call, span);
-  // Methods of `str`, implemented by `std.core.text_*` functions in `std/core/text.tul`.
+  // Methods of `str`, implemented by `std/core.text_*` functions in `std/core/text.tul`.
   if (std::holds_alternative<StrType>(a_.mod_.types.get(recv_ty).kind)) {
     static constexpr std::array<std::pair<std::string_view, std::string_view>, 9> kPatternMethods{{
-        {"find", "std.core.text_find"},
-        {"rfind", "std.core.text_rfind"},
-        {"contains", "std.core.text_contains"},
-        {"starts_with", "std.core.text_starts_with"},
-        {"ends_with", "std.core.text_ends_with"},
-        {"strip_prefix", "std.core.text_strip_prefix"},
-        {"strip_suffix", "std.core.text_strip_suffix"},
-        {"split_once", "std.core.text_split_once"},
-        {"rsplit_once", "std.core.text_rsplit_once"},
+        {"find", "std/core.text_find"},
+        {"rfind", "std/core.text_rfind"},
+        {"contains", "std/core.text_contains"},
+        {"starts_with", "std/core.text_starts_with"},
+        {"ends_with", "std/core.text_ends_with"},
+        {"strip_prefix", "std/core.text_strip_prefix"},
+        {"strip_suffix", "std/core.text_strip_suffix"},
+        {"split_once", "std/core.text_split_once"},
+        {"rsplit_once", "std/core.text_rsplit_once"},
     }};
     for (const auto& [name, base_target] : kPatternMethods) {
       if (method != name)
@@ -142,17 +142,17 @@ std::unique_ptr<HirExpr> Builtins::lower_builtin_method(std::unique_ptr<HirExpr>
       std::string target;
       std::vector<std::unique_ptr<HirExpr>> lowered;
       if (call.args.empty()) {
-        target = "std.core.text_split_ws";
+        target = "std/core.text_split_ws";
       } else if (call.args.size() == 1 &&
                  !std::holds_alternative<ast::SpreadExpr>(call.args[0]->kind)) {
         auto arg = a_.lower_expr(call.args[0], kInvalidTypeId);
         if (arg->type == a_.mod_.types.error_ty())
           return a_.error_expr(span);
-        target = arg->type == a_.mod_.types.char_ty() ? "std.core.text_split_char"
-                                                      : "std.core.text_split_one";
+        target = arg->type == a_.mod_.types.char_ty() ? "std/core.text_split_char"
+                                                      : "std/core.text_split_one";
         lowered.push_back(std::move(arg));
       } else {
-        target = "std.core.text_split_many";
+        target = "std/core.text_split_many";
       }
       const auto sig = a_.fn_sigs_.find(target);
       if (sig == a_.fn_sigs_.end() || sig->second.ast == nullptr)
@@ -170,23 +170,23 @@ std::unique_ptr<HirExpr> Builtins::lower_builtin_method(std::unique_ptr<HirExpr>
     }
 
     static constexpr std::array<std::pair<std::string_view, std::string_view>, 17> kTextMethods{{
-        {"get", "std.core.text_get"},
-        {"is_char_boundary", "std.core.text_is_boundary"},
-        {"char_start", "std.core.text_char_start"},
-        {"is_empty", "std.core.text_is_empty"},
-        {"trim", "std.core.text_trim"},
-        {"trim_start", "std.core.text_trim_start"},
-        {"trim_end", "std.core.text_trim_end"},
-        {"trim_ascii", "std.core.text_trim_ascii"},
-        {"trim_ascii_start", "std.core.text_trim_ascii_start"},
-        {"trim_ascii_end", "std.core.text_trim_ascii_end"},
-        {"lines", "std.core.text_lines"},
-        {"replace", "std.core.text_replace"},
-        {"eq_ignore_ascii_case", "std.core.text_eq_ignore_ascii_case"},
-        {"to_ascii_lower", "std.core.text_to_ascii_lower"},
-        {"to_ascii_upper", "std.core.text_to_ascii_upper"},
-        {"to_lower", "std.core.text_to_lower"},
-        {"to_upper", "std.core.text_to_upper"},
+        {"get", "std/core.text_get"},
+        {"is_char_boundary", "std/core.text_is_boundary"},
+        {"char_start", "std/core.text_char_start"},
+        {"is_empty", "std/core.text_is_empty"},
+        {"trim", "std/core.text_trim"},
+        {"trim_start", "std/core.text_trim_start"},
+        {"trim_end", "std/core.text_trim_end"},
+        {"trim_ascii", "std/core.text_trim_ascii"},
+        {"trim_ascii_start", "std/core.text_trim_ascii_start"},
+        {"trim_ascii_end", "std/core.text_trim_ascii_end"},
+        {"lines", "std/core.text_lines"},
+        {"replace", "std/core.text_replace"},
+        {"eq_ignore_ascii_case", "std/core.text_eq_ignore_ascii_case"},
+        {"to_ascii_lower", "std/core.text_to_ascii_lower"},
+        {"to_ascii_upper", "std/core.text_to_ascii_upper"},
+        {"to_lower", "std/core.text_to_lower"},
+        {"to_upper", "std/core.text_to_upper"},
     }};
     for (const auto& [name, target] : kTextMethods) {
       if (method != name)
@@ -261,10 +261,10 @@ std::unique_ptr<HirExpr> Builtins::lower_task_group_call(std::string_view method
                                                          const ast::CallExpr& call,
                                                          source::SourceSpan span) {
   const std::string in_std =
-      method == "all" ? "std.collections.all_tasks" : "std.collections.first_of_tasks";
+      method == "all" ? "std/collections.all_tasks" : "std/collections.first_of_tasks";
   if (!a_.fn_sigs_.contains(in_std)) {
     a_.report_once(Code::S0030, support::format("'Task.{}' needs a 'Vec' of tasks", method), span,
-                   "import std.collections");
+                   "add 'import \"std/collections\";'");
     return a_.error_expr(span);
   }
   return Calls(a_).build_direct_call(
@@ -276,10 +276,10 @@ std::unique_ptr<HirExpr> Builtins::lower_task_method(std::unique_ptr<HirExpr> ta
                                                      const ast::CallExpr& call,
                                                      source::SourceSpan span) {
   if (method == "wait_timeout") {
-    const std::string in_std = "std.time.wait_timeout";
+    const std::string in_std = "std/time.wait_timeout";
     if (!a_.fn_sigs_.contains(in_std)) {
       a_.report_once(Code::S0030, "'wait_timeout' needs a length of time", span,
-                     "import std.time, and give it for example time.seconds(1)");
+                     "add 'import \"std/time\";', and give it for example time.seconds(1)");
       return a_.error_expr(span);
     }
     const TypeId result = std::get<TaskType>(a_.mod_.types.get(task->type).kind).result;
@@ -298,7 +298,7 @@ std::unique_ptr<HirExpr> Builtins::lower_task_method(std::unique_ptr<HirExpr> ta
     return Calls(a_).build_direct_call(target, std::move(task), std::move(site));
   }
   // Only for the function above, which says what a time limit is.
-  const bool is_timed = method == "is_done_within" && a_.cur_module_prefix_.starts_with("std.");
+  const bool is_timed = method == "is_done_within" && a_.cur_module_prefix_.starts_with("std/");
   static constexpr std::array<std::string_view, 3> kMethods{"is_done", "cancel", "detach"};
   if (!is_timed && (std::ranges::find(kMethods, method) == kMethods.end() || !call.args.empty())) {
     a_.report_once(Code::S0030, support::format("a task has no method '{}'", method), span,

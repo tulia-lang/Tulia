@@ -1,5 +1,5 @@
 //@ pair: region task
-import std.collections;
+import "std/collections";
 fun summarize_in_task() -> i64 {
     return region r {
         var v = collections.Vec![i64]@(region: r)();

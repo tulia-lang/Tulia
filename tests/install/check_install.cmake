@@ -43,8 +43,8 @@ file(
 file(
     WRITE "${place}/hello.tul"
     [=[
-import std.collections;
-import std.installed;
+import "std/collections";
+import "std/installed";
 
 fun main() {
     const words = collections.Vec.from(["Hello", "from", installed.where()]);

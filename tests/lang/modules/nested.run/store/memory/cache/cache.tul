@@ -1,4 +1,4 @@
-import std.collections;
+import "std/collections";
 
 /// Keeps the last values that a function gave.
 pub struct Cache![K: Eq + Copy, V: Copy] {

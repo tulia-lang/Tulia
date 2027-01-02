@@ -1,8 +1,8 @@
 /// @file std/testing/testing_test.tul
 /// @brief Tests of `check` and of the directory of a test.
 
-import std.fs;
-import std.io;
+import "std/fs";
+import "std/io";
 
 @[test]
 fun the_directory_is_empty_and_stays_the_same() -> Result![(), str] {

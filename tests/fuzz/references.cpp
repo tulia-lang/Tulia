@@ -23,9 +23,9 @@ namespace {
 ///
 /// A map never has more than the one key "key" between two statements, because a loop over a map
 /// goes in another order in each run. `stir` makes it grow.
-constexpr std::string_view kPrelude = R"(import std.core;
-import std.collections;
-import std.sync;
+constexpr std::string_view kPrelude = R"(import "std/core";
+import "std/collections";
+import "std/sync";
 struct Num { n: i64; fun drop(self: *mut Self) { self.n = -999; } fun get(self: *Self) -> *i64 { return self.n.&; } }
 struct View { s: str; fun get(self: *Self) -> str { return self.s; } }
 struct Hold { to: *mut collections.Vec![str]; seen: str; fun add(self: *mut Self, s: str) { self.to.push(s); } }

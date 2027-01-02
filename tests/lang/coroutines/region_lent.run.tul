@@ -1,7 +1,7 @@
 //@ rule: ref.coroutine_region
 // What a task is lent leaves the region, so that both sides can take memory at the same time.
-import std.collections;
-import std.sync;
+import "std/collections";
+import "std/sync";
 type Numbers = collections.Vec![i64];
 const COUNT = 2000;
 fun grow(v: *mut Numbers, n: i64) { for _ <- 0..COUNT { v.push(n); } }

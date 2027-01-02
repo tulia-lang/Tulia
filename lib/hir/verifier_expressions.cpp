@@ -140,7 +140,7 @@ void Verifier::check(const HirBinary& e, const HirExpr& expr) {
         support::format("an operator between '{}' and '{}'", name(e.lhs->type), name(e.rhs->type)),
         expr.span);
   const auto* order = std::get_if<EnumType>(&mod_.types.get(expr.type).kind);
-  const bool is_ordering = order != nullptr && order->name == "std.core.Ordering";
+  const bool is_ordering = order != nullptr && order->name == "std/core.Ordering";
   if (e.op == ast::BinaryOp::Order
           ? !is_ordering
           : expr.type != mod_.types.bool_ty() && !fits(e.lhs->type, expr.type))

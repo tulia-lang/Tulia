@@ -1,5 +1,5 @@
 /// Integer arithmetic in a loop, each step of which needs the one before.
-import std.env;
+import "std/env";
 
 /// The size on the command line, or `usual`.
 fun size(usual: i64) -> i64 {

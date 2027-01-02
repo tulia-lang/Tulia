@@ -41,6 +41,37 @@ struct TempDir {
   TempDir& operator=(TempDir&&) = delete;
 };
 
+/// @brief A project in a directory of its own, which is the current one while it lives.
+class Project {
+public:
+  explicit Project(std::string_view tag) : dir_(tag), before_(fs::current_path()) {
+    fs::current_path(dir_.path);
+  }
+
+  ~Project() {
+    std::error_code ec;
+    fs::current_path(before_, ec);
+  }
+
+  Project(const Project&) = delete;
+  Project& operator=(const Project&) = delete;
+  Project(Project&&) = delete;
+  Project& operator=(Project&&) = delete;
+
+  /// @brief Writes a file, and its directory if that is missing.
+  /// @param file Path below the project.
+  /// @param text The whole new content.
+  void write(const fs::path& file, std::string_view text) const {
+    const fs::path path = dir_.path / file;
+    fs::create_directories(path.parent_path());
+    std::ofstream(path) << text;
+  }
+
+private:
+  TempDir dir_;
+  fs::path before_;
+};
+
 /// @brief Evaluates @p line and asserts exit code 0, reporting captured streams on failure.
 void eval_ok(tulia::driver::ReplSession& repl, std::string_view line, std::ostringstream& out,
              std::ostringstream& err) {
@@ -77,7 +108,7 @@ TEST_CASE("REPL runs each line once and persists loop mutations and random const
   const TempDir dir("side_effect");
   const fs::path log_file = dir.path / "log.txt";
   out.str("");
-  eval_ok(repl, "import std.fs;", out, err);
+  eval_ok(repl, "import \"std/fs\";", out, err);
   eval_ok(repl, "var counter = 0;", out, err);
   eval_ok(repl, "fun bump() -> i64 { return 1; }", out, err);
   eval_ok(repl,
@@ -96,7 +127,7 @@ TEST_CASE("REPL runs each line once and persists loop mutations and random const
 
   // Runtime const computed from random bytes stays constant across subsequent lines.
   out.str("");
-  REQUIRE(repl.eval_line("import std.crypto;", out, err) == 0);
+  REQUIRE(repl.eval_line("import \"std/crypto\";", out, err) == 0);
   REQUIRE(repl.eval_line("fun rand_u64() -> u64 { var b: [8]u8; crypto.random_bytes(b[..]); "
                          "return b[0] as u64 + b[1] as u64 * 256; }",
                          out, err) == 0);
@@ -118,7 +149,7 @@ TEST_CASE("REPL tracks moves, bare String/Vec borrows, shadowing, and reverse-or
   std::ostringstream err;
 
   // Bare String and Vec display borrows without consuming.
-  eval_ok(repl, "import std.collections;", out, err);
+  eval_ok(repl, "import \"std/collections\";", out, err);
   eval_ok(repl, "var s = String(\"hello\");", out, err);
   eval_ok(repl, "s", out, err);
   CHECK(err.str().empty());
@@ -204,7 +235,7 @@ TEST_CASE("REPL supports closures, generic functions, and opaque non-formattable
   REQUIRE(repl.eval_line("id(42)", out, err) == 0);
   CHECK(out.str() == "42 : i64\n");
 
-  // Opaque / non-formattable type (`std.fs.File`) displays cleanly without moving it.
+  // Opaque / non-formattable type (`std/fs.File`) displays cleanly without moving it.
   const TempDir dir("opaque");
   const fs::path fpath = dir.path / "data.txt";
   {
@@ -213,7 +244,7 @@ TEST_CASE("REPL supports closures, generic functions, and opaque non-formattable
   }
   out.str("");
   err.str("");
-  eval_ok(repl, "import std.fs;", out, err);
+  eval_ok(repl, "import \"std/fs\";", out, err);
   eval_ok(repl,
           std::string(R"(const f = fs.File.open(")") + fpath.string() + R"(").expect("open");)",
           out, err);
@@ -369,7 +400,7 @@ TEST_CASE("REPL recovers from SIGKILL, process.exit, and traps while preserving 
   std::ostringstream out;
   std::ostringstream err;
 
-  REQUIRE(repl.eval_line("import std.process;", out, err) == 0);
+  REQUIRE(repl.eval_line("import \"std/process\";", out, err) == 0);
   REQUIRE(repl.eval_line("const LIMIT = 10;", out, err) == 0);
   REQUIRE(repl.eval_line("fun add_limit(x: i64) -> i64 { return x + LIMIT; }", out, err) == 0);
   REQUIRE(repl.eval_line("var live_x = 42;", out, err) == 0);
@@ -430,9 +461,154 @@ TEST_CASE("REPL piped stdin has no prompt and session stdin reads EOF immediatel
   out.str("");
   err.str("");
   ReplSession repl2;
-  eval_ok(repl2, "import std.io;", out, err);
+  eval_ok(repl2, "import \"std/io\";", out, err);
   eval_ok(repl2, "var si = io.stdin(); var buf: [8]u8;", out, err);
   eval_ok(repl2, "si.read(buf[..]).expect(\"read\")", out, err);
   CHECK(err.str().empty());
   CHECK(out.str() == "0 : usize\n");
+}
+
+TEST_CASE("REPL imports std/math and local @self modules", "[driver][repl]") {
+  using tulia::driver::ReplSession;
+  const Project project("self_import");
+  project.write("helper/helper.tul", "pub fun triple(x: i64) -> i64 { return x * 3; }\n");
+
+  ReplSession repl;
+  std::ostringstream out;
+  std::ostringstream err;
+
+  eval_ok(repl, "import \"std/math\";", out, err);
+  eval_ok(repl, "import \"@self/helper\";", out, err);
+  out.str("");
+  err.str("");
+  REQUIRE(repl.eval_line("helper.triple(math.PI as i64)", out, err) == 0);
+  CHECK(err.str().empty());
+  CHECK(out.str() == "9 : i64\n");
+
+  // The type of a session variable names its module.
+  project.write("helper/pair.tul", "pub struct Pair { pub a: i64; pub b: i64; }\n");
+  REQUIRE(repl.eval_line("@reset", out, err) == 0);
+  eval_ok(repl, "import \"@self/helper\";", out, err);
+  eval_ok(repl, "import \"std/collections\";", out, err);
+  eval_ok(repl, "var pairs = collections.Vec![helper.Pair]();", out, err);
+  eval_ok(repl, "pairs.push(helper.Pair.{ a: 1, b: 2 });", out, err);
+  out.str("");
+  eval_ok(repl, "pairs[0].b", out, err);
+  CHECK(out.str() == "2 : i64\n");
+
+  // The session keeps the code that it loaded, so a changed module needs a new one.
+  project.write("helper/helper.tul",
+                "pub fun triple(x: i64, y: i64) -> i64 { return x * 3 + y; }\n");
+  CHECK(repl.eval_line("helper.triple(1, 2)", out, err) != 0);
+  CHECK(err.str().contains("'@self/helper' has changed"));
+  REQUIRE(repl.eval_line("@reset", out, err) == 0);
+  eval_ok(repl, "import \"@self/helper\";", out, err);
+  out.str("");
+  REQUIRE(repl.eval_line("helper.triple(1, 2)", out, err) == 0);
+  CHECK(out.str() == "5 : i64\n");
+
+  // Legacy dot syntax is rejected in the REPL too.
+  out.str("");
+  err.str("");
+  CHECK(repl.eval_line("import std.math;", out, err) != 0);
+}
+
+TEST_CASE("REPL compiles a module anew after '@reset' when one of its imports changed",
+          "[driver][repl]") {
+  const Project project("changed_import");
+  // `outer` reaches `inner` only through `middle`, whose source stays the same too.
+  project.write("inner/inner.tul", "pub struct P { pub y: i64; }\n"
+                                   "pub const K: i64 = 1;\n"
+                                   "pub fun make() -> P { return P.{ y: 9 }; }\n");
+  project.write("middle/middle.tul", "import \"@self/inner\";\n"
+                                     "pub struct Box { pub p: inner.P; }\n"
+                                     "pub fun make() -> Box { return Box.{ p: inner.make() }; }\n"
+                                     "pub fun k() -> i64 { return inner.K; }\n");
+  project.write("outer/outer.tul", "import \"@self/middle\";\n"
+                                   "pub fun y(b: middle.Box) -> i64 { return b.p.y; }\n");
+
+  tulia::driver::ReplSession repl;
+  std::ostringstream out;
+  std::ostringstream err;
+  const auto import_and_call = [&] {
+    eval_ok(repl, R"(import "@self/middle"; import "@self/outer";)", out, err);
+    out.str("");
+    eval_ok(repl, "outer.y(middle.make())", out, err);
+    eval_ok(repl, "middle.k()", out, err);
+  };
+  import_and_call();
+  CHECK(out.str() == "9 : i64\n1 : i64\n");
+
+  project.write("inner/inner.tul", "pub struct P { pub z: i64; pub y: i64; }\n"
+                                   "pub const K: i64 = 100;\n"
+                                   "pub fun make() -> P { return P.{ z: 8, y: 9 }; }\n");
+  CHECK(repl.eval_line("middle.k()", out, err) != 0);
+  CHECK(err.str().contains("'@self/inner' has changed"));
+  eval_ok(repl, "@reset", out, err);
+  import_and_call();
+  CHECK(out.str() == "9 : i64\n100 : i64\n");
+}
+
+TEST_CASE("REPL notices a changed module that has only types or constants", "[driver][repl]") {
+  const Project project("changed_types");
+  project.write("shapes/shapes.tul", "pub struct P { pub x: i64; }\n");
+  project.write("limits/limits.tul", "pub const K: i64 = 1;\n");
+
+  tulia::driver::ReplSession repl;
+  std::ostringstream out;
+  std::ostringstream err;
+  eval_ok(repl, "import \"@self/shapes\";", out, err);
+  eval_ok(repl, "var v = shapes.P.{ x: 1 };", out, err);
+  project.write("shapes/shapes.tul", "pub struct P { pub y: i64; pub x: i64; pub z: [64]i64; }\n");
+  CHECK(repl.eval_line("v.x", out, err) != 0);
+  CHECK(err.str().contains("'@self/shapes' has changed"));
+  eval_ok(repl, "@reset", out, err);
+
+  eval_ok(repl, "import \"@self/limits\";", out, err);
+  out.str("");
+  eval_ok(repl, "limits.K", out, err);
+  CHECK(out.str() == "1 : i64\n");
+  project.write("limits/limits.tul", "pub const K: i64 = 2;\n");
+  err.str("");
+  CHECK(repl.eval_line("limits.K", out, err) != 0);
+  CHECK(err.str().contains("'@self/limits' has changed"));
+  eval_ok(repl, "@reset", out, err);
+  eval_ok(repl, "import \"@self/limits\";", out, err);
+  out.str("");
+  eval_ok(repl, "limits.K", out, err);
+  CHECK(out.str() == "2 : i64\n");
+}
+
+TEST_CASE("REPL keeps variables whose type comes from the root of a package", "[driver][repl]") {
+  const Project project("package_root");
+  project.write("tulia.toml", "[package]\nname = \"rooted\"\n"
+                              "[dependencies]\nacme-lib = \"1.0.0\"\nplain = \"1.0.0\"\n");
+  project.write("tulia.lock", "version = 1\n"
+                              "[[package]]\nname = \"acme-lib\"\nversion = \"1.0.0\"\n"
+                              "root = \"vendor/acme-lib\"\ndeps = []\n"
+                              "[[package]]\nname = \"plain\"\nversion = \"1.0.0\"\n"
+                              "root = \"vendor/plain\"\ndeps = []\n");
+  project.write("src/app.tul", "pub struct T { pub n: i64; }\n");
+  project.write("vendor/acme-lib/lib.tul", "pub struct S { pub n: i64; }\n");
+  project.write("vendor/plain/plain.tul", "pub struct Q { pub n: i64; }\n");
+
+  tulia::driver::ReplSession repl;
+  std::ostringstream out;
+  std::ostringstream err;
+  eval_ok(repl, "import \"std/collections\";", out, err);
+  eval_ok(repl, "import \"@self\" as app;", out, err);
+  eval_ok(repl, "import \"acme-lib\" as acme;", out, err);
+  // The name of one package, given to another.
+  eval_ok(repl, "import \"plain\" as other;", out, err);
+  eval_ok(repl, "var t = app.T.{ n: 4 };", out, err);
+  eval_ok(repl, "var s = acme.S.{ n: 5 };", out, err);
+  eval_ok(repl, "var q = other.Q.{ n: 6 };", out, err);
+  eval_ok(repl, "var all = collections.Vec![app.T]();", out, err);
+  eval_ok(repl, "all.push(app.T.{ n: 7 });", out, err);
+  eval_ok(repl, "var add = fun(a: app.T, b: acme.S) -> i64 { return a.n - b.n; };", out, err);
+  out.str("");
+  eval_ok(repl, "t.n + s.n + q.n + all[0].n", out, err);
+  eval_ok(repl, "add(app.T.{ n: 9 }, acme.S.{ n: 1 })", out, err);
+  eval_ok(repl, "1 + 1", out, err);
+  CHECK(out.str() == "22 : i64\n8 : i64\n2 : i64\n");
 }

@@ -1,8 +1,8 @@
 //@ rule: type.from_str
 // A type of the program fits FromStr with its own function, and generic code
 // reads any type that fits through 'T.from_str'.
-import std.collections;
-import std.core;
+import "std/collections";
+import "std/core";
 struct Pt {
     x: i64;
     y: i64;

@@ -1,8 +1,8 @@
 /// @file std/process/process_test.tul
 /// @brief Tests of the running process and of the programs that it starts.
 
-import std.io;
-import std.time;
+import "std/io";
+import "std/time";
 
 /// The kind of an error, in one word.
 fun kind_of(e: *ProcessError) -> str {

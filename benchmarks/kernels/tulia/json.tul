@@ -1,7 +1,7 @@
 /// Reads the JSON file on the command line three times.
-import std.env;
-import std.fs;
-import std.json;
+import "std/env";
+import "std/fs";
+import "std/json";
 
 fun main() {
     const path = env.arg(1).unwrap_or("data.json");

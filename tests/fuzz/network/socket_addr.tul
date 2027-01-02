@@ -1,7 +1,7 @@
 /// @file tests/fuzz/network/socket_addr.tul
-/// @brief libFuzzer / replay target for `std.net.SocketAddr` RFC 4291 parser and RFC 5952 formatter.
+/// @brief libFuzzer / replay target for `std/net.SocketAddr` RFC 4291 parser and RFC 5952 formatter.
 
-import std.net;
+import "std/net";
 
 pub fun fuzz_target(data: []u8) {
     region {

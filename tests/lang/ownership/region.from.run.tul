@@ -1,5 +1,5 @@
 //@ rule: region.move_out
-import std.collections;
+import "std/collections";
 /// `Type.from` takes its memory where `Type()` does, and leaves a region as every value.
 fun made(n: i64) -> collections.HashMap![String, collections.Vec![i64]] {
     region {

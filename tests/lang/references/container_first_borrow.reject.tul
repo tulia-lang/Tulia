@@ -1,5 +1,5 @@
 // Lending an element via `Vec.first()` while mutating the `Vec` must be rejected.
-import std.collections;
+import "std/collections";
 
 fun main() {
     var v = collections.Vec![i64].from([1, 2, 3]);

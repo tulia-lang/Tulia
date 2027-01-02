@@ -1,5 +1,5 @@
 //@ rule: type.from_str
-import std.core;
+import "std/core";
 struct Pt { x: i64; }
 fun no_bound![T](text: str) -> i64 {
     _ = T.from_str(text);           //~ S0030

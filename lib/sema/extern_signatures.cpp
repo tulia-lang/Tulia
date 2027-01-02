@@ -70,7 +70,7 @@ bool is_known_to_c(const HirModule& mod, TypeId type, bool is_part = false) {
     return !is_part;
   if (const auto* structure = std::get_if<StructType>(&kind)) {
     const HirStruct& hs = mod.structs[structure->struct_id];
-    if (hs.name == "std.core.String")
+    if (hs.name == "std/core.String")
       return false;
     if (!hs.is_packed)
       return std::ranges::all_of(hs.fields, part_is_known, &HirStructField::type);

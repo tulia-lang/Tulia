@@ -1,5 +1,5 @@
 //@ rule: ref.change
-import std.collections;
+import "std/collections";
 fun fill() -> collections.Vec![String] { return collections.Vec.from([String("one"), String("two")]); }
 fun main() {
     var a = fill();

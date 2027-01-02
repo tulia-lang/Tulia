@@ -2,8 +2,8 @@
 //@ matrix: level=0,2
 // `()` takes no bytes in a field, an array, or memory that a container asked for. An empty struct
 // takes one there.
-import std.collections;
-import std.core;
+import "std/collections";
+import "std/core";
 
 struct Empty { }
 struct Marked { mark: (); number: i64; }

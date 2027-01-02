@@ -1,6 +1,6 @@
 //@ rule: union.value
 // A union can be copied only if each of its members can.
-import std.sync;
+import "std/sync";
 fun twice![T: Copy](v: T) -> (T, T) { return (v, v); }
 fun main() {
     const plain: Union![i64, bool] = 1;

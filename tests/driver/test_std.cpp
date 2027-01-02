@@ -33,11 +33,11 @@ TEST_CASE("Pure Tulia std.{core,collections,io,env,sync} work E2E", "[driver][st
   const fs::path main_tul = tmp / "main.tul";
   {
     std::ofstream f(main_tul);
-    f << "import std.core;\n"
-      << "import std.collections;\n"
-      << "import std.io;\n"
-      << "import std.env;\n"
-      << "import std.sync;\n\n"
+    f << "import \"std/core\";\n"
+      << "import \"std/collections\";\n"
+      << "import \"std/io\";\n"
+      << "import \"std/env\";\n"
+      << "import \"std/sync\";\n\n"
       << "fun main() -> i64 {\n"
       << "    var v = collections.Vec![i64](cap: 4);\n"
       << "    v.push(30);\n"
@@ -115,9 +115,9 @@ TEST_CASE("std containers, Rc, and Mutex own and destroy their elements",
           "[driver][std][e2e][ownership][timing]") {
   // Destructors append their id as a digit to `log`; a non-zero result names the first failed
   // check. Every D shares `log`, so it is a Cell.
-  CHECK(run_std_program("tulia_std_ownership_test", R"SL(import std.core;
-import std.collections;
-import std.sync;
+  CHECK(run_std_program("tulia_std_ownership_test", R"SL(import "std/core";
+import "std/collections";
+import "std/sync";
 
 struct D {
     id: i64;
@@ -187,13 +187,13 @@ fun main() -> i64 {
 )SL") == 0);
 }
 
-TEST_CASE("std.fs reads, writes, and replaces files without leaving debris",
+TEST_CASE("std/fs reads, writes, and replaces files without leaving debris",
           "[driver][std][e2e][fs]") {
   // A non-zero result names the first failed check; 99 is an I/O error.
-  CHECK(run_std_program("tulia_std_fs_test", R"SL(import std.core;
-import std.collections;
-import std.io;
-import std.fs;
+  CHECK(run_std_program("tulia_std_fs_test", R"SL(import "std/core";
+import "std/collections";
+import "std/io";
+import "std/fs";
 
 type Edited = core.Result![collections.Vec![u8], io.IoError];
 
@@ -277,10 +277,10 @@ fun main() -> i64 {
 }
 
 TEST_CASE("Buffered readers and writers wrap any reader or writer", "[driver][std][e2e][io]") {
-  CHECK(run_std_program("tulia_std_buffered_io_test", R"SL(import std.core;
-import std.collections;
-import std.fs;
-import std.io;
+  CHECK(run_std_program("tulia_std_buffered_io_test", R"SL(import "std/core";
+import "std/collections";
+import "std/fs";
+import "std/io";
 
 /// Hands out one byte per read.
 struct Trickle {
@@ -354,8 +354,8 @@ fun main() -> i64 { return match run() { core.Result.Ok(n) => n, core.Result.Err
 
 TEST_CASE("Enum methods and the Option and Result helpers move their payloads",
           "[driver][std][e2e][enum]") {
-  CHECK(run_std_program("tulia_std_enum_methods_test", R"SL(import std.core;
-import std.collections;
+  CHECK(run_std_program("tulia_std_enum_methods_test", R"SL(import "std/core";
+import "std/collections";
 
 struct D { id: i64; log: *core.Cell![i64]; fun drop(self: *mut Self) { self.log.set(self.log.get() * 10 + self.id); } }
 
@@ -399,12 +399,12 @@ fun main() -> i64 {
 }
 
 TEST_CASE("std hands out owned Strings and keys maps by them", "[driver][std][e2e][string]") {
-  CHECK(run_std_program("tulia_std_string_test", R"SL(import std.core;
-import std.collections;
-import std.env;
-import std.fs;
-import std.io;
-import std.json;
+  CHECK(run_std_program("tulia_std_string_test", R"SL(import "std/core";
+import "std/collections";
+import "std/env";
+import "std/fs";
+import "std/io";
+import "std/json";
 
 @[unsafe]
 fun main() -> i32 {
@@ -448,7 +448,7 @@ fun main() -> i32 {
 
 TEST_CASE("Arguments that are not UTF-8 are no text", "[driver][std][e2e][string]") {
   const std::string command = "./program \"$(printf 'a\\377')\" plain";
-  CHECK(run_std_program("tulia_std_argument_bytes", R"SL(import std.env;
+  CHECK(run_std_program("tulia_std_argument_bytes", R"SL(import "std/env";
 fun main() -> i64 {
     if env.args_count() != 3 { return 1; }
     if env.arg(1).is_some() { return 2; }
@@ -461,7 +461,7 @@ fun main() -> i64 {
 )SL",
                         command) == 0);
   // All of them as texts cannot be had, and leaving one out would go unnoticed.
-  CHECK(run_std_program("tulia_std_arguments_trap", R"SL(import std.env;
+  CHECK(run_std_program("tulia_std_arguments_trap", R"SL(import "std/env";
 fun main() -> i64 { return env.args().len() as i64; }
 )SL",
                         command + " 2> stderr.txt; grep -q RT0012 stderr.txt") == 0);
@@ -470,7 +470,7 @@ fun main() -> i64 { return env.args().len() as i64; }
 TEST_CASE("Coroutines share values that change through Mutex and atomics",
           "[driver][std][e2e][borrow][timing]") {
   // Both share the counter as a *T; lock() and fetch_add take *Self.
-  CHECK(run_std_program("tulia_share_test", R"SL(import std.sync;
+  CHECK(run_std_program("tulia_share_test", R"SL(import "std/sync";
 
 fun add_locked(m: *sync.Mutex![i64], n: i64) {
     for _ <- 0..n {
@@ -502,21 +502,21 @@ fun main() -> i32 {
 )SL") == 0);
 
   // A cell or Rc belongs to the coroutine that made it.
-  const std::string bump = "import std.core;\n"
+  const std::string bump = "import \"std/core\";\n"
                            "fun bump(c: *core.Cell![i64]) { c.set(c.get() + 1); }\n";
   CHECK(std_errors("tulia_cell_cor_test", bump + "fun main() { const c = core.Cell(0); "
                                                  "const t = cor bump(c.&); wait t; }")
             .contains("S0043"));
   CHECK(std_errors("tulia_rc_chan_test",
-                   "import std.core;\nfun main() { const ch = Chan![core.Rc![i64]](cap: 1); "
+                   "import \"std/core\";\nfun main() { const ch = Chan![core.Rc![i64]](cap: 1); "
                    "ch <- core.Rc![i64](1); }")
             .contains("S0043"));
 }
 
 TEST_CASE("A RefCell lends its value and checks the lending while running",
           "[driver][std][e2e][borrow]") {
-  CHECK(run_std_program("tulia_refcell_test", R"SL(import std.core;
-import std.collections;
+  CHECK(run_std_program("tulia_refcell_test", R"SL(import "std/core";
+import "std/collections";
 
 struct Node {
     value: i64;
@@ -540,7 +540,7 @@ fun main() -> i32 {
 )SL") == 0);
   // Writing while a reader still holds its guard stops the program (RT0013); the shell reports
   // SIGABRT as 134.
-  CHECK(run_std_program("tulia_refcell_conflict_test", R"SL(import std.core;
+  CHECK(run_std_program("tulia_refcell_conflict_test", R"SL(import "std/core";
 fun main() -> i32 {
     const c = core.RefCell(1);
     const r = c.borrow();
@@ -552,7 +552,7 @@ fun main() -> i32 {
 }
 
 TEST_CASE("A container cannot change while a pointer into it is used", "[driver][std][borrow]") {
-  const std::string head = "import std.core;\nimport std.collections;\n"
+  const std::string head = "import \"std/core\";\nimport \"std/collections\";\n"
                            "fun main() -> i64 { var v = collections.Vec![i64](); "
                            "v.push(1); ";
   const auto first = [](const std::string& use) {

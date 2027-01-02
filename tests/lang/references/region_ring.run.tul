@@ -1,7 +1,7 @@
 //@ rule: ref.change
 // What is made in a region may refer to what is there already, also through a borrowed region and
 // through one that a struct holds.
-import std.core;
+import "std/core";
 struct Node { value: i64; next: core.Cell![Option![*Node]]; }
 
 fun pair(r: *mut Region, value: i64) -> *Node {

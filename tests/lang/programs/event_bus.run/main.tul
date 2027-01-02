@@ -1,7 +1,7 @@
 //@ kind: program timing
-import std.sync;
-import bus;
-import handlers;
+import "std/sync";
+import "@self/bus";
+import "@self/handlers";
 
 fun main() {
     const events = Chan![Union![i64, String]](cap: 4);

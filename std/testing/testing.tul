@@ -8,8 +8,8 @@ extern "C" fun tulia_rt_test_directory(out: *mut str);
 /// Every call in one test gives the same path.
 ///
 /// ```tulia test
-/// import std.fs;
-/// import std.testing;
+/// import "std/fs";
+/// import "std/testing";
 ///
 /// @[test]
 /// fun a_file_can_be_read_back() {

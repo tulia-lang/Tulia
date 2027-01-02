@@ -1,5 +1,5 @@
 //@ pair: any loop
-import std.collections;
+import "std/collections";
 fun main() {
     var items = collections.Vec![Any]();
     items.push(10 as Any);

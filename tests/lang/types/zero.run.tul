@@ -1,5 +1,5 @@
 //@ rule: type.zero
-import std.collections;
+import "std/collections";
 struct P { x: i64; name: str; }
 struct C { v: i64; fun new(v: i64 = 5) -> Self { return C.{ v: v }; } }
 struct Holder { c: C; counts: collections.HashMap![str, i64]; text: String; next: Option![*Holder]; }

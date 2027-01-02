@@ -1,5 +1,5 @@
 /// @file
-/// @brief The arguments that the program was started with, for `std.env.args()`.
+/// @brief The arguments that the program was started with, for `std/env.args()`.
 
 #include "program_start.hpp"
 
@@ -11,7 +11,7 @@
 
 namespace {
 
-/// @brief Stores process-wide CLI arguments for `std.env.args()`.
+/// @brief Stores process-wide CLI arguments for `std/env.args()`.
 struct ProcessArgsStore {
   std::mutex mu;
   std::vector<std::string> args;

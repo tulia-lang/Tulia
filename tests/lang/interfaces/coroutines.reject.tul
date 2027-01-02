@@ -1,5 +1,5 @@
 //@ rule: interface.coroutines
-import std.core;
+import "std/core";
 interface Job: Send { fun run(self: *Self) -> i64; }
 interface Local { fun run(self: *Self) -> i64; }
 @[cell] interface Odd { fun run(self: *Self) -> i64; } //~ S0052

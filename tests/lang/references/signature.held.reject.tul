@@ -1,5 +1,5 @@
 //@ rule: ref.signature
-import std.collections;
+import "std/collections";
 fun pick![T, U](x: *T, f: fun(*T) -> U) -> U { return f(x); }
 struct Lazy![T] { text: String; make: fun(*String) -> T; fun get(self: *Self) -> T { return (self.make)(self.text.&); } }
 interface Source![T] { fun view(self: *Self) -> T; }

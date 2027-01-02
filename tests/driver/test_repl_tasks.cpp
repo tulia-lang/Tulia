@@ -91,7 +91,7 @@ TEST_CASE("REPL runs background tasks, channels, and select across lines", "[rep
   std::ostringstream out;
   std::ostringstream err;
 
-  eval_ok(repl, "import std.time;", out, err);
+  eval_ok(repl, "import \"std/time\";", out, err);
   eval_ok(repl, "fun compute(n: i64) -> i64 { time.sleep(time.millis(30)); return n * 2; }", out,
           err);
   eval_ok(repl, "const t = cor compute(21);", out, err);
@@ -141,7 +141,7 @@ TEST_CASE("REPL detects deadlocked lines with RT0026 and stays quiet at prompt",
   std::ostringstream out;
   std::ostringstream err;
 
-  eval_ok(repl, "import std.time;", out, err);
+  eval_ok(repl, "import \"std/time\";", out, err);
 
   // Waiting at the prompt with a sleeping background task must NOT trigger false RT0026/RT0027.
   eval_ok(repl, "fun nap() { time.sleep(time.seconds(60)); }", out, err);
@@ -181,7 +181,7 @@ TEST_CASE("REPL @tasks and @cancel inspect and control live tasks", "[repl][task
   eval_ok(repl, "@tasks", out, err);
   CHECK(out.str().contains("no running tasks"));
 
-  eval_ok(repl, "import std.time;", out, err);
+  eval_ok(repl, "import \"std/time\";", out, err);
   eval_ok(repl, "fun wait_forever(c: Chan![i64]) -> i64 { return <-c; }", out, err);
   eval_ok(repl, "const gate = Chan![i64]();", out, err);
   eval_ok(repl, "const t = cor wait_forever(gate.dup());", out, err);
@@ -269,7 +269,7 @@ TEST_CASE("REPL Ctrl-C cancels running line without killing background tasks, an
   std::ostringstream out;
   std::ostringstream err;
 
-  eval_ok(repl, "import std.time;", out, err);
+  eval_ok(repl, "import \"std/time\";", out, err);
   eval_ok(repl, "fun bg_job(c: Chan![i64]) -> i64 { return <-c; }", out, err);
   eval_ok(repl, "const bg_ch = Chan![i64](cap: 1);", out, err);
   eval_ok(repl, "const bg = cor bg_job(bg_ch.dup());", out, err);
@@ -362,7 +362,7 @@ TEST_CASE("REPL attributes background task traps and restarts cleanly", "[repl][
   std::ostringstream out;
   std::ostringstream err;
 
-  eval_ok(repl, "import std.time;", out, err);
+  eval_ok(repl, "import \"std/time\";", out, err);
   eval_ok(repl, "fun boom_bg() { time.sleep(time.millis(30)); panic(\"bg crash\"); }", out, err);
   eval_ok(repl, "var survivor = 5;", out, err);
   eval_ok(repl, "cor boom_bg();", out, err);
@@ -394,8 +394,8 @@ TEST_CASE("REPL clean exit cancels handle-held background Task under ExitWait", 
   std::ostringstream out;
   std::ostringstream err;
 
-  eval_ok(repl, "import std.time;", out, err);
-  eval_ok(repl, "import std.process;", out, err);
+  eval_ok(repl, "import \"std/time\";", out, err);
+  eval_ok(repl, "import \"std/process\";", out, err);
   eval_ok(repl, "extern \"C\" fun sleep(secs: u32) -> u32;", out, err);
   eval_ok(repl, "process.set_exit_wait(limit: time.millis(250));", out, err);
   eval_ok(repl, "@[unsafe] fun stuck_bg() { _ = sleep(10 as u32); }", out, err);

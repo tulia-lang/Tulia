@@ -1,5 +1,5 @@
 //@ rule: ref.coroutine
-import std.collections;
+import "std/collections";
 fun one() -> i64 { return 1; }
 fun read(at: *i64) -> i64 { return at.*; }
 fun pass_on(task: Task![i64]) -> i64 { return wait task; }

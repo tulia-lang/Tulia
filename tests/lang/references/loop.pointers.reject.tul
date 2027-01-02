@@ -1,7 +1,7 @@
 //@ rule: ref.change
 //@ rule: ref.coroutine
 // A loop over an own list of `*mut` can change what they lead to, so nothing else reaches it.
-import std.collections;
+import "std/collections";
 fun look(all: *[1]*mut i64) -> i64 { return all.*[0].*; }
 fun look_in(all: *collections.Vec![*mut i64]) -> i64 { return all[0].*; }
 fun array() {

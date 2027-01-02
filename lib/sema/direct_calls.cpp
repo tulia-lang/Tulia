@@ -45,11 +45,11 @@ using namespace tulia::hir;
 namespace {
 
 /// @brief Returns how a program calls a function: a constructor by its type.
-/// @param target Canonical name, such as `std.collections.Vec.new`.
+/// @param target Canonical name, such as `std/collections.Vec.new`.
 /// @param name Its own name.
 /// @return Part of @p target, or @p name.
 std::string_view shown_name(std::string_view target, std::string_view name) {
-  if (name != "new" && target != "std.core.String.of")
+  if (name != "new" && target != "std/core.String.of")
     return name;
   target.remove_suffix(name.size() + 1);
   // An instance is named after its type arguments too.

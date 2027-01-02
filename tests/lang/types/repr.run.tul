@@ -1,10 +1,10 @@
 //@ rule: fmt.repr
 // What `{x:r}` prints is code that makes the value again. `tests/driver/test_output.cpp` compiles
 // such code; here is what it looks like.
-import std.collections;
-import std.core;
-import std.sync;
-import std.time;
+import "std/collections";
+import "std/core";
+import "std/sync";
+import "std/time";
 
 enum Place![T] { Here(T), Away, }
 struct Point { x: i64; at: Place![i64]; name: String; }

@@ -1,7 +1,7 @@
 /// @file std/sync/arc.tul
 /// @brief `Arc`, a value with several owners in different coroutines.
 
-import std.core;
+import "std/core";
 
 extern "C" fun tulia_rt_mem_alloc(size: i64, align: u64) -> RawPtr;
 extern "C" fun tulia_rt_mem_free(ptr: RawPtr);
@@ -17,7 +17,7 @@ struct ArcBlock![T] {
 /// to change what several coroutines share. A cycle of owners is never destroyed.
 ///
 /// ```tulia run
-/// import std.sync;
+/// import "std/sync";
 ///
 /// fun add(total: sync.Arc![sync.Mutex![i64]], n: i64) {
 ///     var held = total.lock();

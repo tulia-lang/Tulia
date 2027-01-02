@@ -1,8 +1,8 @@
 //@ rule: coroutine.deadlock
 //@ trap: RT0026
 //@ matrix: workers=1,2,4 monitor=on,off
-import std.sync;
-import std.time;
+import "std/sync";
+import "std/time";
 fun lock_both(a: *sync.Mutex![i64], b: *sync.Mutex![i64], ready: *sync.Atomic![i64]) {
     var first = a.lock();
     _ = ready.fetch_add(1);

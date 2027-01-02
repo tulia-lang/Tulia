@@ -1,5 +1,5 @@
 //@ pair: container return
-import std.collections;
+import "std/collections";
 fun build_map() -> collections.HashMap![String, collections.Vec![i64]] {
     var m = collections.HashMap![String, collections.Vec![i64]]();
     _ = m.insert(String("nums"), collections.Vec.from([10, 20, 30]));

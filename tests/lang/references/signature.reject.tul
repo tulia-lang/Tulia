@@ -1,5 +1,5 @@
 //@ rule: ref.signature
-import std.collections as col;
+import "std/collections" as col;
 fun keep(dst: *mut col.Vec![str], s: *String) { dst.push(s[..]); } //~ S0041
 fun first(src: *col.Vec![str]) -> str { return src[..][0]; }
 fun copy(dst: *mut col.Vec![str], src: *col.Vec![str]) { dst.push(src[..][0]); }

@@ -1,5 +1,5 @@
 //@ rule: fun.list
-import std.collections;
+import "std/collections";
 
 fun sum(...numbers: i64) -> i64 {
     var total = 0;

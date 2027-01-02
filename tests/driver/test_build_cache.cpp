@@ -125,13 +125,13 @@ TEST_CASE("A build translates only what may have changed", "[driver][build]") {
   ::setenv("TULIA_CACHE_DIR", (dir / "cache").c_str(), 1);
   write(dir / "tulia.toml", "[package]\nname = \"demo\"\n");
   write(dir / "shapes/area.tul", "pub fun area(w: i64, h: i64) -> i64 { return w * h; }\n");
-  write(dir / "main.tul", "import shapes;\n"
+  write(dir / "main.tul", "import \"@self/shapes\";\n"
                           "fun main() -> i64 { return shapes.area(3, 4); }\n");
 
   const Built first = build(dir);
   REQUIRE(first.status == 0);
-  CHECK(first.compiled.contains("shapes"));
-  CHECK(first.compiled.contains("std.core"));
+  CHECK(first.compiled.contains("@self/shapes"));
+  CHECK(first.compiled.contains("std/core"));
   CHECK(first.reused.empty());
   CHECK(run(dir) == 12);
 
@@ -143,14 +143,14 @@ TEST_CASE("A build translates only what may have changed", "[driver][build]") {
   // A changed body translates its module, and what imports it.
   write(dir / "shapes/area.tul", "pub fun area(w: i64, h: i64) -> i64 { return w * h + 1; }\n");
   const Built body = build(dir);
-  CHECK(body.compiled == std::set<std::string>{"shapes"});
-  CHECK(body.reused.contains("std.core"));
+  CHECK(body.compiled == std::set<std::string>{"@self/shapes"});
+  CHECK(body.reused.contains("std/core"));
   CHECK(run(dir) == 13);
 
   // So does a comment, since messages name lines.
   write(dir / "shapes/area.tul", "// Area of a rectangle.\n"
                                  "pub fun area(w: i64, h: i64) -> i64 { return w * h + 1; }\n");
-  CHECK(build(dir).compiled == std::set<std::string>{"shapes"});
+  CHECK(build(dir).compiled == std::set<std::string>{"@self/shapes"});
 
   // An option that changes code translates everything.
   const Built option = build(dir, true);
@@ -293,8 +293,8 @@ TEST_CASE("Programs that use different instances share the cache", "[driver][bui
   fs::create_directories(dir / "two", ec);
   ::setenv("TULIA_CACHE_DIR", (dir / "cache").c_str(), 1);
   write(dir / "one/main.tul", "fun main() -> i64 { return 4; }\n");
-  write(dir / "two/main.tul", "import std.collections;\n"
-                              "import std.env;\n"
+  write(dir / "two/main.tul", "import \"std/collections\";\n"
+                              "import \"std/env\";\n"
                               "fun main() -> i64 {\n"
                               "    var names = collections.Vec![String]();\n"
                               "    names.push(String(env.arg(5).unwrap_or(\"ab\")));\n"
@@ -321,13 +321,13 @@ TEST_CASE("check finds the same with and without what it kept of a package", "[d
   write(dir / "tulia.toml", "[package]\nname = \"demo\"\n\n[dependencies]\nextpkg = \"0.1.0\"\n");
   write(dir / "tulia.lock", "version = 1\n\n[[package]]\nname = \"extpkg\"\nversion = \"0.1.0\"\n"
                             "root = \".tulia/vendor/extpkg/src\"\ndeps = []\n");
-  write(package / "ext.tul", "import std.core;\n"
+  write(package / "ext.tul", "import \"std/core\";\n"
                              "pub fun counter() -> fun() -> i64 {\n"
                              "    const n = core.Rc(1);\n"
                              "    return fun[move n]() -> i64 { return n.*; };\n"
                              "}\n");
   const auto check = [&](const std::string& body) {
-    write(dir / "main.tul", "import extpkg;\nfun main() { " + body + " }\n");
+    write(dir / "main.tul", "import \"extpkg\";\nfun main() { " + body + " }\n");
     return build(dir, false, Command::Check).status;
   };
   // The type of the closure does not tell that it holds an `Rc`
@@ -356,43 +356,43 @@ TEST_CASE("A changed body leaves the modules that import it alone", "[driver][bu
   };
   shapes("(w: i64, h: i64) -> i64", "    return w * h;");
   write(dir / "report/report.tul",
-        "import shapes;\n"
+        "import \"@self/shapes\";\n"
         "pub fun total() -> i64 { return shapes.area(3, 4) + shapes.same(1); }\n");
-  write(dir / "main.tul", "import report;\n"
+  write(dir / "main.tul", "import \"@self/report\";\n"
                           "fun main() -> i64 { return report.total(); }\n");
   REQUIRE(build(dir).status == 0);
   CHECK(run(dir) == 13);
 
   // A body: only its module.
   shapes("(w: i64, h: i64) -> i64", "    return w * h * 2;");
-  CHECK(build(dir).compiled == std::set<std::string>{"shapes"});
+  CHECK(build(dir).compiled == std::set<std::string>{"@self/shapes"});
   CHECK(run(dir) == 25);
 
   // A body that gets longer moves the generic function below it, whose messages name lines: the
   // importer is translated too.
   shapes("(w: i64, h: i64) -> i64", "    const twice = w * h * 2;\n    return twice;");
-  CHECK(build(dir).compiled == std::set<std::string>{"shapes", "report"});
+  CHECK(build(dir).compiled == std::set<std::string>{"@self/shapes", "@self/report"});
 
   // A signature: the module and what imports it.
   shapes("(w: i64, h: i64, depth: i64 = 1) -> i64",
          "    const twice = w * h * 2;\n    return twice * depth;");
-  CHECK(build(dir).compiled == std::set<std::string>{"shapes", "report"});
+  CHECK(build(dir).compiled == std::set<std::string>{"@self/shapes", "@self/report"});
   CHECK(run(dir) == 25);
 
   // A body that starts to allocate changes how it is called.
   shapes("(w: i64, h: i64, depth: i64 = 1) -> i64",
          "    const text = f\"{w}\";\n    return text.len() as i64 * h * depth;");
-  CHECK(build(dir).compiled == std::set<std::string>{"shapes", "report"});
+  CHECK(build(dir).compiled == std::set<std::string>{"@self/shapes", "@self/report"});
   CHECK(run(dir) == 5); // "3".len() * 4 * 1, and 1
 
   // A loop makes it slow, which loops that call it have to know. Its text does not matter.
   shapes("(w: i64, h: i64, depth: i64 = 1) -> i64", "    return w * h * depth;\n");
   REQUIRE(build(dir).status == 0);
   shapes("(w: i64, h: i64, depth: i64 = 1) -> i64", "    return w * depth * h;\n");
-  CHECK(build(dir).compiled == std::set<std::string>{"shapes"});
+  CHECK(build(dir).compiled == std::set<std::string>{"@self/shapes"});
   shapes("(w: i64, h: i64, depth: i64 = 1) -> i64",
          "    var a = 0; for i <- 0..h { a += w; } return a * depth;\n");
-  CHECK(build(dir).compiled == std::set<std::string>{"shapes", "report"});
+  CHECK(build(dir).compiled == std::set<std::string>{"@self/shapes", "@self/report"});
   CHECK(run(dir) == 13);
 
   ::unsetenv("TULIA_CACHE_DIR");
@@ -407,13 +407,13 @@ TEST_CASE("run and optimised builds reuse modules too", "[driver][build]") {
   ::setenv("TULIA_CACHE_DIR", (dir / "cache").c_str(), 1);
   write(dir / "tulia.toml", "[package]\nname = \"demo\"\n");
   write(dir / "shapes/area.tul", "pub fun area(w: i64, h: i64) -> i64 { return w * h; }\n");
-  write(dir / "main.tul", "import shapes;\n"
+  write(dir / "main.tul", "import \"@self/shapes\";\n"
                           "fun main() -> i64 { return shapes.area(3, 4); }\n");
 
   // `run`: the program's own module in the JIT, the others from the cache.
   const Built first = build(dir, false, Command::Run);
   CHECK(first.status == 12);
-  CHECK(first.compiled.contains("shapes"));
+  CHECK(first.compiled.contains("@self/shapes"));
   const Built again = build(dir, false, Command::Run);
   CHECK(again.status == 12);
   CHECK(again.compiled.empty());
@@ -425,7 +425,7 @@ TEST_CASE("run and optimised builds reuse modules too", "[driver][build]") {
   REQUIRE(opt.status == 0);
   CHECK(opt.compiled == first.compiled);
   CHECK(run(dir) == 12);
-  write(dir / "main.tul", "import shapes;\n"
+  write(dir / "main.tul", "import \"@self/shapes\";\n"
                           "fun main() -> i64 { return shapes.area(3, 5); }\n");
   const Built changed = build(dir, false, Command::Build, o2);
   CHECK(changed.compiled.empty());
@@ -481,7 +481,7 @@ TEST_CASE("A module matching *I on Any recompiles when new types are boxed into 
                                    "    };\n"
                                    "}\n");
   write(dir / "main.tul",
-        "import checker;\n"
+        "import \"@self/checker\";\n"
         "struct A { v: i64; pub fun tag(self: *Self) -> i64 { return self.v; } }\n"
         "fun main() -> i64 {\n"
         "    return checker.check_tag(A.{ v: 11 } as Any);\n"
@@ -494,7 +494,7 @@ TEST_CASE("A module matching *I on Any recompiles when new types are boxed into 
   // Replace A with B in main.tul; checker must recompile so its `Any` interface dispatch table
   // includes B.
   write(dir / "main.tul",
-        "import checker;\n"
+        "import \"@self/checker\";\n"
         "struct B { v: i64; pub fun tag(self: *Self) -> i64 { return self.v; } }\n"
         "fun main() -> i64 {\n"
         "    return checker.check_tag(B.{ v: 22 } as Any);\n"
@@ -502,7 +502,7 @@ TEST_CASE("A module matching *I on Any recompiles when new types are boxed into 
 
   const Built second = build(dir);
   REQUIRE(second.status == 0);
-  CHECK(second.compiled.contains("checker"));
+  CHECK(second.compiled.contains("@self/checker"));
   CHECK(run(dir) == 22);
   // The program does not tell which of its modules came from the cache.
   const std::string mixed = contents(dir / "program");
@@ -510,7 +510,7 @@ TEST_CASE("A module matching *I on Any recompiles when new types are boxed into 
   CHECK((contents(dir / "program") == mixed));
 
   // The same name, but another layout.
-  write(dir / "main.tul", "import checker;\n"
+  write(dir / "main.tul", "import \"@self/checker\";\n"
                           "struct Part { a: i64; b: i64; }\n"
                           "struct B { p: Part; v: i64;\n"
                           "    pub fun tag(self: *Self) -> i64 { return self.p.b + self.v; } }\n"
@@ -520,10 +520,10 @@ TEST_CASE("A module matching *I on Any recompiles when new types are boxed into 
                           "}\n");
   const Built grown = build(dir);
   REQUIRE(grown.status == 0);
-  CHECK(grown.compiled.contains("checker"));
+  CHECK(grown.compiled.contains("@self/checker"));
   CHECK(run(dir) == 33);
   // Another body alone does not matter.
-  write(dir / "main.tul", "import checker;\n"
+  write(dir / "main.tul", "import \"@self/checker\";\n"
                           "struct Part { a: i64; b: i64; }\n"
                           "struct B { p: Part; v: i64;\n"
                           "    pub fun tag(self: *Self) -> i64 { return self.p.a + self.v; } }\n"
@@ -627,7 +627,7 @@ TEST_CASE("Generic functions may start what only their own module sees", "[drive
         "fun waits(n: i64) -> i64 { yield; return n; }\n"
         "pub fun started![T](x: T, n: i64) -> i64 { _ = x; return wait cor work(n); }\n"
         "pub fun pauses![T](x: T, n: i64) -> i64 { _ = x; return waits(n); }\n");
-  write(dir / "main.tul", "import lib;\n"
+  write(dir / "main.tul", "import \"@self/lib\";\n"
                           "fun one() -> i64 { return lib.pauses(\"a\", 5); }\n"
                           "fun main() -> i64 { return lib.started(\"a\", 5) + wait cor one(); }\n");
   for (const auto level : {tulia::codegen::OptLevel::O0, tulia::codegen::OptLevel::O2}) {
@@ -672,7 +672,7 @@ TEST_CASE("Changing an exported signature from *I to *(I + Send) recompiles depe
                              "}\n"
                              "pub fun run_job(j: *Job) -> i64 { return j.val(); }\n");
   write(dir / "main.tul",
-        "import api;\n"
+        "import \"@self/api\";\n"
         "struct Item { n: i64; pub fun val(self: *Self) -> i64 { return self.n; } }\n"
         "fun main() -> i64 {\n"
         "    const item = Item.{ n: 7 };\n"
@@ -695,7 +695,7 @@ TEST_CASE("Changing an exported signature from *I to *(I + Send) recompiles depe
 
   // Update `main.tul` to pass `*(api.Job + Send)` and verify clean rebuild.
   write(dir / "main.tul",
-        "import api;\n"
+        "import \"@self/api\";\n"
         "struct Item { n: i64; pub fun val(self: *Self) -> i64 { return self.n; } }\n"
         "fun main() -> i64 {\n"
         "    const item = Item.{ n: 9 };\n"
@@ -727,7 +727,7 @@ TEST_CASE("Multi-interface *(A + B) and *(B + A) match across modules", "[driver
                              "    const pb = x as *B;\n"
                              "    return pa.a() + pb.b();\n"
                              "}\n");
-  write(dir / "main.tul", "import api;\n"
+  write(dir / "main.tul", "import \"@self/api\";\n"
                           "struct Pair {\n"
                           "    x: i64;\n"
                           "    y: i64;\n"

@@ -1,8 +1,8 @@
 //@ rule: dup.fit
 // Types whose parts all fit `Dup` fit it automatically, and `Copy` implies `Dup`.
-import std.core;
-import std.collections;
-import std.sync;
+import "std/core";
+import "std/collections";
+import "std/sync";
 
 struct Boxed {
     name: String;

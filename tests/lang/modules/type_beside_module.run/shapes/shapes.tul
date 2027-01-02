@@ -1,0 +1,7 @@
+pub struct Area {
+    pub size: i64;
+
+    pub fun calc() -> i64 { return 1; }
+
+    pub fun grow(self: Self) -> i64 { return self.size + 1; }
+}

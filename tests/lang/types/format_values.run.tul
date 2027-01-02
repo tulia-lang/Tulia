@@ -1,9 +1,9 @@
 //@ rule: format.value
 //@ matrix: level=0,2
-import std.collections;
-import std.core;
-import std.sync;
-import std.time;
+import "std/collections";
+import "std/core";
+import "std/sync";
+import "std/time";
 
 enum Shape { Dot, Circle(f64), }
 struct Pair![A, B] { a: A; b: B; }

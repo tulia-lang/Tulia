@@ -1,0 +1,10 @@
+//@ rule: module.import_name
+import "std/io";
+import "std/io" as my_io;
+import "std/math" as numbers;
+
+fun main() {
+    const a = io.stdin();
+    const b = my_io.stdin();
+    const _ = (a, b, numbers.PI);
+}

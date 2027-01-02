@@ -123,9 +123,9 @@ llvm::Value* IrEmitter::emit_cast(const HirCast& c, TypeId dst_ty) {
     return emit_expr(c.operand.get());
   // `Owned![I + Send]` -> `Owned![I]` and `Owned![A + B]` -> `Owned![A]` upcasts.
   if (const auto* st_src = std::get_if<StructType>(&hir_.types.get(src_ty).kind);
-      st_src != nullptr && st_src->name.starts_with("std.core.OwnedObject!")) {
+      st_src != nullptr && st_src->name.starts_with("std/core.OwnedObject!")) {
     if (const auto* st_dst = std::get_if<StructType>(&hir_.types.get(dst_ty).kind);
-        st_dst != nullptr && st_dst->name.starts_with("std.core.OwnedObject!")) {
+        st_dst != nullptr && st_dst->name.starts_with("std/core.OwnedObject!")) {
       llvm::Value* owned = emit_expr(c.operand.get());
       llvm::Type* ldst = lower_type(dst_ty);
       llvm::Value* table = builder_.CreateExtractValue(owned, 1);

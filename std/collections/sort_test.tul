@@ -2,8 +2,8 @@
 /// @brief Tests of sorting: every function on inputs of every shape and length,
 ///        stability, copies, and comparisons that are not a valid order.
 
-import std.core;
-import std.random;
+import "std/core";
+import "std/random";
 
 /// Whether `v` is in ascending order.
 fun ascending(v: []i64) -> bool {

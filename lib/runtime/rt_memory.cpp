@@ -1,5 +1,5 @@
 /// @file
-/// @brief Raw memory for `std.collections` and other code that manages its own.
+/// @brief Raw memory for `std/collections` and other code that manages its own.
 
 #include "aligned_memory.hpp"
 

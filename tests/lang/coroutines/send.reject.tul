@@ -1,7 +1,7 @@
 //@ rule: generic.bounds
 //@ rule: interface.coroutines
-import std.core;
-import std.sync;
+import "std/core";
+import "std/sync";
 
 @[coroutines(one)]
 struct LocalOnly {

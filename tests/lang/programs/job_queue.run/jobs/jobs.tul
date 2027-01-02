@@ -1,5 +1,5 @@
-import std.collections;
-import std.sync;
+import "std/collections";
+import "std/sync";
 
 pub enum JobKind {
     Empty,

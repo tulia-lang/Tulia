@@ -1,9 +1,9 @@
 //@ rule: region.move_out
 // A function may keep an argument in any place that its other arguments lead to, however indirectly.
 // The argument then leaves the region.
-import std.collections;
-import std.core;
-import std.sync;
+import "std/collections";
+import "std/core";
+import "std/sync";
 type Texts = collections.Vec![String];
 struct Out { list: *mut Texts; }
 struct Shelf { list: *core.RefCell![Texts]; fun keep(self: *Self, value: String) { self.list.borrow_mut().push(move value); } }

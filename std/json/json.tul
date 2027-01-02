@@ -1,8 +1,8 @@
 /// @file std/json/json.tul
 /// @brief JSON (RFC 8259): JsonValue documents, streaming JsonReader and JsonWriter, and encoding of any value.
 
-import std.collections;
-import std.io;
+import "std/collections";
+import "std/io";
 
 extern "C" fun tulia_rt_mem_copy(dst: RawPtr, src: RawPtr, n: i64);
 extern "C" fun tulia_rt_bigint_from_decimal(text: RawPtr, len: i64) -> bigint;

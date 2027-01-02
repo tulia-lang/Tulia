@@ -1,4 +1,4 @@
-import std.env;
+import "std/env";
 
 /// The size on the command line, or `usual`.
 pub fun size(usual: i64) -> i64 {

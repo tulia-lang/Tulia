@@ -1,10 +1,10 @@
-# Networking (`std.net`)
+# Networking (`std/net`)
 
-`std.net` provides non-blocking IPv4 and IPv6 networking integrated with Tulia's coroutine runtime. Coroutines waiting in `accept`, `connect`, `read`, `write`, `recv`, or `send` yield their worker thread to other coroutines and respond promptly to cancellation and deadlines.
+`std/net` provides non-blocking IPv4 and IPv6 networking integrated with Tulia's coroutine runtime. Coroutines waiting in `accept`, `connect`, `read`, `write`, `recv`, or `send` yield their worker thread to other coroutines and respond promptly to cancellation and deadlines.
 
 All socket types (`TcpListener`, `TcpStream`, `TcpReader`, `TcpWriter`, `UdpSocket`) are marked `@[coroutines(any)]`, close their underlying descriptor on `drop`, and support idempotent `close()`. Operations after `close()` return `Err(io.IoError.NotConnected)`.
 
-DNS resolution and `connect_to(host, port)` are planned for a later phase; `std.net` operates on numeric `SocketAddr` values.
+DNS resolution and `connect_to(host, port)` are planned for a later phase; `std/net` operates on numeric `SocketAddr` values.
 
 ## Socket Addresses (`SocketAddr`)
 
@@ -14,7 +14,7 @@ DNS resolution and `connect_to(host, port)` are planned for a later phase; `std.
 - Formatting follows RFC 5952 (lowercase hex, longest zero run of length ≥ 2 compressed to `::`, leftmost winning ties, IPv4-mapped addresses as `::ffff:a.b.c.d`).
 
 ```tulia
-import std.net;
+import "std/net";
 
 fun main() {
     const v4 = net.SocketAddr.from_str("127.0.0.1:8080").expect("valid v4");
@@ -38,9 +38,9 @@ fun main() {
 For protocols that handle one request at a time per connection in a single coroutine (such as an echo or line protocol server), keep one `Region` per connection and activate it per request with `region r(from: conn.pool.&mut)`. Each request reuses the same memory slabs without hitting the system allocator, and all temporary allocations are reclaimed when the block ends:
 
 ```tulia
-import std.io;
-import std.net;
-import std.process;
+import "std/io";
+import "std/net";
+import "std/process";
 
 struct Conn {
     stream: net.TcpStream;

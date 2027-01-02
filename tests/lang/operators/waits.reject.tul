@@ -1,7 +1,7 @@
 //@ rule: op.waits
-import std.collections;
-import std.core;
-import std.sync;
+import "std/collections";
+import "std/core";
+import "std/sync";
 
 struct Locked {
     value: sync.Mutex![i64];

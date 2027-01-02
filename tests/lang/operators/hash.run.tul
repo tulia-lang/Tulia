@@ -1,6 +1,6 @@
 //@ rule: op.hash
-import std.collections;
-import std.core;
+import "std/collections";
+import "std/core";
 
 struct Point { x: i64; y: i64; }
 

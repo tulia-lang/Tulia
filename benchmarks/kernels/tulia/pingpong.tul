@@ -1,5 +1,5 @@
 /// Two tasks exchanging integers back and forth over two unbuffered channels.
-import std.env;
+import "std/env";
 
 /// The size on the command line, or `usual`.
 fun size(usual: i64) -> i64 {

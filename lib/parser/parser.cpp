@@ -27,7 +27,8 @@ using diag::Code;
 
 Parser::Parser(const source::SourceBuffer& buffer, diag::DiagnosticEngine& diag,
                support::Logger* logger)
-    : diag_(diag), logger_(logger), is_test_file_(buffer.name().ends_with("_test.tul")) {
+    : source_(buffer.content()), diag_(diag), logger_(logger),
+      is_test_file_(buffer.name().ends_with("_test.tul")) {
   lexer::Lexer lex(buffer, diag_, logger_,
                    lexer::LexerOptions{.emit_comments = false, .emit_doc_comments = true});
   tokens_ = lex.tokenize_all();

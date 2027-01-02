@@ -1,5 +1,5 @@
 //@ rule: op.place
-import std.collections;
+import "std/collections";
 struct Squares { n: i64; op [](self: *Self, i: i64) -> *i64 { return self.n.&; } }
 struct Slots { n: i64; op []mut(self: *mut Self, i: i64) -> *mut i64 { return self.n.&mut; } } //~ S0060
 struct ByValue { n: i64; op [](self: *Self, i: i64) -> i64 { return self.n; } } //~ S0060

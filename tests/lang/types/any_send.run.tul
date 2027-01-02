@@ -1,5 +1,5 @@
-import std.collections;
-import std.core;
+import "std/collections";
+import "std/core";
 
 struct RequestId {
     value: String;

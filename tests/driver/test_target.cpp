@@ -183,10 +183,10 @@ TEST_CASE("target: a system that nobody has tried gives a warning", "[driver][ta
   CHECK(drive(Command::Build, Emit::Ir, "").err.empty());
 }
 
-TEST_CASE("target: std.target has the numbers of the target", "[driver][target]") {
+TEST_CASE("target: std/target has the numbers of the target", "[driver][target]") {
   const auto layout_for = [](const std::string& target, const std::string& cpu = "") {
     return drive(Command::Build, Emit::Layout, target, cpu,
-                 "import std.target;\n"
+                 "import \"std/target\";\n"
                  "struct Vector { bytes: [target.VECTOR_BYTES]u8; }\n"
                  "struct Line { bytes: [target.CACHE_LINE_BYTES]u8; }\n"
                  "struct Pointer { bits: [target.POINTER_BITS]u8; }\n"

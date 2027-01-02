@@ -104,7 +104,7 @@ llvm::Value* Relocation::relocate_for_other_task(llvm::Value* val, TypeId type) 
   b.CreateCondBr(b.CreateIsNotNull(b.CreateCall(e_.rt_fn("tulia_rt_region_was_used"), {})), search,
                  done);
   b.SetInsertPoint(search);
-  // The same number as `every_region()` in std.core.
+  // The same number as `every_region()` in std/core.
   auto* every_region =
       llvm::ConstantExpr::getIntToPtr(llvm::Constant::getAllOnesValue(e_.size_ty_), e_.ptr_ty_);
   if (owns)

@@ -1,5 +1,5 @@
 /// Scans and splits a ~10 MB text with `str.find` and `str.split`.
-import std.env;
+import "std/env";
 
 fun size(usual: i64) -> i64 {
     return match env.arg(1) {

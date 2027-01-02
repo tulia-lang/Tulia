@@ -91,7 +91,7 @@ public:
                                                      source::SourceSpan span);
 
   /// @brief Lowers `Task.all(tasks)` and `Task.race(tasks)`, which are functions of
-  ///        `std.collections`.
+  ///        `std/collections`.
   /// @param method `all` or `race`.
   /// @param call Call with the arguments.
   /// @param span Where it is written.

@@ -1,8 +1,8 @@
 //@ rule: coroutine.deadlock
 //@ matrix: workers=1,2,4 monitor=on,off
-import std.io;
-import std.sync;
-import std.time;
+import "std/io";
+import "std/sync";
+import "std/time";
 
 // All of these have somebody who can still wake the others.
 fun send_later(ch: Chan![i64]) { time.sleep(time.millis(5)); ch <- 1; }

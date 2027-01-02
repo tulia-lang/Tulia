@@ -1,5 +1,5 @@
-import std.collections;
-import runner;
+import "std/collections";
+import "@self/runner";
 
 fun trim_newline(s: str) -> String {
     var out = String("");

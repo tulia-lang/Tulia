@@ -1,7 +1,7 @@
 //@ kind: program timing
-import std.sync;
-import jobs;
-import worker;
+import "std/sync";
+import "@self/jobs";
+import "@self/worker";
 
 fun main() {
     var q = jobs.make_batch();

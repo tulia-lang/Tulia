@@ -3,7 +3,7 @@
 //@ flags: --target-cpu=x86-64
 // A function built for wider registers has to find its vectors where a caller without them
 // leaves them, whichever way it is called.
-import std.core;
+import "std/core";
 
 type V = Simd![u64, 4];
 struct Pair { n: i64; v: V; }

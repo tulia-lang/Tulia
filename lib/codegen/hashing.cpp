@@ -25,7 +25,7 @@ namespace tulia::codegen {
 using namespace tulia::hir;
 
 void Hashing::emit_hash_word(llvm::Value* word, llvm::Value* hasher) {
-  e_.builder_.CreateCall(e_.fn_map_.at("std.core.Hasher.write_u64"),
+  e_.builder_.CreateCall(e_.fn_map_.at("std/core.Hasher.write_u64"),
                          {hasher, e_.builder_.CreateZExtOrTrunc(word, e_.i64_ty_)});
 }
 
@@ -43,7 +43,7 @@ void Hashing::emit_hash_at(TypeId type, llvm::Value* place, llvm::Value* hasher,
     return number != nullptr && number->bits == 8;
   };
   if (type == e_.hir_.types.str_ty() || (slice != nullptr && is_byte(slice->elem))) {
-    e_.builder_.CreateCall(e_.fn_map_.at("std.core.Hasher.write_bytes"),
+    e_.builder_.CreateCall(e_.fn_map_.at("std/core.Hasher.write_bytes"),
                            {hasher, e_.builder_.CreateAlignedLoad(lowered, place, align)});
     return;
   }

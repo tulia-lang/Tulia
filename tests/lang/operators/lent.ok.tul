@@ -1,6 +1,6 @@
 //@ rule: op.place
-import std.collections;
-import std.core;
+import "std/collections";
+import "std/core";
 fun main() {
     var v = collections.Vec![i64]();
     v.push(1);

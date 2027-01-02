@@ -33,7 +33,7 @@ std::unique_ptr<HirExpr> LoopItems::take_array(std::unique_ptr<HirExpr> array, T
   auto& types = sema_.mod_.types;
   const auto span = array->span;
   const TypeId items = Generics(sema_).instantiate_generic_struct(
-      "std.core.Items", sema_.struct_decls_.at("std.core.Items"), std::vector{elem}, span);
+      "std/core.Items", sema_.struct_decls_.at("std/core.Items"), std::vector{elem}, span);
   const auto* length = std::get_if<ArrayType>(&types.get(array->type).kind);
   auto count = std::make_unique<HirExpr>(
       HirExpr{.type = types.usize_ty(),
@@ -79,7 +79,7 @@ bool LoopItems::find_iterator(std::unique_ptr<HirExpr>& value, bool is_given, bo
       // A text gives its characters, and where each one starts.
       std::vector<std::unique_ptr<HirExpr>> args;
       args.push_back(sema_.lend_string(std::move(value)));
-      value = operators_.call(has_index ? "std.core.CharPlaces.over" : "std.core.Chars.over",
+      value = operators_.call(has_index ? "std/core.CharPlaces.over" : "std/core.Chars.over",
                               std::move(args), span);
       return true;
     }

@@ -1,5 +1,5 @@
 //@ rule: op.iter
-import std.collections;
+import "std/collections";
 
 struct Bad { n: i64; pub fun next(self: *mut Self) -> i64 { return self.n; } }
 struct Count { at: i64; pub fun next(self: *mut Self) -> Option![i64] { self.at += 1; return Option![i64].Some(self.at); } }

@@ -1,5 +1,5 @@
 //@ rule: fun.list
-import std.collections;
+import "std/collections";
 
 @[no_dup]
 struct NoDup {

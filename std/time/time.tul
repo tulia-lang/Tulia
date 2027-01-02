@@ -5,7 +5,7 @@
 /// UTC, from a clock that may be set. They cannot be mixed, so a clock that
 /// was set never spoils a measurement.
 
-import std.core;
+import "std/core";
 
 extern "C" fun tulia_rt_os_clock_ns() -> i64;
 extern "C" fun tulia_rt_os_wall_ns() -> i64;

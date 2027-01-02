@@ -1,7 +1,7 @@
 //@ kind: program
-import std.collections;
-import math;
-import ledger;
+import "std/collections";
+import "@self/math";
+import "@self/ledger";
 
 fun main() {
     var acct = ledger.Account.{

@@ -1,9 +1,9 @@
 //@ rule: ref.outlive
 //@ rule: ref.change
 // Destroying a value counts as a use of what its destructor can reach.
-import std.collections;
-import std.io;
-import std.sync;
+import "std/collections";
+import "std/io";
+import "std/sync";
 struct Note { text: str; fun drop(self: *mut Self) { println(self.text); } }
 struct Pointer { p: *i64; fun drop(self: *mut Self) { println(self.p.*); } }
 struct Holder { note: Note; }

@@ -31,7 +31,7 @@ fun main() {
 })SL",
                         "(./program > out 2> /dev/null; "
                         "echo before | cmp - out)") == 0);
-  CHECK(run_std_program("tulia_output_io", R"SL(import std.io;
+  CHECK(run_std_program("tulia_output_io", R"SL(import "std/io";
 fun main() {
     print("a");
     _ = io.stdout().write_str("b");
@@ -55,7 +55,7 @@ TEST_CASE("Much text arrives whole", "[driver][output]") {
 
 TEST_CASE("A question is seen before its answer is read", "[driver][output]") {
   // The answer comes once the question has arrived, or after two seconds.
-  CHECK(run_std_program("tulia_output_question", R"SL(import std.io;
+  CHECK(run_std_program("tulia_output_question", R"SL(import "std/io";
 fun main() -> i32 {
     print("name? ");
     var buf = [0 as u8; 8];
@@ -116,10 +116,10 @@ TEST_CASE("A trap names the line of the statement that failed", "[driver][output
 }
 
 TEST_CASE("A value shown as code makes the same value again", "[driver][output]") {
-  const std::string head = R"SL(import std.collections;
-import std.core;
-import std.sync;
-import std.time;
+  const std::string head = R"SL(import "std/collections";
+import "std/core";
+import "std/sync";
+import "std/time";
 enum Place![T] { Here(T), Away, }
 struct Point { x: i64; at: Place![i64]; name: String; }
 fun main() {

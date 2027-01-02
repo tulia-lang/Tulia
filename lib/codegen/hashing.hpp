@@ -32,7 +32,7 @@ public:
   /// @param emitter Owning IR emitter.
   explicit Hashing(IrEmitter& emitter) : e_(emitter) {}
 
-  /// @brief Adds the value at an address to a `std.core.Hasher`.
+  /// @brief Adds the value at an address to a `std/core.Hasher`.
   /// @param type Input parameter.
   /// @param place Input parameter.
   /// @param hasher Input parameter.
@@ -45,7 +45,7 @@ public:
   /// @param hasher Input parameter.
   void emit_hash_word(llvm::Value* word, llvm::Value* hasher);
 
-  /// @brief Emits one of the functions of `std.core` that look at a key as a lookup does, see
+  /// @brief Emits one of the functions of `std/core` that look at a key as a lookup does, see
   ///        `core.Lent`.
   /// @param call Input parameter.
   /// @param name Input parameter.

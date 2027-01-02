@@ -1,5 +1,5 @@
-import std.env;
-import std.io;
+import "std/env";
+import "std/io";
 
 /// Big numbers: pi by the Chudnovsky series (bigint, bigfloat), a harmonic sum
 /// (bigrat), and a modular power (bigint).

@@ -1,5 +1,5 @@
-import std.collections;
-import stream;
+import "std/collections";
+import "@self/stream";
 
 pub fun double_all(xs: []i64) -> collections.Vec![i64] {
     const c1 = Chan![i64](cap: 4);

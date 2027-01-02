@@ -60,8 +60,8 @@ TEST_CASE("Multi-module imports via tulia.toml/tulia.lock and AOT tulia build wo
   const fs::path entry_tul = tmp / "main.tul";
   {
     std::ofstream f(entry_tul);
-    f << "import app.math as m;\n"
-      << "import extpkg;\n"
+    f << "import \"@self/math\" as m;\n"
+      << "import \"extpkg\";\n"
       << "fun main() -> i64 {\n"
       << "    const v = m.Vec2(12, 30);\n"
       << "    return m.add_v(v) + extpkg.BONUS;\n"
@@ -114,7 +114,7 @@ TEST_CASE("An object linked by hand behaves like the program that build makes",
   fs::create_directories(tmp / "greeting");
   std::ofstream(tmp / "tulia.toml") << "[package]\nname = \"demo\"\n";
   std::ofstream(tmp / "greeting/greeting.tul")
-      << "import std.env;\n"
+      << "import \"std/env\";\n"
       << "pub fun check() -> Result![(), str] {\n"
       << "    const name = env.arg(1).unwrap_or(\"nobody\");\n"
       << "    println(f\"hello {name}\");\n"
@@ -122,7 +122,7 @@ TEST_CASE("An object linked by hand behaves like the program that build makes",
       << "    return Result.Ok(());\n"
       << "}\n";
   std::ofstream(tmp / "main.tul")
-      << "import greeting;\n"
+      << "import \"@self/greeting\";\n"
       << "fun main() -> Result![(), str] { return greeting.check(); }\n";
 
   const auto build = [&](const fs::path& output, bool emit_obj) {
@@ -370,7 +370,8 @@ TEST_CASE("Errors in an imported module name its file", "[driver][diag]") {
   fs::remove_all(tmp, ec);
   fs::create_directories(tmp / "util", ec);
   std::ofstream(tmp / "util/util.tul") << "\n\npub fun broken() -> i64 { return nope; }\n";
-  std::ofstream(tmp / "main.tul") << "import util;\nfun main() -> i64 { return util.broken(); }\n";
+  std::ofstream(tmp / "main.tul")
+      << "import \"@self/util\";\nfun main() -> i64 { return util.broken(); }\n";
 
   DriverOptions opts;
   opts.command = Command::Build;
@@ -397,7 +398,7 @@ TEST_CASE("An entry file named without a directory finds its modules", "[driver]
   // `B` and `C` name constants of their own module.
   std::ofstream(tmp / "tables/tables.tul") << "const A = 2;\npub const B = A + 1;\n"
                                               "pub const C: [B]u8 = [7 as u8; B];\n";
-  std::ofstream(tmp / "main.tul") << "import tables;\nfun main() -> i32 {\n"
+  std::ofstream(tmp / "main.tul") << "import \"@self/tables\";\nfun main() -> i32 {\n"
                                      "    return (tables.B + tables.C[2] as i64 + "
                                      "tables.C.len() as i64) as i32;\n}\n";
 
@@ -445,7 +446,7 @@ TEST_CASE("build without a file builds the project around it", "[driver][e2e][mo
   std::ofstream(tmp / "tulia.toml") << "[package]\nname = \"demo\"\nentry = \"app\"\n";
   CHECK(build(tmp) == 1); // no app/main.tul
   std::ofstream(tmp / "app/main.tul")
-      << "import util;\nfun main() -> i32 { return util.seven(); }\n";
+      << "import \"@self/util\";\nfun main() -> i32 { return util.seven(); }\n";
   std::ofstream(tmp / "app/util/util.tul") << "pub fun seven() -> i32 { return 7; }\n";
   CHECK(build(tmp) == 0);
   CHECK(build(tmp / "app/util") == 0);
@@ -478,18 +479,82 @@ TEST_CASE("Imports that cannot be loaded are reported where they stand",
   };
 
   // Every missing module and every error of syntax, not only the first.
-  std::ofstream(tmp / "main.tul") << "import a;\nimport gone;\n";
-  std::ofstream(tmp / "a/a.tul") << "\nimport lost;\nfun ) {}\n";
+  std::ofstream(tmp / "main.tul") << "import \"@self/a\";\nimport \"@self/gone\";\n";
+  std::ofstream(tmp / "a/a.tul") << "\nimport \"@self/lost\";\nfun ) {}\n";
   std::string errors = check();
   CHECK(errors.contains("main.tul:2:1: error[M0001]"));
   CHECK(errors.contains("a.tul:2:1: error[M0001]"));
   CHECK(errors.contains("a.tul:3:5: error[P0001]"));
 
-  std::ofstream(tmp / "main.tul") << "import a;\n";
-  std::ofstream(tmp / "a/a.tul") << "import b;\n";
-  std::ofstream(tmp / "b/b.tul") << "\nimport a;\n";
+  std::ofstream(tmp / "main.tul") << "import \"@self/a\";\n";
+  std::ofstream(tmp / "a/a.tul") << "import \"@self/b\";\n";
+  std::ofstream(tmp / "b/b.tul") << "\nimport \"@self/a\";\n";
   errors = check();
   CHECK(errors.contains("b.tul:2:1: error[M0002]"));
   CHECK(std::ranges::count(errors, '\n') == 1);
+  fs::remove_all(tmp, ec);
+}
+
+TEST_CASE("@self inside a package means the package, not the program", "[driver][build][modules]") {
+  namespace fs = std::filesystem;
+  const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_package_self_import");
+  std::error_code ec;
+  fs::remove_all(tmp, ec);
+  fs::create_directories(tmp / "helper", ec);
+  fs::create_directories(tmp / "vendor/my-http/helper", ec);
+
+  std::ofstream(tmp / "tulia.toml") << "[package]\nname = \"demo\"\n"
+                                       "[dependencies]\n\"@acme/my-http\" = \"1.0.0\"\n";
+  std::ofstream(tmp / "tulia.lock")
+      << "version = 1\n[[package]]\nname = \"@acme/my-http\"\nversion = \"1.0.0\"\n"
+         "root = \"vendor/my-http\"\ndeps = []\n";
+  // Both have a module `helper`, and both are part of the program.
+  std::ofstream(tmp / "helper/helper.tul") << "pub fun number() -> i64 { return 40; }\n";
+  std::ofstream(tmp / "vendor/my-http/helper/helper.tul")
+      << "pub fun number() -> i64 { return 2; }\n";
+  std::ofstream(tmp / "vendor/my-http/http.tul")
+      << "import \"@self/helper\";\npub fun number() -> i64 { return helper.number(); }\n";
+  std::ofstream(tmp / "main.tul")
+      << "import \"@self/helper\";\nimport \"@acme/my-http\" as http;\n"
+         "fun main() -> i32 { return (helper.number() + http.number()) as i32; }\n";
+
+  DriverOptions opts;
+  opts.command = Command::Run;
+  opts.input_files = {(tmp / "main.tul").string()};
+  Driver driver(opts);
+  std::istringstream in;
+  std::ostringstream out;
+  std::ostringstream err;
+  CHECK(driver.run(in, out, err) == 42);
+  CHECK(err.str().empty());
+  fs::remove_all(tmp, ec);
+}
+
+TEST_CASE("Standalone file without tulia.toml imports @self/helper beside it",
+          "[driver][build][modules]") {
+  namespace fs = std::filesystem;
+  const fs::path tmp = tulia::test_support::unique_temp_dir("tulia_standalone_self_import");
+  std::error_code ec;
+  fs::remove_all(tmp, ec);
+  fs::create_directories(tmp / "helper", ec);
+
+  std::ofstream(tmp / "helper/helper.tul")
+      << "pub fun double_it(x: i64) -> i64 { return x * 2; }\n";
+  // Without a `tulia.toml`, a folder `src` is like any other.
+  fs::create_directories(tmp / "src/helper", ec);
+  std::ofstream(tmp / "src/helper/helper.tul")
+      << "pub fun double_it(x: i64) -> i64 { return x; }\n";
+  std::ofstream(tmp / "main.tul") << "import \"@self/helper\";\n"
+                                  << "fun main() -> i32 { return helper.double_it(21) as i32; }\n";
+
+  DriverOptions opts;
+  opts.command = Command::Run;
+  opts.input_files = {(tmp / "main.tul").string()};
+  Driver driver(opts);
+  std::istringstream in;
+  std::ostringstream out;
+  std::ostringstream err;
+  CHECK(driver.run(in, out, err) == 42);
+  CHECK(err.str().empty());
   fs::remove_all(tmp, ec);
 }

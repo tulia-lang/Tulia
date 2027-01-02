@@ -1,8 +1,8 @@
 //@ rule: ref.change
 
 // The twin of change_through.run.tul: what a change may have moved or replaced cannot be used.
-import std.collections;
-import std.core;
+import "std/collections";
+import "std/core";
 
 struct Node { value: i64; next: Option![core.Owned![Node]]; }
 

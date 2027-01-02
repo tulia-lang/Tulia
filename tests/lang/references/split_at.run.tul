@@ -1,6 +1,6 @@
 //@ rule: ref.split
 // The parts of a slice can be changed side by side, also by two tasks.
-import std.collections;
+import "std/collections";
 fun fill(part: []mut i64, by: i64) { for i <- 0..part.len() { part[i] += by; } }
 fun quick(items: []mut i64) {
     if items.len() < 2 { return; }

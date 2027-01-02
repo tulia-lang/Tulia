@@ -1,6 +1,6 @@
 //@ rule: ref.coroutine
-import std.collections;
-import std.core;
+import "std/collections";
+import "std/core";
 
 interface Work {
     fun run(self: *Self) -> i64;

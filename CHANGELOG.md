@@ -8,11 +8,15 @@ The compiler, language, and standard library share a single version number. Befo
 
 ### New
 
-- **Public signatures in `std.crypto`**: `rsa_pkcs1_verify` and `rsa_pss_verify` (2048 to 8192 bits), `ecdsa_p256_verify` and `ecdsa_p384_verify`, each with SHA-256, SHA-384, or SHA-512. They only verify; there is no RSA or ECDSA signing.
+- **Public signatures in `std/crypto`**: `rsa_pkcs1_verify` and `rsa_pss_verify` (2048 to 8192 bits), `ecdsa_p256_verify` and `ecdsa_p384_verify`, each with SHA-256, SHA-384, or SHA-512. They only verify; there is no RSA or ECDSA signing.
+- **Your own modules in `tulia repl`**: `import "@self/prices";` works for the project around the current directory, and so do its packages. When a module changes, `@reset` loads it anew.
+- **Quoted names in `[dependencies]`**: `"@acme/my-http" = "1.0.0"` in `tulia.toml`, for packages with a scope.
 
 ### Changed
 
-- Nothing yet.
+- **Imports are quoted paths**: `import std.io;` is now `import "std/io";`. A module of your own project starts with `@self`: `import prices;` is now `import "@self/prices";`. A package keeps its name, which may now have hyphens and a scope: `import "@acme/my-http" as http;`. `as` is required where the last part of the path is not an identifier. The error for an old import shows the new spelling. Modules in `[paths] roots` are imported with `@self/` too. A directory beside `src` is no longer searched unless `roots` names it, and a module that two roots reach has one right name, which the error gives. Directories of modules cannot have a `.` in their names.
+- An import cannot have the name of a declaration in the same module (`S0001`). In return, a type may now have the full name of a module, such as the type `area` in `shapes` beside the module `shapes/area`.
+- Messages, traces, and `--emit=layout` name modules by these paths, such as `std/collections.Vec`.
 
 ### Fixed
 

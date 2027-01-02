@@ -1,4 +1,4 @@
-import std.sync;
+import "std/sync";
 
 pub struct BusStats {
     pub handled: i64;

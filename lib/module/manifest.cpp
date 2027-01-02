@@ -217,7 +217,12 @@ std::expected<Manifest, std::string> parse_manifest(std::string_view content) {
           if (!str) {
             return std::unexpected(support::format("tulia.toml:{}: {}", line_no, str.error()));
           }
-          manifest.deps[std::string(key)] = *str;
+          // A scoped name such as "@acme/my-http" has to stand in quotes.
+          auto name = key.starts_with('"') ? parse_quoted(key) : std::string(key);
+          if (!name) {
+            return std::unexpected(support::format("tulia.toml:{}: {}", line_no, name.error()));
+          }
+          manifest.deps[*std::move(name)] = *str;
         }
       }
     }

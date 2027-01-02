@@ -1,5 +1,5 @@
 //@ rule: fun.capture
-import std.collections as col;
+import "std/collections" as col;
 fun main() {
     const k = 3;
     var n = 1;

@@ -1,7 +1,7 @@
 //@ rule: coroutine.wait
 // `cancel` ends a coroutine inside any loop, also when its function never waits,
 // and its destructors run. Every loop here runs until it is cancelled.
-import std.sync;
+import "std/sync";
 
 struct Signals {
     started: sync.Atomic![i64];

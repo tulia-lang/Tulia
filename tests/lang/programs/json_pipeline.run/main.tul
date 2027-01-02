@@ -1,7 +1,7 @@
 //@ kind: program
-import std.json;
-import schema;
-import transform;
+import "std/json";
+import "@self/schema";
+import "@self/transform";
 
 fun main() {
     const raw = "[{\"name\":\"ada\",\"score\":95,\"active\":true},{\"name\":\"linus\",\"score\":40,\"active\":false},{\"name\":\"grace\",\"score\":88,\"active\":true}]";

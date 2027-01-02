@@ -1,6 +1,6 @@
 //@ rule: coroutine.lock
 //@ matrix: workers=1,2,4
-import std.sync;
+import "std/sync";
 struct Account { balance: sync.Mutex![i64]; turns: sync.Mutex![i64]; }
 fun pay_in(account: *Account, times: i64) {
     for i <- 0..times {

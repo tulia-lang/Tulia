@@ -1,5 +1,5 @@
 /// @file
-/// @brief `std.sync.WaitGroup`: waiting until a count is back at 0.
+/// @brief `std/sync.WaitGroup`: waiting until a count is back at 0.
 #ifndef TULIA_RUNTIME_CORO_WAIT_GROUP_HPP
 #define TULIA_RUNTIME_CORO_WAIT_GROUP_HPP
 

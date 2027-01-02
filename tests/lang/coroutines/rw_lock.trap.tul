@@ -1,6 +1,6 @@
 //@ rule: coroutine.lock
 //@ trap: RT0023
-import std.sync;
+import "std/sync";
 fun main() {
     const lock = sync.RwLock(1);
     const first = lock.write();

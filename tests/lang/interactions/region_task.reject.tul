@@ -1,5 +1,5 @@
 //@ pair: region task
-import std.collections;
+import "std/collections";
 fun use_reg(r: *mut Region) {
     var v = collections.Vec![i64]@(region: r)();
     v.push(1);

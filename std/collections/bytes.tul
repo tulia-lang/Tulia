@@ -1,6 +1,6 @@
 /// ByteBuf: bytes that grow, on the heap.
 
-import std.core;
+import "std/core";
 
 extern "C" fun tulia_rt_panic(code: RawPtr, message: RawPtr);
 extern "C" fun tulia_rt_mem_alloc(size: i64, align: u64) -> RawPtr;

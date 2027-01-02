@@ -1,8 +1,8 @@
 //@ rule: interface.value
 //@ rule: interface.coroutines
 //@ rule: iface.fits_test
-import std.core;
-import std.sync;
+import "std/core";
+import "std/sync";
 
 interface Alpha {
     fun get_a(self: *Self) -> i64;

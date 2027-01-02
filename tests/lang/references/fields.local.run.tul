@@ -1,7 +1,7 @@
 //@ rule: ref.change
 //@ rule: ref.coroutine
 // The fields of a variable are lent one by one.
-import std.collections;
+import "std/collections";
 struct Inner { text: String; n: i64; }
 struct S { xs: collections.Vec![i64]; a: String; b: String; inner: Inner; pair: (String, String); }
 fun set(p: *mut i64, to: i64) { for i <- 0..to { p.* += i; } }

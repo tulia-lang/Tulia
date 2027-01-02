@@ -1,6 +1,6 @@
-# Public signatures (`std.crypto`)
+# Public signatures (`std/crypto`)
 
-Certificates of public websites are signed with RSA or ECDSA. `std.crypto` can check such signatures. It cannot make them: to sign something yourself, use `ed25519_sign`.
+Certificates of public websites are signed with RSA or ECDSA. `std/crypto` can check such signatures. It cannot make them: to sign something yourself, use `ed25519_sign`.
 
 > **Not audited.** The cryptography of `std` is written in Tulia and no independent expert has reviewed it yet.
 
@@ -22,7 +22,7 @@ Certificates of public websites are signed with RSA or ECDSA. `std.crypto` can c
 Every function returns `Result![(), CryptoError]`. Only `Ok` means that the owner of the key signed exactly this message:
 
 ```tulia run
-import std.crypto;
+import "std/crypto";
 
 // The public key and the signature of "sample" from RFC 6979, A.2.5
 const PUBLIC_KEY: [65]u8 = [

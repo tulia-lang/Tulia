@@ -1,4 +1,4 @@
-/// Checks the RSA and ECDSA verification of `std.crypto` against files of signatures.
+/// Checks the RSA and ECDSA verification of `std/crypto` against files of signatures.
 ///
 /// Usage: tulia run verify_vectors.tul -- <file>...
 ///
@@ -10,11 +10,11 @@
 ///
 /// Bytes are in hexadecimal, and `-` stands for no bytes. A test uses the last key above it.
 /// The program prints each line that is judged wrongly, and then ends with status 1.
-import std.collections;
-import std.crypto;
-import std.env;
-import std.fs;
-import std.process;
+import "std/collections";
+import "std/crypto";
+import "std/env";
+import "std/fs";
+import "std/process";
 
 /// The key of the lines that follow.
 struct Key {

@@ -7,6 +7,7 @@
 #include "parsed_files.hpp"
 
 #include "tulia/ast/declarations.hpp"
+#include "tulia/ast/import_path.hpp"
 #include "tulia/diag/codes.hpp"
 #include "tulia/diag/diagnostic.hpp"
 #include "tulia/lexer/lexer.hpp"
@@ -26,7 +27,7 @@ constexpr std::string_view kEntryModule = "__entry__";
 
 /// Every file needs it: it declares the types known without an import, and `String`, which every
 /// format string makes.
-constexpr std::string_view kCoreModule = "std.core";
+constexpr std::string_view kCoreModule = "std/core";
 
 /// @brief Reads the modules of one program, one after the other.
 class ModuleLoader {
@@ -102,12 +103,10 @@ private:
   /// @param file Parsed file.
   void add_imports(module::ModuleNode& node, const ast::Program& file) {
     for (const auto& import : file.imports) {
-      std::string name;
-      for (const std::string_view part : import.path) {
-        if (!name.empty())
-          name += '.';
-        name += part;
-      }
+      if (import.path.empty())
+        continue;
+      std::string name =
+          ast::canonical_import(import.path, node.name == kEntryModule ? "" : node.name);
       node.imports.push_back(name);
       queue_.push_back(Import{.from = node.name, .to = std::move(name), .span = import.span});
     }
@@ -220,7 +219,9 @@ private:
           queue_, [&](const Import& i) { return i.from == from && i.to == to; });
       diag_.report(diag::Code::M0002, message,
                    import != queue_.end() ? import->span : source::SourceSpan{},
-                   "move what both need to a third module");
+                   from == to ? "the files of one directory are one module, and use each other's "
+                                "declarations without an import"
+                              : "move what both need to a third module");
       return;
     }
     for (const std::string& name : *order) {

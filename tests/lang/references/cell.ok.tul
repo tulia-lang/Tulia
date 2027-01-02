@@ -1,7 +1,7 @@
 //@ rule: ref.cell
-import std.core;
-import std.sync;
-import std.collections as col;
+import "std/core";
+import "std/sync";
+import "std/collections" as col;
 struct Node { value: i64; next: core.Cell![Option![*Node]]; }
 fun link(from: *Node, to: *Node) { from.next.set(Option.Some(to)); }
 fun main() {

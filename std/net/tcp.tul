@@ -1,8 +1,8 @@
 /// @file std/net/tcp.tul
 /// @brief Non-blocking TCP listeners and streams integrating with the coroutine runtime.
 
-import std.io;
-import std.time;
+import "std/io";
+import "std/time";
 
 extern "C" fun tulia_rt_io_retain(io: RawPtr);
 extern "C" fun tulia_rt_io_close(io: RawPtr);

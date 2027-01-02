@@ -29,7 +29,7 @@ A struct lies in one piece of memory, with all its fields in it. A `Person` that
 `core.Owned` puts a value somewhere else in memory, and keeps only its address. An address always has the same size, however large the value is:
 
 ```tulia run
-import std.core;
+import "std/core";
 
 struct Person {
     name: str;
@@ -55,7 +55,7 @@ As the name says, there is still one owner: Eve belongs to Ann's field, and ends
 A collection does the same job. `children: collections.Vec![Person]` needs no `Owned`, because a `Vec` keeps its elements elsewhere anyway:
 
 ```tulia run
-import std.collections;
+import "std/collections";
 
 struct Person { name: str; children: collections.Vec![Person]; }
 
@@ -75,7 +75,7 @@ Ann is a child of Eve
 Sometimes nobody can say which part of a program will need a value the longest. Take two readers of the same book: whoever finishes last puts it away. `core.Rc`, short for *reference counted*, lets a value have several owners. It counts them, and the value ends with the last one:
 
 ```tulia run
-import std.core;
+import "std/core";
 
 struct Book {
     title: String;
@@ -115,7 +115,7 @@ Use `Rc` when there really are several owners, and not to silence a compiler err
 The count of an `Rc` is an ordinary number. If two [coroutines](coroutines.md) changed it at the same moment, one of the changes could be lost, so the compiler does not let an `Rc` go from one to the other:
 
 ```tulia reject=S0043
-import std.core;
+import "std/core";
 
 fun length(title: core.Rc![String]) -> usize { return title.len(); }
 
@@ -126,10 +126,10 @@ fun main() {
 }
 ```
 
-`Arc`, from `std.sync`, is the same thing with an *atomic* count, which stays right however many coroutines change it. That makes `dup` a little slower, which is the only reason to have both. `cor` in this example starts a call that runs beside the rest of the program, and `wait` gets its result; the [next chapter](coroutines.md) is about them.
+`Arc`, from `std/sync`, is the same thing with an *atomic* count, which stays right however many coroutines change it. That makes `dup` a little slower, which is the only reason to have both. `cor` in this example starts a call that runs beside the rest of the program, and `wait` gets its result; the [next chapter](coroutines.md) is about them.
 
 ```tulia run
-import std.sync;
+import "std/sync";
 
 struct Recipe { dish: String; minutes: i64; }
 
@@ -159,7 +159,7 @@ Through an `Rc`, or any `*T`, a value can only be read. That is on purpose: a va
 `core.Cell` holds a small value that can be read and replaced through any reference:
 
 ```tulia run
-import std.core;
+import "std/core";
 
 struct Page { text: str; views: core.Cell![i64]; }
 
@@ -189,8 +189,8 @@ seen 2 times
 For values that are too large to copy each time there is `core.RefCell`. It lends the value, and checks the [rules for references](ownership.md#two-rules-for-references) while the program runs instead of before:
 
 ```tulia run
-import std.collections;
-import std.core;
+import "std/collections";
+import "std/core";
 
 struct Diary { lines: core.RefCell![collections.Vec![String]]; }
 
@@ -215,7 +215,7 @@ fun main() {
 `borrow` and `borrow_mut` return a **guard**, a value that stands for the loan. The loan lasts as long as the guard, usually until the end of the block. During that time there may be any number of guards from `borrow`, or a single one from `borrow_mut`. A program that breaks this rule stops:
 
 ```tulia trap=RT0013
-import std.core;
+import "std/core";
 
 fun main() {
     const score = core.RefCell(0);
@@ -232,7 +232,7 @@ fun main() {
 A pair of braces is enough to end a loan early:
 
 ```tulia run
-import std.core;
+import "std/core";
 
 fun main() {
     const score = core.RefCell(0);
@@ -256,7 +256,7 @@ after: 1
 Cells and `Rc` fit together. A `core.Rc![core.RefCell![Game]]` is a game that several parts of a program own, and that each of them may change:
 
 ```tulia run
-import std.core;
+import "std/core";
 
 struct Game { points: i64; }
 
@@ -281,7 +281,7 @@ Reading a file, answering a request, drawing a picture: such work often makes hu
 A **region** is a large piece of memory for such work. Values that are made in its block lie side by side in it, and at the end of the block the whole piece is given back at once:
 
 ```tulia run
-import std.collections;
+import "std/collections";
 
 fun main() {
     const summary = region {
@@ -304,7 +304,7 @@ Nothing about the `Vec` or the strings is different, and their destructors run a
 A function does not see the region of its caller, unless the call hands it over. For that, the region gets a name, and the call says `@(region: ...)`:
 
 ```tulia run
-import std.collections;
+import "std/collections";
 
 fun squares(n: i64) -> collections.Vec![i64] {
     var all = collections.Vec![i64](); // in the caller's region, if the call lends one
@@ -334,7 +334,7 @@ Without the `@(region: work)`, `squares` would do the same with ordinary memory.
 In a region, values may even refer to each other in a circle, which neither `Owned` nor `Rc` can do well. `alloc` moves a value into the region and returns a `*T` that is good until the region ends:
 
 ```tulia run
-import std.core;
+import "std/core";
 
 struct Guest { name: str; beside: core.Cell![Option![*Guest]]; }
 
@@ -381,5 +381,5 @@ How to use a region again for the next request, and what exactly happens to valu
 ## Going on
 
 - Several coroutines at a time: [Doing several things at once](coroutines.md).
-- All methods of these types: [`std.core`](../library/packages.md#31-stdcore).
+- All methods of these types: [`std/core`](../library/packages.md#31-stdcore).
 - The exact rules: [Ownership](../reference/control_flow_and_ownership.md#ownership--move).

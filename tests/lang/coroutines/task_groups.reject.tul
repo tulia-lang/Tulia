@@ -1,5 +1,5 @@
 //@ rule: coroutine.group
-import std.collections;
+import "std/collections";
 fun one() -> i64 { return 1; }
 fun read(at: *i64) -> i64 { return at.*; }
 fun main() {

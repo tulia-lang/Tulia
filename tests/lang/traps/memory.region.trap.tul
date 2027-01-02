@@ -1,6 +1,6 @@
 //@ rule: trap.memory
 //@ trap: RT0003
-import std.collections;
+import "std/collections";
 fun main() {
     region {
         var small = collections.Vec![i64]();

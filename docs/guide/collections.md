@@ -2,7 +2,7 @@
 
 A keeper's morning begins with paper. There is a list of cages to clean, a table with the food for each animal, a line of visitors at the gate, a note of who already had breakfast, and a pile of problems with the worst one on top. All of these hold many things, but each one answers a different question.
 
-An [array](values_and_types.md#many-values-of-one-type-arrays-and-slices) has a fixed length. The types in this chapter grow and shrink while the program runs. They are in the module `std.collections`, and choosing the right one often makes a program both shorter and faster.
+An [array](values_and_types.md#many-values-of-one-type-arrays-and-slices) has a fixed length. The types in this chapter grow and shrink while the program runs. They are in the module `std/collections`, and choosing the right one often makes a program both shorter and faster.
 
 ## At a glance
 
@@ -19,7 +19,7 @@ Each starts empty with `Type()`, or with the elements of a list with `Type.from(
 ## A list that grows: `Vec`
 
 ```tulia run
-import std.collections;
+import "std/collections";
 
 fun main() {
     var cages = collections.Vec.from(["seals", "owls"]);
@@ -49,7 +49,7 @@ A `Vec` is what you want most of the time. Its elements lie side by side, so rea
 Positions work as in an array too, and one that does not exist stops the program. When you are not sure, ask with `get`, which gives an `Option` instead, or with `get_or`, which has a replacement:
 
 ```tulia run
-import std.collections;
+import "std/collections";
 
 fun main() {
     const cages = collections.Vec.from(["seals", "owls"]);
@@ -69,7 +69,7 @@ no such cage
 ### Sorting: `sort` and `sort_by`
 
 ```tulia run
-import std.collections;
+import "std/collections";
 
 fun main() {
     var weights = collections.Vec.from([310, 4, 95]);
@@ -94,7 +94,7 @@ fun main() {
 A table has a **key** on the left and a value on the right. To find the food for the seals, nobody reads the table from the top, and a `HashMap` does not either. It goes straight to the entry, however many there are:
 
 ```tulia run
-import std.collections;
+import "std/collections";
 
 fun main() {
     var food = collections.HashMap.from([("seals", 40), ("owls", 2)]); // kilograms
@@ -121,7 +121,7 @@ we have no lions
 Counting is a common use. Each letter is a key, and its value is how often it was there:
 
 ```tulia run
-import std.collections;
+import "std/collections";
 
 fun main() {
     var count = collections.HashMap![char, i64]();
@@ -150,7 +150,7 @@ A loop over a map gives the key and the value of each entry. The order of the en
 Sometimes the key is all there is. A `HashSet` knows which things are in it, each of them once:
 
 ```tulia run
-import std.collections;
+import "std/collections";
 
 fun main() {
     var fed = collections.HashSet![str]();
@@ -179,7 +179,7 @@ You could search a `Vec` instead. For ten names that is fine, but with ten thous
 At the gate, people join at the back and leave at the front. Taking the first element out of a `Vec` would mean moving all others up by one. A `Deque`, a *double-ended queue*, is quick at both ends:
 
 ```tulia run
-import std.collections;
+import "std/collections";
 
 fun main() {
     var gate = collections.Deque.from(["Ada", "Bo"]);
@@ -206,7 +206,7 @@ welcome, Cy
 A keeper does not work through problems in the order in which they came in. The escaped bear is first. `pop` of a `BinaryHeap` always takes the greatest element, however they were added:
 
 ```tulia run
-import std.collections;
+import "std/collections";
 
 fun main() {
     var problems = collections.BinaryHeap![(i64, str)](); // how bad, and what
@@ -235,7 +235,7 @@ Tuples are compared part by part, so the number in front decides. If you only ne
 What is in a collection belongs to it. For numbers and for `str` this makes no difference, since they are [copied](ownership.md#values-that-are-copied-copy) anyway. A `String` has memory of its own and exactly one owner, so it has to be handed over with `move`, and the variable is empty afterwards:
 
 ```tulia run
-import std.collections;
+import "std/collections";
 
 fun main() {
     var names = collections.Vec![String]();
@@ -270,7 +270,7 @@ A `Vec` asks for more memory now and then as it grows, and moves its elements th
 When counting or updating map entries, `map.entry(key)` hashes and probes the table once instead of searching twice with `get` and `insert`:
 
 ```tulia run
-import std.collections;
+import "std/collections";
 
 fun main() {
     var counts = collections.HashMap![str, i64]();
@@ -335,4 +335,4 @@ The compiler makes one such function for each length that is used. When it is lo
 
 - Dividing a program into parts: [Modules and tests](modules.md).
 - Your own types as keys, and `[]` for them: [Operators](operators.md#keys-of-a-hash-map-hash).
-- All methods: [`std.collections`](../library/packages.md#32-stdcollections).
+- All methods: [`std/collections`](../library/packages.md#32-stdcollections).

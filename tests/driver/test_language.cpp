@@ -57,7 +57,7 @@ TEST_CASE("Invalid indexes, slices, and divisors stop the program", "[driver][e2
 }
 
 TEST_CASE("Unit values can be passed, stored, and returned like any other", "[driver][std][e2e]") {
-  CHECK(run_std_program("tulia_std_unit_test", R"SL(import std.core;
+  CHECK(run_std_program("tulia_std_unit_test", R"SL(import "std/core";
 struct Pair![A, B] { a: A; b: B; }
 fun id![T](x: T) -> T { return x; }
 fun noop(x: (), n: i64) -> i64 { return n; }
@@ -121,7 +121,7 @@ fun main() -> i32 {
 }
 
 TEST_CASE("Writes through []mut T reach the lent array", "[driver][e2e][language]") {
-  CHECK(run_std_program("tulia_mut_slice_test", R"SL(import std.collections;
+  CHECK(run_std_program("tulia_mut_slice_test", R"SL(import "std/collections";
 
 fun fill![T: Copy](s: []mut T, value: T) {
     for i <- 0..s.len() { s[i] = value; }
@@ -188,7 +188,7 @@ fun main() -> i32 {
 }
 
 TEST_CASE("A String owns its text and is lent as str", "[driver][e2e][string]") {
-  CHECK(run_std_program("tulia_string_test", R"SL(import std.collections;
+  CHECK(run_std_program("tulia_string_test", R"SL(import "std/collections";
 
 struct Person { name: String; age: i64; }
 
@@ -257,8 +257,8 @@ fun main() -> i32 {
 }
 
 TEST_CASE("Values moved out of a region block are copied out of it", "[driver][std][e2e][region]") {
-  CHECK(run_std_program("tulia_relocate_test", R"SL(import std.core;
-import std.collections;
+  CHECK(run_std_program("tulia_relocate_test", R"SL(import "std/core";
+import "std/collections";
 
 struct Person { name: String; tags: collections.Vec![String]; }
 
@@ -362,7 +362,7 @@ fun main() -> i32 {
 TEST_CASE("Owned values build recursive types and leave regions", "[driver][std][e2e][region]") {
   // A tree of Owned nodes is freed without leaks (LSan in debug builds), and one built in a region
   // is relocated when it is yielded out.
-  CHECK(run_std_program("tulia_owned_test", R"SL(import std.core;
+  CHECK(run_std_program("tulia_owned_test", R"SL(import "std/core";
 
 struct Node {
     value: i64;
@@ -408,7 +408,7 @@ fun main() -> i32 {
 
 TEST_CASE("Graphs live in a region and may point at each other",
           "[driver][std][e2e][region][borrow]") {
-  CHECK(run_std_program("tulia_ring_test", R"SL(import std.core;
+  CHECK(run_std_program("tulia_ring_test", R"SL(import "std/core";
 
 struct Node {
     value: i64;
@@ -468,9 +468,9 @@ TEST_CASE("A stored Region is reused by every block that activates it",
     std::error_code ec;
     fs::remove_all(tmp, ec);
     fs::create_directories(tmp, ec);
-    std::ofstream(tmp / "main.tul") << std::format(R"SL(import std.core;
-import std.collections;
-import std.json;
+    std::ofstream(tmp / "main.tul") << std::format(R"SL(import "std/core";
+import "std/collections";
+import "std/json";
 
 struct Conn {{ pool: Region; served: i64; }}
 

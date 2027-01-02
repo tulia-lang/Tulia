@@ -35,6 +35,13 @@ std::string unescape(std::string_view text) {
 } // namespace
 
 std::string source_name(std::string_view symbol) {
+  // A module of the program is `@self/...`, but `@` in a symbol would begin its version. This comes
+  // first: in `$at$coro/http.get`, the scope `@coro` looks like the suffix `$coro`.
+  std::string with_at(symbol);
+  constexpr std::string_view kAt = "$at$";
+  for (auto at = with_at.find(kAt); at != std::string::npos; at = with_at.find(kAt, at + 1))
+    with_at.replace(at, kAt.size(), "@");
+  symbol = with_at;
   // Strip LLVM coroutine split/helper suffixes (`$coro.resume`, `$coro`, `.loop_helper`).
   for (const std::string_view suffix : {".resume", ".destroy", ".cleanup", ".loop_helper"}) {
     if (symbol.ends_with(suffix))

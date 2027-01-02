@@ -5,7 +5,7 @@
 /// function, and bit 3 whether a public key stands before the signature. Without one, the
 /// signature is verified with the key of RFC 6979, whose signatures are in the corpus.
 
-import std.crypto;
+import "std/crypto";
 
 const P256_KEY: [65]u8 = [
     0x04, 0x60, 0xfe, 0xd4, 0xba, 0x25, 0x5a, 0x9d, 0x31, 0xc9, 0x61, 0xeb,

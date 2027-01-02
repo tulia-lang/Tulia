@@ -1,7 +1,7 @@
 /// @file std/io/io.tul
 /// @brief Core I/O interfaces, errors, standard streams, Cursor, BufReader, and BufWriter.
 
-import std.collections;
+import "std/collections";
 
 extern "C" fun tulia_rt_os_error_kind(error: i32) -> i32;
 extern "C" fun tulia_rt_stdout_flush() -> i32;

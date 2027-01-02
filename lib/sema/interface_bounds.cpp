@@ -150,7 +150,7 @@ std::vector<std::string> Bounds::interface_problems(TypeId concrete, const Bound
   const std::string iface_name = a_.mod_.interfaces[iface_id].name;
   if (iface_name == "Drop" && type_needs_drop(a_.mod_, concrete))
     return {};
-  if (iface_name == "std.core.FromStr" && StaticCalls(a_).is_parsed_number(concrete))
+  if (iface_name == "std/core.FromStr" && StaticCalls(a_).is_parsed_number(concrete))
     return {};
   std::string owner;
   const auto& kind = a_.mod_.types.get(concrete).kind;
@@ -159,7 +159,7 @@ std::vector<std::string> Bounds::interface_problems(TypeId concrete, const Bound
   else if (const auto* et = std::get_if<EnumType>(&kind))
     owner = a_.mod_.enums[et->enum_id].name;
 
-  if (iface_name == "std.core.Dup") {
+  if (iface_name == "std/core.Dup") {
     if (const auto* st = std::get_if<StructType>(&kind);
         st != nullptr && a_.mod_.structs[st->struct_id].no_dup)
       return {"marked '@[no_dup]'"};
@@ -231,7 +231,7 @@ std::vector<std::string> Bounds::interface_problems(TypeId concrete, const Bound
                                 req.name));
     }
   }
-  if (iface_name == "std.core.Dup")
+  if (iface_name == "std/core.Dup")
     a_.deciding_.erase(std::pair{concrete, kDupDecidingTag});
   return problems;
 }
