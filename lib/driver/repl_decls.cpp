@@ -128,7 +128,7 @@ std::vector<ReplImport> inspect_repl_imports(std::string_view src) {
 
 std::optional<FnAbiSummary> extract_fn_summary(const hir::HirModule& mod, std::string_view name) {
   for (const hir::HirFunction& fn : mod.functions) {
-    if (fn.name != name)
+    if (!fn.module.empty() || hir::source_name(fn.name) != name)
       continue;
     std::string sig = "(";
     for (std::size_t i = 0; i < fn.params.size(); ++i) {

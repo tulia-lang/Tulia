@@ -88,7 +88,8 @@ void TaskEmitter::emit_coroutine_copy(const HirFunction& fn) {
   });
 
   if (e_.traces_function(&fn)) {
-    e_.builder_.CreateCall(e_.rt_fn("tulia_rt_trace_enter"), {e_.make_global_cstr(fn.name)});
+    e_.builder_.CreateCall(e_.rt_fn("tulia_rt_trace_enter"),
+                           {e_.make_global_cstr(source_name(fn.name))});
   }
   if (fn.body != nullptr)
     e_.emit_block(*fn.body);

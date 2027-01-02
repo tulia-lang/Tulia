@@ -417,7 +417,7 @@ std::unique_ptr<HirExpr> Calls::build_direct_call(std::string target, std::uniqu
   if (hc.args.size() != formal_count && !is_variadic) {
     // Only without a declaration; bind_arguments() has counted others.
     a_.diag_.report(Code::S0016,
-                    support::format("'{}' expects {} argument(s), got {}", target,
+                    support::format("'{}' expects {} argument(s), got {}", source_name(target),
                                     formal_count - std::min(self_count, formal_count),
                                     site.args.size()),
                     site.span);

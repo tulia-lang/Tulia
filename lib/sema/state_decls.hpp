@@ -8,6 +8,7 @@
 #include "tulia/ast/fwd.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <set>
 #include <string>
@@ -19,6 +20,9 @@ namespace tulia::sema {
 struct DeclState {
   /// Names declared at the top level, to find one declared twice.
   std::set<std::string> top_symbols_;
+  /// Types of the program with the name of a package. The full name of a method of the type `acme`
+  /// would be that of a function in the package `acme`, so these begin with hir::kOwnMark.
+  std::set<std::string, std::less<>> types_named_like_packages_;
   std::set<std::uint32_t> test_files_; ///< Files named `*_test.tul`.
   /// Structs as written, by qualified name; generic ones have no type until used.
   std::map<std::string, const ast::StructDecl*> struct_decls_;

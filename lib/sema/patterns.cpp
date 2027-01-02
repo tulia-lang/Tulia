@@ -222,7 +222,7 @@ void Patterns::bind_match_pattern(const ast::Pattern* pat, bool is_const, TypeId
                 return;
               }
             }
-            reject(support::format("'{}' has no variant '{}'", he.name, vname),
+            reject(support::format("'{}' has no variant '{}'", source_name(he.name), vname),
                    near_variant(he, vname));
             return;
           }
@@ -263,7 +263,7 @@ void Patterns::bind_match_pattern(const ast::Pattern* pat, bool is_const, TypeId
               if (p.path.size() == 1 && !p.has_parens)
                 bind_whole(p.path[0]);
               else
-                reject(support::format("'{}' has no variant '{}'", he.name, vname),
+                reject(support::format("'{}' has no variant '{}'", source_name(he.name), vname),
                        near_variant(he, vname));
               return;
             }

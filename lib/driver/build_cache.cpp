@@ -207,7 +207,7 @@ std::string shape_text(const hir::HirModule& hir, hir::TypeId type) {
   // The methods that an interface calls, and destructors.
   const std::string prefix = hir.types.to_string(type) + ".";
   for (const auto& fn : hir.functions) {
-    if (methods.contains(fn.name) || fn.name.starts_with(prefix))
+    if (methods.contains(fn.name) || hir::source_name(fn.name).starts_with(prefix))
       out += call_text(fn) + "\n";
   }
   return out;

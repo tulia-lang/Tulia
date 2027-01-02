@@ -65,8 +65,8 @@ TypeId Generics::instantiate_generic_struct(const std::string& base_name,
                                             source::SourceSpan span) {
   if (ast_args.size() != decl->generics.size()) {
     a_.diag_.report(Code::S0009,
-                    support::format("struct '{}' expects {} generic arguments, got {}", base_name,
-                                    decl->generics.size(), ast_args.size()),
+                    support::format("struct '{}' expects {} generic arguments, got {}",
+                                    source_name(base_name), decl->generics.size(), ast_args.size()),
                     span);
     return a_.mod_.types.error_ty();
   }
@@ -134,8 +134,8 @@ TypeId Generics::instantiate_generic_enum(const std::string& base_name, const as
                                           const std::string& self_struct, source::SourceSpan span) {
   if (ast_args.size() != decl->generics.size()) {
     a_.diag_.report(Code::S0009,
-                    support::format("enum '{}' expects {} generic arguments, got {}", base_name,
-                                    decl->generics.size(), ast_args.size()),
+                    support::format("enum '{}' expects {} generic arguments, got {}",
+                                    source_name(base_name), decl->generics.size(), ast_args.size()),
                     span);
     return a_.mod_.types.error_ty();
   }
@@ -232,8 +232,9 @@ std::string Generics::instantiate_generic_fun(const std::string& base_name,
     return OutsideMethods(a_).make_bounded_method(base_name, span);
   if (gargs.size() != tmpl.ast->generics.size()) {
     a_.diag_.report(Code::S0009,
-                    support::format("function '{}' expects {} generic arguments, got {}", base_name,
-                                    tmpl.ast->generics.size(), gargs.size()),
+                    support::format("function '{}' expects {} generic arguments, got {}",
+                                    source_name(base_name), tmpl.ast->generics.size(),
+                                    gargs.size()),
                     span);
     return base_name;
   }

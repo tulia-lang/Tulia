@@ -28,6 +28,17 @@ inline constexpr TypeId kInvalidTypeId = UINT32_MAX;
 /// name is never one that a program declares.
 inline constexpr char kInstanceMark = '!';
 
+/// Starts the full name of a type of the program that has the name of a package. No identifier and
+/// no import path contains it.
+inline constexpr char kOwnMark = '#';
+
+/// @brief Writes a full name as the program does.
+/// @param full Name of a declaration, such as `#acme.f`.
+/// @return The name without kOwnMark.
+[[nodiscard]] constexpr std::string_view source_name(std::string_view full) noexcept {
+  return full.starts_with(kOwnMark) ? full.substr(1) : full;
+}
+
 /// @brief Error recovery type.
 struct ErrorType {};
 

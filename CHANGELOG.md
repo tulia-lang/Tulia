@@ -17,6 +17,7 @@ The compiler, language, and standard library share a single version number. Befo
 - **Imports are quoted paths**: `import std.io;` is now `import "std/io";`. A module of your own project starts with `@self`: `import prices;` is now `import "@self/prices";`. A package keeps its name, which may now have hyphens and a scope: `import "@acme/my-http" as http;`. `as` is required where the last part of the path is not an identifier. The error for an old import shows the new spelling. Modules in `[paths] roots` are imported with `@self/` too. A directory beside `src` is no longer searched unless `roots` names it, and a module that two roots reach has one right name, which the error gives. Directories of modules cannot have a `.` in their names.
 - An import cannot have the name of a declaration in the same module (`S0001`). A note shows the declaration, and for two imports with one name, the first of them. In return, a type may now have the full name of a module, such as the type `area` in `shapes` beside the module `shapes/area`.
 - **The warning `W0005` about the case of names is gone.** The case of a name is a matter of style, which the language leaves to you. `tulia explain W0005` still says what it was, and its number is not used again.
+- A type may have the name of a package that the program uses, as `struct acme` beside `import "acme" as tools;`.
 - Messages, traces, and `--emit=layout` name modules by these paths, such as `std/collections.Vec`.
 
 ### Fixed

@@ -313,16 +313,18 @@ std::unique_ptr<HirExpr> Literals::lower_struct_lit(const ast::StructLitExpr& sl
       support::Closest near(f.name);
       for (const auto& field : hs.fields)
         near.offer(field.name);
-      a_.diag_.report(Code::S0017,
-                      support::format("struct '{}' has no field '{}'", hs.name, f.name), f.span,
-                      near.hint());
+      a_.diag_.report(
+          Code::S0017,
+          support::format("struct '{}' has no field '{}'", source_name(hs.name), f.name), f.span,
+          near.hint());
     }
   }
   for (std::size_t i = 0; i < hsl.fields.size(); ++i) {
     if (hsl.fields[i] == nullptr) {
-      a_.diag_.report(Code::S0017,
-                      support::format("field '{}' of '{}' is missing", hs.fields[i].name, hs.name),
-                      span);
+      a_.diag_.report(
+          Code::S0017,
+          support::format("field '{}' of '{}' is missing", hs.fields[i].name, source_name(hs.name)),
+          span);
       hsl.fields[i] = a_.error_expr(span);
       hsl.order.push_back(static_cast<std::uint32_t>(i));
     }

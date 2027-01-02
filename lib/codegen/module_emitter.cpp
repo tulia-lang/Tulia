@@ -355,7 +355,7 @@ void IrEmitter::begin_debug_info(const HirFunction& fn, llvm::Function& lfn) {
   const auto column = static_cast<unsigned>(std::max<std::size_t>(fn.span.start.column, 1));
   llvm::DIFile* file = di_files_.at(fn.span.start.file);
   cur_di_sp_ =
-      dib_->createFunction(file, fn.name, lfn.getName(), file, line, type, line,
+      dib_->createFunction(file, source_name(fn.name), lfn.getName(), file, line, type, line,
                            llvm::DINode::FlagPrototyped, llvm::DISubprogram::SPFlagDefinition);
   lfn.setSubprogram(cur_di_sp_);
   builder_.SetCurrentDebugLocation(llvm::DILocation::get(ctx_, line, column, cur_di_sp_));

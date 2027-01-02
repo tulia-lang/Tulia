@@ -1,0 +1,7 @@
+pub fun f() -> i64 { return 1; }
+pub fun make() -> Part { return Part.{ n: 5 }; }
+
+pub struct Part {
+    pub n: i64;
+    pub fun f(self: *Self) -> i64 { return self.n; }
+}

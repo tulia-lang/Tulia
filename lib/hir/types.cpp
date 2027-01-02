@@ -254,7 +254,8 @@ TypeId TypeTable::intern_interface_set(std::vector<InterfaceEntry> entries, bool
   // Sort deterministically by canonical printed form (never by numeric TypeId/iface_id) so
   // separate compilation units always agree on `A + B` == `B + A`.
   const auto key_of = [this](const InterfaceEntry& e) {
-    return e.args.empty() ? e.name : nominal_name(e.name, {e.name, e.args});
+    return e.args.empty() ? std::string(source_name(e.name))
+                          : nominal_name(e.name, {e.name, e.args});
   };
   std::ranges::sort(entries, [&](const InterfaceEntry& a, const InterfaceEntry& b) {
     return key_of(a) < key_of(b);
@@ -442,10 +443,12 @@ std::string TypeTable::to_string(TypeId id) const {
               if (idx > 0)
                 out += " + ";
               const auto& e = t.entries[idx];
-              out += e.args.empty() ? e.name : nominal_name(e.name, {e.name, e.args});
+              out += e.args.empty() ? std::string(source_name(e.name))
+                                    : nominal_name(e.name, {e.name, e.args});
             }
           } else {
-            out = t.args.empty() ? t.name : nominal_name(t.name, {t.name, t.args});
+            out = t.args.empty() ? std::string(source_name(t.name))
+                                 : nominal_name(t.name, {t.name, t.args});
           }
           if (t.is_send)
             out += " + Send";
@@ -476,8 +479,8 @@ std::string TypeTable::to_string(TypeId id) const {
 
 std::string TypeTable::nominal_name(const std::string& name, const Origin& origin) const {
   if (origin.base.empty())
-    return name;
-  std::string out = origin.base + "![";
+    return std::string(source_name(name));
+  std::string out = std::string(source_name(origin.base)) + "![";
   for (std::size_t i = 0; i < origin.args.size(); ++i)
     out += (i == 0 ? "" : ", ") + to_string(origin.args[i]);
   return out + "]";
@@ -504,7 +507,7 @@ std::string TypeTable::to_code(TypeId id) const {
 }
 
 std::string written_name(const HirFunction& fn, const TypeTable& types) {
-  const std::string_view name = fn.name;
+  const std::string_view name = source_name(fn.name);
   const auto member = name.rfind('.');
   // A method of an instance: its owner is the type of `self`.
   if (member != std::string_view::npos && name.substr(0, member).contains(kInstanceMark) &&
