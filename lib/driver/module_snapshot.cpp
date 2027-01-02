@@ -33,7 +33,7 @@ ModuleSnapshot::Module::compare_with_disk(std::string_view name) const {
   const auto now = module::discover_module_files(directory_);
   if (!now || now->empty())
     return ChangedModule{.name = std::string(name), .is_gone = true};
-  const ChangedModule changed{.name = std::string(name)};
+  ChangedModule changed{.name = std::string(name)};
   if (now->size() != files_.size())
     return changed;
   for (std::size_t i = 0; i < files_.size(); ++i) {

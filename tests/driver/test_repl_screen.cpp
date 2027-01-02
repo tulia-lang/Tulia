@@ -691,6 +691,7 @@ TEST_CASE("REPL PTY tests cover fullscreen mode, sanitization, SIGWINCH, --plain
                     80, 24));
     std::string transcript = p.read_until("Shift+drag:select");
     CHECK(transcript.contains("\x1b[?1049h"));
+    transcript += p.read_until("'@self' is ");
     CHECK(transcript.contains("'@self' is "));
 
     // Bracketed paste of a multi-line function inserts without executing line by line.
