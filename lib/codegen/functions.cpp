@@ -198,7 +198,7 @@ void IrEmitter::emit_function_body(const HirFunction& fn) {
   bind_repl_locals(fn);
 
   if (opts_.instrument_functions && !fn.is_no_profile && !fn.is_extern) {
-    builder_.CreateCall(rt_fn("tulia_rt_trace_enter"), {make_global_cstr(fn.name)});
+    builder_.CreateCall(rt_fn("tulia_rt_trace_enter"), {make_global_cstr(source_name(fn.name))});
   }
 
   if (fn.body != nullptr)
@@ -216,7 +216,7 @@ void IrEmitter::emit_function_body(const HirFunction& fn) {
   }
 
   if (opts_.instrument_functions && !fn.is_no_profile && !fn.is_extern) {
-    llvm::Value* fn_cstr = make_global_cstr(fn.name);
+    llvm::Value* fn_cstr = make_global_cstr(source_name(fn.name));
     auto exit_fn = rt_fn("tulia_rt_trace_exit");
     for (auto& bb : *lfn) {
       if (auto* ret = llvm::dyn_cast<llvm::ReturnInst>(bb.getTerminator())) {

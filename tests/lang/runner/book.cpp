@@ -153,6 +153,13 @@ void check_rules(const fs::path& path, const std::string& name, std::set<std::st
   }
 }
 
+/// @brief Writes the title of the page about a removed code.
+/// @param code The code.
+/// @return Such as `W0005: name in the wrong case (removed in 0.2)`.
+std::string retired_title(const diag::RetiredCode& code) {
+  return std::format("{}: {} (removed in {})", code.name, code.title, code.version);
+}
+
 } // namespace
 
 std::string error_index() {
@@ -178,6 +185,10 @@ std::string error_index() {
       out += std::format("| {} | {} |\n", page_link(code, "", code.name), code.title);
     }
   }
+  out += "\n## Removed codes\n\nNothing reports these any more, and their numbers are not used "
+         "again.\n\n| Code | Meant | Removed in |\n| --- | --- | --- |\n";
+  for (const diag::RetiredCode& code : diag::retired_codes())
+    out += std::format("| [{0}]({0}.md) | {1} | {2} |\n", code.name, code.title, code.version);
   return out;
 }
 
@@ -196,6 +207,8 @@ std::string with_error_pages(std::string_view summary) {
     for (const diag::CodeInfo& code : diag::all_codes())
       out += std::format("    - {}\n",
                          page_link(code, "errors/", std::format("{}: {}", code.name, code.title)));
+    for (const diag::RetiredCode& code : diag::retired_codes())
+      out += std::format("    - [{}](errors/{}.md)\n", retired_title(code), code.name);
   }
   return out;
 }
@@ -233,6 +246,12 @@ std::vector<std::string> find_book_gaps(const fs::path& root) {
   for (const diag::CodeInfo& code : diag::all_codes()) {
     if (!has_page_form(read_file(docs / std::format("errors/{}.md", code.name))))
       gaps.insert(std::format("{}: its page lacks 'Cause', 'Fix', or 'Rule:'", code.name));
+  }
+  for (const diag::RetiredCode& code : diag::retired_codes()) {
+    const std::string heading = std::format("# {}\n", retired_title(code));
+    if (!read_file(docs / std::format("errors/{}.md", code.name)).starts_with(heading))
+      gaps.insert(std::format("{}: its page does not start with '{}'", code.name,
+                              heading.substr(0, heading.size() - 1)));
   }
 
   std::set<fs::path> in_book;

@@ -14,6 +14,7 @@ TEST_CASE("Symbols are shown as the source spells them", "[runtime][trace]") {
   CHECK(source_name("_.area") == "area");
   CHECK(source_name("__tulia_main") == "main");
   CHECK(source_name("std/core.String.len") == "std/core.String.len");
+  CHECK(source_name("#acme.area") == "acme.area");
   CHECK(source_name("$at$self/shapes.area") == "@self/shapes.area");
   CHECK(source_name("$at$coro/my-http.get") == "@coro/my-http.get");
   CHECK(source_name("$at$coro/my-http.get$coro.resume") == "@coro/my-http.get");

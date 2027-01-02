@@ -49,6 +49,9 @@ public:
                              "- [End](spec.md)\n");
     for (const auto& code : tulia::diag::all_codes())
       write(std::format("docs/errors/{}.md", code.name), kPage);
+    for (const auto& code : tulia::diag::retired_codes())
+      write(std::format("docs/errors/{}.md", code.name),
+            std::format("# {}: {} (removed in {})\n", code.name, code.title, code.version));
     write_error_lists(root_);
   }
 
@@ -92,6 +95,7 @@ TEST_CASE("The table of contents and the list of errors name every code", "[lang
   const std::string index = error_index();
   CHECK(index.contains("\n## Syntax\n"));
   CHECK(index.contains("| [RT0010](RT0010.md) | index out of range |\n"));
+  CHECK(index.contains("| [W0005](W0005.md) | name in the wrong case | 0.2 |\n"));
 }
 
 TEST_CASE("An error page says what, why, and what to do", "[lang]") {
@@ -128,6 +132,11 @@ TEST_CASE("Mistakes in the book are found", "[lang]") {
   SECTION("lists that are out of date") {
     book.write("docs/errors/index.md", "# Errors\n");
     CHECK(book.gaps() == Lines{"docs/errors/index.md: out of date; run with TULIA_BLESS=1"});
+  }
+  SECTION("a removed code whose page does not say so") {
+    book.write("docs/errors/W0005.md", "# W0005: name in the wrong case\n");
+    CHECK(book.gaps() == Lines{"W0005: its page does not start with "
+                               "'# W0005: name in the wrong case (removed in 0.2)'"});
   }
   SECTION("a page without its parts") {
     book.write("docs/errors/S0030.md", "# S0030: unknown field or method\n");

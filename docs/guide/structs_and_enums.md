@@ -177,7 +177,7 @@ fun has_to_thaw(meal: Meal) -> bool {
 You already know one enum. `Option`, the type of a value that may be missing, has the variants `Some` and `None`, and the [next chapter](errors.md) is about it.
 
 > [!TIP]
-> In a pattern, the name of the enum may be left out: `Fish(count) => ...`. Mind the spelling then. An unknown name without parentheses is not a variant but a new variable, which fits everything. The compiler warns about it with [`W0001`](../errors/W0001.md) and [`W0005`](../errors/W0005.md).
+> In a pattern, the name of the enum may be left out: `Fish(count) => ...`. Mind the spelling then. An unknown name without parentheses is not a variant but a new variable, which fits everything. The compiler warns about it with [`W0001`](../errors/W0001.md) if nothing uses the variable.
 
 ## Structs and enums for any type: `![A, B]`
 

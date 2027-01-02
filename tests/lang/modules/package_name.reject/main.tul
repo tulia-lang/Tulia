@@ -1,8 +1,0 @@
-//@ rule: module.package_name
-import "acme" as tools;
-
-struct acme { //~ S0001
-    pub fun f() -> i64 { return 2; }
-}
-
-fun main() { println(acme.f() + tools.f()); }

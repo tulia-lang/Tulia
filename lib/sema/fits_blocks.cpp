@@ -104,10 +104,10 @@ void InterfaceValues::check_fits(const ast::FitsDecl& fits, const std::string& p
         detail += (detail.empty() ? "" : "; ") + p;
   }
   if (!detail.empty())
-    s.report_once(
-        Code::S0008,
-        support::format("'{}' does not fit '{}' as its block says", fits.owner, iface_name),
-        fits.span, std::move(detail));
+    s.report_once(Code::S0008,
+                  support::format("'{}' does not fit '{}' as its block says", fits.owner,
+                                  source_name(iface_name)),
+                  fits.span, std::move(detail));
   done();
 }
 

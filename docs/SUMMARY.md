@@ -136,7 +136,6 @@
     - [W0002: import that is never used](errors/W0002.md)
     - [W0003: code that never runs](errors/W0003.md)
     - [W0004: condition that is always the same](errors/W0004.md)
-    - [W0005: name in the wrong case](errors/W0005.md)
     - [W0006: function, method or type that is never used](errors/W0006.md)
     - [W0007: constant that is never used](errors/W0007.md)
     - [W0008: parameter that is never used](errors/W0008.md)
@@ -170,6 +169,7 @@
     - [RT0026: coroutines that wait forever](errors/RT0026.md)
     - [RT0027: coroutines left waiting at the end of a test](errors/RT0027.md)
     - [RT0028: locks taken in different orders](errors/RT0028.md)
+    - [W0005: name in the wrong case (removed in 0.2)](errors/W0005.md)
 
 # Inside the compiler
 

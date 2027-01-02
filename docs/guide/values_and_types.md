@@ -58,7 +58,7 @@ fun main() {
 A `var` without a value starts as the **zero value** of its type: `0`, `false`, or empty text. Nothing in Tulia ever starts with whatever happened to be in memory. A few types have no zero value, and there the compiler asks you for one ([`S0020`](../errors/S0020.md)).
 
 > [!NOTE]
-> Names are written in small letters with `_` between words, as in `rainy_days` ([`W0005`](../errors/W0005.md)). They may use the letters of any language, so `const größe = 2;` and `const 计数器 = 0;` are fine. The compiler warns about a name that mixes Cyrillic letters with Latin ones, since `pаy` with a Cyrillic `а` looks just like `pay`.
+> This book writes such names in small letters with `_` between words, as in `rainy_days`, types as `RainGauge`, and constants outside of functions as `MAX_DAYS`. That is a habit which makes programs easy to read, not a rule of the language. Names may use the letters of any language, so `const größe = 2;` and `const 计数器 = 0;` are fine. The compiler warns about a name that mixes Cyrillic letters with Latin ones, since `pаy` with a Cyrillic `а` looks just like `pay`.
 
 ## Whole numbers: `i64`, `u8`, `usize`
 

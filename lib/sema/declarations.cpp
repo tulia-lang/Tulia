@@ -6,7 +6,6 @@
 #include "bounds.hpp"
 #include "constants.hpp"
 #include "module_analyzer.hpp"
-#include "name_case.hpp"
 #include "outside_methods.hpp"
 #include "syntax_queries.hpp"
 
@@ -65,12 +64,6 @@ void ModuleAnalyzer::index_program_items(const ast::Program* prog, std::string_v
 void ModuleAnalyzer::index_imports(const ast::Program* prog, std::string_view importer) {
   if (prog == nullptr)
     return;
-  check_name_cases(*prog, [this](std::string_view name, NameCase wanted, source::SourceSpan span) {
-    if (repl_ctx_ != nullptr && wanted == NameCase::UpperSnake)
-      return;
-    report_once(Code::W0005, support::format("'{}' is not written in {}", name, to_string(wanted)),
-                span, support::format("write '{}'", respell(name, wanted)));
-  });
   for (const auto& import : prog->imports) {
     if (import.path.empty())
       continue;
@@ -136,6 +129,7 @@ std::optional<source::SourceSpan> ModuleAnalyzer::name_span_of(const std::string
 
 void ModuleAnalyzer::pass1_index_symbols(std::span<const ast::Program* const> programs,
                                          std::span<const ImportedModule> imports) {
+  find_types_named_like_packages(programs, imports);
   for (const auto& imp : imports) {
     for (const ast::Program* prog : imp.programs) {
       index_imports(prog, imp.canonical_name);
@@ -152,7 +146,6 @@ void ModuleAnalyzer::pass1_index_symbols(std::span<const ast::Program* const> pr
   }
   for (const ast::Program* prog : programs)
     check_import_names(prog, {});
-  check_types_named_like_packages(imports);
 
   for (const auto& imp : imports) {
     for (const ast::Program* prog : imp.programs)
@@ -202,19 +195,26 @@ void ModuleAnalyzer::pass1_index_symbols(std::span<const ast::Program* const> pr
   check_repeated_externs();
 }
 
-void ModuleAnalyzer::check_types_named_like_packages(std::span<const ImportedModule> imports) {
-  for (const auto& imp : imports) {
-    const auto report = [&](const auto& declarations) {
-      const auto found = declarations.find(imp.canonical_name);
-      if (found == declarations.end())
-        return;
-      report_once(Code::S0001,
-                  support::format("'{}' is also the name of a package", found->second->name),
-                  found->second->span, "give the type another name");
-    };
-    report(struct_decls_);
-    report(enum_decls_);
-    report(interface_decls_);
+void ModuleAnalyzer::find_types_named_like_packages(std::span<const ast::Program* const> programs,
+                                                    std::span<const ImportedModule> imports) {
+  const auto is_package = [imports](std::string_view name) {
+    return std::ranges::contains(imports, name, &ImportedModule::canonical_name);
+  };
+  for (const ast::Program* prog : programs) {
+    if (prog == nullptr)
+      continue;
+    for (const ast::Item* item : prog->items) {
+      std::visit(
+          [&](const auto& decl) {
+            using T = std::decay_t<decltype(decl)>;
+            if constexpr (std::is_same_v<T, ast::StructDecl> || std::is_same_v<T, ast::EnumDecl> ||
+                          std::is_same_v<T, ast::InterfaceDecl>) {
+              if (is_package(decl.name))
+                types_named_like_packages_.emplace(decl.name);
+            }
+          },
+          item->kind);
+    }
   }
 }
 
@@ -240,7 +240,8 @@ void ModuleAnalyzer::check_repeated_externs() {
 void ModuleAnalyzer::check_duplicate(std::string_view name, source::SourceSpan span) {
   const std::string key(name);
   if (!top_symbols_.insert(key).second) {
-    diag_.report(Code::S0001, support::format("duplicate top-level symbol '{}'", name), span);
+    diag_.report(Code::S0001, support::format("duplicate top-level symbol '{}'", source_name(name)),
+                 span);
   }
 }
 
