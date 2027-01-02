@@ -60,9 +60,19 @@ const std::string* NameLookup::find_import(std::string_view name, source::Source
 }
 
 void NameLookup::report_once(Code code, std::string message, source::SourceSpan span,
-                             std::string hint) {
-  if (reported_.emplace(span.start.file, span.start.offset, message).second)
-    diag_.report(code, std::move(message), span, std::move(hint));
+                             std::string hint, std::vector<diag::RelatedSpan> related) {
+  if (!reported_.emplace(span.start.file, span.start.offset, message).second)
+    return;
+  diag_.report(diag::Diagnostic{
+      .severity = diag::info(code).kind == diag::CodeKind::Warning
+                      ? diag::DiagnosticSeverity::Warning
+                      : diag::DiagnosticSeverity::Error,
+      .code = code,
+      .message = std::move(message),
+      .span = span,
+      .hint = std::move(hint),
+      .related = std::move(related),
+  });
 }
 
 bool NameLookup::is_private_item(const std::string& name) const {

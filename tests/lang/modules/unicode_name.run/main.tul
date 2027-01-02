@@ -1,0 +1,4 @@
+//@ rule: module.import_name
+import "@self/größe";
+
+fun main() { println(f"{größe.f()}"); }

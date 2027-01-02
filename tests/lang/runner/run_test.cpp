@@ -376,6 +376,9 @@ void Run::compare_findings(const ProcessResult& result) {
     for (const std::string_view inner : {"SYM_", "OP_", "KW_", "__"})
       if (line.contains(inner) && !line.contains("error[L"))
         report_.push_back(std::format("internal name: {}", line));
+    // Another place that the error before it is about.
+    if (line.contains(": note: ") && !line.contains(": error[") && !line.contains(": warning["))
+      continue;
     const auto finding = read_finding(line, root);
     if (finding && is_unused_item(finding->code) && !expects_unused())
       continue;
